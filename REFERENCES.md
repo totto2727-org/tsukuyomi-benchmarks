@@ -28,12 +28,12 @@ For the canonical 514-entry ecosystem matrix and full upstream SHA list, see [CO
 
 ## Tsukuyomi Repository & Bootstrap Anchors
 
-| Ref / Tag                 | Exact Commit SHA                           | Role                                                                                                                                                               |
-| ------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `main` (`HEAD`)           | `a82c7d75ae82d222cd797f0badc7e3414945503a` | Final self-hosted `tky 0.2.0` compiler, `cmd/tky` cutover, `--release` (C11 `-O3` / Binaryen `wasm-opt -O3`), `tky.wasm`, and canonical 514-entry matrix (`docs/`) |
-| `stage0-rust-bootstrap`   | `7e8522f9dcee45c4beb13265a7ed5d3b20a11cd3` | Frozen final Rust Stage 0 bootstrap compiler prior to Stage 2 self-hosting cutover                                                                                 |
-| `stage2-selfhost-cutover` | `558b8b520f87bbbb11145e7ad5ac245514b079bb` | First 100% self-hosted `.tky` compiler (Stage 0 Rust compiler crates removed)                                                                                      |
-| Collection bridge         | `03dc2d470e061dacec483566bf6817883e9854aa` | Transitional commit adding immutable `Array`/`Map k v`/`Set` (Perceus `rc == 1` COW) and `Mutable*` while keeping legacy types for bootstrap                       |
+| Ref / Tag                 | Exact Commit SHA                           | Role                                                                                                                                                                                                                                    |
+| ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main` (`HEAD`)           | `f67a4f4d6a99bf07e82196bcf79034be9f96b644` | Self-hosted `tky 0.2.0` compiler with Perf Round 2 (zero-effect Wasm wrapper, borrowed aliases & tail loops with heap locals, immortal ADT units, O(1) freeze/thaw, adaptive fuel) and explicit `--target wasm-jspi --emit-js` verifier |
+| `stage0-rust-bootstrap`   | `7e8522f9dcee45c4beb13265a7ed5d3b20a11cd3` | Frozen final Rust Stage 0 bootstrap compiler prior to Stage 2 self-hosting cutover                                                                                                                                                      |
+| `stage2-selfhost-cutover` | `558b8b520f87bbbb11145e7ad5ac245514b079bb` | First 100% self-hosted `.tky` compiler (Stage 0 Rust compiler crates removed)                                                                                                                                                           |
+| Collection bridge         | `03dc2d470e061dacec483566bf6817883e9854aa` | Transitional commit adding immutable `Array`/`Map k v`/`Set` (Perceus `rc == 1` COW) and `Mutable*` while keeping legacy types for bootstrap                                                                                            |
 
 ## Nixpkgs Pin (`flake.lock`)
 

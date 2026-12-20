@@ -1,6 +1,6 @@
 # Benchmark Summary (`tsukuyomi-benchmarks`)
 
-- Generated: `2026-12-20T20:11:45.945Z`
+- Generated: `2026-12-20T23:05:11.674Z`
 - Iterations: `5` (warmup: `1`)
 - Host: `darwin arm64 27.2.0` — Apple M1 Pro (10 cores)
 - Node (ALL JS/Wasm): `v26.15.1`
@@ -10,7 +10,7 @@
 - MoonBit: `moon 0.1.20261012 (748b63c 2026-10-12) ~/.moon/bin/moon`
 - Tsukuyomi CLI: `tky 0.2.0`
 - Binaryen wasm-opt: `wasm-opt version 129`
-- Tsukuyomi commit: `a82c7d75ae82d222cd797f0badc7e3414945503a`
+- Tsukuyomi commit: `f67a4f4d6a99bf07e82196bcf79034be9f96b644`
 - Tsukuyomi compiler Wasm: `/Users/totto2727/.orca/bots/ai/work/repos/tsukuyomi/_build/wasm/tky.wasm`
 
 ## Charts
@@ -28,64 +28,64 @@
 | Rust (native --release)                     |          467.7 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 | Go (native -trimpath -ldflags="-s -w")      |        1668.67 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 | Haskell (GHC -O2)                           |       12539.76 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
-| MoonBit (native --release)                  |         302.59 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
+| MoonBit (native --release)                  |         305.74 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 | MoonBit (wasm --release, Node)              |          12.12 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 | MoonBit (wasm-gc --release, Node)           |           7.51 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 | MoonBit (js --release, Node)                |          24.42 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 | TypeScript (plain, Node)                    |           10.1 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 | TypeScript (effect@4.1.5, Node)             |           9.53 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
-| Tsukuyomi (native C11 --release)            |         213.03 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
-| Tsukuyomi (native Cranelift)                |         228.41 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
-| Tsukuyomi (wasm-jspi --release, Node)       |          80.94 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
-| Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView) |          80.94 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
+| Tsukuyomi (native C11 --release)            |         228.66 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
+| Tsukuyomi (native Cranelift)                |         228.51 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
+| Tsukuyomi (wasm-jspi --release, Node)       |          87.31 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
+| Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView) |          87.31 | `872746227152` (OK) | `397279225400` (OK) | `808221520636` (OK) | `758682580898` (OK)     |
 
 ## Runtime Benchmarks (ms: median / min / p95, peak RSS MiB)
 
 | Target                                      |                            `w1_pure_cpu` |                          `w2_adt_memory` |                         `w3_buffer_scan` |                  `w4_effect_concurrency` |
 | ------------------------------------------- | ---------------------------------------: | ---------------------------------------: | ---------------------------------------: | ---------------------------------------: |
-| Rust (native --release)                     |   141.17 / 140.31 / 142.16 ms (1.86 MiB) |     23.96 / 23.75 / 25.32 ms (26.45 MiB) |        12.26 / 12.1 / 12.9 ms (9.52 MiB) |          5.48 / 5.3 / 5.71 ms (3.02 MiB) |
-| Go (native -trimpath -ldflags="-s -w")      |   150.26 / 150.08 / 150.78 ms (4.45 MiB) |     18.13 / 17.39 / 18.65 ms (15.56 MiB) |      14.91 / 14.1 / 16.37 ms (12.75 MiB) |         5.61 / 5.25 / 6.07 ms (4.84 MiB) |
-| Haskell (GHC -O2)                           |  244.33 / 235.12 / 246.91 ms (57.05 MiB) |      34.8 / 34.62 / 35.06 ms (71.16 MiB) |     34.56 / 33.57 / 36.47 ms (66.06 MiB) |     22.17 / 21.79 / 23.15 ms (57.23 MiB) |
-| MoonBit (native --release)                  |   139.82 / 139.49 / 141.58 ms (2.09 MiB) |      14.31 / 14.2 / 14.45 ms (14.25 MiB) |      12.76 / 11.95 / 15.23 ms (9.72 MiB) |         4.82 / 4.56 / 5.42 ms (2.13 MiB) |
-| MoonBit (wasm --release, Node)              |    182.06 / 178.85 / 185.7 ms (76.2 MiB) |     80.98 / 80.27 / 81.79 ms (88.56 MiB) |      80.81 / 80.06 / 81.84 ms (83.8 MiB) |     57.08 / 56.72 / 61.31 ms (73.02 MiB) |
-| MoonBit (wasm-gc --release, Node)           |  180.91 / 176.82 / 190.23 ms (75.66 MiB) |    72.04 / 70.48 / 73.58 ms (107.47 MiB) |      67.59 / 66.5 / 71.22 ms (83.55 MiB) |      57.15 / 56.41 / 59.94 ms (73.3 MiB) |
-| MoonBit (js --release, Node)                |   820.45 / 817.95 / 824.41 ms (81.5 MiB) |  105.14 / 100.12 / 107.1 ms (149.52 MiB) |  162.9 / 162.15 / 169.52 ms (196.25 MiB) |     61.03 / 60.06 / 62.36 ms (74.81 MiB) |
-| TypeScript (plain, Node)                    |  438.44 / 438.01 / 442.07 ms (59.67 MiB) |    81.33 / 80.79 / 83.49 ms (139.17 MiB) |   106.7 / 104.47 / 107.25 ms (67.78 MiB) |     39.99 / 38.92 / 42.14 ms (55.59 MiB) |
-| TypeScript (effect@4.1.5, Node)             | 545.37 / 541.31 / 550.24 ms (113.39 MiB) | 175.45 / 172.43 / 176.06 ms (160.36 MiB) |  208.61 / 207.78 / 217.5 ms (104.72 MiB) |   146.1 / 144.21 / 148.37 ms (95.59 MiB) |
-| Tsukuyomi (native C11 --release)            |   220.19 / 219.48 / 232.24 ms (2.08 MiB) |     44.84 / 43.88 / 46.75 ms (57.48 MiB) |        34.78 / 34.07 / 35 ms (32.66 MiB) |         5.83 / 5.46 / 7.33 ms (3.42 MiB) |
-| Tsukuyomi (native Cranelift)                |   347.11 / 346.77 / 357.82 ms (2.08 MiB) |      49.43 / 47.29 / 51.78 ms (57.5 MiB) |      32.13 / 31.1 / 32.54 ms (32.63 MiB) |          5.82 / 5.78 / 5.9 ms (3.44 MiB) |
-| Tsukuyomi (wasm-jspi --release, Node)       |   375.25 / 373.4 / 384.63 ms (96.22 MiB) | 183.04 / 179.86 / 184.96 ms (139.31 MiB) | 183.99 / 180.86 / 186.16 ms (126.92 MiB) |     147.63 / 144.74 / 149.23 ms (97 MiB) |
-| Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView) |  556.89 / 551.81 / 561.9 ms (152.91 MiB) | 358.58 / 355.16 / 362.61 ms (195.97 MiB) | 442.86 / 427.51 / 450.15 ms (253.86 MiB) | 323.66 / 322.03 / 329.28 ms (155.69 MiB) |
+| Rust (native --release)                     |   144.28 / 140.23 / 146.06 ms (1.88 MiB) |      24.6 / 24.32 / 24.95 ms (26.47 MiB) |      12.77 / 12.57 / 13.57 ms (9.53 MiB) |         5.57 / 5.45 / 5.68 ms (3.03 MiB) |
+| Go (native -trimpath -ldflags="-s -w")      |   150.22 / 149.87 / 153.79 ms (4.47 MiB) |      17.91 / 17.67 / 18.07 ms (15.7 MiB) |     14.48 / 14.24 / 15.71 ms (12.84 MiB) |         5.69 / 5.62 / 5.87 ms (4.92 MiB) |
+| Haskell (GHC -O2)                           |  236.02 / 235.28 / 236.88 ms (57.09 MiB) |     35.03 / 34.52 / 35.41 ms (70.23 MiB) |     35.16 / 34.74 / 35.84 ms (66.11 MiB) |      22.09 / 21.9 / 23.07 ms (57.28 MiB) |
+| MoonBit (native --release)                  |    139.73 / 139.1 / 140.69 ms (2.11 MiB) |     14.27 / 14.15 / 14.58 ms (14.27 MiB) |      11.59 / 11.18 / 12.04 ms (9.73 MiB) |         4.63 / 4.53 / 4.78 ms (2.14 MiB) |
+| MoonBit (wasm --release, Node)              |  180.27 / 178.14 / 182.99 ms (76.11 MiB) |     82.54 / 81.05 / 82.73 ms (88.06 MiB) |        81.36 / 80.51 / 81.91 ms (84 MiB) |     58.04 / 56.69 / 59.06 ms (73.27 MiB) |
+| MoonBit (wasm-gc --release, Node)           |  181.33 / 179.32 / 184.05 ms (76.05 MiB) |    74.14 / 71.72 / 77.18 ms (107.42 MiB) |     69.82 / 66.95 / 70.66 ms (83.58 MiB) |     58.95 / 56.23 / 60.67 ms (73.27 MiB) |
+| MoonBit (js --release, Node)                |   821.6 / 818.73 / 829.13 ms (81.53 MiB) | 105.04 / 103.82 / 106.63 ms (149.95 MiB) | 163.53 / 161.75 / 166.29 ms (196.67 MiB) |     62.32 / 61.52 / 63.06 ms (75.08 MiB) |
+| TypeScript (plain, Node)                    |   443.85 / 441.52 / 450.5 ms (59.73 MiB) |    80.59 / 76.97 / 82.83 ms (137.61 MiB) |   106.3 / 105.57 / 107.39 ms (67.69 MiB) |      37.93 / 36.88 / 38.01 ms (55.5 MiB) |
+| TypeScript (effect@4.1.5, Node)             |  548.9 / 546.26 / 557.31 ms (113.31 MiB) | 176.12 / 173.78 / 180.29 ms (161.17 MiB) |   208.1 / 206.18 / 210.44 ms (103.8 MiB) |  147.07 / 145.59 / 149.38 ms (96.14 MiB) |
+| Tsukuyomi (native C11 --release)            |   164.66 / 162.92 / 165.34 ms (2.08 MiB) |      30.1 / 29.69 / 31.02 ms (39.05 MiB) |     15.92 / 15.65 / 16.17 ms (17.36 MiB) |         6.33 / 5.72 / 6.92 ms (3.45 MiB) |
+| Tsukuyomi (native Cranelift)                |   307.87 / 306.62 / 310.22 ms (2.09 MiB) |     35.62 / 35.53 / 37.78 ms (39.08 MiB) |      18.52 / 18.2 / 20.71 ms (17.41 MiB) |            5.63 / 5.56 / 6 ms (3.47 MiB) |
+| Tsukuyomi (wasm-jspi --release, Node)       |     270.09 / 267 / 271.17 ms (58.97 MiB) |     64.84 / 62.36 / 65.13 ms (89.81 MiB) |     55.39 / 54.51 / 56.66 ms (74.05 MiB) |     40.88 / 40.77 / 42.37 ms (60.33 MiB) |
+| Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView) | 400.17 / 393.77 / 412.46 ms (110.13 MiB) | 192.66 / 190.53 / 198.27 ms (139.72 MiB) |  280.77 / 276.9 / 307.54 ms (235.03 MiB) | 169.28 / 167.38 / 174.72 ms (111.09 MiB) |
 
 ## Speedup & Comparison Ratios (Median ms)
 
 Values show `Nx faster (subject/baseline)` when Tsukuyomi is faster, or `Nx slower (subject/baseline)` otherwise.
 
-| Comparison                          |        `w1_pure_cpu` |        `w2_adt_memory` |       `w3_buffer_scan` | `w4_effect_concurrency` |
-| ----------------------------------- | -------------------: | ---------------------: | ---------------------: | ----------------------: |
-| tsukuyomi-native-c vs `ts-plain`    | 1.99x faster (0.50x) |   1.81x faster (0.55x) |   3.07x faster (0.33x) |    6.86x faster (0.15x) |
-| tsukuyomi-native-c vs `ts-effect`   | 2.48x faster (0.40x) |   3.91x faster (0.26x) |   6.00x faster (0.17x) |   25.06x faster (0.04x) |
-| tsukuyomi-native-c vs `go-native`   | 1.47x slower (1.47x) |   2.47x slower (2.47x) |   2.33x slower (2.33x) |    1.04x slower (1.04x) |
-| tsukuyomi-native-c vs `rust-native` | 1.56x slower (1.56x) |   1.87x slower (1.87x) |   2.84x slower (2.84x) |    1.06x slower (1.06x) |
-| tsukuyomi-wasm vs `ts-plain`        | 1.17x faster (0.86x) |   2.25x slower (2.25x) |   1.72x slower (1.72x) |    3.69x slower (3.69x) |
-| tsukuyomi-wasm vs `ts-effect`       | 1.45x faster (0.69x) |   1.04x slower (1.04x) |   1.13x faster (0.88x) |    1.01x slower (1.01x) |
-| tsukuyomi-wasm vs `go-native`       | 2.50x slower (2.50x) | 10.10x slower (10.10x) | 12.34x slower (12.34x) |  26.32x slower (26.32x) |
-| tsukuyomi-wasm vs `rust-native`     | 2.66x slower (2.66x) |   7.64x slower (7.64x) | 15.01x slower (15.01x) |  26.94x slower (26.94x) |
+| Comparison                          |        `w1_pure_cpu` |      `w2_adt_memory` |      `w3_buffer_scan` | `w4_effect_concurrency` |
+| ----------------------------------- | -------------------: | -------------------: | --------------------: | ----------------------: |
+| tsukuyomi-native-c vs `ts-plain`    | 2.70x faster (0.37x) | 2.68x faster (0.37x) |  6.68x faster (0.15x) |    5.99x faster (0.17x) |
+| tsukuyomi-native-c vs `ts-effect`   | 3.33x faster (0.30x) | 5.85x faster (0.17x) | 13.07x faster (0.08x) |   23.23x faster (0.04x) |
+| tsukuyomi-native-c vs `go-native`   | 1.10x slower (1.10x) | 1.68x slower (1.68x) |  1.10x slower (1.10x) |    1.11x slower (1.11x) |
+| tsukuyomi-native-c vs `rust-native` | 1.14x slower (1.14x) | 1.22x slower (1.22x) |  1.25x slower (1.25x) |    1.14x slower (1.14x) |
+| tsukuyomi-wasm vs `ts-plain`        | 1.64x faster (0.61x) | 1.24x faster (0.80x) |  1.92x faster (0.52x) |    1.08x slower (1.08x) |
+| tsukuyomi-wasm vs `ts-effect`       | 2.03x faster (0.49x) | 2.72x faster (0.37x) |  3.76x faster (0.27x) |    3.60x faster (0.28x) |
+| tsukuyomi-wasm vs `go-native`       | 1.80x slower (1.80x) | 3.62x slower (3.62x) |  3.83x slower (3.83x) |    7.18x slower (7.18x) |
+| tsukuyomi-wasm vs `rust-native`     | 1.87x slower (1.87x) | 2.64x slower (2.64x) |  4.34x slower (4.34x) |    7.34x slower (7.34x) |
 
 ## Compiler Benchmarks — 12-Package DAG (Native vs Native)
 
 | Target                           | Cold (ms) | Cold RSS (MiB) | 1-Leaf Inc (ms) | Cache Hit (ms) | Artifact (KiB) | Cache Stats                                               |
 | -------------------------------- | --------: | -------------: | --------------: | -------------: | -------------: | --------------------------------------------------------- |
-| MoonBit (native --release)       |    650.04 |          80.14 |          475.98 |          74.61 |         324.66 | 35 files, 1182.17 KiB (hit_rate: unsupported)             |
-| Tsukuyomi (native C11 --release) |    3104.4 |         170.55 |         3089.86 |         169.77 |         252.29 | 100 files, 593.91 KiB (inc 93/94 (0.9894), hit 94/94 (1)) |
-| Tsukuyomi (native Cranelift)     |   2679.38 |         170.06 |         2673.41 |         168.21 |         314.22 | 101 files, 743.18 KiB (inc 93/94 (0.9894), hit 94/94 (1)) |
+| MoonBit (native --release)       |    988.77 |           93.2 |          721.65 |            128 |         343.96 | 35 files, 1289.77 KiB (hit_rate: unsupported)             |
+| Tsukuyomi (native C11 --release) |   3282.26 |         167.02 |         3263.12 |            116 |         266.98 | 100 files, 604.11 KiB (inc 93/94 (0.9894), hit 94/94 (1)) |
+| Tsukuyomi (native Cranelift)     |   2715.39 |         166.45 |         2684.37 |         109.84 |         330.42 | 101 files, 783.23 KiB (inc 93/94 (0.9894), hit 94/94 (1)) |
 
 ## Compiler Benchmarks — 12-Package DAG (Wasm vs Wasm)
 
 | Target                                    | Cold (ms) | Cold RSS (MiB) | 1-Leaf Inc (ms) | Cache Hit (ms) | Artifact (KiB) | Cache Stats                                               |
 | ----------------------------------------- | --------: | -------------: | --------------: | -------------: | -------------: | --------------------------------------------------------- |
-| MoonBit (wasm --release)                  |    222.17 |          58.56 |           91.06 |          21.92 |          19.48 | 28 files, 155.81 KiB (hit_rate: unsupported)              |
-| MoonBit (wasm-gc --release)               |    223.46 |          57.25 |           80.33 |          21.81 |          13.58 | 28 files, 150.25 KiB (hit_rate: unsupported)              |
-| Tsukuyomi (wasm-jspi --emit-js --release) |   2712.57 |         174.28 |         2721.88 |         170.34 |          85.11 | 101 files, 111.37 KiB (inc 93/94 (0.9894), hit 94/94 (1)) |
+| MoonBit (wasm --release)                  |    235.16 |          58.58 |           85.76 |          21.61 |          19.48 | 28 files, 155.81 KiB (hit_rate: unsupported)              |
+| MoonBit (wasm-gc --release)               |    223.63 |           57.3 |           81.19 |          21.86 |          13.58 | 28 files, 150.25 KiB (hit_rate: unsupported)              |
+| Tsukuyomi (wasm-jspi --emit-js --release) |   2664.27 |         171.17 |         2638.36 |          88.25 |          86.06 | 101 files, 112.31 KiB (inc 93/94 (0.9894), hit 94/94 (1)) |
 
 DAG parity verified: `--leaf-salt 0` = `888820047737`, `--leaf-salt 1` = `652584373618`.

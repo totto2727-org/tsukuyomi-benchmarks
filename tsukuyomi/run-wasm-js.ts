@@ -1,8 +1,4 @@
-// oxlint-disable-next-line rules/no-node-imports -- Generated Wasm ESM wrapper must be loaded through its file URL at runtime.
-import { pathToFileURL } from 'node:url'
-
-import { NodeRuntime, NodeServices } from '@effect/platform-node'
-import { Console, Data, Effect, Layer, Match, Path } from 'effect'
+import { Console, Data, Effect, Layer, Match, Predicate } from 'effect'
 import type { Scope } from 'effect'
 
 const MOD32 = BigInt('1000000007')
@@ -72,9 +68,7 @@ const transformSlabInPlace = (data: BigInt64Array): void => {
 }
 
 const loadGeneratedExports = Effect.fn('tky.loadGeneratedExports')(function* () {
-  const pathSvc = yield* Path.Path
-  const wrapperPath = pathSvc.join(import.meta.dirname, '_build', 'wasm', 'tsukuyomi_bench.mjs')
-  const wrapperUrl = pathToFileURL(wrapperPath).href
+  const wrapperUrl = new URL('_build/wasm/tsukuyomi_bench.mjs', import.meta.url).href
   return yield* Effect.promise(async () => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Generated gitignored wrapper has no checked-in module declaration.
     const mod = (await import(wrapperUrl)) as GeneratedExports
@@ -158,5 +152,10 @@ const program = Effect.gen(function* () {
   yield* assertCondition(leaks === BIG_ZERO, `expected liveAllocations() === 0n, got ${leaks}`)
 })
 
-// oxlint-disable-next-line rules/no-effect-provide, rules/no-effect-runtime-run -- Top-level CLI composition root supplies NodeServices and runs the Effect program.
-NodeRuntime.runMain(program.pipe(Effect.provide(NodeServices.layer)))
+// oxlint-disable-next-line rules/no-effect-runtime-run -- Top-level CLI entrypoint executes the Effect program.
+await Effect.runPromise(program).catch((error: unknown) => {
+  const message = Predicate.isError(error) ? error.message : String(error)
+  // oxlint-disable-next-line no-console -- CLI error reporting writes failure summary before rethrowing.
+  console.error(message)
+  throw error
+})
