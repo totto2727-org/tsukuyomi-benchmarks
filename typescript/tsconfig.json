@@ -1,15 +1,15 @@
 {
+  "extends": ["@tsconfig/strictest/tsconfig.json", "@tsconfig/node-ts/tsconfig.json"],
   "compilerOptions": {
-    "target": "ES2022",
+    "allowImportingTsExtensions": true,
     "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "lib": ["ES2022"],
-    "types": [],
-    "strict": true,
-    "rootDir": "./src",
+    "noEmit": false,
+    "noEmitOnError": true,
     "outDir": "./dist",
-    "skipLibCheck": true,
-    "noEmitOnError": true
+    "rewriteRelativeImportExtensions": true,
+    "rootDir": "./src",
+    "target": "ESNext",
+    "types": ["node"]
   },
   "include": ["src/**/*.ts"]
 }

@@ -123,14 +123,14 @@ fn w3_buffer_scan() -> i64 {
         let i64_val = i as i64;
         buf.push((i64_val * 2_654_435_761 + 1_013_904_223) % 1_000_000_007);
     }
-    for i in 0..len {
+    for (i, slot) in buf.iter_mut().enumerate() {
         let i64_val = i as i64;
-        buf[i] = (buf[i] * 7 + (i64_val % 97) * 13 + 3) % 1_000_000_007;
+        *slot = (*slot * 7 + (i64_val % 97) * 13 + 3) % 1_000_000_007;
     }
     let mut acc: i64 = 0;
-    for i in 0..len {
+    for (i, &val) in buf.iter().enumerate() {
         let w = ((i as i64) % 251) + 1;
-        acc = (acc * 131 + buf[i] * w + 17) % MOD;
+        acc = (acc * 131 + val * w + 17) % MOD;
     }
     acc
 }

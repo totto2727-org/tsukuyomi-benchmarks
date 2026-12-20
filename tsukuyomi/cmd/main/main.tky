@@ -10,6 +10,11 @@ fn runW3 : Unit -> Unit ! Never with { Io }
 fn runW3 () =
   @io.println ("w3_buffer_scan=" ++ @int.toString (@wl.w3BufferScan ()))
 
+fn runW3SlabProbe : Unit -> Unit ! Never with { Io }
+fn runW3SlabProbe () =
+  let slab = @slab.fromList [0]
+  @io.println ("w3_slab_probe=" ++ @int.toString (@wl.w3SumTransformedSlab slab))
+
 fn runW4 : Unit -> Unit ! Never with { Io }
 fn runW4 () =
   @io.println ("w4_effect_concurrency=" ++ @int.toString (@wl.w4EffectConcurrency ()))
@@ -22,6 +27,7 @@ pub fn main () =
     | "w1" -> runW1 ()
     | "w2" -> runW2 ()
     | "w3" -> runW3 ()
+    | "w3slab" -> runW3SlabProbe ()
     | "w4" -> runW4 ()
     | "all" ->
       let _ = runW1 ()

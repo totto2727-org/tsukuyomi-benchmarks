@@ -38,9 +38,7 @@
           "min_ms": 148.65,
           "median_ms": 148.65,
           "p95_ms": 148.65,
-          "samples_ms": [
-            148.65
-          ],
+          "samples_ms": [148.65],
           "peak_rss_bytes": 1933312,
           "peak_rss_mib": 1.84,
           "checksum": "872746227152",
@@ -50,9 +48,7 @@
           "min_ms": 27.94,
           "median_ms": 27.94,
           "p95_ms": 27.94,
-          "samples_ms": [
-            27.94
-          ],
+          "samples_ms": [27.94],
           "peak_rss_bytes": 27721728,
           "peak_rss_mib": 26.44,
           "checksum": "397279225400",
@@ -62,9 +58,7 @@
           "min_ms": 13.69,
           "median_ms": 13.69,
           "p95_ms": 13.69,
-          "samples_ms": [
-            13.69
-          ],
+          "samples_ms": [13.69],
           "peak_rss_bytes": 9961472,
           "peak_rss_mib": 9.5,
           "checksum": "808221520636",
@@ -74,9 +68,7 @@
           "min_ms": 11.12,
           "median_ms": 11.12,
           "p95_ms": 11.12,
-          "samples_ms": [
-            11.12
-          ],
+          "samples_ms": [11.12],
           "peak_rss_bytes": 3162112,
           "peak_rss_mib": 3.02,
           "checksum": "758682580898",
@@ -98,9 +90,7 @@
           "min_ms": 269.29,
           "median_ms": 269.29,
           "p95_ms": 269.29,
-          "samples_ms": [
-            269.29
-          ],
+          "samples_ms": [269.29],
           "peak_rss_bytes": 59817984,
           "peak_rss_mib": 57.05,
           "checksum": "872746227152",
@@ -110,9 +100,7 @@
           "min_ms": 37.06,
           "median_ms": 37.06,
           "p95_ms": 37.06,
-          "samples_ms": [
-            37.06
-          ],
+          "samples_ms": [37.06],
           "peak_rss_bytes": 73596928,
           "peak_rss_mib": 70.19,
           "checksum": "397279225400",
@@ -122,9 +110,7 @@
           "min_ms": 36.44,
           "median_ms": 36.44,
           "p95_ms": 36.44,
-          "samples_ms": [
-            36.44
-          ],
+          "samples_ms": [36.44],
           "peak_rss_bytes": 69255168,
           "peak_rss_mib": 66.05,
           "checksum": "808221520636",
@@ -134,9 +120,7 @@
           "min_ms": 26.38,
           "median_ms": 26.38,
           "p95_ms": 26.38,
-          "samples_ms": [
-            26.38
-          ],
+          "samples_ms": [26.38],
           "peak_rss_bytes": 60014592,
           "peak_rss_mib": 57.23,
           "checksum": "758682580898",
@@ -158,9 +142,7 @@
           "min_ms": 146.18,
           "median_ms": 146.18,
           "p95_ms": 146.18,
-          "samples_ms": [
-            146.18
-          ],
+          "samples_ms": [146.18],
           "peak_rss_bytes": 2195456,
           "peak_rss_mib": 2.09,
           "checksum": "872746227152",
@@ -170,9 +152,7 @@
           "min_ms": 15.04,
           "median_ms": 15.04,
           "p95_ms": 15.04,
-          "samples_ms": [
-            15.04
-          ],
+          "samples_ms": [15.04],
           "peak_rss_bytes": 14942208,
           "peak_rss_mib": 14.25,
           "checksum": "397279225400",
@@ -182,9 +162,7 @@
           "min_ms": 12.62,
           "median_ms": 12.62,
           "p95_ms": 12.62,
-          "samples_ms": [
-            12.62
-          ],
+          "samples_ms": [12.62],
           "peak_rss_bytes": 10190848,
           "peak_rss_mib": 9.72,
           "checksum": "808221520636",
@@ -194,9 +172,7 @@
           "min_ms": 5.61,
           "median_ms": 5.61,
           "p95_ms": 5.61,
-          "samples_ms": [
-            5.61
-          ],
+          "samples_ms": [5.61],
           "peak_rss_bytes": 2211840,
           "peak_rss_mib": 2.11,
           "checksum": "758682580898",
@@ -218,9 +194,7 @@
           "min_ms": 186.47,
           "median_ms": 186.47,
           "p95_ms": 186.47,
-          "samples_ms": [
-            186.47
-          ],
+          "samples_ms": [186.47],
           "peak_rss_bytes": 60981248,
           "peak_rss_mib": 58.16,
           "checksum": "872746227152",
@@ -230,9 +204,7 @@
           "min_ms": 72.98,
           "median_ms": 72.98,
           "p95_ms": 72.98,
-          "samples_ms": [
-            72.98
-          ],
+          "samples_ms": [72.98],
           "peak_rss_bytes": 74121216,
           "peak_rss_mib": 70.69,
           "checksum": "397279225400",
@@ -242,9 +214,7 @@
           "min_ms": 73.3,
           "median_ms": 73.3,
           "p95_ms": 73.3,
-          "samples_ms": [
-            73.3
-          ],
+          "samples_ms": [73.3],
           "peak_rss_bytes": 69353472,
           "peak_rss_mib": 66.14,
           "checksum": "808221520636",
@@ -254,9 +224,7 @@
           "min_ms": 51.45,
           "median_ms": 51.45,
           "p95_ms": 51.45,
-          "samples_ms": [
-            51.45
-          ],
+          "samples_ms": [51.45],
           "peak_rss_bytes": 58146816,
           "peak_rss_mib": 55.45,
           "checksum": "758682580898",
@@ -278,9 +246,7 @@
           "min_ms": 173.33,
           "median_ms": 173.33,
           "p95_ms": 173.33,
-          "samples_ms": [
-            173.33
-          ],
+          "samples_ms": [173.33],
           "peak_rss_bytes": 60702720,
           "peak_rss_mib": 57.89,
           "checksum": "872746227152",
@@ -290,9 +256,7 @@
           "min_ms": 69.64,
           "median_ms": 69.64,
           "p95_ms": 69.64,
-          "samples_ms": [
-            69.64
-          ],
+          "samples_ms": [69.64],
           "peak_rss_bytes": 94060544,
           "peak_rss_mib": 89.7,
           "checksum": "397279225400",
@@ -302,9 +266,7 @@
           "min_ms": 58.57,
           "median_ms": 58.57,
           "p95_ms": 58.57,
-          "samples_ms": [
-            58.57
-          ],
+          "samples_ms": [58.57],
           "peak_rss_bytes": 69058560,
           "peak_rss_mib": 65.86,
           "checksum": "808221520636",
@@ -314,9 +276,7 @@
           "min_ms": 46.25,
           "median_ms": 46.25,
           "p95_ms": 46.25,
-          "samples_ms": [
-            46.25
-          ],
+          "samples_ms": [46.25],
           "peak_rss_bytes": 57901056,
           "peak_rss_mib": 55.22,
           "checksum": "758682580898",
@@ -338,9 +298,7 @@
           "min_ms": 889.16,
           "median_ms": 889.16,
           "p95_ms": 889.16,
-          "samples_ms": [
-            889.16
-          ],
+          "samples_ms": [889.16],
           "peak_rss_bytes": 66011136,
           "peak_rss_mib": 62.95,
           "checksum": "872746227152",
@@ -350,9 +308,7 @@
           "min_ms": 103.84,
           "median_ms": 103.84,
           "p95_ms": 103.84,
-          "samples_ms": [
-            103.84
-          ],
+          "samples_ms": [103.84],
           "peak_rss_bytes": 139116544,
           "peak_rss_mib": 132.67,
           "checksum": "397279225400",
@@ -362,9 +318,7 @@
           "min_ms": 162.37,
           "median_ms": 162.37,
           "p95_ms": 162.37,
-          "samples_ms": [
-            162.37
-          ],
+          "samples_ms": [162.37],
           "peak_rss_bytes": 184041472,
           "peak_rss_mib": 175.52,
           "checksum": "808221520636",
@@ -374,9 +328,7 @@
           "min_ms": 50.55,
           "median_ms": 50.55,
           "p95_ms": 50.55,
-          "samples_ms": [
-            50.55
-          ],
+          "samples_ms": [50.55],
           "peak_rss_bytes": 59277312,
           "peak_rss_mib": 56.53,
           "checksum": "758682580898",
@@ -398,9 +350,7 @@
           "min_ms": 460.72,
           "median_ms": 460.72,
           "p95_ms": 460.72,
-          "samples_ms": [
-            460.72
-          ],
+          "samples_ms": [460.72],
           "peak_rss_bytes": 62603264,
           "peak_rss_mib": 59.7,
           "checksum": "872746227152",
@@ -410,9 +360,7 @@
           "min_ms": 94.71,
           "median_ms": 94.71,
           "p95_ms": 94.71,
-          "samples_ms": [
-            94.71
-          ],
+          "samples_ms": [94.71],
           "peak_rss_bytes": 144326656,
           "peak_rss_mib": 137.64,
           "checksum": "397279225400",
@@ -422,9 +370,7 @@
           "min_ms": 106.56,
           "median_ms": 106.56,
           "p95_ms": 106.56,
-          "samples_ms": [
-            106.56
-          ],
+          "samples_ms": [106.56],
           "peak_rss_bytes": 70549504,
           "peak_rss_mib": 67.28,
           "checksum": "808221520636",
@@ -434,9 +380,7 @@
           "min_ms": 49.8,
           "median_ms": 49.8,
           "p95_ms": 49.8,
-          "samples_ms": [
-            49.8
-          ],
+          "samples_ms": [49.8],
           "peak_rss_bytes": 58179584,
           "peak_rss_mib": 55.48,
           "checksum": "758682580898",
@@ -458,9 +402,7 @@
           "min_ms": 650.91,
           "median_ms": 650.91,
           "p95_ms": 650.91,
-          "samples_ms": [
-            650.91
-          ],
+          "samples_ms": [650.91],
           "peak_rss_bytes": 118046720,
           "peak_rss_mib": 112.58,
           "checksum": "872746227152",
@@ -470,9 +412,7 @@
           "min_ms": 210.59,
           "median_ms": 210.59,
           "p95_ms": 210.59,
-          "samples_ms": [
-            210.59
-          ],
+          "samples_ms": [210.59],
           "peak_rss_bytes": 167739392,
           "peak_rss_mib": 159.97,
           "checksum": "397279225400",
@@ -482,9 +422,7 @@
           "min_ms": 207.49,
           "median_ms": 207.49,
           "p95_ms": 207.49,
-          "samples_ms": [
-            207.49
-          ],
+          "samples_ms": [207.49],
           "peak_rss_bytes": 108593152,
           "peak_rss_mib": 103.56,
           "checksum": "808221520636",
@@ -494,9 +432,7 @@
           "min_ms": 165.73,
           "median_ms": 165.73,
           "p95_ms": 165.73,
-          "samples_ms": [
-            165.73
-          ],
+          "samples_ms": [165.73],
           "peak_rss_bytes": 100106240,
           "peak_rss_mib": 95.47,
           "checksum": "758682580898",
@@ -518,9 +454,7 @@
           "min_ms": 3117.62,
           "median_ms": 3117.62,
           "p95_ms": 3117.62,
-          "samples_ms": [
-            3117.62
-          ],
+          "samples_ms": [3117.62],
           "peak_rss_bytes": 2228224,
           "peak_rss_mib": 2.13,
           "checksum": "872746227152",
@@ -530,9 +464,7 @@
           "min_ms": 106.18,
           "median_ms": 106.18,
           "p95_ms": 106.18,
-          "samples_ms": [
-            106.18
-          ],
+          "samples_ms": [106.18],
           "peak_rss_bytes": 47415296,
           "peak_rss_mib": 45.22,
           "checksum": "397279225400",
@@ -542,9 +474,7 @@
           "min_ms": 170.55,
           "median_ms": 170.55,
           "p95_ms": 170.55,
-          "samples_ms": [
-            170.55
-          ],
+          "samples_ms": [170.55],
           "peak_rss_bytes": 34258944,
           "peak_rss_mib": 32.67,
           "checksum": "808221520636",
@@ -554,9 +484,7 @@
           "min_ms": 6.5,
           "median_ms": 6.5,
           "p95_ms": 6.5,
-          "samples_ms": [
-            6.5
-          ],
+          "samples_ms": [6.5],
           "peak_rss_bytes": 4423680,
           "peak_rss_mib": 4.22,
           "checksum": "758682580898",
@@ -578,9 +506,7 @@
           "min_ms": 4496.99,
           "median_ms": 4496.99,
           "p95_ms": 4496.99,
-          "samples_ms": [
-            4496.99
-          ],
+          "samples_ms": [4496.99],
           "peak_rss_bytes": 2228224,
           "peak_rss_mib": 2.13,
           "checksum": "872746227152",
@@ -590,9 +516,7 @@
           "min_ms": 118.68,
           "median_ms": 118.68,
           "p95_ms": 118.68,
-          "samples_ms": [
-            118.68
-          ],
+          "samples_ms": [118.68],
           "peak_rss_bytes": 47398912,
           "peak_rss_mib": 45.2,
           "checksum": "397279225400",
@@ -602,9 +526,7 @@
           "min_ms": 241.26,
           "median_ms": 241.26,
           "p95_ms": 241.26,
-          "samples_ms": [
-            241.26
-          ],
+          "samples_ms": [241.26],
           "peak_rss_bytes": 34242560,
           "peak_rss_mib": 32.66,
           "checksum": "808221520636",
@@ -614,9 +536,7 @@
           "min_ms": 7.19,
           "median_ms": 7.19,
           "p95_ms": 7.19,
-          "samples_ms": [
-            7.19
-          ],
+          "samples_ms": [7.19],
           "peak_rss_bytes": 4407296,
           "peak_rss_mib": 4.2,
           "checksum": "758682580898",
@@ -639,9 +559,7 @@
           "min_ms": 7966.41,
           "median_ms": 7966.41,
           "p95_ms": 7966.41,
-          "samples_ms": [
-            7966.41
-          ],
+          "samples_ms": [7966.41],
           "peak_rss_bytes": 103219200,
           "peak_rss_mib": 98.44,
           "checksum": "872746227152",
@@ -651,9 +569,7 @@
           "min_ms": 362.41,
           "median_ms": 362.41,
           "p95_ms": 362.41,
-          "samples_ms": [
-            362.41
-          ],
+          "samples_ms": [362.41],
           "peak_rss_bytes": 144310272,
           "peak_rss_mib": 137.63,
           "checksum": "397279225400",
@@ -663,9 +579,7 @@
           "min_ms": 574.42,
           "median_ms": 574.42,
           "p95_ms": 574.42,
-          "samples_ms": [
-            574.42
-          ],
+          "samples_ms": [574.42],
           "peak_rss_bytes": 131301376,
           "peak_rss_mib": 125.22,
           "checksum": "808221520636",
@@ -675,9 +589,7 @@
           "min_ms": 175.64,
           "median_ms": 175.64,
           "p95_ms": 175.64,
-          "samples_ms": [
-            175.64
-          ],
+          "samples_ms": [175.64],
           "peak_rss_bytes": 100433920,
           "peak_rss_mib": 95.78,
           "checksum": "758682580898",
@@ -700,9 +612,7 @@
           "min_ms": 7895.28,
           "median_ms": 7895.28,
           "p95_ms": 7895.28,
-          "samples_ms": [
-            7895.28
-          ],
+          "samples_ms": [7895.28],
           "peak_rss_bytes": 103333888,
           "peak_rss_mib": 98.55,
           "checksum": "872746227152",
@@ -712,9 +622,7 @@
           "min_ms": 350.19,
           "median_ms": 350.19,
           "p95_ms": 350.19,
-          "samples_ms": [
-            350.19
-          ],
+          "samples_ms": [350.19],
           "peak_rss_bytes": 143572992,
           "peak_rss_mib": 136.92,
           "checksum": "397279225400",
@@ -724,9 +632,7 @@
           "min_ms": 435.16,
           "median_ms": 435.16,
           "p95_ms": 435.16,
-          "samples_ms": [
-            435.16
-          ],
+          "samples_ms": [435.16],
           "peak_rss_bytes": 229228544,
           "peak_rss_mib": 218.61,
           "checksum": "808221520636",
@@ -736,9 +642,7 @@
           "min_ms": 178.95,
           "median_ms": 178.95,
           "p95_ms": 178.95,
-          "samples_ms": [
-            178.95
-          ],
+          "samples_ms": [178.95],
           "peak_rss_bytes": 103170048,
           "peak_rss_mib": 98.39,
           "checksum": "758682580898",

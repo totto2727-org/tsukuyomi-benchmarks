@@ -3,6 +3,7 @@
 Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e0dfebd8bafb2`), `Effect-TS/effect` tag `effect@4.1.5` (`e3aca1f1484e623cee09b7f3fa18d6ff5d66c0e8`), and MoonBit `0.1.20261012` / `moonc v0.10.15+943464bfa` (`moonbitlang/core` `8b563c62242c4355d387a5471dd5adb74ddabc2e`). See [REFERENCES.md](./REFERENCES.md) for all pinned revisions.
 
 > **Status Legend**
+>
 > - **Implemented (`HEAD` `a37251f`)**: Present and self-hosted in `tsukuyomi` `main` (`a37251fce709ab9ede8f1a24d79e0dfebd8bafb2`).
 > - **Active branch / Planned**: Tracked in active feature branches/worktrees (Items 270 / 271 / 273 / 274):
 >   - `feat/schema-and-build-cache` (WIP untracked: `std/json`, `std/nullable`, `std/nullish`)
@@ -17,26 +18,27 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
 
 ## Executive Overview
 
-| # | Topic | Tsukuyomi (`HEAD` `a37251f`) | Status | Effect TS (`effect@4.1.5`) | MoonBit (`0.1.20261012`) |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Type system | Nominal HM + bidirectional, ADTs, opaque `pub record`, `where` refinements | **Implemented** | Structural TS 6.0 + conditional/mapped types, `Brand`, `Newtype`, `HKT` | Nominal HM, traits, `enum`/`struct`, no refinement solver |
-| 2 | Effect system | `A ! E with R`, `raise`/`catch` error row subtraction, capabilities | **Implemented** | `Effect.Effect<A, E, R>`, `Context.Service`, `Data.TaggedError` | Checked errors (`raise`/`try`/`catch` / `Result`), no capability row |
-| 3 | `Layer` & `Scope` | `layer`, `effect layer`, `scoped layer`, `Layer.provideMerge`, LIFO release | **Implemented** | `Layer.Layer<ROut, E, RIn>`, `Layer.provideMerge`, `Scope.Scope` | No built-in DI `Layer` or `Scope` (manual `defer`/cleanup) |
-| 4 | Concurrency | M:N stackful fibers, safepoint auto-yields, `@fiber.*`, `Deferred`/`Queue`/`Semaphore` | **Implemented** | Single-thread cooperative JS fibers (`Fiber`, `Deferred`, `Queue`, `Semaphore`, `Tx*`) | Async/await + single-thread runtime (no M:N OS-thread work-stealing) |
-| 5 | Collections | Immutable `Array`/`Map k v`/`Set` (Perceus `rc == 1` COW) + `Mutable*` | **Implemented** | Immutable `Array`/`Chunk`/`HashMap`/`HashSet`/`Trie` + `Mutable*` | Mutable `Array`/`Map` default + `@immut/*` persistent structures |
-| 6 | `@schema` & JSON | `compiler/json` implemented; `deriving (Schema)`, `Nullable`/`Nullish`, Strict Outputs WIP | **Partial / Active** | `Schema` (`NullOr`, `NullishOr`, `UndefinedOr`, `TaggedStruct`, `TaggedUnion`, `ai/OpenAiStructuredOutput`) | `derive(FromJson, ToJson)` / trait-based serialization |
-| 7 | `@platform` | Built-in `@fs`/`@env`/`@proc`/`@clock`/`@io`; `std/platform` package WIP | **Partial / Active** | `FileSystem`, `Path`, `Stdio`, `Terminal`, `PlatformError`, `process/*`, `http/*` | Target-conditional packages & `@env`/`@fs` ecosystem |
-| 8 | Domain libraries | `@schedule`/`@scope`/`@test`/`@rt`; `@stream`, `@resilience`, `@sql`, `@ai`, `@caseyard`/`@expect` WIP/planned | **Planned / Active** | `Stream`, `Channel`, `Schedule`, `sql/*`, `ai/*`, `testing/*` | Ecosystem packages (`moonbitlang/core` + community) |
-| 9 | Module/package system | `tky.mod`/`tky.pkg`, `@alias.symbol`, `pub` vs `pub(all)`, `_wbtest.tky`/`_test.tky` | **Implemented** | ESM packages (`effect/*` subpath exports), TS `export`/`import` | `moon.mod`/`moon.pkg` (`moon.mod.json` removed in `0.1.20261012`), `@alias.symbol`, `pub` vs `pub(all)`, `_wbtest.mbt`/`_test.mbt` |
-| 10 | FFI & JS/TS interop | `IBSL v1` 64-byte-aligned `Slab`, `expo/ibex`, V8 JSPI + `effect@4.1.5`, linear Wasm | **Implemented** (DOM handle table **Planned**) | Native JS/TS; WebAssembly interop manual or via generated wrapper | `wasm`, `wasm-gc`, `js` (ESM), `native` (C backend) |
-| 11 | Formal verification | `tky prove` (Fourier-Motzkin LIA + FSL 5 `flow`), TLA+, TSan, AEL | **Implemented** | Runtime `Schema` + property testing (`Arbitrary`, `testing/TestSchema`) | Inline tests, fuzz/QuickCheck libraries, no built-in SMT/LIA/FSL |
-| 12 | Packaging & bootstrap | Cold Git-history bootstrap + Stage A == Stage B fixed point + single-file Wasm compiler | **Implemented** (Worker seed & Nix flake **Planned**) | npm package (`effect@4.1.5`), pure JS/TS distribution | Prebuilt `moon`/`moonc`/`moonrun` toolchain + `mooncakes.io` |
+| #   | Topic                 | Tsukuyomi (`HEAD` `a37251f`)                                                                                   | Status                                                | Effect TS (`effect@4.1.5`)                                                                                  | MoonBit (`0.1.20261012`)                                                                                                           |
+| --- | --------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Type system           | Nominal HM + bidirectional, ADTs, opaque `pub record`, `where` refinements                                     | **Implemented**                                       | Structural TS 6.0 + conditional/mapped types, `Brand`, `Newtype`, `HKT`                                     | Nominal HM, traits, `enum`/`struct`, no refinement solver                                                                          |
+| 2   | Effect system         | `A ! E with R`, `raise`/`catch` error row subtraction, capabilities                                            | **Implemented**                                       | `Effect.Effect<A, E, R>`, `Context.Service`, `Data.TaggedError`                                             | Checked errors (`raise`/`try`/`catch` / `Result`), no capability row                                                               |
+| 3   | `Layer` & `Scope`     | `layer`, `effect layer`, `scoped layer`, `Layer.provideMerge`, LIFO release                                    | **Implemented**                                       | `Layer.Layer<ROut, E, RIn>`, `Layer.provideMerge`, `Scope.Scope`                                            | No built-in DI `Layer` or `Scope` (manual `defer`/cleanup)                                                                         |
+| 4   | Concurrency           | M:N stackful fibers, safepoint auto-yields, `@fiber.*`, `Deferred`/`Queue`/`Semaphore`                         | **Implemented**                                       | Single-thread cooperative JS fibers (`Fiber`, `Deferred`, `Queue`, `Semaphore`, `Tx*`)                      | Async/await + single-thread runtime (no M:N OS-thread work-stealing)                                                               |
+| 5   | Collections           | Immutable `Array`/`Map k v`/`Set` (Perceus `rc == 1` COW) + `Mutable*`                                         | **Implemented**                                       | Immutable `Array`/`Chunk`/`HashMap`/`HashSet`/`Trie` + `Mutable*`                                           | Mutable `Array`/`Map` default + `@immut/*` persistent structures                                                                   |
+| 6   | `@schema` & JSON      | `compiler/json` implemented; `deriving (Schema)`, `Nullable`/`Nullish`, Strict Outputs WIP                     | **Partial / Active**                                  | `Schema` (`NullOr`, `NullishOr`, `UndefinedOr`, `TaggedStruct`, `TaggedUnion`, `ai/OpenAiStructuredOutput`) | `derive(FromJson, ToJson)` / trait-based serialization                                                                             |
+| 7   | `@platform`           | Built-in `@fs`/`@env`/`@proc`/`@clock`/`@io`; `std/platform` package WIP                                       | **Partial / Active**                                  | `FileSystem`, `Path`, `Stdio`, `Terminal`, `PlatformError`, `process/*`, `http/*`                           | Target-conditional packages & `@env`/`@fs` ecosystem                                                                               |
+| 8   | Domain libraries      | `@schedule`/`@scope`/`@test`/`@rt`; `@stream`, `@resilience`, `@sql`, `@ai`, `@caseyard`/`@expect` WIP/planned | **Planned / Active**                                  | `Stream`, `Channel`, `Schedule`, `sql/*`, `ai/*`, `testing/*`                                               | Ecosystem packages (`moonbitlang/core` + community)                                                                                |
+| 9   | Module/package system | `tky.mod`/`tky.pkg`, `@alias.symbol`, `pub` vs `pub(all)`, `_wbtest.tky`/`_test.tky`                           | **Implemented**                                       | ESM packages (`effect/*` subpath exports), TS `export`/`import`                                             | `moon.mod`/`moon.pkg` (`moon.mod.json` removed in `0.1.20261012`), `@alias.symbol`, `pub` vs `pub(all)`, `_wbtest.mbt`/`_test.mbt` |
+| 10  | FFI & JS/TS interop   | `IBSL v1` 64-byte-aligned `Slab`, `expo/ibex`, V8 JSPI + `effect@4.1.5`, linear Wasm                           | **Implemented** (DOM handle table **Planned**)        | Native JS/TS; WebAssembly interop manual or via generated wrapper                                           | `wasm`, `wasm-gc`, `js` (ESM), `native` (C backend)                                                                                |
+| 11  | Formal verification   | `tky prove` (Fourier-Motzkin LIA + FSL 5 `flow`), TLA+, TSan, AEL                                              | **Implemented**                                       | Runtime `Schema` + property testing (`Arbitrary`, `testing/TestSchema`)                                     | Inline tests, fuzz/QuickCheck libraries, no built-in SMT/LIA/FSL                                                                   |
+| 12  | Packaging & bootstrap | Cold Git-history bootstrap + Stage A == Stage B fixed point + single-file Wasm compiler                        | **Implemented** (Worker seed & Nix flake **Planned**) | npm package (`effect@4.1.5`), pure JS/TS distribution                                                       | Prebuilt `moon`/`moonc`/`moonrun` toolchain + `mooncakes.io`                                                                       |
 
 ---
 
 ## Detailed Comparison (12 Topics)
 
 ### 1. Type System
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented)**
   - Nominal Hindley-Milner + bidirectional type checker (`compiler/types/ty.tky`, `checker.tky`).
   - Generic algebraic data types (`pub(all) type Option a = | None | Some a`), opaque `pub record` vs transparent `pub(all) record`, tuples, lists, immutable & mutable collection constructors (`TArray`, `TMap`, `TSet`, `TMutableArray`, `TMutableMap`, `TMutableSet`, `TMutableBuffer`), `TSlab`, `TDeferred`, `TQueue`, `TFiber`, `TLayer`, and `TOpTable`.
@@ -51,6 +53,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Supports imperative loops (`while`, `for`, `loop`) and explicit mutation (`let mut`) alongside functional expressions. No built-in refinement predicates or LIA contract solver.
 
 ### 2. Effect System
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented)**
   - Every function arrow carries a row-polymorphic error set and capability requirement set: `A ! E with R` (represented by `EffectRow { errors, caps, hasLinear }` in `compiler/types/ty.tky`).
   - Built-in error types with fixed ABI tags: `RefinementError` (`900001`), `IoError` (`900002`), `TsEvalError` (`900003`), `TimeoutError` (`900004`). User-defined errors use `pub error Foo { field : Type }`.
@@ -68,6 +71,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Does **not** have a built-in capability/dependency-injection row (`with R`) or algebraic-effect handler system; dependencies are passed explicitly as parameters or trait objects.
 
 ### 3. `Layer` & `Scope`
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented)**
   - Native language forms: `layer`, `effect layer` (can fail during construction with `! [E]`), and `scoped layer` (`acquire`, `release`, `make`).
   - Type constructor `TLayer (ROut, E, RIn)` mirrors Effect's `Layer<ROut, E, RIn>`.
@@ -81,6 +85,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - No built-in `Layer` or `Scope` DI/finalizer graph. Cleanup uses explicit `defer` or `try { ... } finally { ... }` / helper closures.
 
 ### 4. Concurrency
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented)**
   - **M:N multi-core stackful fiber runtime** (`crates/tky-runtime`, `libtky_rt.a`) written in C11 + `aarch64`/`x86_64` assembly with `mmap` guard pages, work-stealing across `TKY_WORKERS` OS threads, POSIX `pthread_key_t` worker lookup (avoiding TLS CSE across stack switches), non-blocking timer min-heap, and TSan fiber hooks.
   - Compiler inserts `tky_safepoint(ctx)` checks into pure CPU code so long-running recursion auto-yields cooperatively even on 1 worker without explicit `sleep`/`yield`.
@@ -95,6 +100,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - First-class `async` / `await` support in the compiler/runtime with target-specific event loops (JS promises, native async runtime); no general M:N OS-thread stackful fiber scheduler with compiler-inserted pure-CPU safepoint preemption.
 
 ### 5. Collections
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented)**
   - Commit `ed48cd5` migrated the compiler, stdlib, and examples to **immutable-by-default collections with Perceus `rc == 1` COW in-place reuse** and explicit `Mutable*` types (removing legacy `Vec`, `Buf`, and 1-arg `Map` — note that `tsukuyomi/README.md` still lists legacy `@vec`/`@buf` names, whereas `compiler/types/builtins.tky` on `HEAD` is authoritative):
     - Immutable: `List a` (`@list`: `len`, `get`, `map`, `fold`), `Array a` (`@array`: `empty`, `fromList`, `toList`, `len`, `get`, `getOpt`, `push`, `set`, `slice`, `concat`, `map`, `fold`, `filter`), `Map k v` (`@map`: `empty`, `len`, `has`, `getOr`, `getOpt`, `set`, `remove`, `keys`, `values`, `entries`, `toList`, `fromList`), `Set a` (`@set`: `empty`, `len`, `has`, `add`, `remove`, `union`, `diff`, `fromList`, `toList`, `toArray`).
@@ -109,6 +115,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Uses GC (`wasm-gc`, JS GC) or RC/GC on native without Perceus `rc == 1` functional COW semantics by default.
 
 ### 6. `@schema` & `deriving (Schema)`
+
 - **Tsukuyomi**
   - **Implemented (`HEAD` `a37251f`)**: Pure-`.tky` JSON AST, recursive-descent parser, escaped serializer, and object helpers in `compiler/json/` (internal to compiler). Refinement types generate `Type.decode` runtime boundary checks returning `! [RefinementError]`.
   - **Active branch (`feat/schema-and-build-cache` — Item 270)**: Untracked WIP packages `std/json/`, `std/nullable/`, `std/nullish/`. Planned design covers:
@@ -124,6 +131,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Built-in JSON literal/pattern support and `derive(FromJson, ToJson)` in ecosystem/core, mapping `Option[T]` (`None`/`Some`) by convention; no built-in OpenAI Strict Structured Outputs adapter or 4-way `Nullish`/`Option (Nullable a)` schema codec library in core.
 
 ### 7. `@platform` & Platform-Specific Layers
+
 - **Tsukuyomi**
   - **Implemented (`HEAD` `a37251f`)**: Built-in capability-gated host APIs `@io`, `@clock`, `@fs`, `@env`, `@proc` directly in compiler builtins + C11 runtime + conditional Wasm host imports (`WrapperFeatures` in `compiler/codegen_wasm/features.tky` omits unused `fs`/`proc`/`stdio` imports from generated `.mjs` wrappers).
   - **Active branch (`feat/stdlib-and-platform` — Item 271)**: Untracked WIP `std/platform/` (`platform.tky`, `path.tky`, `platform_test.tky`). Planned package split provides portable `@platform` capability interfaces backed by target-specific Layers: `@platform_native` / `@posix` (native OS) and `@platform_wasm` / `@wasm` (browser/Wasm host).
@@ -133,6 +141,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Uses conditional compilation (`targets` in `moon.pkg`) and separate host packages (e.g., `moonbitlang/core/env` vs `moonbitlang/x/*` for filesystem/sys/http) rather than DI `Layer`s.
 
 ### 8. Domain Libraries
+
 - **Tsukuyomi**
   - **Implemented (`HEAD` `a37251f`)**: Bundled `std/` packages `@core`, `@option`, `@result` (with implicit prelude `Option`/`Result`), plus built-in `@schedule` (`recurs`, `spaced`, `exponential`, `maxRetries`) with `Effect.retry`, `Effect.timeout`, `@test` (`assertEq`, `assertTrue`), and `@rt`.
   - **Active branches / Planned**:
@@ -145,6 +154,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - `moonbitlang/core` focuses on core data structures, formatting, JSON, math, and testing; streaming, SQL, AI clients, and E2E harnesses come from external `mooncakes.io` packages.
 
 ### 9. Module / Package System
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented)**
   - Module manifest `tky.mod` (`module "ns/name"`, `version "0.1.0"`) and per-package manifest `tky.pkg` (`is_main`, `import { "path" as @alias }`, optional `c_sources`, `native_libs`).
   - Multi-file packages share an implicit namespace (no intra-package import); cross-package references use `@alias.symbol`.
@@ -160,6 +170,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Incremental per-package `.mi` interface files and parallel DAG builds are built into `moon`.
 
 ### 10. FFI & JS/TS Interop
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented; DOM handle table Planned)**
   - **Native C/Rust FFI (`TKY-ABI`)**: `foreign c` / `foreign rust` declarations, optional `--emit-header` (`<module>_abi.h`), and zero-copy **`IBSL v1`** 64-byte-aligned `Slab` header (`TKY_OBJ_SLAB = 7`, magic `0x4c534249` `"IBSL"` LE, version `1`, `len`, `elem_size`, payload at `ptr + 64`).
   - **Embedded `foreign ts` via `expo/ibex` (`df84f720a958faaaaff78c425be40b92bf6266e7`)**: `crates/tky-ibex-bridge` (`libtky_ibex.a`) executes TypeScript in-process with zero Node dependency, zero-copy `IBSL v1` `Slab`, `.tky` `Layer` callbacks, and Ibex CapSec isolation (denying unauthorized ambient `process.env` and ungranted capabilities/effects at static + runtime boundaries, tested in `examples/ibex_sideload_demo/`).
@@ -177,6 +188,7 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Multi-target compilation to `native` (C backend), linear `wasm`, `wasm-gc` (leveraging Wasm GC structs/arrays for smaller runtimes and JS host interop), and `js` (ESM). Supports `extern "wasm"` / `extern "js"` / `extern "c"` declarations, but does not emit `effect@4.1.5` JSPI wrappers or embed `expo/ibex`.
 
 ### 11. Formal Verification
+
 - **Tsukuyomi (`HEAD` `a37251f` — Implemented)**
   - Built-in `tky prove` (`compiler/prove/`):
     - Pure-`.tky` Fourier-Motzkin linear integer arithmetic (LIA) solver (`solver.tky`, `contracts.tky`) checking `where` refinements and `requires`/`ensures` contracts with counterexample witness extraction.
@@ -192,8 +204,9 @@ Recorded on `2026-12-20` against Tsukuyomi `HEAD` (`a37251fce709ab9ede8f1a24d79e
   - Built-in `test` blocks, inline snapshot assertions, and external QuickCheck/property-testing packages. No built-in LIA contract solver, FSL state-machine transpiler, or shipped TLA+/TSan runtime proofs.
 
 ### 12. Packaging & Bootstrap
+
 - **Tsukuyomi**
-  - **Implemented (`HEAD` `a37251f`)**: 100% self-hosted compiler (`compiler/*` + `cmd/tky/`) with all 10 Stage 0 Rust compiler crates removed. Cold bootstrap (`scripts/bootstrap.sh`, `BOOTSTRAP.md`) walks Git history from `stage0-rust-bootstrap` (`7e8522f9dcee45c4beb13265a7ed5d3b20a11cd3`) -> `stage2-selfhost-cutover` (`558b8b520f87bbbb11145e7ad5ac245514b079bb`) -> collection bridge (`03dc2d470e061dacec483566bf6817883e9854aa`) -> `HEAD` (`a37251fce709ab9ede8f1a24d79e0dfebd8bafb2`), asserting byte-for-byte SHA-256 fixed point (`stageA.c == stageB.c`) and compiling itself to a single-file Wasm compiler (`_build/wasm/tsukuyomi.wasm`). Only 3 minimal native/bridge crates remain: `tky-runtime`, `tky-cranelift-bridge`, `tky-ibex-bridge`.
+  - **Implemented (`HEAD` `a37251f`)**: 100% self-hosted compiler (`compiler/*` + `cmd/tky/`) with all 10 Stage 0 Rust compiler crates removed. Cold bootstrap (`scripts/bootstrap.sh`, `BOOTSTRAP.md`) walks Git history from `stage0-rust-bootstrap` (`7e8522f9dcee45c4beb13265a7ed5d3b20a11cd3`) -> `stage2-selfhost-cutover` (`558b8b520f87bbbb11145e7ad5ac245514b079bb`) -> collection bridge (`03dc2d470e061dacec483566bf6817883e9854aa`) -> `HEAD` (`a37251fce709ab9ede8f1a24d79e0dfebd8bafb2`), asserting byte-for-byte SHA-256 fixed point (`stageA.c == stageB.c`) and compiling itself to a single-file Wasm compiler (`_build/wasm/tky.wasm`). Only 3 minimal native/bridge crates remain: `tky-runtime`, `tky-cranelift-bridge`, `tky-ibex-bridge`.
   - **Planned (Item 274)**:
     - Versioned `.wasm` compiler seed distribution via Alchemy + Effect Cloudflare Worker (following `totto2727-org/oxlint-docs` `8a6a3e61bc55306d975ca5c793a9629c62a12fb5` and `totto2727-org/infra` `b9df75e518af3dd789dcf63f4064ddeca2828882`) paired with on-the-fly Nix native builds (`flake.nix` in `tsukuyomi`).
 - **Effect TS (`effect@4.1.5`)**

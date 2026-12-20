@@ -1,0 +1,13 @@
+packages:
+  - .
+
+minimumReleaseAge: 1440
+minimumReleaseAgeStrict: true
+minimumReleaseAgeExclude:
+  - '@totto2727/*'
+
+# https://viteplus.dev/guide/local-cli#manual-installation
+# Match the installed Vite+ core and bundled Vitest exactly.
+overrides:
+  'vite@*': npm:@voidzero-dev/vite-plus-core@8.4.4001
+  'vitest@*': 5.1.2
