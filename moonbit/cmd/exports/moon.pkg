@@ -1,0 +1,14 @@
+import {
+  "totto2727/tsukuyomi_bench/bench",
+}
+
+options(
+  link: {
+    "wasm": { "exports": [ "run_w1", "run_w2", "run_w3", "run_w4" ] },
+    "wasm-gc": { "exports": [ "run_w1", "run_w2", "run_w3", "run_w4" ] },
+    "js": {
+      "exports": [ "run_w1_str", "run_w2_str", "run_w3_str", "run_w4_str" ],
+      "format": "esm",
+    },
+  },
+)

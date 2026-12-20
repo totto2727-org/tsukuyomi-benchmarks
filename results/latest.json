@@ -1,0 +1,922 @@
+{
+  "timestamp": "2026-12-20T12:45:40.381Z",
+  "config": {
+    "iterations": 1,
+    "warmup": 0,
+    "rebuild": false,
+    "skipRuntime": false,
+    "skipCompiler": false
+  },
+  "environment": {
+    "node": "v26.15.1",
+    "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+    "moon": "moon 0.1.20261012 (748b63c 2026-10-12) ~/.moon/bin/moon",
+    "tky_commit": "a37251fce709ab9ede8f1a24d79e0dfebd8bafb2",
+    "bench_commit": "HEAD",
+    "platform": "darwin arm64 27.2.0",
+    "cpu": "Apple M1 Pro",
+    "cpu_cores": 10
+  },
+  "expected_checksums": {
+    "w1_pure_cpu": "872746227152",
+    "w2_adt_memory": "397279225400",
+    "w3_buffer_scan": "808221520636",
+    "w4_effect_concurrency": "758682580898"
+  },
+  "runtime": [
+    {
+      "id": "rust-native",
+      "label": "Rust (native --release)",
+      "category": "native",
+      "artifact_bytes": 479536,
+      "artifact_kib": 468.3,
+      "artifact_breakdown": {
+        "rust/target/release/tsukuyomi-bench": 479536
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 148.65,
+          "median_ms": 148.65,
+          "p95_ms": 148.65,
+          "samples_ms": [
+            148.65
+          ],
+          "peak_rss_bytes": 1933312,
+          "peak_rss_mib": 1.84,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 27.94,
+          "median_ms": 27.94,
+          "p95_ms": 27.94,
+          "samples_ms": [
+            27.94
+          ],
+          "peak_rss_bytes": 27721728,
+          "peak_rss_mib": 26.44,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 13.69,
+          "median_ms": 13.69,
+          "p95_ms": 13.69,
+          "samples_ms": [
+            13.69
+          ],
+          "peak_rss_bytes": 9961472,
+          "peak_rss_mib": 9.5,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 11.12,
+          "median_ms": 11.12,
+          "p95_ms": 11.12,
+          "samples_ms": [
+            11.12
+          ],
+          "peak_rss_bytes": 3162112,
+          "peak_rss_mib": 3.02,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "haskell-native",
+      "label": "Haskell (GHC 9.10.3 -O2)",
+      "category": "native",
+      "artifact_bytes": 12840712,
+      "artifact_kib": 12539.76,
+      "artifact_breakdown": {
+        "haskell/_build/bench": 12840712
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 269.29,
+          "median_ms": 269.29,
+          "p95_ms": 269.29,
+          "samples_ms": [
+            269.29
+          ],
+          "peak_rss_bytes": 59817984,
+          "peak_rss_mib": 57.05,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 37.06,
+          "median_ms": 37.06,
+          "p95_ms": 37.06,
+          "samples_ms": [
+            37.06
+          ],
+          "peak_rss_bytes": 73596928,
+          "peak_rss_mib": 70.19,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 36.44,
+          "median_ms": 36.44,
+          "p95_ms": 36.44,
+          "samples_ms": [
+            36.44
+          ],
+          "peak_rss_bytes": 69255168,
+          "peak_rss_mib": 66.05,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 26.38,
+          "median_ms": 26.38,
+          "p95_ms": 26.38,
+          "samples_ms": [
+            26.38
+          ],
+          "peak_rss_bytes": 60014592,
+          "peak_rss_mib": 57.23,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "moonbit-native",
+      "label": "MoonBit (native --release)",
+      "category": "native",
+      "artifact_bytes": 309848,
+      "artifact_kib": 302.59,
+      "artifact_breakdown": {
+        "moonbit/_build/native/release/build/cmd/cli/cli.exe": 309848
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 146.18,
+          "median_ms": 146.18,
+          "p95_ms": 146.18,
+          "samples_ms": [
+            146.18
+          ],
+          "peak_rss_bytes": 2195456,
+          "peak_rss_mib": 2.09,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 15.04,
+          "median_ms": 15.04,
+          "p95_ms": 15.04,
+          "samples_ms": [
+            15.04
+          ],
+          "peak_rss_bytes": 14942208,
+          "peak_rss_mib": 14.25,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 12.62,
+          "median_ms": 12.62,
+          "p95_ms": 12.62,
+          "samples_ms": [
+            12.62
+          ],
+          "peak_rss_bytes": 10190848,
+          "peak_rss_mib": 9.72,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 5.61,
+          "median_ms": 5.61,
+          "p95_ms": 5.61,
+          "samples_ms": [
+            5.61
+          ],
+          "peak_rss_bytes": 2211840,
+          "peak_rss_mib": 2.11,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "moonbit-wasm",
+      "label": "MoonBit (wasm --release, Node v26)",
+      "category": "wasm",
+      "artifact_bytes": 12414,
+      "artifact_kib": 12.12,
+      "artifact_breakdown": {
+        "moonbit/_build/wasm/release/build/cmd/exports/exports.wasm": 12414
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 186.47,
+          "median_ms": 186.47,
+          "p95_ms": 186.47,
+          "samples_ms": [
+            186.47
+          ],
+          "peak_rss_bytes": 60981248,
+          "peak_rss_mib": 58.16,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 72.98,
+          "median_ms": 72.98,
+          "p95_ms": 72.98,
+          "samples_ms": [
+            72.98
+          ],
+          "peak_rss_bytes": 74121216,
+          "peak_rss_mib": 70.69,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 73.3,
+          "median_ms": 73.3,
+          "p95_ms": 73.3,
+          "samples_ms": [
+            73.3
+          ],
+          "peak_rss_bytes": 69353472,
+          "peak_rss_mib": 66.14,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 51.45,
+          "median_ms": 51.45,
+          "p95_ms": 51.45,
+          "samples_ms": [
+            51.45
+          ],
+          "peak_rss_bytes": 58146816,
+          "peak_rss_mib": 55.45,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "moonbit-wasm-gc",
+      "label": "MoonBit (wasm-gc --release, Node v26)",
+      "category": "wasm",
+      "artifact_bytes": 7691,
+      "artifact_kib": 7.51,
+      "artifact_breakdown": {
+        "moonbit/_build/wasm-gc/release/build/cmd/exports/exports.wasm": 7691
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 173.33,
+          "median_ms": 173.33,
+          "p95_ms": 173.33,
+          "samples_ms": [
+            173.33
+          ],
+          "peak_rss_bytes": 60702720,
+          "peak_rss_mib": 57.89,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 69.64,
+          "median_ms": 69.64,
+          "p95_ms": 69.64,
+          "samples_ms": [
+            69.64
+          ],
+          "peak_rss_bytes": 94060544,
+          "peak_rss_mib": 89.7,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 58.57,
+          "median_ms": 58.57,
+          "p95_ms": 58.57,
+          "samples_ms": [
+            58.57
+          ],
+          "peak_rss_bytes": 69058560,
+          "peak_rss_mib": 65.86,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 46.25,
+          "median_ms": 46.25,
+          "p95_ms": 46.25,
+          "samples_ms": [
+            46.25
+          ],
+          "peak_rss_bytes": 57901056,
+          "peak_rss_mib": 55.22,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "moonbit-js",
+      "label": "MoonBit (js --release, Node v26)",
+      "category": "js",
+      "artifact_bytes": 25008,
+      "artifact_kib": 24.42,
+      "artifact_breakdown": {
+        "moonbit/_build/js/release/build/cmd/exports/exports.js": 25008
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 889.16,
+          "median_ms": 889.16,
+          "p95_ms": 889.16,
+          "samples_ms": [
+            889.16
+          ],
+          "peak_rss_bytes": 66011136,
+          "peak_rss_mib": 62.95,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 103.84,
+          "median_ms": 103.84,
+          "p95_ms": 103.84,
+          "samples_ms": [
+            103.84
+          ],
+          "peak_rss_bytes": 139116544,
+          "peak_rss_mib": 132.67,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 162.37,
+          "median_ms": 162.37,
+          "p95_ms": 162.37,
+          "samples_ms": [
+            162.37
+          ],
+          "peak_rss_bytes": 184041472,
+          "peak_rss_mib": 175.52,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 50.55,
+          "median_ms": 50.55,
+          "p95_ms": 50.55,
+          "samples_ms": [
+            50.55
+          ],
+          "peak_rss_bytes": 59277312,
+          "peak_rss_mib": 56.53,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "ts-plain",
+      "label": "TypeScript (plain, Node v26)",
+      "category": "js",
+      "artifact_bytes": 5743,
+      "artifact_kib": 5.61,
+      "artifact_breakdown": {
+        "typescript/dist/plain.js": 5743
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 460.72,
+          "median_ms": 460.72,
+          "p95_ms": 460.72,
+          "samples_ms": [
+            460.72
+          ],
+          "peak_rss_bytes": 62603264,
+          "peak_rss_mib": 59.7,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 94.71,
+          "median_ms": 94.71,
+          "p95_ms": 94.71,
+          "samples_ms": [
+            94.71
+          ],
+          "peak_rss_bytes": 144326656,
+          "peak_rss_mib": 137.64,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 106.56,
+          "median_ms": 106.56,
+          "p95_ms": 106.56,
+          "samples_ms": [
+            106.56
+          ],
+          "peak_rss_bytes": 70549504,
+          "peak_rss_mib": 67.28,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 49.8,
+          "median_ms": 49.8,
+          "p95_ms": 49.8,
+          "samples_ms": [
+            49.8
+          ],
+          "peak_rss_bytes": 58179584,
+          "peak_rss_mib": 55.48,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "ts-effect",
+      "label": "TypeScript (effect@4.1.5, Node v26)",
+      "category": "js",
+      "artifact_bytes": 6201,
+      "artifact_kib": 6.06,
+      "artifact_breakdown": {
+        "typescript/dist/effect_bench.js": 6201
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 650.91,
+          "median_ms": 650.91,
+          "p95_ms": 650.91,
+          "samples_ms": [
+            650.91
+          ],
+          "peak_rss_bytes": 118046720,
+          "peak_rss_mib": 112.58,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 210.59,
+          "median_ms": 210.59,
+          "p95_ms": 210.59,
+          "samples_ms": [
+            210.59
+          ],
+          "peak_rss_bytes": 167739392,
+          "peak_rss_mib": 159.97,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 207.49,
+          "median_ms": 207.49,
+          "p95_ms": 207.49,
+          "samples_ms": [
+            207.49
+          ],
+          "peak_rss_bytes": 108593152,
+          "peak_rss_mib": 103.56,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 165.73,
+          "median_ms": 165.73,
+          "p95_ms": 165.73,
+          "samples_ms": [
+            165.73
+          ],
+          "peak_rss_bytes": 100106240,
+          "peak_rss_mib": 95.47,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "tsukuyomi-native-c",
+      "label": "Tsukuyomi (native C11 -O2)",
+      "category": "native",
+      "artifact_bytes": 267456,
+      "artifact_kib": 261.19,
+      "artifact_breakdown": {
+        "tsukuyomi/_build/tsukuyomi_bench": 267456
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 3117.62,
+          "median_ms": 3117.62,
+          "p95_ms": 3117.62,
+          "samples_ms": [
+            3117.62
+          ],
+          "peak_rss_bytes": 2228224,
+          "peak_rss_mib": 2.13,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 106.18,
+          "median_ms": 106.18,
+          "p95_ms": 106.18,
+          "samples_ms": [
+            106.18
+          ],
+          "peak_rss_bytes": 47415296,
+          "peak_rss_mib": 45.22,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 170.55,
+          "median_ms": 170.55,
+          "p95_ms": 170.55,
+          "samples_ms": [
+            170.55
+          ],
+          "peak_rss_bytes": 34258944,
+          "peak_rss_mib": 32.67,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 6.5,
+          "median_ms": 6.5,
+          "p95_ms": 6.5,
+          "samples_ms": [
+            6.5
+          ],
+          "peak_rss_bytes": 4423680,
+          "peak_rss_mib": 4.22,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "tsukuyomi-native-cranelift",
+      "label": "Tsukuyomi (native Cranelift)",
+      "category": "native",
+      "artifact_bytes": 283592,
+      "artifact_kib": 276.95,
+      "artifact_breakdown": {
+        "tsukuyomi/_build/tsukuyomi_bench_cranelift": 283592
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 4496.99,
+          "median_ms": 4496.99,
+          "p95_ms": 4496.99,
+          "samples_ms": [
+            4496.99
+          ],
+          "peak_rss_bytes": 2228224,
+          "peak_rss_mib": 2.13,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 118.68,
+          "median_ms": 118.68,
+          "p95_ms": 118.68,
+          "samples_ms": [
+            118.68
+          ],
+          "peak_rss_bytes": 47398912,
+          "peak_rss_mib": 45.2,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 241.26,
+          "median_ms": 241.26,
+          "p95_ms": 241.26,
+          "samples_ms": [
+            241.26
+          ],
+          "peak_rss_bytes": 34242560,
+          "peak_rss_mib": 32.66,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 7.19,
+          "median_ms": 7.19,
+          "p95_ms": 7.19,
+          "samples_ms": [
+            7.19
+          ],
+          "peak_rss_bytes": 4407296,
+          "peak_rss_mib": 4.2,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "tsukuyomi-wasm",
+      "label": "Tsukuyomi (wasm standalone, Node v26)",
+      "category": "wasm",
+      "artifact_bytes": 111824,
+      "artifact_kib": 109.2,
+      "artifact_breakdown": {
+        "tsukuyomi/_build/wasm/tsukuyomi_bench.wasm": 80550,
+        "tsukuyomi/_build/wasm/tsukuyomi_bench.mjs": 31274
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 7966.41,
+          "median_ms": 7966.41,
+          "p95_ms": 7966.41,
+          "samples_ms": [
+            7966.41
+          ],
+          "peak_rss_bytes": 103219200,
+          "peak_rss_mib": 98.44,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 362.41,
+          "median_ms": 362.41,
+          "p95_ms": 362.41,
+          "samples_ms": [
+            362.41
+          ],
+          "peak_rss_bytes": 144310272,
+          "peak_rss_mib": 137.63,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 574.42,
+          "median_ms": 574.42,
+          "p95_ms": 574.42,
+          "samples_ms": [
+            574.42
+          ],
+          "peak_rss_bytes": 131301376,
+          "peak_rss_mib": 125.22,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 175.64,
+          "median_ms": 175.64,
+          "p95_ms": 175.64,
+          "samples_ms": [
+            175.64
+          ],
+          "peak_rss_bytes": 100433920,
+          "peak_rss_mib": 95.78,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    },
+    {
+      "id": "tsukuyomi-wasm-js",
+      "label": "Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView)",
+      "category": "wasm",
+      "artifact_bytes": 111824,
+      "artifact_kib": 109.2,
+      "artifact_breakdown": {
+        "tsukuyomi/_build/wasm/tsukuyomi_bench.wasm": 80550,
+        "tsukuyomi/_build/wasm/tsukuyomi_bench.mjs": 31274
+      },
+      "workloads": {
+        "w1_pure_cpu": {
+          "min_ms": 7895.28,
+          "median_ms": 7895.28,
+          "p95_ms": 7895.28,
+          "samples_ms": [
+            7895.28
+          ],
+          "peak_rss_bytes": 103333888,
+          "peak_rss_mib": 98.55,
+          "checksum": "872746227152",
+          "verified": true
+        },
+        "w2_adt_memory": {
+          "min_ms": 350.19,
+          "median_ms": 350.19,
+          "p95_ms": 350.19,
+          "samples_ms": [
+            350.19
+          ],
+          "peak_rss_bytes": 143572992,
+          "peak_rss_mib": 136.92,
+          "checksum": "397279225400",
+          "verified": true
+        },
+        "w3_buffer_scan": {
+          "min_ms": 435.16,
+          "median_ms": 435.16,
+          "p95_ms": 435.16,
+          "samples_ms": [
+            435.16
+          ],
+          "peak_rss_bytes": 229228544,
+          "peak_rss_mib": 218.61,
+          "checksum": "808221520636",
+          "verified": true
+        },
+        "w4_effect_concurrency": {
+          "min_ms": 178.95,
+          "median_ms": 178.95,
+          "p95_ms": 178.95,
+          "samples_ms": [
+            178.95
+          ],
+          "peak_rss_bytes": 103170048,
+          "peak_rss_mib": 98.39,
+          "checksum": "758682580898",
+          "verified": true
+        }
+      }
+    }
+  ],
+  "compiler": {
+    "native_vs_native": [
+      {
+        "id": "moonbit-native",
+        "label": "MoonBit (native --release)",
+        "lang": "moonbit",
+        "cold_ms": 785.61,
+        "cold_peak_rss_bytes": 85049344,
+        "cold_peak_rss_mib": 81.11,
+        "incremental_leaf_ms": 547.51,
+        "incremental_leaf_peak_rss_bytes": 84426752,
+        "incremental_leaf_peak_rss_mib": 80.52,
+        "cache_hit_ms": 57.63,
+        "cache_hit_peak_rss_bytes": 17924096,
+        "cache_hit_peak_rss_mib": 17.09,
+        "artifact_bytes": 332456,
+        "artifact_kib": 324.66,
+        "artifact_breakdown": {
+          "compiler_bench/workspaces/moonbit/_build/native/release/build/p11_app/p11_app.exe": 332456
+        },
+        "cache_stats": {
+          "status": "measured_build_dir",
+          "files": 35,
+          "bytes": 1210547,
+          "hit_rate": "unsupported"
+        },
+        "checksum_salt_0": "888820047737",
+        "checksum_salt_1": "652584373618"
+      },
+      {
+        "id": "tsukuyomi-native-c",
+        "label": "Tsukuyomi (native C11 -O2)",
+        "lang": "tsukuyomi",
+        "cold_ms": 1926.08,
+        "cold_peak_rss_bytes": 151420928,
+        "cold_peak_rss_mib": 144.41,
+        "incremental_leaf_ms": 1908.76,
+        "incremental_leaf_peak_rss_bytes": 152354816,
+        "incremental_leaf_peak_rss_mib": 145.3,
+        "cache_hit_ms": 2032.85,
+        "cache_hit_peak_rss_bytes": 153141248,
+        "cache_hit_peak_rss_mib": 146.05,
+        "artifact_bytes": 452648,
+        "artifact_kib": 442.04,
+        "artifact_breakdown": {
+          "compiler_bench/workspaces/tsukuyomi/_build/dag_bench": 452648
+        },
+        "cache_stats": {
+          "status": "unsupported",
+          "reason": "tky --build-stats not yet implemented; awaiting Item 271",
+          "files": 2,
+          "bytes": 857881,
+          "hit_rate": "unsupported"
+        },
+        "checksum_salt_0": "888820047737",
+        "checksum_salt_1": "652584373618"
+      },
+      {
+        "id": "tsukuyomi-native-cranelift",
+        "label": "Tsukuyomi (native Cranelift)",
+        "lang": "tsukuyomi",
+        "cold_ms": 289.83,
+        "cold_peak_rss_bytes": 42860544,
+        "cold_peak_rss_mib": 40.88,
+        "incremental_leaf_ms": 267.13,
+        "incremental_leaf_peak_rss_bytes": 42729472,
+        "incremental_leaf_peak_rss_mib": 40.75,
+        "cache_hit_ms": 269.5,
+        "cache_hit_peak_rss_bytes": 42631168,
+        "cache_hit_peak_rss_mib": 40.66,
+        "artifact_bytes": 483824,
+        "artifact_kib": 472.48,
+        "artifact_breakdown": {
+          "compiler_bench/workspaces/tsukuyomi/_build/dag_bench_cranelift": 483824
+        },
+        "cache_stats": {
+          "status": "unsupported",
+          "reason": "tky --build-stats not yet implemented; awaiting Item 271",
+          "files": 3,
+          "bytes": 1126004,
+          "hit_rate": "unsupported"
+        },
+        "checksum_salt_0": "888820047737",
+        "checksum_salt_1": "652584373618"
+      }
+    ],
+    "wasm_vs_wasm": [
+      {
+        "id": "moonbit-wasm",
+        "label": "MoonBit (wasm --release)",
+        "lang": "moonbit",
+        "cold_ms": 273.59,
+        "cold_peak_rss_bytes": 61554688,
+        "cold_peak_rss_mib": 58.7,
+        "incremental_leaf_ms": 103.95,
+        "incremental_leaf_peak_rss_bytes": 61521920,
+        "incremental_leaf_peak_rss_mib": 58.67,
+        "cache_hit_ms": 31.96,
+        "cache_hit_peak_rss_bytes": 13844480,
+        "cache_hit_peak_rss_mib": 13.2,
+        "artifact_bytes": 19952,
+        "artifact_kib": 19.48,
+        "artifact_breakdown": {
+          "compiler_bench/workspaces/moonbit/_build/wasm/release/build/p11_app/p11_app.wasm": 19952
+        },
+        "cache_stats": {
+          "status": "measured_build_dir",
+          "files": 28,
+          "bytes": 159550,
+          "hit_rate": "unsupported"
+        },
+        "checksum_salt_0": "888820047737",
+        "checksum_salt_1": "652584373618"
+      },
+      {
+        "id": "moonbit-wasm-gc",
+        "label": "MoonBit (wasm-gc --release)",
+        "lang": "moonbit",
+        "cold_ms": 278.36,
+        "cold_peak_rss_bytes": 60276736,
+        "cold_peak_rss_mib": 57.48,
+        "incremental_leaf_ms": 101.1,
+        "incremental_leaf_peak_rss_bytes": 60227584,
+        "incremental_leaf_peak_rss_mib": 57.44,
+        "cache_hit_ms": 24.96,
+        "cache_hit_peak_rss_bytes": 13910016,
+        "cache_hit_peak_rss_mib": 13.27,
+        "artifact_bytes": 13903,
+        "artifact_kib": 13.58,
+        "artifact_breakdown": {
+          "compiler_bench/workspaces/moonbit/_build/wasm-gc/release/build/p11_app/p11_app.wasm": 13903
+        },
+        "cache_stats": {
+          "status": "measured_build_dir",
+          "files": 28,
+          "bytes": 153852,
+          "hit_rate": "unsupported"
+        },
+        "checksum_salt_0": "888820047737",
+        "checksum_salt_1": "652584373618"
+      },
+      {
+        "id": "tsukuyomi-wasm",
+        "label": "Tsukuyomi (wasm --target wasm)",
+        "lang": "tsukuyomi",
+        "cold_ms": 89.15,
+        "cold_peak_rss_bytes": 12664832,
+        "cold_peak_rss_mib": 12.08,
+        "incremental_leaf_ms": 74.97,
+        "incremental_leaf_peak_rss_bytes": 12730368,
+        "incremental_leaf_peak_rss_mib": 12.14,
+        "cache_hit_ms": 97.07,
+        "cache_hit_peak_rss_bytes": 12763136,
+        "cache_hit_peak_rss_mib": 12.17,
+        "artifact_bytes": 224531,
+        "artifact_kib": 219.27,
+        "artifact_breakdown": {
+          "compiler_bench/workspaces/tsukuyomi/_build/wasm/dag_bench.wasm": 185534,
+          "compiler_bench/workspaces/tsukuyomi/_build/wasm/dag_bench.mjs": 38997
+        },
+        "cache_stats": {
+          "status": "unsupported",
+          "reason": "tky --build-stats not yet implemented; awaiting Item 271",
+          "files": 3,
+          "bytes": 240103,
+          "hit_rate": "unsupported"
+        },
+        "checksum_salt_0": "888820047737",
+        "checksum_salt_1": "652584373618"
+      }
+    ]
+  }
+}

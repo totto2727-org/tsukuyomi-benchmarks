@@ -1,0 +1,4 @@
+is_main true
+import {
+  "tsukuyomi_bench/workloads" as @wl
+}

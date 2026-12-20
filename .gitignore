@@ -1,0 +1,7 @@
+target/
+_build/
+node_modules/
+dist/
+*.o
+*.hi
+compiler_bench/workspaces/
