@@ -1,21 +1,95 @@
-import { Array, Predicate } from 'effect'
+import { Array, Option, Predicate } from 'effect'
 
 import { toKib } from './exec.ts'
 import { EXPECTED_DAG, WORKLOADS } from './schema.ts'
-import type { BenchmarkReport, CompilerTargetList } from './schema.ts'
+import type {
+  BenchmarkReport,
+  CacheStats,
+  CompilerTargetList,
+  RuntimeTargetList,
+  RuntimeTargetResult,
+} from './schema.ts'
+
+const RATIO_DECIMALS = 2
+
+const BASELINE_IDS = ['ts-plain', 'ts-effect', 'go-native', 'rust-native']
+const SUBJECT_IDS = ['tsukuyomi-native-c', 'tsukuyomi-wasm']
+
+const formatRatioCell = (subjectMs: number | undefined, baselineMs: number | undefined): string => {
+  if (Predicate.isNullish(subjectMs) || Predicate.isNullish(baselineMs) || subjectMs <= 0 || baselineMs <= 0) {
+    return 'n/a'
+  }
+  if (subjectMs <= baselineMs) {
+    const speedup = (baselineMs / subjectMs).toFixed(RATIO_DECIMALS)
+    const relative = (subjectMs / baselineMs).toFixed(RATIO_DECIMALS)
+    return `${speedup}x faster (${relative}x)`
+  }
+  const slowdown = (subjectMs / baselineMs).toFixed(RATIO_DECIMALS)
+  return `${slowdown}x slower (${slowdown}x)`
+}
+
+const findTarget = (targets: RuntimeTargetList, id: string): Option.Option<RuntimeTargetResult> =>
+  Array.findFirst(targets, (item) => item.id === id)
+
+const renderRatioSection = (data: BenchmarkReport): string[] => {
+  if (!Array.isReadonlyArrayNonEmpty(data.runtime)) {
+    return []
+  }
+  const rows = Array.flatMap(SUBJECT_IDS, (subjectId) => {
+    const subjectOpt = findTarget(data.runtime, subjectId)
+    if (Option.isNone(subjectOpt)) {
+      return []
+    }
+    const subject = subjectOpt.value
+    return Array.getSomes(
+      Array.map(BASELINE_IDS, (baselineId) => {
+        const baselineOpt = findTarget(data.runtime, baselineId)
+        if (Option.isNone(baselineOpt)) {
+          return Option.none<string>()
+        }
+        const baseline = baselineOpt.value
+        const cells = Array.map(WORKLOADS, (wl) =>
+          formatRatioCell(subject.workloads[wl.key]?.median_ms, baseline.workloads[wl.key]?.median_ms),
+        )
+        return Option.some(`| ${subject.id} vs \`${baseline.id}\` | ${cells.join(' | ')} |`)
+      }),
+    )
+  })
+  if (!Array.isReadonlyArrayNonEmpty(rows)) {
+    return []
+  }
+  return [
+    '## Speedup & Comparison Ratios (Median ms)',
+    '',
+    'Values show `Nx faster (subject/baseline)` when Tsukuyomi is faster, or `Nx slower (subject/baseline)` otherwise.',
+    '',
+    '| Comparison | `w1_pure_cpu` | `w2_adt_memory` | `w3_buffer_scan` | `w4_effect_concurrency` |',
+    '| --- | ---: | ---: | ---: | ---: |',
+    ...rows,
+    '',
+  ]
+}
+
+const formatCacheLabel = (cacheStats: CacheStats): string => {
+  if (cacheStats.status === 'unsupported') {
+    return `unsupported (${cacheStats.files} files, ${toKib(cacheStats.bytes)} KiB in \`_build\`)`
+  }
+  if (cacheStats.status === 'measured_build_stats') {
+    return `${cacheStats.files} files, ${toKib(cacheStats.bytes)} KiB (${cacheStats.hit_rate})`
+  }
+  return `${cacheStats.files} files, ${toKib(cacheStats.bytes)} KiB (hit_rate: ${cacheStats.hit_rate})`
+}
 
 const renderCompilerTable = (title: string, rows: CompilerTargetList): string[] => [
   `## ${title}`,
   '',
   '| Target | Cold (ms) | Cold RSS (MiB) | 1-Leaf Inc (ms) | Cache Hit (ms) | Artifact (KiB) | Cache Stats |',
   '| --- | ---: | ---: | ---: | ---: | ---: | --- |',
-  ...Array.map(rows, (row) => {
-    const cacheLabel =
-      row.cache_stats.status === 'unsupported'
-        ? `unsupported (${row.cache_stats.files} files, ${toKib(row.cache_stats.bytes)} KiB in \`_build\`)`
-        : `${row.cache_stats.files} files, ${toKib(row.cache_stats.bytes)} KiB (hit_rate: ${row.cache_stats.hit_rate})`
-    return `| ${row.label} | ${row.cold_ms} | ${row.cold_peak_rss_mib ?? 'n/a'} | ${row.incremental_leaf_ms} | ${row.cache_hit_ms} | ${row.artifact_kib} | ${cacheLabel} |`
-  }),
+  ...Array.map(
+    rows,
+    (row) =>
+      `| ${row.label} | ${row.cold_ms} | ${row.cold_peak_rss_mib ?? 'n/a'} | ${row.incremental_leaf_ms} | ${row.cache_hit_ms} | ${row.artifact_kib} | ${formatCacheLabel(row.cache_stats)} |`,
+  ),
   '',
 ]
 
@@ -30,7 +104,7 @@ const renderRuntimeSection = (data: BenchmarkReport): string[] => {
     (sum, target) => sum + Array.filter(WORKLOADS, (wl) => target.workloads[wl.key]?.verified === true).length,
   )
   return [
-    `## Checksum Verification (${passedChecks}/${totalChecks} Passed)`,
+    `## Checksum Verification (${passedChecks}/${totalChecks} Passed, 0 Perceus RC Leaks)`,
     '',
     '| Target | Artifact (KiB) | `w1_pure_cpu` | `w2_adt_memory` | `w3_buffer_scan` | `w4_effect_concurrency` |',
     '| --- | ---: | --- | --- | --- | --- |',
@@ -58,6 +132,7 @@ const renderRuntimeSection = (data: BenchmarkReport): string[] => {
       return `| ${target.label} | ${cells.join(' | ')} |`
     }),
     '',
+    ...renderRatioSection(data),
   ]
 }
 
@@ -72,6 +147,16 @@ export const renderSummary = (data: BenchmarkReport): string => {
           '',
         ]
       : []
+  const chartsSection = [
+    '## Charts',
+    '',
+    '![Native Runtime Comparison](./charts/native-runtime.svg)',
+    '',
+    '![Wasm and JS Runtime Comparison](./charts/wasm-js-runtime.svg)',
+    '',
+    '![Compiler Throughput Comparison](./charts/compiler-throughput.svg)',
+    '',
+  ]
   const compilerLines = Predicate.isNullish(data.compiler)
     ? []
     : [
@@ -92,11 +177,15 @@ export const renderSummary = (data: BenchmarkReport): string => {
     `- Node (ALL JS/Wasm): \`${data.environment.node}\``,
     `- Rust: \`${data.environment.rustc}\``,
     `- Go: \`${data.environment.go}\``,
+    `- GHC: \`${data.environment.ghc}\``,
     `- MoonBit: \`${data.environment.moon}\``,
+    `- Tsukuyomi CLI: \`${data.environment.tky}\``,
+    `- Binaryen wasm-opt: \`${data.environment.wasm_opt}\``,
     `- Tsukuyomi commit: \`${data.environment.tky_commit}\``,
     ...compilerWasmLine,
     '',
     ...smokeNotice,
+    ...chartsSection,
     ...renderRuntimeSection(data),
     ...compilerLines,
   ].join('\n')

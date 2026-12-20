@@ -1,9 +1,9 @@
 # References & Pinned Revisions
 
-Recorded on `2026-12-20`.
+Recorded on `2026-12-21`.
 
-Every external repository, package version, checksum, internal Tsukuyomi bootstrap anchor, Nixpkgs revision, and local toolchain observed for this benchmark suite and compatibility matrix is pinned here.
-Compiler Wasm documentation references standardize on `tky.wasm` (with a temporary fallback to `tsukuyomi.wasm` in `scripts/tools.ts`).
+Every external repository, package version, checksum, internal Tsukuyomi bootstrap anchor, Nixpkgs revision, and local toolchain observed for this benchmark suite is pinned here.
+For the canonical 514-entry ecosystem matrix and full upstream SHA list, see [COMPATIBILITY.md](./COMPATIBILITY.md) and `docs/REFERENCES.md` in `totto2727-org/tsukuyomi-lang`.
 
 ## External Repositories & Packages
 
@@ -28,12 +28,12 @@ Compiler Wasm documentation references standardize on `tky.wasm` (with a tempora
 
 ## Tsukuyomi Repository & Bootstrap Anchors
 
-| Ref / Tag                 | Exact Commit SHA                           | Role                                                                                                                                                           |
-| ------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main` (`HEAD`)           | `a37251fce709ab9ede8f1a24d79e0dfebd8bafb2` | Self-hosted `.tky` compiler, immutable-default & `Mutable*` collections, C11/Cranelift/Wasm backends, `tky-runtime`, `tky-cranelift-bridge`, `tky-ibex-bridge` |
-| `stage0-rust-bootstrap`   | `7e8522f9dcee45c4beb13265a7ed5d3b20a11cd3` | Frozen final Rust Stage 0 bootstrap compiler prior to Stage 2 self-hosting cutover                                                                             |
-| `stage2-selfhost-cutover` | `558b8b520f87bbbb11145e7ad5ac245514b079bb` | First 100% self-hosted `.tky` compiler (Stage 0 Rust compiler crates removed)                                                                                  |
-| Collection bridge         | `03dc2d470e061dacec483566bf6817883e9854aa` | Transitional commit adding immutable `Array`/`Map k v`/`Set` (Perceus `rc == 1` COW) and `Mutable*` while keeping legacy types for bootstrap                   |
+| Ref / Tag                 | Exact Commit SHA                           | Role                                                                                                                                                               |
+| ------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `main` (`HEAD`)           | `a82c7d75ae82d222cd797f0badc7e3414945503a` | Final self-hosted `tky 0.2.0` compiler, `cmd/tky` cutover, `--release` (C11 `-O3` / Binaryen `wasm-opt -O3`), `tky.wasm`, and canonical 514-entry matrix (`docs/`) |
+| `stage0-rust-bootstrap`   | `7e8522f9dcee45c4beb13265a7ed5d3b20a11cd3` | Frozen final Rust Stage 0 bootstrap compiler prior to Stage 2 self-hosting cutover                                                                                 |
+| `stage2-selfhost-cutover` | `558b8b520f87bbbb11145e7ad5ac245514b079bb` | First 100% self-hosted `.tky` compiler (Stage 0 Rust compiler crates removed)                                                                                      |
+| Collection bridge         | `03dc2d470e061dacec483566bf6817883e9854aa` | Transitional commit adding immutable `Array`/`Map k v`/`Set` (Perceus `rc == 1` COW) and `Mutable*` while keeping legacy types for bootstrap                       |
 
 ## Nixpkgs Pin (`flake.lock`)
 
@@ -41,23 +41,25 @@ Compiler Wasm documentation references standardize on `tky.wasm` (with a tempora
 | --------- | ------------- | ------------- | ------------------------------------------ | ----------------------------------------------------- |
 | `nixpkgs` | `nixos-26.05` | `2026-12-18`  | `048a61b1bf7f1d58f3103da0f7f4b2da8e5c261c` | `sha256-pv6XUMHcBT2kuCpkmNAsArwMfWVDijc7woXOC/LqjFI=` |
 
-## Local Toolchains Observed (`2026-12-20`)
+## Local Toolchains Observed (`2026-12-21`)
 
-| Tool      | Exact Version Output                                              | Notes                                                                         |
-| --------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `vp`      | `vp v1.4.0` (`vite-plus v1.11.1`)                                 | Unified formatter, linter, type-check, and task runner                        |
-| `pnpm`    | `12.30.1`                                                         | Package manager and lockfile (`pnpm-lock.yaml`)                               |
-| `node`    | `v26.15.1`                                                        | Managed by Vite+; used for all JS/Wasm targets (not shadowed by Nix devShell) |
-| `go`      | `go version go1.26.10 darwin/arm64`                               | Supplied via `nix develop .#ci` (`pkgs.go`)                                   |
-| `ghc`     | `The Glorious Glasgow Haskell Compilation System, version 9.10.3` | Supplied via `nix develop .#ci` (`pkgs.ghc`)                                  |
-| `nixfmt`  | `1.5.0`                                                           | Supplied via `nix develop .#ci` (`pkgs.nixfmt`)                               |
-| `rustc`   | `1.97.1 (8bab26f4f 2026-07-14)`                                   | Host toolchain                                                                |
-| `cargo`   | `1.97.1 (c980f4866 2026-06-30)`                                   | Host toolchain                                                                |
-| `moon`    | `0.1.20261012 (748b63c 2026-10-12)`                               | Feature flags: `rr_moon_mod,rr_moon_pkg`                                      |
-| `moonc`   | `v0.10.15+943464bfa (2026-10-12)`                                 | MoonBit compiler                                                              |
-| `moonrun` | `0.1.20261012 (748b63c 2026-10-12)`                               | MoonBit Wasm runner                                                           |
-| `clang`   | `Apple clang version 21.0.0 (clang-2100.1.1.101)`                 | Host C11 compiler & linker for Tsukuyomi C backend and `libtky_rt.a`          |
-| `nix`     | `nix (Determinate Nix 3.16.0) 2.33.3`                             | Flake devShells (`default` and `ci`) & reproducibility                        |
+| Tool       | Exact Version Output                                              | Notes                                                                         |
+| ---------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `vp`       | `vp v1.4.0` (`vite-plus v1.11.1`)                                 | Unified formatter, linter, type-check, and task runner                        |
+| `pnpm`     | `12.30.1`                                                         | Package manager and lockfile (`pnpm-lock.yaml`)                               |
+| `node`     | `v26.15.1`                                                        | Managed by Vite+; used for all JS/Wasm targets (not shadowed by Nix devShell) |
+| `go`       | `go version go1.26.10 darwin/arm64`                               | Supplied via `nix develop .#ci` (`pkgs.go`)                                   |
+| `ghc`      | `The Glorious Glasgow Haskell Compilation System, version 9.10.3` | Supplied via `nix develop .#ci` (`pkgs.ghc`)                                  |
+| `nixfmt`   | `1.5.0`                                                           | Supplied via `nix develop .#ci` (`pkgs.nixfmt`)                               |
+| `rustc`    | `1.97.1 (8bab26f4f 2026-07-14)`                                   | Host toolchain                                                                |
+| `cargo`    | `1.97.1 (c980f4866 2026-06-30)`                                   | Host toolchain                                                                |
+| `moon`     | `0.1.20261012 (748b63c 2026-10-12)`                               | Feature flags: `rr_moon_mod,rr_moon_pkg`                                      |
+| `moonc`    | `v0.10.15+943464bfa (2026-10-12)`                                 | MoonBit compiler                                                              |
+| `moonrun`  | `0.1.20261012 (748b63c 2026-10-12)`                               | MoonBit Wasm runner                                                           |
+| `tky`      | `tky 0.2.0`                                                       | Self-hosted Tsukuyomi compiler CLI (`_build/bin/tky`, `_build/wasm/tky.wasm`) |
+| `wasm-opt` | `wasm-opt version 129`                                            | Binaryen 129 from Nix store; passed via `PATH` and `TKY_WASM_OPT`             |
+| `clang`    | `Apple clang version 21.0.0 (clang-2100.1.1.101)`                 | Host C11 compiler & linker for Tsukuyomi C backend and `libtky_rt.a`          |
+| `nix`      | `nix (Determinate Nix 3.16.0) 2.33.3`                             | Flake devShells (`default` and `ci`) & reproducibility                        |
 
 ## NPM Dependencies (`package.json`)
 

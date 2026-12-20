@@ -21,8 +21,20 @@ export const ToolPathsSchema = Schema.Struct({
   tkyRoot: Schema.UndefinedOr(Schema.String),
   tky: Schema.UndefinedOr(Schema.String),
   tkyCompilerWasm: Schema.UndefinedOr(Schema.String),
+  wasmOpt: Schema.UndefinedOr(Schema.String),
 })
 export type ToolPaths = typeof ToolPathsSchema.Type
+
+export interface BuildTkyEnvOptions {
+  pathSvc: Path.Path
+  tkyRoot: string
+  nodeBin: string
+  tkyBin?: string | undefined
+  wasmOpt?: string | undefined
+}
+
+const PINNED_WASM_OPT = '/nix/store/47xzp5d808pxywpsr90dd7vmwb8lz2x0-binaryen-129/bin/wasm-opt'
+const NIX_STORE_DIR = '/nix/store'
 
 const fallbackBinDirs = (pathSvc: Path.Path): string[] => {
   const home = getHomeDir()
@@ -72,13 +84,54 @@ const resolveTkyCompilerWasm = Effect.fn('bench.resolveTkyCompilerWasm')(functio
   return Option.getOrUndefined(found)
 })
 
-export const buildTkyEnv = (pathSvc: Path.Path, tkyRoot: string, nodeBin: string): Record<string, string> => ({
-  TKY_RT_INCLUDE_DIR: pathSvc.join(tkyRoot, 'crates', 'tky-runtime', 'csrc'),
-  TKY_RT_LIB_PATH: pathSvc.join(tkyRoot, 'target', 'release', 'libtky_rt.a'),
-  TKY_STD_DIR: pathSvc.join(tkyRoot, 'std'),
-  TKY_CRANELIFT_EMIT_BIN: pathSvc.join(tkyRoot, 'target', 'release', 'tky-cranelift-emit'),
-  TKY_NODE: nodeBin,
+const resolveWasmOpt = Effect.fn('bench.resolveWasmOpt')(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const pathSvc = yield* Path.Path
+  const envWasmOpt = readEnvVar('TKY_WASM_OPT')
+  if (
+    Predicate.isString(envWasmOpt) &&
+    String.isNonEmpty(envWasmOpt) &&
+    (yield* fs.exists(envWasmOpt).pipe(Effect.orElseSucceed(() => false)))
+  ) {
+    return envWasmOpt
+  }
+  const onPath = yield* findExecutable('wasm-opt')
+  if (Predicate.isNotNullish(onPath)) {
+    return onPath
+  }
+  if (yield* fs.exists(PINNED_WASM_OPT).pipe(Effect.orElseSucceed(() => false))) {
+    return PINNED_WASM_OPT
+  }
+  const storeEntries = yield* fs.readDirectory(NIX_STORE_DIR).pipe(Effect.orElseSucceed(() => Array.empty<string>()))
+  const binaryenEntries = Array.filter(storeEntries, (entry) => entry.includes('-binaryen-') && !entry.endsWith('.drv'))
+  const found = yield* Effect.findFirst(binaryenEntries, (entry) =>
+    fs.exists(pathSvc.join(NIX_STORE_DIR, entry, 'bin', 'wasm-opt')).pipe(Effect.orElseSucceed(() => false)),
+  )
+  return Option.getOrUndefined(Option.map(found, (entry) => pathSvc.join(NIX_STORE_DIR, entry, 'bin', 'wasm-opt')))
 })
+
+export const buildTkyEnv = (opts: BuildTkyEnvOptions): Record<string, string> => {
+  const pathSep = opts.pathSvc.sep === '\\' ? ';' : ':'
+  const existingPath = readEnvVar('PATH') ?? ''
+  const baseEntries: [string, string][] = [
+    ['TKY_RT_INCLUDE_DIR', opts.pathSvc.join(opts.tkyRoot, 'crates', 'tky-runtime', 'csrc')],
+    ['TKY_RT_LIB_PATH', opts.pathSvc.join(opts.tkyRoot, 'target', 'release', 'libtky_rt.a')],
+    ['TKY_STD_DIR', opts.pathSvc.join(opts.tkyRoot, 'std')],
+    ['TKY_CRANELIFT_EMIT_BIN', opts.pathSvc.join(opts.tkyRoot, 'target', 'release', 'tky-cranelift-emit')],
+    ['TKY_NODE', opts.nodeBin],
+  ]
+  const tkyBinEntry: [string, string][] = Predicate.isNotNullish(opts.tkyBin) ? [['TKY_BIN', opts.tkyBin]] : []
+  const wasmOptEntries: [string, string][] = Predicate.isNotNullish(opts.wasmOpt)
+    ? [
+        ['TKY_WASM_OPT', opts.wasmOpt],
+        [
+          'PATH',
+          `${opts.pathSvc.dirname(opts.wasmOpt)}${String.isNonEmpty(existingPath) ? `${pathSep}${existingPath}` : ''}`,
+        ],
+      ]
+    : []
+  return Object.fromEntries(Array.appendAll(baseEntries, Array.appendAll(tkyBinEntry, wasmOptEntries)))
+}
 
 export const resolveTools = Effect.fn('bench.resolveTools')(function* (repoRoot: string) {
   const fs = yield* FileSystem.FileSystem
@@ -97,6 +150,7 @@ export const resolveTools = Effect.fn('bench.resolveTools')(function* (repoRoot:
       ? tkyCandidate
       : undefined
   const tkyCompilerWasm = yield* resolveTkyCompilerWasm(tkyRoot)
+  const wasmOpt = yield* resolveWasmOpt()
   return {
     repoRoot,
     node: process.execPath,
@@ -111,6 +165,7 @@ export const resolveTools = Effect.fn('bench.resolveTools')(function* (repoRoot:
     tkyRoot,
     tky,
     tkyCompilerWasm,
+    wasmOpt,
   }
 })
 
@@ -132,11 +187,24 @@ const grabGoVersion = Effect.fn('bench.grabGoVersion')(function* (tools: ToolPat
   return 'unavailable'
 })
 
+const grabGhcVersion = Effect.fn('bench.grabGhcVersion')(function* (tools: ToolPaths) {
+  if (Predicate.isNotNullish(tools.ghc)) {
+    return yield* grabVersion(tools.ghc, ['--version'])
+  }
+  if (Predicate.isNotNullish(tools.nix)) {
+    return yield* grabVersion(tools.nix, ['develop', '.#ci', '--command', 'ghc', '--version'])
+  }
+  return 'unavailable'
+})
+
 export const captureToolVersions = Effect.fn('bench.captureToolVersions')(function* (tools: ToolPaths) {
   const node = yield* grabVersion(tools.node, ['--version'])
   const rustc = yield* grabVersion(tools.rustc, ['--version'])
   const go = yield* grabGoVersion(tools)
+  const ghc = yield* grabGhcVersion(tools)
   const moon = yield* grabVersion(tools.moon, ['--version'])
+  const tky = yield* grabVersion(tools.tky, ['--version'])
+  const wasmOpt = yield* grabVersion(tools.wasmOpt, ['--version'])
   const tkyCommit = Predicate.isNullish(tools.tkyRoot)
     ? 'unavailable'
     : yield* grabVersion('git', ['-C', tools.tkyRoot, 'rev-parse', 'HEAD'])
@@ -146,7 +214,10 @@ export const captureToolVersions = Effect.fn('bench.captureToolVersions')(functi
     node,
     rustc,
     go,
+    ghc,
     moon,
+    tky,
+    wasm_opt: wasmOpt,
     tky_commit: tkyCommit,
     tky_compiler_wasm: tools.tkyCompilerWasm,
     bench_commit: benchCommit,

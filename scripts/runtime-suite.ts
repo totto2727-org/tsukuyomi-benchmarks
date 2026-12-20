@@ -38,6 +38,18 @@ const missingFile = (filePath: string): Effect.Effect<boolean, never, FileSystem
     return !(yield* fs.exists(filePath).pipe(Effect.orElseSucceed(() => false)))
   })
 
+const missingAnyFile = (filePaths: string[]): Effect.Effect<boolean, never, FileSystem.FileSystem> =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const missing = yield* Effect.findFirst(filePaths, (filePath) =>
+      fs.exists(filePath).pipe(
+        Effect.map((exists) => !exists),
+        Effect.orElseSucceed(() => true),
+      ),
+    )
+    return Option.isSome(missing)
+  })
+
 const buildHaskell = (tools: ToolPaths, repoRoot: string): Effect.Effect<RunTimedResult, RuntimeError, RuntimeEnv> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
@@ -219,23 +231,33 @@ const createTsTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTargetSpe
 
 const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTargetSpec[] => {
   const tkyDir = pathSvc.join(tools.repoRoot, 'tsukuyomi')
-  const tkyEnv = Predicate.isNotNullish(tools.tkyRoot) ? buildTkyEnv(pathSvc, tools.tkyRoot, tools.node) : undefined
+  const tkyEnv = Predicate.isNotNullish(tools.tkyRoot)
+    ? buildTkyEnv({
+        pathSvc,
+        tkyRoot: tools.tkyRoot,
+        nodeBin: tools.node,
+        tkyBin: tools.tky,
+        wasmOpt: tools.wasmOpt,
+      })
+    : undefined
   const tkyMissing = Predicate.isNullish(tools.tky) ? 'tky compiler not found' : undefined
   const tkyBin = tools.tky ?? 'tky'
   const cBin = pathSvc.join(tkyDir, '_build', 'tsukuyomi_bench')
   const clBin = pathSvc.join(tkyDir, '_build', 'tsukuyomi_bench_cranelift')
   const wasmBin = pathSvc.join(tkyDir, '_build', 'wasm', 'tsukuyomi_bench.wasm')
   const wasmMjs = pathSvc.join(tkyDir, '_build', 'wasm', 'tsukuyomi_bench.mjs')
-  const buildWasm = runTimed(tkyBin, ['build', '--target', 'wasm', tkyDir], { env: tkyEnv })
+  const buildWasm = runTimed(tkyBin, ['build', '--target', 'wasm-jspi', '--emit-js', '--release', tkyDir], {
+    env: tkyEnv,
+  })
   return [
     {
       id: 'tsukuyomi-native-c',
-      label: 'Tsukuyomi (native C11 -O2)',
+      label: 'Tsukuyomi (native C11 --release)',
       category: 'native',
       unavailableReason: tkyMissing,
       artifactPaths: [cBin],
       buildNeeded: missingFile(cBin),
-      build: runTimed(tkyBin, ['build', tkyDir], { env: tkyEnv }),
+      build: runTimed(tkyBin, ['build', '--release', '-o', cBin, tkyDir], { env: tkyEnv }),
       run: (workloadId) => ({ cmd: cBin, args: [workloadId], env: tkyEnv, checkLeak: true }),
     },
     {
@@ -245,17 +267,17 @@ const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTa
       unavailableReason: tkyMissing,
       artifactPaths: [clBin],
       buildNeeded: missingFile(clBin),
-      build: runTimed(tkyBin, ['build', '--backend', 'cranelift', tkyDir], { env: tkyEnv }),
+      build: runTimed(tkyBin, ['build', '--backend', 'cranelift', '-o', clBin, tkyDir], { env: tkyEnv }),
       run: (workloadId) => ({ cmd: clBin, args: [workloadId], env: tkyEnv, checkLeak: true }),
     },
     {
       id: 'tsukuyomi-wasm',
-      label: 'Tsukuyomi (wasm standalone, Node)',
+      label: 'Tsukuyomi (wasm-jspi --release, Node)',
       category: 'wasm',
       sharedBuildKey: 'tky-wasm',
       unavailableReason: tkyMissing,
       artifactPaths: [wasmBin, wasmMjs],
-      buildNeeded: missingFile(wasmBin),
+      buildNeeded: missingAnyFile([wasmBin, wasmMjs]),
       build: buildWasm,
       run: (workloadId) => ({ cmd: tools.node, args: [wasmMjs, workloadId], env: tkyEnv, checkLeak: true }),
     },
@@ -266,7 +288,7 @@ const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTa
       sharedBuildKey: 'tky-wasm',
       unavailableReason: tkyMissing,
       artifactPaths: [wasmBin, wasmMjs],
-      buildNeeded: missingFile(wasmBin),
+      buildNeeded: missingAnyFile([wasmBin, wasmMjs]),
       build: buildWasm,
       run: (workloadId) => ({
         cmd: tools.node,
@@ -345,7 +367,14 @@ const runWorkload = Effect.fn('bench.runWorkload')(function* (
 })
 
 export const runRuntimeSuite = Effect.fn('bench.runRuntimeSuite')(function* (tools: ToolPaths, opts: BenchmarkOptions) {
+  const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
+  if (opts.rebuild && Predicate.isNotNullish(tools.tky)) {
+    const tkyBuildDir = pathSvc.join(tools.repoRoot, 'tsukuyomi', '_build')
+    if (yield* fs.exists(tkyBuildDir).pipe(Effect.orElseSucceed(() => false))) {
+      yield* fs.remove(tkyBuildDir, { recursive: true }).pipe(Effect.orDie)
+    }
+  }
   const targets = createTargets(pathSvc, tools)
   const builtShared = yield* Ref.make(new Set<string>())
   const maybeResults = yield* Effect.forEach(targets, (target) =>

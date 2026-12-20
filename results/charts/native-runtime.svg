@@ -1,0 +1,219 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 1332" width="920" height="1332" role="img" aria-label="Native Runtime Benchmarks (Median Wall Time, ms)">
+<title>Native Runtime Benchmarks (Median Wall Time, ms)</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --panel: #f8fafc;
+    --border: #e2e8f0;
+    --grid: #e2e8f0;
+    --text: #0f172a;
+    --muted: #475569;
+    --subtle: #64748b;
+    --tky-primary: #4f46e5;
+    --tky-secondary: #0284c7;
+    --rust: #ea580c;
+    --go: #0891b2;
+    --haskell: #6d28d9;
+    --moonbit: #c026d3;
+    --ts-plain: #2563eb;
+    --ts-effect: #64748b;
+    --comp-cold: #4f46e5;
+    --comp-inc: #0ea5e9;
+    --comp-hit: #10b981;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --grid: #334155;
+      --text: #f1f5f9;
+      --muted: #cbd5e1;
+      --subtle: #94a3b8;
+      --tky-primary: #818cf8;
+      --tky-secondary: #38bdf8;
+      --rust: #fb923c;
+      --go: #22d3ee;
+      --haskell: #a78bfa;
+      --moonbit: #e879f9;
+      --ts-plain: #60a5fa;
+      --ts-effect: #94a3b8;
+      --comp-cold: #818cf8;
+      --comp-inc: #38bdf8;
+      --comp-hit: #34d399;
+    }
+  }
+  .bg { fill: var(--bg); stroke: var(--border); stroke-width: 1; }
+  .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1; }
+  .grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 3,3; }
+  .axis-line { stroke: var(--border); stroke-width: 1; }
+  .title { font: 700 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .subtitle { font: 400 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .panel-title { font: 600 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .label { font: 400 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .label-bold { font: 600 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .label-sub { font: 400 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--subtle); }
+  .value { font: 500 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); }
+  .tick { font: 400 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--subtle); }
+  .footer { font: 400 10.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--subtle); }
+  .bar-tky-primary { fill: var(--tky-primary); }
+  .bar-tky-secondary { fill: var(--tky-secondary); }
+  .bar-rust { fill: var(--rust); }
+  .bar-go { fill: var(--go); }
+  .bar-haskell { fill: var(--haskell); }
+  .bar-moonbit { fill: var(--moonbit); }
+  .bar-ts-plain { fill: var(--ts-plain); }
+  .bar-ts-effect { fill: var(--ts-effect); }
+  .bar-cold { fill: var(--comp-cold); }
+  .bar-inc { fill: var(--comp-inc); }
+  .bar-hit { fill: var(--comp-hit); }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="919" height="1331" rx="12" />
+<text class="title" x="28" y="32">Native Runtime Benchmarks (Median Wall Time, ms)</text>
+<text class="subtitle" x="28" y="54">Native + JS baselines · Apple M1 Pro (10 cores) · 5 timed runs (warmup 1) · lower is faster · tky@a82c7d75</text>
+<rect class="panel" x="28" y="76" width="864" height="288" rx="10" />
+<text class="panel-title" x="48" y="100">w1_pure_cpu — fib(38), prime count to 500K, 1M mod loop</text>
+<line class="axis-line" x1="338.0" y1="116" x2="338.0" y2="332" />
+<text class="tick" x="338.0" y="346" text-anchor="middle">0</text>
+<line class="grid" x1="445.0" y1="116" x2="445.0" y2="332" />
+<text class="tick" x="445.0" y="346" text-anchor="middle">250 ms</text>
+<line class="grid" x1="552.0" y1="116" x2="552.0" y2="332" />
+<text class="tick" x="552.0" y="346" text-anchor="middle">500 ms</text>
+<line class="grid" x1="659.0" y1="116" x2="659.0" y2="332" />
+<text class="tick" x="659.0" y="346" text-anchor="middle">750 ms</text>
+<line class="grid" x1="766.0" y1="116" x2="766.0" y2="332" />
+<text class="tick" x="766.0" y="346" text-anchor="middle">1000 ms</text>
+<text class="label" x="326" y="133" text-anchor="end">MoonBit (native --release)</text>
+<rect class="bar-moonbit" x="338" y="121" width="59.8" height="17" rx="4" />
+<text class="value" x="407.8" y="133">139.8 ms</text>
+<text class="label" x="326" y="160" text-anchor="end">Rust (native --release)</text>
+<rect class="bar-rust" x="338" y="148" width="60.4" height="17" rx="4" />
+<text class="value" x="408.4" y="160">141.2 ms</text>
+<text class="label" x="326" y="187" text-anchor="end">Go (native -trimpath -ldflags=&quot;-s -w&quot;)</text>
+<rect class="bar-go" x="338" y="175" width="64.3" height="17" rx="4" />
+<text class="value" x="412.3" y="187">150.3 ms</text>
+<text class="label-bold" x="326" y="214" text-anchor="end">Tsukuyomi (native C11 --release)</text>
+<rect class="bar-tky-primary" x="338" y="202" width="94.2" height="17" rx="4" />
+<text class="value" x="442.2" y="214">220.2 ms</text>
+<text class="label" x="326" y="241" text-anchor="end">Haskell (GHC -O2)</text>
+<rect class="bar-haskell" x="338" y="229" width="104.6" height="17" rx="4" />
+<text class="value" x="452.6" y="241">244.3 ms</text>
+<text class="label-bold" x="326" y="268" text-anchor="end">Tsukuyomi (native Cranelift)</text>
+<rect class="bar-tky-secondary" x="338" y="256" width="148.6" height="17" rx="4" />
+<text class="value" x="496.6" y="268">347.1 ms</text>
+<text class="label" x="326" y="295" text-anchor="end">TypeScript (plain, Node)</text>
+<rect class="bar-ts-plain" x="338" y="283" width="187.7" height="17" rx="4" />
+<text class="value" x="535.7" y="295">438.4 ms</text>
+<text class="label" x="326" y="322" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
+<rect class="bar-ts-effect" x="338" y="310" width="233.4" height="17" rx="4" />
+<text class="value" x="581.4" y="322">545.4 ms</text>
+<rect class="panel" x="28" y="386" width="864" height="288" rx="10" />
+<text class="panel-title" x="48" y="410">w2_adt_memory — 200K-node binary tree build, transform, fold</text>
+<line class="axis-line" x1="338.0" y1="426" x2="338.0" y2="642" />
+<text class="tick" x="338.0" y="656" text-anchor="middle">0</text>
+<line class="grid" x1="445.0" y1="426" x2="445.0" y2="642" />
+<text class="tick" x="445.0" y="656" text-anchor="middle">50 ms</text>
+<line class="grid" x1="552.0" y1="426" x2="552.0" y2="642" />
+<text class="tick" x="552.0" y="656" text-anchor="middle">100 ms</text>
+<line class="grid" x1="659.0" y1="426" x2="659.0" y2="642" />
+<text class="tick" x="659.0" y="656" text-anchor="middle">150 ms</text>
+<line class="grid" x1="766.0" y1="426" x2="766.0" y2="642" />
+<text class="tick" x="766.0" y="656" text-anchor="middle">200 ms</text>
+<text class="label" x="326" y="443" text-anchor="end">MoonBit (native --release)</text>
+<rect class="bar-moonbit" x="338" y="431" width="30.6" height="17" rx="4" />
+<text class="value" x="378.6" y="443">14.3 ms</text>
+<text class="label" x="326" y="470" text-anchor="end">Go (native -trimpath -ldflags=&quot;-s -w&quot;)</text>
+<rect class="bar-go" x="338" y="458" width="38.8" height="17" rx="4" />
+<text class="value" x="386.8" y="470">18.1 ms</text>
+<text class="label" x="326" y="497" text-anchor="end">Rust (native --release)</text>
+<rect class="bar-rust" x="338" y="485" width="51.3" height="17" rx="4" />
+<text class="value" x="399.3" y="497">24.0 ms</text>
+<text class="label" x="326" y="524" text-anchor="end">Haskell (GHC -O2)</text>
+<rect class="bar-haskell" x="338" y="512" width="74.5" height="17" rx="4" />
+<text class="value" x="422.5" y="524">34.8 ms</text>
+<text class="label-bold" x="326" y="551" text-anchor="end">Tsukuyomi (native C11 --release)</text>
+<rect class="bar-tky-primary" x="338" y="539" width="96.0" height="17" rx="4" />
+<text class="value" x="444" y="551">44.8 ms</text>
+<text class="label-bold" x="326" y="578" text-anchor="end">Tsukuyomi (native Cranelift)</text>
+<rect class="bar-tky-secondary" x="338" y="566" width="105.8" height="17" rx="4" />
+<text class="value" x="453.8" y="578">49.4 ms</text>
+<text class="label" x="326" y="605" text-anchor="end">TypeScript (plain, Node)</text>
+<rect class="bar-ts-plain" x="338" y="593" width="174.0" height="17" rx="4" />
+<text class="value" x="522" y="605">81.3 ms</text>
+<text class="label" x="326" y="632" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
+<rect class="bar-ts-effect" x="338" y="620" width="375.5" height="17" rx="4" />
+<text class="value" x="723.5" y="632">175.4 ms</text>
+<rect class="panel" x="28" y="696" width="864" height="288" rx="10" />
+<text class="panel-title" x="48" y="720">w3_buffer_scan — 1M i64 buffer fill, transform, weighted scan</text>
+<line class="axis-line" x1="338.0" y1="736" x2="338.0" y2="952" />
+<text class="tick" x="338.0" y="966" text-anchor="middle">0</text>
+<line class="grid" x1="445.0" y1="736" x2="445.0" y2="952" />
+<text class="tick" x="445.0" y="966" text-anchor="middle">62.5 ms</text>
+<line class="grid" x1="552.0" y1="736" x2="552.0" y2="952" />
+<text class="tick" x="552.0" y="966" text-anchor="middle">125 ms</text>
+<line class="grid" x1="659.0" y1="736" x2="659.0" y2="952" />
+<text class="tick" x="659.0" y="966" text-anchor="middle">187.5 ms</text>
+<line class="grid" x1="766.0" y1="736" x2="766.0" y2="952" />
+<text class="tick" x="766.0" y="966" text-anchor="middle">250 ms</text>
+<text class="label" x="326" y="753" text-anchor="end">Rust (native --release)</text>
+<rect class="bar-rust" x="338" y="741" width="21.0" height="17" rx="4" />
+<text class="value" x="369" y="753">12.3 ms</text>
+<text class="label" x="326" y="780" text-anchor="end">MoonBit (native --release)</text>
+<rect class="bar-moonbit" x="338" y="768" width="21.8" height="17" rx="4" />
+<text class="value" x="369.8" y="780">12.8 ms</text>
+<text class="label" x="326" y="807" text-anchor="end">Go (native -trimpath -ldflags=&quot;-s -w&quot;)</text>
+<rect class="bar-go" x="338" y="795" width="25.5" height="17" rx="4" />
+<text class="value" x="373.5" y="807">14.9 ms</text>
+<text class="label-bold" x="326" y="834" text-anchor="end">Tsukuyomi (native Cranelift)</text>
+<rect class="bar-tky-secondary" x="338" y="822" width="55.0" height="17" rx="4" />
+<text class="value" x="403" y="834">32.1 ms</text>
+<text class="label" x="326" y="861" text-anchor="end">Haskell (GHC -O2)</text>
+<rect class="bar-haskell" x="338" y="849" width="59.2" height="17" rx="4" />
+<text class="value" x="407.2" y="861">34.6 ms</text>
+<text class="label-bold" x="326" y="888" text-anchor="end">Tsukuyomi (native C11 --release)</text>
+<rect class="bar-tky-primary" x="338" y="876" width="59.5" height="17" rx="4" />
+<text class="value" x="407.5" y="888">34.8 ms</text>
+<text class="label" x="326" y="915" text-anchor="end">TypeScript (plain, Node)</text>
+<rect class="bar-ts-plain" x="338" y="903" width="182.7" height="17" rx="4" />
+<text class="value" x="530.7" y="915">106.7 ms</text>
+<text class="label" x="326" y="942" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
+<rect class="bar-ts-effect" x="338" y="930" width="357.1" height="17" rx="4" />
+<text class="value" x="705.1" y="942">208.6 ms</text>
+<rect class="panel" x="28" y="1006" width="864" height="288" rx="10" />
+<text class="panel-title" x="48" y="1030">w4_effect_concurrency — 64 concurrent scoped tasks + DI</text>
+<line class="axis-line" x1="338.0" y1="1046" x2="338.0" y2="1262" />
+<text class="tick" x="338.0" y="1276" text-anchor="middle">0</text>
+<line class="grid" x1="445.0" y1="1046" x2="445.0" y2="1262" />
+<text class="tick" x="445.0" y="1276" text-anchor="middle">50 ms</text>
+<line class="grid" x1="552.0" y1="1046" x2="552.0" y2="1262" />
+<text class="tick" x="552.0" y="1276" text-anchor="middle">100 ms</text>
+<line class="grid" x1="659.0" y1="1046" x2="659.0" y2="1262" />
+<text class="tick" x="659.0" y="1276" text-anchor="middle">150 ms</text>
+<line class="grid" x1="766.0" y1="1046" x2="766.0" y2="1262" />
+<text class="tick" x="766.0" y="1276" text-anchor="middle">200 ms</text>
+<text class="label" x="326" y="1063" text-anchor="end">MoonBit (native --release)</text>
+<rect class="bar-moonbit" x="338" y="1051" width="10.3" height="17" rx="4" />
+<text class="value" x="358.3" y="1063">4.82 ms</text>
+<text class="label" x="326" y="1090" text-anchor="end">Rust (native --release)</text>
+<rect class="bar-rust" x="338" y="1078" width="11.7" height="17" rx="4" />
+<text class="value" x="359.7" y="1090">5.48 ms</text>
+<text class="label" x="326" y="1117" text-anchor="end">Go (native -trimpath -ldflags=&quot;-s -w&quot;)</text>
+<rect class="bar-go" x="338" y="1105" width="12.0" height="17" rx="4" />
+<text class="value" x="360" y="1117">5.61 ms</text>
+<text class="label-bold" x="326" y="1144" text-anchor="end">Tsukuyomi (native Cranelift)</text>
+<rect class="bar-tky-secondary" x="338" y="1132" width="12.5" height="17" rx="4" />
+<text class="value" x="360.5" y="1144">5.82 ms</text>
+<text class="label-bold" x="326" y="1171" text-anchor="end">Tsukuyomi (native C11 --release)</text>
+<rect class="bar-tky-primary" x="338" y="1159" width="12.5" height="17" rx="4" />
+<text class="value" x="360.5" y="1171">5.83 ms</text>
+<text class="label" x="326" y="1198" text-anchor="end">Haskell (GHC -O2)</text>
+<rect class="bar-haskell" x="338" y="1186" width="47.4" height="17" rx="4" />
+<text class="value" x="395.4" y="1198">22.2 ms</text>
+<text class="label" x="326" y="1225" text-anchor="end">TypeScript (plain, Node)</text>
+<rect class="bar-ts-plain" x="338" y="1213" width="85.6" height="17" rx="4" />
+<text class="value" x="433.6" y="1225">40.0 ms</text>
+<text class="label" x="326" y="1252" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
+<rect class="bar-ts-effect" x="338" y="1240" width="312.7" height="17" rx="4" />
+<text class="value" x="660.7" y="1252">146.1 ms</text>
+<text class="footer" x="28" y="1318">Generated 2026-12-20T20:11:45.945Z · Node v26.15.1 · go version go1.26.10 darwin/arm64 · wasm-opt version 129</text>
+</svg>

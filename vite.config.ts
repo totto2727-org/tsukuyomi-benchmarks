@@ -42,12 +42,16 @@ export default defineConfig({
     tasks: {
       bench: {
         cache: false,
-        command: 'node scripts/run-benchmarks.ts --iterations 5 --rebuild',
+        command: 'node scripts/run-benchmarks.ts --iterations 5 --warmup 1 --rebuild',
         dependsOn: ['build'],
       },
       build: {
         command: '',
         dependsOn: ['build:ts', 'build:rust', 'build:go', 'build:moon', 'build:haskell'],
+      },
+      charts: {
+        cache: false,
+        command: 'node scripts/charts.ts',
       },
       'build:go': {
         cache: false,

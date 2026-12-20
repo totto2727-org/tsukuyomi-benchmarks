@@ -3,6 +3,7 @@ import { Array, Console, DateTime, Effect, FileSystem, Option, Path } from 'effe
 import { Command, Flag } from 'effect/cli'
 
 import { BenchmarkError } from './benchmark-error.ts'
+import { writeCharts } from './chart-render.ts'
 import { runCompilerSuite } from './compiler-suite.ts'
 import { runRuntimeSuite } from './runtime-suite.ts'
 import { WORKLOADS } from './schema.ts'
@@ -56,6 +57,7 @@ const writeReports = Effect.fn('bench.writeReports')(function* (repoRoot: string
   const summaryPath = pathSvc.join(resultsDir, 'SUMMARY.md')
   yield* fs.writeFileString(latestPath, `${JSON.stringify(report, undefined, JSON_INDENT_SPACES)}\n`)
   yield* fs.writeFileString(summaryPath, renderSummary(report))
+  yield* writeCharts(pathSvc.join(resultsDir, 'charts'), report)
   yield* Console.log(`Wrote ${latestPath} and ${summaryPath}`)
 })
 
