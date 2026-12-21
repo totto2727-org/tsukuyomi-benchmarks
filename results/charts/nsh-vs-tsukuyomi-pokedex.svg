@@ -47,14 +47,14 @@
 <line class="grid" x1="744.0" y1="114" x2="744.0" y2="192" />
 <text class="tick" x="744.0" y="206" text-anchor="middle">5.00 ms</text>
 <text class="label-bold" x="318" y="130" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
-<rect class="bar-tky" x="328" y="119" width="108.2" height="16" rx="4" />
-<text class="value" x="446.2" y="130">1.30 ms</text>
+<rect class="bar-tky" x="328" y="119" width="116.5" height="16" rx="4" />
+<text class="value" x="454.5" y="130">1.40 ms</text>
 <text class="label-bold" x="318" y="156" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
-<rect class="bar-tky2" x="328" y="145" width="203.8" height="16" rx="4" />
-<text class="value" x="541.8" y="156">2.45 ms</text>
+<rect class="bar-tky2" x="328" y="145" width="216.3" height="16" rx="4" />
+<text class="value" x="554.3" y="156">2.60 ms</text>
 <text class="label" x="318" y="182" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
-<rect class="bar-rust" x="328" y="171" width="364.4" height="16" rx="4" />
-<text class="value" x="702.4" y="182">4.38 ms</text>
+<rect class="bar-rust" x="328" y="171" width="350.3" height="16" rx="4" />
+<text class="value" x="688.3" y="182">4.21 ms</text>
 <rect class="panel" x="28" y="242" width="884" height="146" rx="10" />
 <text class="panel-title" x="48" y="265">Reactive Search Filter Latency (ms/op, lower is better)</text>
 <line class="axis-line" x1="328.0" y1="280" x2="328.0" y2="358" />
@@ -68,11 +68,11 @@
 <line class="grid" x1="744.0" y1="280" x2="744.0" y2="358" />
 <text class="tick" x="744.0" y="372" text-anchor="middle">1.00 ms</text>
 <text class="label-bold" x="318" y="296" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
-<rect class="bar-tky" x="328" y="285" width="37.4" height="16" rx="4" />
-<text class="value" x="375.4" y="296">0.09 ms (11111/s)</text>
+<rect class="bar-tky" x="328" y="285" width="41.6" height="16" rx="4" />
+<text class="value" x="379.6" y="296">0.1 ms (10000/s)</text>
 <text class="label-bold" x="318" y="322" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
-<rect class="bar-tky2" x="328" y="311" width="74.9" height="16" rx="4" />
-<text class="value" x="412.9" y="322">0.18 ms (5556/s)</text>
+<rect class="bar-tky2" x="328" y="311" width="83.2" height="16" rx="4" />
+<text class="value" x="421.2" y="322">0.2 ms (5000/s)</text>
 <text class="label" x="318" y="348" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
 <rect class="bar-rust" x="328" y="337" width="199.7" height="16" rx="4" />
 <text class="value" x="537.7" y="348">0.48 ms (2083/s)</text>
@@ -110,13 +110,13 @@
 <line class="grid" x1="744.0" y1="612" x2="744.0" y2="690" />
 <text class="tick" x="744.0" y="704" text-anchor="middle">100000.0 ms</text>
 <text class="label-bold" x="318" y="628" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
-<rect class="bar-tky" x="328" y="617" width="52.3" height="16" rx="4" />
-<text class="value" x="390.3" y="628">12568.2 ms (4348.27 KiB)</text>
+<rect class="bar-tky" x="328" y="617" width="63.3" height="16" rx="4" />
+<text class="value" x="401.3" y="628">15222.3 ms (4635.1 KiB)</text>
 <text class="label-bold" x="318" y="654" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
-<rect class="bar-tky2" x="328" y="643" width="10.4" height="16" rx="4" />
-<text class="value" x="348.4" y="654">2508.0 ms (457.59 KiB)</text>
+<rect class="bar-tky2" x="328" y="643" width="10.9" height="16" rx="4" />
+<text class="value" x="348.9" y="654">2625.3 ms (458.97 KiB)</text>
 <text class="label" x="318" y="680" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
-<rect class="bar-rust" x="328" y="669" width="310.4" height="16" rx="4" />
-<text class="value" x="648.4" y="680">74626.8 ms (18766.17 KiB)</text>
-<text class="footer" x="28" y="742">tsukuyomi@f73442b1 · Apple M1 Pro (10 cores) · 2026-12-21</text>
+<rect class="bar-rust" x="328" y="669" width="318.2" height="16" rx="4" />
+<text class="value" x="656.2" y="680">76499.4 ms (18782.3 KiB)</text>
+<text class="footer" x="28" y="742">tsukuyomi@aa3d7904 · Apple M1 Pro (10 cores) · 2026-12-21</text>
 </svg>

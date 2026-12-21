@@ -70,7 +70,7 @@
 </style>
 <rect class="bg" x="0.5" y="0.5" width="919" height="883" rx="12" />
 <text class="title" x="28" y="32">Compiler Throughput — 12-Package DAG (Wall Time, ms)</text>
-<text class="subtitle" x="28" y="54">Cold vs 1-leaf incremental vs cache-hit · Apple M1 Pro · lower is faster · tky@f73442b1</text>
+<text class="subtitle" x="28" y="54">Cold vs 1-leaf incremental vs cache-hit · Apple M1 Pro · lower is faster · tky@aa3d7904</text>
 <rect class="bar-cold" x="28" y="76" width="10" height="10" rx="2" />
 <text class="label" x="44" y="85">Cold build</text>
 <rect class="bar-inc" x="156" y="76" width="10" height="10" rx="2" />
@@ -91,36 +91,36 @@
 <text class="tick" x="766.0" y="446" text-anchor="middle">2000 ms</text>
 <text class="label" x="326" y="174" text-anchor="end">MoonBit (native --release)</text>
 <text class="label-sub" x="326" y="191" text-anchor="end">artifact 324.66 KiB</text>
-<rect class="bar-cold" x="338" y="156" width="137.0" height="14" rx="3" />
-<text class="value" x="485" y="167">640.4 ms</text>
-<rect class="bar-inc" x="338" y="174" width="98.9" height="14" rx="3" />
-<text class="value" x="446.9" y="185">462.0 ms</text>
-<rect class="bar-hit" x="338" y="192" width="16.1" height="14" rx="3" />
-<text class="value" x="364.1" y="203">75.3 ms</text>
+<rect class="bar-cold" x="338" y="156" width="136.6" height="14" rx="3" />
+<text class="value" x="484.6" y="167">638.2 ms</text>
+<rect class="bar-inc" x="338" y="174" width="98.8" height="14" rx="3" />
+<text class="value" x="446.8" y="185">461.6 ms</text>
+<rect class="bar-hit" x="338" y="192" width="17.5" height="14" rx="3" />
+<text class="value" x="365.5" y="203">81.6 ms</text>
 <text class="label-bold" x="326" y="246" text-anchor="end">Tsukuyomi (native Cranelift dev)</text>
-<text class="label-sub" x="326" y="263" text-anchor="end">artifact 353.98 KiB</text>
-<rect class="bar-cold" x="338" y="228" width="125.8" height="14" rx="3" />
-<text class="value" x="473.8" y="239">587.9 ms</text>
-<rect class="bar-inc" x="338" y="246" width="17.7" height="14" rx="3" />
-<text class="value" x="365.7" y="257">82.8 ms</text>
-<rect class="bar-hit" x="338" y="264" width="5.1" height="14" rx="3" />
-<text class="value" x="353.1" y="275">23.9 ms</text>
+<text class="label-sub" x="326" y="263" text-anchor="end">artifact 354.63 KiB</text>
+<rect class="bar-cold" x="338" y="228" width="131.8" height="14" rx="3" />
+<text class="value" x="479.8" y="239">616.1 ms</text>
+<rect class="bar-inc" x="338" y="246" width="17.3" height="14" rx="3" />
+<text class="value" x="365.3" y="257">81.0 ms</text>
+<rect class="bar-hit" x="338" y="264" width="4.9" height="14" rx="3" />
+<text class="value" x="352.9" y="275">22.8 ms</text>
 <text class="label-bold" x="326" y="318" text-anchor="end">Tsukuyomi (native C11 dev)</text>
-<text class="label-sub" x="326" y="335" text-anchor="end">artifact 329.16 KiB</text>
-<rect class="bar-cold" x="338" y="300" width="139.7" height="14" rx="3" />
-<text class="value" x="487.7" y="311">652.6 ms</text>
-<rect class="bar-inc" x="338" y="318" width="25.1" height="14" rx="3" />
-<text class="value" x="373.1" y="329">117.1 ms</text>
-<rect class="bar-hit" x="338" y="336" width="4.8" height="14" rx="3" />
-<text class="value" x="352.8" y="347">22.6 ms</text>
+<text class="label-sub" x="326" y="335" text-anchor="end">artifact 329.84 KiB</text>
+<rect class="bar-cold" x="338" y="300" width="146.3" height="14" rx="3" />
+<text class="value" x="494.3" y="311">683.8 ms</text>
+<rect class="bar-inc" x="338" y="318" width="25.8" height="14" rx="3" />
+<text class="value" x="373.8" y="329">120.7 ms</text>
+<rect class="bar-hit" x="338" y="336" width="5.0" height="14" rx="3" />
+<text class="value" x="353" y="347">23.3 ms</text>
 <text class="label-bold" x="326" y="390" text-anchor="end">Tsukuyomi (native C11 --release)</text>
-<text class="label-sub" x="326" y="407" text-anchor="end">artifact 295.6 KiB</text>
-<rect class="bar-cold" x="338" y="372" width="345.3" height="14" rx="3" />
-<text class="value" x="693.3" y="383">1613.7 ms</text>
-<rect class="bar-inc" x="338" y="390" width="29.8" height="14" rx="3" />
-<text class="value" x="377.8" y="401">139.2 ms</text>
+<text class="label-sub" x="326" y="407" text-anchor="end">artifact 296.21 KiB</text>
+<rect class="bar-cold" x="338" y="372" width="354.7" height="14" rx="3" />
+<text class="value" x="702.7" y="383">1657.5 ms</text>
+<rect class="bar-inc" x="338" y="390" width="29.7" height="14" rx="3" />
+<text class="value" x="377.7" y="401">138.7 ms</text>
 <rect class="bar-hit" x="338" y="408" width="5.0" height="14" rx="3" />
-<text class="value" x="353" y="419">23.5 ms</text>
+<text class="value" x="353" y="419">23.4 ms</text>
 <rect class="panel" x="28" y="486" width="864" height="360" rx="10" />
 <text class="panel-title" x="48" y="510">Wasm vs Wasm (12-Package Diamond DAG)</text>
 <line class="axis-line" x1="338.0" y1="526" x2="338.0" y2="814" />
@@ -135,35 +135,35 @@
 <text class="tick" x="766.0" y="828" text-anchor="middle">1000 ms</text>
 <text class="label" x="326" y="556" text-anchor="end">MoonBit (wasm --release)</text>
 <text class="label-sub" x="326" y="573" text-anchor="end">artifact 19.48 KiB</text>
-<rect class="bar-cold" x="338" y="538" width="91.9" height="14" rx="3" />
-<text class="value" x="439.9" y="549">214.6 ms</text>
-<rect class="bar-inc" x="338" y="556" width="35.5" height="14" rx="3" />
-<text class="value" x="383.5" y="567">82.9 ms</text>
-<rect class="bar-hit" x="338" y="574" width="9.0" height="14" rx="3" />
-<text class="value" x="357" y="585">21.0 ms</text>
+<rect class="bar-cold" x="338" y="538" width="93.2" height="14" rx="3" />
+<text class="value" x="441.2" y="549">217.7 ms</text>
+<rect class="bar-inc" x="338" y="556" width="35.9" height="14" rx="3" />
+<text class="value" x="383.9" y="567">83.9 ms</text>
+<rect class="bar-hit" x="338" y="574" width="9.1" height="14" rx="3" />
+<text class="value" x="357.1" y="585">21.2 ms</text>
 <text class="label" x="326" y="628" text-anchor="end">MoonBit (wasm-gc --release)</text>
 <text class="label-sub" x="326" y="645" text-anchor="end">artifact 13.58 KiB</text>
-<rect class="bar-cold" x="338" y="610" width="89.8" height="14" rx="3" />
-<text class="value" x="437.8" y="621">209.8 ms</text>
-<rect class="bar-inc" x="338" y="628" width="33.8" height="14" rx="3" />
-<text class="value" x="381.8" y="639">78.9 ms</text>
+<rect class="bar-cold" x="338" y="610" width="90.2" height="14" rx="3" />
+<text class="value" x="438.2" y="621">210.7 ms</text>
+<rect class="bar-inc" x="338" y="628" width="33.1" height="14" rx="3" />
+<text class="value" x="381.1" y="639">77.3 ms</text>
 <rect class="bar-hit" x="338" y="646" width="9.1" height="14" rx="3" />
 <text class="value" x="357.1" y="657">21.3 ms</text>
 <text class="label-bold" x="326" y="700" text-anchor="end">Tsukuyomi (wasm-jspi dev)</text>
-<text class="label-sub" x="326" y="717" text-anchor="end">artifact 132.31 KiB</text>
-<rect class="bar-cold" x="338" y="682" width="218.3" height="14" rx="3" />
-<text class="value" x="566.3" y="693">510.1 ms</text>
-<rect class="bar-inc" x="338" y="700" width="35.1" height="14" rx="3" />
-<text class="value" x="383.1" y="711">82.0 ms</text>
+<text class="label-sub" x="326" y="717" text-anchor="end">artifact 133.7 KiB</text>
+<rect class="bar-cold" x="338" y="682" width="230.3" height="14" rx="3" />
+<text class="value" x="578.3" y="693">538.1 ms</text>
+<rect class="bar-inc" x="338" y="700" width="35.5" height="14" rx="3" />
+<text class="value" x="383.5" y="711">82.9 ms</text>
 <rect class="bar-hit" x="338" y="718" width="6.9" height="14" rx="3" />
-<text class="value" x="354.9" y="729">16.1 ms</text>
+<text class="value" x="354.9" y="729">16.0 ms</text>
 <text class="label-bold" x="326" y="772" text-anchor="end">Tsukuyomi (wasm-jspi --emit-js --release)</text>
-<text class="label-sub" x="326" y="789" text-anchor="end">artifact 85.81 KiB</text>
-<rect class="bar-cold" x="338" y="754" width="267.5" height="14" rx="3" />
-<text class="value" x="615.5" y="765">625.0 ms</text>
-<rect class="bar-inc" x="338" y="772" width="82.3" height="14" rx="3" />
-<text class="value" x="430.3" y="783">192.4 ms</text>
-<rect class="bar-hit" x="338" y="790" width="6.8" height="14" rx="3" />
-<text class="value" x="354.8" y="801">15.8 ms</text>
-<text class="footer" x="28" y="870">Generated 2026-12-21T10:38:04.074Z · Node v26.15.1 · go version go1.26.10 darwin/arm64 · wasm-opt version 129 · MoonBit 0.1.20261012</text>
+<text class="label-sub" x="326" y="789" text-anchor="end">artifact 87.2 KiB</text>
+<rect class="bar-cold" x="338" y="754" width="277.6" height="14" rx="3" />
+<text class="value" x="625.6" y="765">648.7 ms</text>
+<rect class="bar-inc" x="338" y="772" width="83.0" height="14" rx="3" />
+<text class="value" x="431" y="783">193.9 ms</text>
+<rect class="bar-hit" x="338" y="790" width="6.9" height="14" rx="3" />
+<text class="value" x="354.9" y="801">16.2 ms</text>
+<text class="footer" x="28" y="870">Generated 2026-12-21T19:23:24.573Z · Node v26.15.1 · go version go1.26.10 darwin/arm64 · wasm-opt version 129 · MoonBit 0.1.20261012</text>
 </svg>

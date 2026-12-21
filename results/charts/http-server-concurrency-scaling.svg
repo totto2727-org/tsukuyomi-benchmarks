@@ -47,20 +47,20 @@
 <line class="grid" x1="744.0" y1="114" x2="744.0" y2="244" />
 <text class="tick" x="744.0" y="258" text-anchor="middle">25000.0 r/s</text>
 <text class="label-bold" x="318" y="130" text-anchor="end">Tsukuyomi (std/http_server)</text>
-<rect class="bar-tky" x="328" y="119" width="191.0" height="16" rx="4" />
-<text class="value" x="529.0" y="130">11479 req/s (p95 0.1ms)</text>
+<rect class="bar-tky" x="328" y="119" width="185.9" height="16" rx="4" />
+<text class="value" x="523.9" y="130">11169 req/s (p95 0.12ms)</text>
 <text class="label" x="318" y="156" text-anchor="end">Rust (hyper + rustls)</text>
-<rect class="bar-rust" x="328" y="145" width="375.9" height="16" rx="4" />
-<text class="value" x="713.9" y="156">22588 req/s (p95 0.05ms)</text>
+<rect class="bar-rust" x="328" y="145" width="356.4" height="16" rx="4" />
+<text class="value" x="694.4" y="156">21420 req/s (p95 0.06ms)</text>
 <text class="label" x="318" y="182" text-anchor="end">Go (net/http)</text>
-<rect class="bar-go" x="328" y="171" width="284.0" height="16" rx="4" />
-<text class="value" x="622.0" y="182">17070 req/s (p95 0.08ms)</text>
+<rect class="bar-go" x="328" y="171" width="230.1" height="16" rx="4" />
+<text class="value" x="568.1" y="182">13831 req/s (p95 0.09ms)</text>
 <text class="label" x="318" y="208" text-anchor="end">Node TS (node:http / http2)</text>
-<rect class="bar-ts" x="328" y="197" width="247.2" height="16" rx="4" />
-<text class="value" x="585.2" y="208">14856 req/s (p95 0.09ms)</text>
+<rect class="bar-ts" x="328" y="197" width="244.8" height="16" rx="4" />
+<text class="value" x="582.8" y="208">14711 req/s (p95 0.09ms)</text>
 <text class="label" x="318" y="234" text-anchor="end">Effect TS (@effect/platform-node)</text>
-<rect class="bar-effect" x="328" y="223" width="250.1" height="16" rx="4" />
-<text class="value" x="588.1" y="234">15030 req/s (p95 0.09ms)</text>
+<rect class="bar-effect" x="328" y="223" width="243.3" height="16" rx="4" />
+<text class="value" x="581.3" y="234">14624 req/s (p95 0.1ms)</text>
 <rect class="panel" x="28" y="294" width="884" height="198" rx="10" />
 <text class="panel-title" x="48" y="317">Server · HTTP/1.1 (Keep-Alive) · c=32 (req/sec, higher is better)</text>
 <line class="axis-line" x1="328.0" y1="332" x2="328.0" y2="462" />
@@ -74,20 +74,20 @@
 <line class="grid" x1="744.0" y1="332" x2="744.0" y2="462" />
 <text class="tick" x="744.0" y="476" text-anchor="middle">100000.0 r/s</text>
 <text class="label-bold" x="318" y="348" text-anchor="end">Tsukuyomi (std/http_server)</text>
-<rect class="bar-tky" x="328" y="337" width="249.1" height="16" rx="4" />
-<text class="value" x="587.1" y="348">59876 req/s (p95 0.79ms)</text>
+<rect class="bar-tky" x="328" y="337" width="231.4" height="16" rx="4" />
+<text class="value" x="569.4" y="348">55620 req/s (p95 0.89ms)</text>
 <text class="label" x="318" y="374" text-anchor="end">Rust (hyper + rustls)</text>
-<rect class="bar-rust" x="328" y="363" width="306.7" height="16" rx="4" />
-<text class="value" x="644.7" y="374">73736 req/s (p95 0.55ms)</text>
+<rect class="bar-rust" x="328" y="363" width="308.6" height="16" rx="4" />
+<text class="value" x="646.6" y="374">74194 req/s (p95 0.53ms)</text>
 <text class="label" x="318" y="400" text-anchor="end">Go (net/http)</text>
-<rect class="bar-go" x="328" y="389" width="252.6" height="16" rx="4" />
-<text class="value" x="590.6" y="400">60729 req/s (p95 0.72ms)</text>
+<rect class="bar-go" x="328" y="389" width="259.7" height="16" rx="4" />
+<text class="value" x="597.7" y="400">62429 req/s (p95 0.79ms)</text>
 <text class="label" x="318" y="426" text-anchor="end">Node TS (node:http / http2)</text>
-<rect class="bar-ts" x="328" y="415" width="211.1" height="16" rx="4" />
-<text class="value" x="549.1" y="426">50741 req/s (p95 1.08ms)</text>
+<rect class="bar-ts" x="328" y="415" width="214.8" height="16" rx="4" />
+<text class="value" x="552.8" y="426">51637 req/s (p95 1.08ms)</text>
 <text class="label" x="318" y="452" text-anchor="end">Effect TS (@effect/platform-node)</text>
-<rect class="bar-effect" x="328" y="441" width="173.3" height="16" rx="4" />
-<text class="value" x="511.3" y="452">41666 req/s (p95 1.37ms)</text>
+<rect class="bar-effect" x="328" y="441" width="160.7" height="16" rx="4" />
+<text class="value" x="498.7" y="452">38635 req/s (p95 1.43ms)</text>
 <rect class="panel" x="28" y="512" width="884" height="198" rx="10" />
 <text class="panel-title" x="48" y="535">Server · HTTP/1.1 (Keep-Alive) · c=128 (req/sec, higher is better)</text>
 <line class="axis-line" x1="328.0" y1="550" x2="328.0" y2="680" />
@@ -101,20 +101,20 @@
 <line class="grid" x1="744.0" y1="550" x2="744.0" y2="680" />
 <text class="tick" x="744.0" y="694" text-anchor="middle">100000.0 r/s</text>
 <text class="label-bold" x="318" y="566" text-anchor="end">Tsukuyomi (std/http_server)</text>
-<rect class="bar-tky" x="328" y="555" width="275.0" height="16" rx="4" />
-<text class="value" x="613.0" y="566">66097 req/s (p95 3.4ms)</text>
+<rect class="bar-tky" x="328" y="555" width="266.9" height="16" rx="4" />
+<text class="value" x="604.9" y="566">64148 req/s (p95 3.52ms)</text>
 <text class="label" x="318" y="592" text-anchor="end">Rust (hyper + rustls)</text>
-<rect class="bar-rust" x="328" y="581" width="282.0" height="16" rx="4" />
-<text class="value" x="620.0" y="592">67782 req/s (p95 3.23ms)</text>
+<rect class="bar-rust" x="328" y="581" width="280.1" height="16" rx="4" />
+<text class="value" x="618.1" y="592">67340 req/s (p95 3.33ms)</text>
 <text class="label" x="318" y="618" text-anchor="end">Go (net/http)</text>
-<rect class="bar-go" x="328" y="607" width="248.5" height="16" rx="4" />
-<text class="value" x="586.5" y="618">59729 req/s (p95 3.82ms)</text>
+<rect class="bar-go" x="328" y="607" width="263.5" height="16" rx="4" />
+<text class="value" x="601.5" y="618">63335 req/s (p95 3.37ms)</text>
 <text class="label" x="318" y="644" text-anchor="end">Node TS (node:http / http2)</text>
-<rect class="bar-ts" x="328" y="633" width="233.0" height="16" rx="4" />
-<text class="value" x="571.0" y="644">56008 req/s (p95 3.74ms)</text>
+<rect class="bar-ts" x="328" y="633" width="235.2" height="16" rx="4" />
+<text class="value" x="573.2" y="644">56547 req/s (p95 3.88ms)</text>
 <text class="label" x="318" y="670" text-anchor="end">Effect TS (@effect/platform-node)</text>
-<rect class="bar-effect" x="328" y="659" width="182.0" height="16" rx="4" />
-<text class="value" x="520.0" y="670">43746 req/s (p95 3.64ms)</text>
+<rect class="bar-effect" x="328" y="659" width="162.6" height="16" rx="4" />
+<text class="value" x="500.6" y="670">39077 req/s (p95 4.06ms)</text>
 <rect class="panel" x="28" y="730" width="884" height="198" rx="10" />
 <text class="panel-title" x="48" y="753">Server · HTTPS (HTTP/2 ALPN) · c=1 (req/sec, higher is better)</text>
 <line class="axis-line" x1="328.0" y1="768" x2="328.0" y2="898" />
@@ -128,20 +128,20 @@
 <line class="grid" x1="744.0" y1="768" x2="744.0" y2="898" />
 <text class="tick" x="744.0" y="912" text-anchor="middle">20000.0 r/s</text>
 <text class="label-bold" x="318" y="784" text-anchor="end">Tsukuyomi (std/http_server)</text>
-<rect class="bar-tky" x="328" y="773" width="196.0" height="16" rx="4" />
-<text class="value" x="534.0" y="784">9423 req/s (p95 0.12ms)</text>
+<rect class="bar-tky" x="328" y="773" width="192.7" height="16" rx="4" />
+<text class="value" x="530.7" y="784">9263 req/s (p95 0.12ms)</text>
 <text class="label" x="318" y="810" text-anchor="end">Rust (hyper + rustls)</text>
-<rect class="bar-rust" x="328" y="799" width="304.9" height="16" rx="4" />
-<text class="value" x="642.9" y="810">14661 req/s (p95 0.08ms)</text>
+<rect class="bar-rust" x="328" y="799" width="298.0" height="16" rx="4" />
+<text class="value" x="636.0" y="810">14327 req/s (p95 0.08ms)</text>
 <text class="label" x="318" y="836" text-anchor="end">Go (net/http)</text>
-<rect class="bar-go" x="328" y="825" width="220.3" height="16" rx="4" />
-<text class="value" x="558.3" y="836">10592 req/s (p95 0.11ms)</text>
+<rect class="bar-go" x="328" y="825" width="180.9" height="16" rx="4" />
+<text class="value" x="518.9" y="836">8698 req/s (p95 0.13ms)</text>
 <text class="label" x="318" y="862" text-anchor="end">Node TS (node:http / http2)</text>
-<rect class="bar-ts" x="328" y="851" width="245.9" height="16" rx="4" />
-<text class="value" x="583.9" y="862">11821 req/s (p95 0.11ms)</text>
+<rect class="bar-ts" x="328" y="851" width="247.4" height="16" rx="4" />
+<text class="value" x="585.4" y="862">11896 req/s (p95 0.1ms)</text>
 <text class="label" x="318" y="888" text-anchor="end">Effect TS (@effect/platform-node)</text>
-<rect class="bar-effect" x="328" y="877" width="152.9" height="16" rx="4" />
-<text class="value" x="490.9" y="888">7352 req/s (p95 0.12ms)</text>
+<rect class="bar-effect" x="328" y="877" width="157.9" height="16" rx="4" />
+<text class="value" x="495.9" y="888">7589 req/s (p95 0.12ms)</text>
 <rect class="panel" x="28" y="948" width="884" height="198" rx="10" />
 <text class="panel-title" x="48" y="971">Server · HTTPS (HTTP/2 ALPN) · c=32 (req/sec, higher is better)</text>
 <line class="axis-line" x1="328.0" y1="986" x2="328.0" y2="1116" />
@@ -155,20 +155,20 @@
 <line class="grid" x1="744.0" y1="986" x2="744.0" y2="1116" />
 <text class="tick" x="744.0" y="1130" text-anchor="middle">50000.0 r/s</text>
 <text class="label-bold" x="318" y="1002" text-anchor="end">Tsukuyomi (std/http_server)</text>
-<rect class="bar-tky" x="328" y="991" width="315.1" height="16" rx="4" />
-<text class="value" x="653.1" y="1002">37867 req/s (p95 1.04ms)</text>
+<rect class="bar-tky" x="328" y="991" width="304.3" height="16" rx="4" />
+<text class="value" x="642.3" y="1002">36579 req/s (p95 1.05ms)</text>
 <text class="label" x="318" y="1028" text-anchor="end">Rust (hyper + rustls)</text>
-<rect class="bar-rust" x="328" y="1017" width="324.5" height="16" rx="4" />
-<text class="value" x="662.5" y="1028">39000 req/s (p95 0.91ms)</text>
+<rect class="bar-rust" x="328" y="1017" width="330.4" height="16" rx="4" />
+<text class="value" x="668.4" y="1028">39709 req/s (p95 0.86ms)</text>
 <text class="label" x="318" y="1054" text-anchor="end">Go (net/http)</text>
-<rect class="bar-go" x="328" y="1043" width="254.0" height="16" rx="4" />
-<text class="value" x="592.0" y="1054">30535 req/s (p95 1.27ms)</text>
+<rect class="bar-go" x="328" y="1043" width="245.8" height="16" rx="4" />
+<text class="value" x="583.8" y="1054">29543 req/s (p95 1.37ms)</text>
 <text class="label" x="318" y="1080" text-anchor="end">Node TS (node:http / http2)</text>
-<rect class="bar-ts" x="328" y="1069" width="313.9" height="16" rx="4" />
-<text class="value" x="651.9" y="1080">37729 req/s (p95 1.45ms)</text>
+<rect class="bar-ts" x="328" y="1069" width="310.9" height="16" rx="4" />
+<text class="value" x="648.9" y="1080">37369 req/s (p95 2.4ms)</text>
 <text class="label" x="318" y="1106" text-anchor="end">Effect TS (@effect/platform-node)</text>
-<rect class="bar-effect" x="328" y="1095" width="228.3" height="16" rx="4" />
-<text class="value" x="566.3" y="1106">27436 req/s (p95 1.8ms)</text>
+<rect class="bar-effect" x="328" y="1095" width="239.5" height="16" rx="4" />
+<text class="value" x="577.5" y="1106">28792 req/s (p95 2.86ms)</text>
 <rect class="panel" x="28" y="1166" width="884" height="198" rx="10" />
 <text class="panel-title" x="48" y="1189">Server · HTTPS (HTTP/2 ALPN) · c=128 (req/sec, higher is better)</text>
 <line class="axis-line" x1="328.0" y1="1204" x2="328.0" y2="1334" />
@@ -182,19 +182,19 @@
 <line class="grid" x1="744.0" y1="1204" x2="744.0" y2="1334" />
 <text class="tick" x="744.0" y="1348" text-anchor="middle">50000.0 r/s</text>
 <text class="label-bold" x="318" y="1220" text-anchor="end">Tsukuyomi (std/http_server)</text>
-<rect class="bar-tky" x="328" y="1209" width="248.5" height="16" rx="4" />
-<text class="value" x="586.5" y="1220">29870 req/s (p95 25.02ms)</text>
+<rect class="bar-tky" x="328" y="1209" width="251.6" height="16" rx="4" />
+<text class="value" x="589.6" y="1220">30244 req/s (p95 23.77ms)</text>
 <text class="label" x="318" y="1246" text-anchor="end">Rust (hyper + rustls)</text>
-<rect class="bar-rust" x="328" y="1235" width="249.5" height="16" rx="4" />
-<text class="value" x="587.5" y="1246">29986 req/s (p95 26.41ms)</text>
+<rect class="bar-rust" x="328" y="1235" width="256.0" height="16" rx="4" />
+<text class="value" x="594.0" y="1246">30773 req/s (p95 26.91ms)</text>
 <text class="label" x="318" y="1272" text-anchor="end">Go (net/http)</text>
-<rect class="bar-go" x="328" y="1261" width="206.4" height="16" rx="4" />
-<text class="value" x="544.4" y="1272">24810 req/s (p95 30.54ms)</text>
+<rect class="bar-go" x="328" y="1261" width="205.0" height="16" rx="4" />
+<text class="value" x="543.0" y="1272">24639 req/s (p95 30.14ms)</text>
 <text class="label" x="318" y="1298" text-anchor="end">Node TS (node:http / http2)</text>
-<rect class="bar-ts" x="328" y="1287" width="291.4" height="16" rx="4" />
-<text class="value" x="629.4" y="1298">35021 req/s (p95 15.27ms)</text>
+<rect class="bar-ts" x="328" y="1287" width="288.1" height="16" rx="4" />
+<text class="value" x="626.1" y="1298">34633 req/s (p95 13.54ms)</text>
 <text class="label" x="318" y="1324" text-anchor="end">Effect TS (@effect/platform-node)</text>
-<rect class="bar-effect" x="328" y="1313" width="174.5" height="16" rx="4" />
-<text class="value" x="512.5" y="1324">20979 req/s (p95 21.42ms)</text>
-<text class="footer" x="28" y="1386">tsukuyomi@f73442b1 · Apple M1 Pro (10 cores) · 2026-12-21</text>
+<rect class="bar-effect" x="328" y="1313" width="220.3" height="16" rx="4" />
+<text class="value" x="558.3" y="1324">26483 req/s (p95 13.14ms)</text>
+<text class="footer" x="28" y="1386">tsukuyomi@aa3d7904 · Apple M1 Pro (10 cores) · 2026-12-21</text>
 </svg>

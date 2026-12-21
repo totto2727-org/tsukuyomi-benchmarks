@@ -47,35 +47,35 @@
 <line class="grid" x1="744.0" y1="114" x2="744.0" y2="374" />
 <text class="tick" x="744.0" y="388" text-anchor="middle">10000.0 ms</text>
 <text class="label-bold" x="318" y="130" text-anchor="end">Tsukuyomi (Cranelift dev)</text>
-<rect class="bar-tky2" x="328" y="119" width="98.0" height="16" rx="4" />
-<text class="value" x="436.0" y="130">2354.8 ms</text>
+<rect class="bar-tky2" x="328" y="119" width="100.3" height="16" rx="4" />
+<text class="value" x="438.3" y="130">2410.7 ms</text>
 <text class="label-bold" x="318" y="156" text-anchor="end">Tsukuyomi (C11 dev)</text>
-<rect class="bar-tky" x="328" y="145" width="99.3" height="16" rx="4" />
-<text class="value" x="437.3" y="156">2387.9 ms</text>
+<rect class="bar-tky" x="328" y="145" width="100.5" height="16" rx="4" />
+<text class="value" x="438.5" y="156">2415.0 ms</text>
 <text class="label-bold" x="318" y="182" text-anchor="end">Tsukuyomi (C11 --release)</text>
-<rect class="bar-tky" x="328" y="171" width="218.9" height="16" rx="4" />
-<text class="value" x="556.9" y="182">5261.2 ms</text>
+<rect class="bar-tky" x="328" y="171" width="219.2" height="16" rx="4" />
+<text class="value" x="557.2" y="182">5268.5 ms</text>
 <text class="label-bold" x="318" y="208" text-anchor="end">Tsukuyomi (wasm-jspi dev)</text>
-<rect class="bar-tky2" x="328" y="197" width="135.9" height="16" rx="4" />
-<text class="value" x="473.9" y="208">3267.5 ms</text>
+<rect class="bar-tky2" x="328" y="197" width="137.6" height="16" rx="4" />
+<text class="value" x="475.6" y="208">3307.5 ms</text>
 <text class="label-bold" x="318" y="234" text-anchor="end">Tsukuyomi (wasm-jspi --release)</text>
-<rect class="bar-tky2" x="328" y="223" width="226.5" height="16" rx="4" />
-<text class="value" x="564.5" y="234">5444.1 ms</text>
+<rect class="bar-tky2" x="328" y="223" width="226.7" height="16" rx="4" />
+<text class="value" x="564.7" y="234">5449.4 ms</text>
 <text class="label" x="318" y="260" text-anchor="end">MoonBit (native --release)</text>
-<rect class="bar-moonbit" x="328" y="249" width="327.9" height="16" rx="4" />
-<text class="value" x="665.9" y="260">7882.6 ms</text>
+<rect class="bar-moonbit" x="328" y="249" width="328.6" height="16" rx="4" />
+<text class="value" x="666.6" y="260">7899.5 ms</text>
 <text class="label" x="318" y="286" text-anchor="end">MoonBit (wasm-gc --release)</text>
-<rect class="bar-moonbit" x="328" y="275" width="18.5" height="16" rx="4" />
-<text class="value" x="356.5" y="286">444.0 ms</text>
+<rect class="bar-moonbit" x="328" y="275" width="18.6" height="16" rx="4" />
+<text class="value" x="356.6" y="286">447.4 ms</text>
 <text class="label" x="318" y="312" text-anchor="end">Rust 65-crate (dev)</text>
-<rect class="bar-rust" x="328" y="301" width="28.8" height="16" rx="4" />
-<text class="value" x="366.8" y="312">691.5 ms</text>
+<rect class="bar-rust" x="328" y="301" width="29.0" height="16" rx="4" />
+<text class="value" x="367.0" y="312">696.7 ms</text>
 <text class="label" x="318" y="338" text-anchor="end">Rust 65-crate (release)</text>
-<rect class="bar-rust" x="328" y="327" width="52.7" height="16" rx="4" />
-<text class="value" x="390.7" y="338">1267.0 ms</text>
+<rect class="bar-rust" x="328" y="327" width="52.2" height="16" rx="4" />
+<text class="value" x="390.2" y="338">1254.5 ms</text>
 <text class="label" x="318" y="364" text-anchor="end">Go 65-pkg (go build)</text>
-<rect class="bar-go" x="328" y="353" width="108.3" height="16" rx="4" />
-<text class="value" x="446.3" y="364">2602.7 ms</text>
+<rect class="bar-go" x="328" y="353" width="112.0" height="16" rx="4" />
+<text class="value" x="450.0" y="364">2693.2 ms</text>
 <rect class="panel" x="28" y="424" width="884" height="328" rx="10" />
 <text class="panel-title" x="48" y="447">65-Package 100%-Reachable DAG — 1-Leaf Incremental Build (ms)</text>
 <line class="axis-line" x1="328.0" y1="462" x2="328.0" y2="722" />
@@ -89,35 +89,35 @@
 <line class="grid" x1="744.0" y1="462" x2="744.0" y2="722" />
 <text class="tick" x="744.0" y="736" text-anchor="middle">10000.0 ms</text>
 <text class="label-bold" x="318" y="478" text-anchor="end">Tsukuyomi (Cranelift dev)</text>
-<rect class="bar-tky2" x="328" y="467" width="9.8" height="16" rx="4" />
-<text class="value" x="347.8" y="478">236.3 ms (hit 131.6ms)</text>
+<rect class="bar-tky2" x="328" y="467" width="9.9" height="16" rx="4" />
+<text class="value" x="347.9" y="478">238.1 ms (hit 130.3ms)</text>
 <text class="label-bold" x="318" y="504" text-anchor="end">Tsukuyomi (C11 dev)</text>
 <rect class="bar-tky" x="328" y="493" width="9.8" height="16" rx="4" />
-<text class="value" x="347.8" y="504">234.9 ms (hit 129.7ms)</text>
+<text class="value" x="347.8" y="504">236.1 ms (hit 130.0ms)</text>
 <text class="label-bold" x="318" y="530" text-anchor="end">Tsukuyomi (C11 --release)</text>
-<rect class="bar-tky" x="328" y="519" width="9.4" height="16" rx="4" />
-<text class="value" x="347.4" y="530">225.8 ms (hit 130.2ms)</text>
+<rect class="bar-tky" x="328" y="519" width="9.6" height="16" rx="4" />
+<text class="value" x="347.6" y="530">229.6 ms (hit 130.2ms)</text>
 <text class="label-bold" x="318" y="556" text-anchor="end">Tsukuyomi (wasm-jspi dev)</text>
-<rect class="bar-tky2" x="328" y="545" width="82.2" height="16" rx="4" />
-<text class="value" x="420.2" y="556">1977.1 ms (hit 123.1ms)</text>
+<rect class="bar-tky2" x="328" y="545" width="82.3" height="16" rx="4" />
+<text class="value" x="420.3" y="556">1979.2 ms (hit 124.5ms)</text>
 <text class="label-bold" x="318" y="582" text-anchor="end">Tsukuyomi (wasm-jspi --release)</text>
-<rect class="bar-tky2" x="328" y="571" width="172.1" height="16" rx="4" />
-<text class="value" x="510.1" y="582">4135.9 ms (hit 124.3ms)</text>
+<rect class="bar-tky2" x="328" y="571" width="172.5" height="16" rx="4" />
+<text class="value" x="510.5" y="582">4146.6 ms (hit 124.1ms)</text>
 <text class="label" x="318" y="608" text-anchor="end">MoonBit (native --release)</text>
-<rect class="bar-moonbit" x="328" y="597" width="316.1" height="16" rx="4" />
-<text class="value" x="654.1" y="608">7598.9 ms (hit 56.0ms)</text>
+<rect class="bar-moonbit" x="328" y="597" width="316.9" height="16" rx="4" />
+<text class="value" x="654.9" y="608">7618.4 ms (hit 56.5ms)</text>
 <text class="label" x="318" y="634" text-anchor="end">MoonBit (wasm-gc --release)</text>
-<rect class="bar-moonbit" x="328" y="623" width="8.6" height="16" rx="4" />
-<text class="value" x="346.6" y="634">205.6 ms (hit 29.9ms)</text>
+<rect class="bar-moonbit" x="328" y="623" width="8.5" height="16" rx="4" />
+<text class="value" x="346.5" y="634">204.1 ms (hit 28.6ms)</text>
 <text class="label" x="318" y="660" text-anchor="end">Rust 65-crate (dev)</text>
-<rect class="bar-rust" x="328" y="649" width="7.7" height="16" rx="4" />
-<text class="value" x="345.7" y="660">184.7 ms (hit 71.7ms)</text>
+<rect class="bar-rust" x="328" y="649" width="7.6" height="16" rx="4" />
+<text class="value" x="345.6" y="660">183.5 ms (hit 70.7ms)</text>
 <text class="label" x="318" y="686" text-anchor="end">Rust 65-crate (release)</text>
 <rect class="bar-rust" x="328" y="675" width="7.9" height="16" rx="4" />
-<text class="value" x="345.9" y="686">190.6 ms (hit 71.0ms)</text>
+<text class="value" x="345.9" y="686">189.6 ms (hit 71.6ms)</text>
 <text class="label" x="318" y="712" text-anchor="end">Go 65-pkg (go build)</text>
-<rect class="bar-go" x="328" y="701" width="21.9" height="16" rx="4" />
-<text class="value" x="359.9" y="712">527.5 ms (hit 479.1ms)</text>
+<rect class="bar-go" x="328" y="701" width="22.1" height="16" rx="4" />
+<text class="value" x="360.1" y="712">532.4 ms (hit 477.9ms)</text>
 <rect class="panel" x="28" y="772" width="884" height="224" rx="10" />
 <text class="panel-title" x="48" y="795">Tsukuyomi --timings Phase Breakdown at 65 Packages (ms)</text>
 <line class="axis-line" x1="328.0" y1="810" x2="328.0" y2="966" />
@@ -131,22 +131,22 @@
 <line class="grid" x1="744.0" y1="810" x2="744.0" y2="966" />
 <text class="tick" x="744.0" y="980" text-anchor="middle">5000.0 ms</text>
 <text class="label" x="318" y="826" text-anchor="end">Cranelift cold · discover_cache</text>
-<rect class="bar-tky2" x="328" y="815" width="46.9" height="16" rx="4" />
-<text class="value" x="384.9" y="826">564 ms</text>
+<rect class="bar-tky2" x="328" y="815" width="49.8" height="16" rx="4" />
+<text class="value" x="387.8" y="826">599 ms</text>
 <text class="label-bold" x="318" y="852" text-anchor="end">Cranelift cold · frontend</text>
-<rect class="bar-tky" x="328" y="841" width="37.6" height="16" rx="4" />
-<text class="value" x="375.6" y="852">452 ms</text>
+<rect class="bar-tky" x="328" y="841" width="38.0" height="16" rx="4" />
+<text class="value" x="376.0" y="852">457 ms</text>
 <text class="label-bold" x="318" y="878" text-anchor="end">Cranelift cold · mir_opt</text>
-<rect class="bar-tky" x="328" y="867" width="48.8" height="16" rx="4" />
-<text class="value" x="386.8" y="878">587 ms</text>
+<rect class="bar-tky" x="328" y="867" width="48.3" height="16" rx="4" />
+<text class="value" x="386.3" y="878">581 ms</text>
 <text class="label-bold" x="318" y="904" text-anchor="end">Cranelift cold · codegen_emit</text>
-<rect class="bar-tky2" x="328" y="893" width="54.8" height="16" rx="4" />
-<text class="value" x="392.8" y="904">659 ms</text>
+<rect class="bar-tky2" x="328" y="893" width="56.4" height="16" rx="4" />
+<text class="value" x="394.4" y="904">678 ms</text>
 <text class="label" x="318" y="930" text-anchor="end">Cranelift cold · link</text>
 <rect class="bar-ref" x="328" y="919" width="5.1" height="16" rx="4" />
 <text class="value" x="343.1" y="930">61 ms</text>
 <text class="label-bold" x="318" y="956" text-anchor="end">C11 --release cold · link (clang -O3)</text>
-<rect class="bar-rust" x="328" y="945" width="215.6" height="16" rx="4" />
-<text class="value" x="553.6" y="956">2591 ms</text>
-<text class="footer" x="28" y="1018">tsukuyomi@f73442b1 · Apple M1 Pro (10 cores) · 2026-12-21</text>
+<rect class="bar-rust" x="328" y="945" width="216.3" height="16" rx="4" />
+<text class="value" x="554.3" y="956">2600 ms</text>
+<text class="footer" x="28" y="1018">tsukuyomi@aa3d7904 · Apple M1 Pro (10 cores) · 2026-12-21</text>
 </svg>

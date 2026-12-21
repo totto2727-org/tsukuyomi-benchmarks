@@ -118,6 +118,7 @@ const runSuite3AMoon = Effect.fn('bench.compile.suite3A.moon')(function* (tools:
     touchMutated: `${mbtOrig}\n// touch\n`,
   })
   const mbtNatBin = pathSvc.join(mbtDir, '_build', 'native', 'release', 'build', 'realworld_http_app.exe')
+  const mbtNatSize = yield* fileSize(mbtNatBin)
   const mbtNatSum = parseChecksumLine((yield* runTimed(mbtNatBin, [])).stdout, 'realworld_checksum') ?? ''
   const mbtWasm = yield* measureTriplet({
     label: '3A moonbit-http-wasm-gc',
@@ -141,7 +142,7 @@ const runSuite3AMoon = Effect.fn('bench.compile.suite3A.moon')(function* (tools:
       inc_leaf_ms: mbtNat.incMs,
       cache_hit_ms: mbtNat.hitMs,
       cold_peak_rss_mib: toMib(mbtNat.coldRssBytes),
-      artifact_kib: toKib(yield* fileSize(mbtNatBin)) ?? 0,
+      artifact_kib: toKib(mbtNatSize) ?? 0,
       checksum: mbtNatSum,
       verified: mbtNatSum === '667351',
       cold_timings_ms: undefined,
@@ -185,6 +186,7 @@ const runSuite3ARustGo = Effect.fn('bench.compile.suite3A.rustGo')(function* (to
     touchOriginal: rustOrig,
     touchMutated: `${rustOrig}\n// touch\n`,
   })
+  const rustDevSize = yield* fileSize(pathSvc.join(rustIso, 'debug', 'rust-http-bench'))
   const rustRel = yield* measureTriplet({
     label: '3A rust-http-release',
     cmd: tools.cargo,
@@ -224,7 +226,7 @@ const runSuite3ARustGo = Effect.fn('bench.compile.suite3A.rustGo')(function* (to
       inc_leaf_ms: rustDev.incMs,
       cache_hit_ms: rustDev.hitMs,
       cold_peak_rss_mib: toMib(rustDev.coldRssBytes),
-      artifact_kib: toKib(yield* fileSize(pathSvc.join(rustIso, 'debug', 'rust-http-bench'))) ?? 0,
+      artifact_kib: toKib(rustDevSize) ?? 0,
       checksum: 'verified-suite2',
       verified: true,
       cold_timings_ms: undefined,
