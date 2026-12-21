@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 1280" width="940" height="1280" role="img" aria-label="Pure-.tky CLI Utilities vs Reference Tools (tgrep/tfd/tdu/tjq/tawk)">
+<title>Pure-.tky CLI Utilities vs Reference Tools (tgrep/tfd/tdu/tjq/tawk)</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f8fafc; --border: #e2e8f0; --grid: #e2e8f0;
+    --text: #0f172a; --muted: #475569; --subtle: #64748b;
+    --tky: #4f46e5; --tky2: #0284c7; --rust: #ea580c; --go: #0891b2;
+    --moonbit: #c026d3; --ts: #2563eb; --effect: #64748b; --ref: #10b981;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --border: #334155; --grid: #334155;
+      --text: #f1f5f9; --muted: #cbd5e1; --subtle: #94a3b8;
+      --tky: #818cf8; --tky2: #38bdf8; --rust: #fb923c; --go: #22d3ee;
+      --moonbit: #e879f9; --ts: #60a5fa; --effect: #94a3b8; --ref: #34d399;
+    }
+  }
+  .bg { fill: var(--bg); stroke: var(--border); stroke-width: 1; }
+  .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1; }
+  .grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 3,3; }
+  .axis-line { stroke: var(--border); stroke-width: 1; }
+  .title { font: 700 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .subtitle { font: 400 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .panel-title { font: 600 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .label { font: 400 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .label-bold { font: 600 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .value { font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); }
+  .tick { font: 400 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--subtle); }
+  .footer { font: 400 10.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--subtle); }
+  .bar-tky { fill: var(--tky); } .bar-tky2 { fill: var(--tky2); } .bar-rust { fill: var(--rust); }
+  .bar-go { fill: var(--go); } .bar-moonbit { fill: var(--moonbit); } .bar-ts { fill: var(--ts); }
+  .bar-effect { fill: var(--effect); } .bar-ref { fill: var(--ref); }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="939" height="1279" rx="12" />
+<text class="title" x="28" y="32">Pure-.tky CLI Utilities vs Reference Tools (tgrep/tfd/tdu/tjq/tawk)</text>
+<text class="subtitle" x="28" y="54">5 iterations + 1 warmup · 100% output parity verified · 0 Perceus RC leaks · TKY_RT_STATS=0</text>
+<rect class="panel" x="28" y="76" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="99">tgrep vs rg (literal -F -j4) — 400 files (48,000 lines, ~2.6 MiB) (median ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="114" x2="328.0" y2="192" />
+<text class="tick" x="328.0" y="206" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="114" x2="432.0" y2="192" />
+<text class="tick" x="432.0" y="206" text-anchor="middle">5.00 ms</text>
+<line class="grid" x1="536.0" y1="114" x2="536.0" y2="192" />
+<text class="tick" x="536.0" y="206" text-anchor="middle">10.0 ms</text>
+<line class="grid" x1="640.0" y1="114" x2="640.0" y2="192" />
+<text class="tick" x="640.0" y="206" text-anchor="middle">15.0 ms</text>
+<line class="grid" x1="744.0" y1="114" x2="744.0" y2="192" />
+<text class="tick" x="744.0" y="206" text-anchor="middle">20.0 ms</text>
+<text class="label-bold" x="318" y="130" text-anchor="end">tgrep (C11 --release)</text>
+<rect class="bar-tky" x="328" y="119" width="318.2" height="16" rx="4" />
+<text class="value" x="656.2" y="130">15.3 ms (1.07x slower)</text>
+<text class="label-bold" x="318" y="156" text-anchor="end">tgrep (Cranelift dev)</text>
+<rect class="bar-tky2" x="328" y="145" width="332.8" height="16" rx="4" />
+<text class="value" x="670.8" y="156">16.0 ms (1.12x slower)</text>
+<text class="label" x="318" y="182" text-anchor="end">rg (ripgrep)</text>
+<rect class="bar-ref" x="328" y="171" width="297.2" height="16" rx="4" />
+<text class="value" x="635.2" y="182">14.3 ms (1.00x (ref))</text>
+<rect class="panel" x="28" y="242" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="265">tgrep vs rg (regex -j4 -l) — 400 files (48,000 lines, regex file match) (median ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="280" x2="328.0" y2="358" />
+<text class="tick" x="328.0" y="372" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="280" x2="432.0" y2="358" />
+<text class="tick" x="432.0" y="372" text-anchor="middle">5.00 ms</text>
+<line class="grid" x1="536.0" y1="280" x2="536.0" y2="358" />
+<text class="tick" x="536.0" y="372" text-anchor="middle">10.0 ms</text>
+<line class="grid" x1="640.0" y1="280" x2="640.0" y2="358" />
+<text class="tick" x="640.0" y="372" text-anchor="middle">15.0 ms</text>
+<line class="grid" x1="744.0" y1="280" x2="744.0" y2="358" />
+<text class="tick" x="744.0" y="372" text-anchor="middle">20.0 ms</text>
+<text class="label-bold" x="318" y="296" text-anchor="end">tgrep (C11 --release)</text>
+<rect class="bar-tky" x="328" y="285" width="395.0" height="16" rx="4" />
+<text class="value" x="733.0" y="296">19.0 ms (1.15x slower)</text>
+<text class="label-bold" x="318" y="322" text-anchor="end">tgrep (Cranelift dev)</text>
+<rect class="bar-tky2" x="328" y="311" width="413.3" height="16" rx="4" />
+<text class="value" x="751.3" y="322">19.9 ms (1.20x slower)</text>
+<text class="label" x="318" y="348" text-anchor="end">rg (ripgrep)</text>
+<rect class="bar-ref" x="328" y="337" width="344.9" height="16" rx="4" />
+<text class="value" x="682.9" y="348">16.6 ms (1.00x (ref))</text>
+<rect class="panel" x="28" y="408" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="431">tfd vs fd (recursive walk + ext) — 400 files across 20 directories (-e tky) (median ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="446" x2="328.0" y2="524" />
+<text class="tick" x="328.0" y="538" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="446" x2="432.0" y2="524" />
+<text class="tick" x="432.0" y="538" text-anchor="middle">5.00 ms</text>
+<line class="grid" x1="536.0" y1="446" x2="536.0" y2="524" />
+<text class="tick" x="536.0" y="538" text-anchor="middle">10.0 ms</text>
+<line class="grid" x1="640.0" y1="446" x2="640.0" y2="524" />
+<text class="tick" x="640.0" y="538" text-anchor="middle">15.0 ms</text>
+<line class="grid" x1="744.0" y1="446" x2="744.0" y2="524" />
+<text class="tick" x="744.0" y="538" text-anchor="middle">20.0 ms</text>
+<text class="label-bold" x="318" y="462" text-anchor="end">tfd (C11 --release)</text>
+<rect class="bar-tky" x="328" y="451" width="137.7" height="16" rx="4" />
+<text class="value" x="475.7" y="462">6.62 ms (1.66x faster)</text>
+<text class="label-bold" x="318" y="488" text-anchor="end">tfd (Cranelift dev)</text>
+<rect class="bar-tky2" x="328" y="477" width="134.0" height="16" rx="4" />
+<text class="value" x="472.0" y="488">6.44 ms (1.71x faster)</text>
+<text class="label" x="318" y="514" text-anchor="end">fd</text>
+<rect class="bar-ref" x="328" y="503" width="229.0" height="16" rx="4" />
+<text class="value" x="567.0" y="514">11.0 ms (1.00x (ref))</text>
+<rect class="panel" x="28" y="574" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="597">tdu vs du (-k -s) — 400 files across 20 directories (1KiB blocks) (median ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="612" x2="328.0" y2="690" />
+<text class="tick" x="328.0" y="704" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="612" x2="432.0" y2="690" />
+<text class="tick" x="432.0" y="704" text-anchor="middle">2.50 ms</text>
+<line class="grid" x1="536.0" y1="612" x2="536.0" y2="690" />
+<text class="tick" x="536.0" y="704" text-anchor="middle">5.00 ms</text>
+<line class="grid" x1="640.0" y1="612" x2="640.0" y2="690" />
+<text class="tick" x="640.0" y="704" text-anchor="middle">7.50 ms</text>
+<line class="grid" x1="744.0" y1="612" x2="744.0" y2="690" />
+<text class="tick" x="744.0" y="704" text-anchor="middle">10.0 ms</text>
+<text class="label-bold" x="318" y="628" text-anchor="end">tdu (C11 --release)</text>
+<rect class="bar-tky" x="328" y="617" width="260.0" height="16" rx="4" />
+<text class="value" x="598.0" y="628">6.25 ms (1.32x slower)</text>
+<text class="label-bold" x="318" y="654" text-anchor="end">tdu (Cranelift dev)</text>
+<rect class="bar-tky2" x="328" y="643" width="265.4" height="16" rx="4" />
+<text class="value" x="603.4" y="654">6.38 ms (1.34x slower)</text>
+<text class="label" x="318" y="680" text-anchor="end">du (macOS)</text>
+<rect class="bar-ref" x="328" y="669" width="197.6" height="16" rx="4" />
+<text class="value" x="535.6" y="680">4.75 ms (1.00x (ref))</text>
+<rect class="panel" x="28" y="740" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="763">tjq vs jq (20k NDJSON .id) — 20,000-line NDJSON (.id extraction) (median ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="778" x2="328.0" y2="856" />
+<text class="tick" x="328.0" y="870" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="778" x2="432.0" y2="856" />
+<text class="tick" x="432.0" y="870" text-anchor="middle">25.0 ms</text>
+<line class="grid" x1="536.0" y1="778" x2="536.0" y2="856" />
+<text class="tick" x="536.0" y="870" text-anchor="middle">50.0 ms</text>
+<line class="grid" x1="640.0" y1="778" x2="640.0" y2="856" />
+<text class="tick" x="640.0" y="870" text-anchor="middle">75.0 ms</text>
+<line class="grid" x1="744.0" y1="778" x2="744.0" y2="856" />
+<text class="tick" x="744.0" y="870" text-anchor="middle">100.0 ms</text>
+<text class="label-bold" x="318" y="794" text-anchor="end">tjq (C11 --release)</text>
+<rect class="bar-tky" x="328" y="783" width="230.0" height="16" rx="4" />
+<text class="value" x="568.0" y="794">55.3 ms (1.91x slower)</text>
+<text class="label-bold" x="318" y="820" text-anchor="end">tjq (Cranelift dev)</text>
+<rect class="bar-tky2" x="328" y="809" width="380.5" height="16" rx="4" />
+<text class="value" x="718.5" y="820">91.5 ms (3.16x slower)</text>
+<text class="label" x="318" y="846" text-anchor="end">jq</text>
+<rect class="bar-ref" x="328" y="835" width="120.4" height="16" rx="4" />
+<text class="value" x="458.4" y="846">28.9 ms (1.00x (ref))</text>
+<rect class="panel" x="28" y="906" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="929">tjq vs jq (20k NDJSON filter+proj) — 20,000-line NDJSON (select(.active) | {id, score}) (median ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="944" x2="328.0" y2="1022" />
+<text class="tick" x="328.0" y="1036" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="944" x2="432.0" y2="1022" />
+<text class="tick" x="432.0" y="1036" text-anchor="middle">125.0 ms</text>
+<line class="grid" x1="536.0" y1="944" x2="536.0" y2="1022" />
+<text class="tick" x="536.0" y="1036" text-anchor="middle">250.0 ms</text>
+<line class="grid" x1="640.0" y1="944" x2="640.0" y2="1022" />
+<text class="tick" x="640.0" y="1036" text-anchor="middle">375.0 ms</text>
+<line class="grid" x1="744.0" y1="944" x2="744.0" y2="1022" />
+<text class="tick" x="744.0" y="1036" text-anchor="middle">500.0 ms</text>
+<text class="label-bold" x="318" y="960" text-anchor="end">tjq (C11 --release)</text>
+<rect class="bar-tky" x="328" y="949" width="114.3" height="16" rx="4" />
+<text class="value" x="452.3" y="960">137.4 ms (3.86x slower)</text>
+<text class="label-bold" x="318" y="986" text-anchor="end">tjq (Cranelift dev)</text>
+<rect class="bar-tky2" x="328" y="975" width="225.6" height="16" rx="4" />
+<text class="value" x="563.6" y="986">271.2 ms (7.62x slower)</text>
+<text class="label" x="318" y="1012" text-anchor="end">jq</text>
+<rect class="bar-ref" x="328" y="1001" width="29.6" height="16" rx="4" />
+<text class="value" x="367.6" y="1012">35.6 ms (1.00x (ref))</text>
+<rect class="panel" x="28" y="1072" width="884" height="172" rx="10" />
+<text class="panel-title" x="48" y="1095">tawk vs awk/gawk (50k TSV sum) — 50,000-line TSV ({s+=$2} END{print s}) (median ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="1110" x2="328.0" y2="1214" />
+<text class="tick" x="328.0" y="1228" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="1110" x2="432.0" y2="1214" />
+<text class="tick" x="432.0" y="1228" text-anchor="middle">125.0 ms</text>
+<line class="grid" x1="536.0" y1="1110" x2="536.0" y2="1214" />
+<text class="tick" x="536.0" y="1228" text-anchor="middle">250.0 ms</text>
+<line class="grid" x1="640.0" y1="1110" x2="640.0" y2="1214" />
+<text class="tick" x="640.0" y="1228" text-anchor="middle">375.0 ms</text>
+<line class="grid" x1="744.0" y1="1110" x2="744.0" y2="1214" />
+<text class="tick" x="744.0" y="1228" text-anchor="middle">500.0 ms</text>
+<text class="label-bold" x="318" y="1126" text-anchor="end">tawk (C11 --release)</text>
+<rect class="bar-tky" x="328" y="1115" width="141.4" height="16" rx="4" />
+<text class="value" x="479.4" y="1126">170.0 ms (5.77x slower)</text>
+<text class="label-bold" x="318" y="1152" text-anchor="end">tawk (Cranelift dev)</text>
+<rect class="bar-tky2" x="328" y="1141" width="213.5" height="16" rx="4" />
+<text class="value" x="551.5" y="1152">256.6 ms (8.72x slower)</text>
+<text class="label" x="318" y="1178" text-anchor="end">awk (macOS)</text>
+<rect class="bar-ref" x="328" y="1167" width="24.5" height="16" rx="4" />
+<text class="value" x="362.5" y="1178">29.4 ms (1.00x (ref))</text>
+<text class="label" x="318" y="1204" text-anchor="end">gawk (GNU)</text>
+<rect class="bar-ref" x="328" y="1193" width="17.1" height="16" rx="4" />
+<text class="value" x="355.1" y="1204">20.6 ms (1.43x faster)</text>
+<text class="footer" x="28" y="1266">tsukuyomi@f73442b1 · Apple M1 Pro (10 cores) · 2026-12-21</text>
+</svg>

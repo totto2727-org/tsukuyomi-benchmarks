@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 798" width="940" height="798" role="img" aria-label="Real-World App Compilation Speed (HTTP+JSON &amp; Pokédex)">
+<title>Real-World App Compilation Speed (HTTP+JSON &amp; Pokédex)</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f8fafc; --border: #e2e8f0; --grid: #e2e8f0;
+    --text: #0f172a; --muted: #475569; --subtle: #64748b;
+    --tky: #4f46e5; --tky2: #0284c7; --rust: #ea580c; --go: #0891b2;
+    --moonbit: #c026d3; --ts: #2563eb; --effect: #64748b; --ref: #10b981;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --border: #334155; --grid: #334155;
+      --text: #f1f5f9; --muted: #cbd5e1; --subtle: #94a3b8;
+      --tky: #818cf8; --tky2: #38bdf8; --rust: #fb923c; --go: #22d3ee;
+      --moonbit: #e879f9; --ts: #60a5fa; --effect: #94a3b8; --ref: #34d399;
+    }
+  }
+  .bg { fill: var(--bg); stroke: var(--border); stroke-width: 1; }
+  .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1; }
+  .grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 3,3; }
+  .axis-line { stroke: var(--border); stroke-width: 1; }
+  .title { font: 700 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .subtitle { font: 400 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .panel-title { font: 600 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .label { font: 400 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .label-bold { font: 600 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .value { font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); }
+  .tick { font: 400 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--subtle); }
+  .footer { font: 400 10.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--subtle); }
+  .bar-tky { fill: var(--tky); } .bar-tky2 { fill: var(--tky2); } .bar-rust { fill: var(--rust); }
+  .bar-go { fill: var(--go); } .bar-moonbit { fill: var(--moonbit); } .bar-ts { fill: var(--ts); }
+  .bar-effect { fill: var(--effect); } .bar-ref { fill: var(--ref); }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="939" height="797" rx="12" />
+<text class="title" x="28" y="32">Real-World App Compilation Speed (HTTP+JSON &amp; Pokédex)</text>
+<text class="subtitle" x="28" y="54">Isolated caches wiped before Cold runs · Tsukuyomi vs MoonBit vs Rust vs Go vs longbridge/nsh</text>
+<rect class="panel" x="28" y="76" width="884" height="250" rx="10" />
+<text class="panel-title" x="48" y="99">Real-World HTTP+JSON+Routing App — Cold Build (ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="114" x2="328.0" y2="296" />
+<text class="tick" x="328.0" y="310" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="114" x2="432.0" y2="296" />
+<text class="tick" x="432.0" y="310" text-anchor="middle">5000.0 ms</text>
+<line class="grid" x1="536.0" y1="114" x2="536.0" y2="296" />
+<text class="tick" x="536.0" y="310" text-anchor="middle">10000.0 ms</text>
+<line class="grid" x1="640.0" y1="114" x2="640.0" y2="296" />
+<text class="tick" x="640.0" y="310" text-anchor="middle">15000.0 ms</text>
+<line class="grid" x1="744.0" y1="114" x2="744.0" y2="296" />
+<text class="tick" x="744.0" y="310" text-anchor="middle">20000.0 ms</text>
+<text class="label-bold" x="318" y="130" text-anchor="end">Tsukuyomi HTTP Server (Cranelift dev)</text>
+<rect class="bar-tky" x="328" y="119" width="29.2" height="16" rx="4" />
+<text class="value" x="367.2" y="130">1404.4 ms (85.95 MiB)</text>
+<text class="label-bold" x="318" y="156" text-anchor="end">Tsukuyomi HTTP Server (C11 --release)</text>
+<rect class="bar-tky" x="328" y="145" width="159.3" height="16" rx="4" />
+<text class="value" x="497.3" y="156">7660.8 ms (185.27 MiB)</text>
+<text class="label" x="318" y="182" text-anchor="end">MoonBit HTTP/JSON App (native --release)</text>
+<rect class="bar-moonbit" x="328" y="171" width="10.8" height="16" rx="4" />
+<text class="value" x="348.8" y="182">520.0 ms (73.75 MiB)</text>
+<text class="label" x="318" y="208" text-anchor="end">MoonBit HTTP/JSON App (wasm-gc --release)</text>
+<rect class="bar-moonbit" x="328" y="197" width="2.0" height="16" rx="4" />
+<text class="value" x="340.0" y="208">74.3 ms (55.88 MiB)</text>
+<text class="label" x="318" y="234" text-anchor="end">Rust HTTP App (cargo dev)</text>
+<rect class="bar-rust" x="328" y="223" width="216.0" height="16" rx="4" />
+<text class="value" x="554.0" y="234">10384.1 ms (453.53 MiB)</text>
+<text class="label" x="318" y="260" text-anchor="end">Rust HTTP App (cargo --release)</text>
+<rect class="bar-rust" x="328" y="249" width="305.7" height="16" rx="4" />
+<text class="value" x="643.7" y="260">14697.6 ms (512.81 MiB)</text>
+<text class="label" x="318" y="286" text-anchor="end">Go HTTP App (go build)</text>
+<rect class="bar-go" x="328" y="275" width="92.3" height="16" rx="4" />
+<text class="value" x="430.3" y="286">4437.6 ms (307.5 MiB)</text>
+<rect class="panel" x="28" y="346" width="884" height="250" rx="10" />
+<text class="panel-title" x="48" y="369">Real-World HTTP+JSON+Routing App — 1-Leaf Incremental (ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="384" x2="328.0" y2="566" />
+<text class="tick" x="328.0" y="580" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="384" x2="432.0" y2="566" />
+<text class="tick" x="432.0" y="580" text-anchor="middle">2500.0 ms</text>
+<line class="grid" x1="536.0" y1="384" x2="536.0" y2="566" />
+<text class="tick" x="536.0" y="580" text-anchor="middle">5000.0 ms</text>
+<line class="grid" x1="640.0" y1="384" x2="640.0" y2="566" />
+<text class="tick" x="640.0" y="580" text-anchor="middle">7500.0 ms</text>
+<line class="grid" x1="744.0" y1="384" x2="744.0" y2="566" />
+<text class="tick" x="744.0" y="580" text-anchor="middle">10000.0 ms</text>
+<text class="label-bold" x="318" y="400" text-anchor="end">Tsukuyomi HTTP Server (Cranelift dev)</text>
+<rect class="bar-tky" x="328" y="389" width="40.2" height="16" rx="4" />
+<text class="value" x="378.2" y="400">965.3 ms (hit 80.9ms)</text>
+<text class="label-bold" x="318" y="426" text-anchor="end">Tsukuyomi HTTP Server (C11 --release)</text>
+<rect class="bar-tky" x="328" y="415" width="263.8" height="16" rx="4" />
+<text class="value" x="601.8" y="426">6340.5 ms (hit 80.9ms)</text>
+<text class="label" x="318" y="452" text-anchor="end">MoonBit HTTP/JSON App (native --release)</text>
+<rect class="bar-moonbit" x="328" y="441" width="14.2" height="16" rx="4" />
+<text class="value" x="352.2" y="452">342.0 ms (hit 43.5ms)</text>
+<text class="label" x="318" y="478" text-anchor="end">MoonBit HTTP/JSON App (wasm-gc --release)</text>
+<rect class="bar-moonbit" x="328" y="467" width="2.9" height="16" rx="4" />
+<text class="value" x="340.9" y="478">69.5 ms (hit 19.1ms)</text>
+<text class="label" x="318" y="504" text-anchor="end">Rust HTTP App (cargo dev)</text>
+<rect class="bar-rust" x="328" y="493" width="17.9" height="16" rx="4" />
+<text class="value" x="355.9" y="504">430.6 ms (hit 91.1ms)</text>
+<text class="label" x="318" y="530" text-anchor="end">Rust HTTP App (cargo --release)</text>
+<rect class="bar-rust" x="328" y="519" width="72.0" height="16" rx="4" />
+<text class="value" x="410.0" y="530">1730.9 ms (hit 91.2ms)</text>
+<text class="label" x="318" y="556" text-anchor="end">Go HTTP App (go build)</text>
+<rect class="bar-go" x="328" y="545" width="25.3" height="16" rx="4" />
+<text class="value" x="363.3" y="556">607.5 ms (hit 494.1ms)</text>
+<rect class="panel" x="28" y="616" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="639">Pokédex App — Cold Dev Build (ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="654" x2="328.0" y2="732" />
+<text class="tick" x="328.0" y="746" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="654" x2="432.0" y2="732" />
+<text class="tick" x="432.0" y="746" text-anchor="middle">12500.0 ms</text>
+<line class="grid" x1="536.0" y1="654" x2="536.0" y2="732" />
+<text class="tick" x="536.0" y="746" text-anchor="middle">25000.0 ms</text>
+<line class="grid" x1="640.0" y1="654" x2="640.0" y2="732" />
+<text class="tick" x="640.0" y="746" text-anchor="middle">37500.0 ms</text>
+<line class="grid" x1="744.0" y1="654" x2="744.0" y2="732" />
+<text class="tick" x="744.0" y="746" text-anchor="middle">50000.0 ms</text>
+<text class="label-bold" x="318" y="670" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
+<rect class="bar-tky" x="328" y="659" width="17.9" height="16" rx="4" />
+<text class="value" x="355.9" y="670">2148.5 ms (inc 1015.7ms)</text>
+<text class="label-bold" x="318" y="696" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
+<rect class="bar-tky2" x="328" y="685" width="13.6" height="16" rx="4" />
+<text class="value" x="351.6" y="696">1639.7 ms (inc 720.6ms)</text>
+<text class="label" x="318" y="722" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
+<rect class="bar-rust" x="328" y="711" width="321.5" height="16" rx="4" />
+<text class="value" x="659.5" y="722">38638.8 ms (inc 692.5ms)</text>
+<text class="footer" x="28" y="784">tsukuyomi@f73442b1 · Apple M1 Pro (10 cores) · 2026-12-21</text>
+</svg>

@@ -1,0 +1,180 @@
+-- Pure-.tky native HTTP/1.1 & HTTPS/HTTP/2 client benchmark using std/http_tls (rustls + hyper/h2)
+
+fn parseArgLoop : List String -> String -> String -> Int -> Int -> String
+fn parseArgLoop args flag defVal i n =
+  if i + 1 >= n then defVal
+  else if @list.get args i == flag then @list.get args (i + 1)
+  else parseArgLoop args flag defVal (i + 1) n
+
+fn getArg : List String -> String -> String -> String
+fn getArg args flag defVal =
+  parseArgLoop args flag defVal 0 (@list.len args)
+
+fn jsonIntField : @json.JsonValue -> String -> Int
+fn jsonIntField obj key =
+  match @json.getField obj key with
+    | Some v ->
+      match v with
+        | @json.JInt n -> n
+        | _ -> 0
+    | None -> 0
+
+fn verifyBody : String -> Int -> Bool
+fn verifyBody body expectedId =
+  match @json.parse body with
+    | Ok val ->
+      let gotId = jsonIntField val "id"
+      let gotSum = jsonIntField val "checksum"
+      gotId == expectedId && gotSum == expectedId * 131 + 17
+    | Err _ -> false
+
+fn runWorkerLoop :
+  @http_tls.HttpClientConfig -> String -> Ref -> Int -> Ref -> Ref -> Ref -> MutableArray Int -> Unit ! Never with { Clock }
+fn runWorkerLoop cfg baseUrl counter totalReqs okRef errRef h2Ref lats =
+  let idx = @ref.inc counter - 1
+  if idx >= totalReqs then ()
+  else
+    let id = (idx % 1000) + 1
+    let url = baseUrl ++ "/api/item/" ++ @int.toString id
+    let t0 = @clock.nowMs ()
+    let ok =
+      (
+        let resp = @http_tls.sendDetailedWithConfig cfg (@platform.httpGet url)
+        let dt = @clock.nowMs () - t0
+        let _ = if resp.httpVersion == "HTTP/2" then @ref.inc h2Ref else 0
+        let mwOk = @map.getOr resp.headers "x-bench-mw" "" == "ok"
+        if resp.status == 200 && mwOk && verifyBody resp.body id then
+          let _ = @ref.inc okRef
+          let _ = @mutableArray.push lats dt
+          true
+        else
+          let _ = @ref.inc errRef
+          false
+      ) |> catch
+        | @platform.HttpError _ ->
+          let _ = @ref.inc errRef
+          false
+    let _ = ok
+    runWorkerLoop cfg baseUrl counter totalReqs okRef errRef h2Ref lats
+
+fn runSingleWorker :
+  @http_tls.HttpClientConfig -> String -> Ref -> Int -> Ref -> Ref -> Ref -> Array Int ! Never with { Clock }
+fn runSingleWorker cfg baseUrl counter totalReqs okRef errRef h2Ref =
+  let lats = @mutableArray.new ()
+  let _ = runWorkerLoop cfg baseUrl counter totalReqs okRef errRef h2Ref lats
+  @mutableArray.toArray lats
+
+fn fillWorkersLoop :
+  @http_tls.HttpClientConfig -> String -> Ref -> Int -> Ref -> Ref -> Ref -> Int -> MutableArray (Unit -> Array Int ! Never with { Clock }) -> Unit
+fn fillWorkersLoop cfg baseUrl counter totalReqs okRef errRef h2Ref remaining out =
+  if remaining <= 0 then ()
+  else
+    let _ = @mutableArray.push out (\_ -> runSingleWorker cfg baseUrl counter totalReqs okRef errRef h2Ref)
+    fillWorkersLoop cfg baseUrl counter totalReqs okRef errRef h2Ref (remaining - 1) out
+
+fn buildWorkers :
+  @http_tls.HttpClientConfig -> String -> Ref -> Int -> Ref -> Ref -> Ref -> Int -> List (Unit -> Array Int ! Never with { Clock })
+fn buildWorkers cfg baseUrl counter totalReqs okRef errRef h2Ref count =
+  let buf = @mutableArray.withCapacity count
+  let _ = fillWorkersLoop cfg baseUrl counter totalReqs okRef errRef h2Ref count buf
+  @mutableArray.toList buf
+
+fn pushAllLoop : Array Int -> Int -> Int -> MutableArray Int -> Unit
+fn pushAllLoop src i n dst =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push dst (@array.get src i)
+    pushAllLoop src (i + 1) n dst
+
+fn flattenWorkers : List (Array Int) -> Int -> Int -> MutableArray Int -> Array Int
+fn flattenWorkers parts i n dst =
+  if i >= n then @mutableArray.toArray dst
+  else
+    let part = @list.get parts i
+    let _ = pushAllLoop part 0 (@array.len part) dst
+    flattenWorkers parts (i + 1) n dst
+
+fn insertionSortLoop : MutableArray Int -> Int -> Int -> Unit
+fn insertionSortLoop arr i n =
+  if i >= n then ()
+  else
+    let key = @mutableArray.get arr i
+    let _ = shiftRight arr (i - 1) key
+    insertionSortLoop arr (i + 1) n
+
+fn shiftRight : MutableArray Int -> Int -> Int -> Unit
+fn shiftRight arr j key =
+  if j < 0 then @mutableArray.set arr 0 key
+  else
+    let cur = @mutableArray.get arr j
+    if cur > key then
+      let _ = @mutableArray.set arr (j + 1) cur
+      shiftRight arr (j - 1) key
+    else
+      @mutableArray.set arr (j + 1) key
+
+fn percentileVal : Array Int -> Int -> Int
+fn percentileVal sorted pct =
+  let n = @array.len sorted
+  if n == 0 then 0
+  else
+    let rawIdx = (n * pct + 99) / 100 - 1
+    let idx = if rawIdx < 0 then 0 else if rawIdx >= n then n - 1 else rawIdx
+    @array.get sorted idx
+
+pub fn main : Unit -> Unit ! Never with { Io, Fs, Env, Clock }
+pub fn main () =
+  let args = @env.args ()
+  let proto = getArg args "--proto" "h1"
+  let url = getArg args "--url" "http://127.0.0.1:8080"
+  let caPath = getArg args "--ca" ""
+  let concurrency = @str.parseInt (getArg args "--concurrency" "1")
+  let totalReqs = @str.parseInt (getArg args "--requests" "400")
+  let caPem =
+    if @str.len caPath > 0 then
+      (@fs.readFile caPath) |> catch | IoError _ -> ""
+    else ""
+  let allowH2 = proto == "h2"
+  let cfg = @http_tls.HttpClientConfig {
+    connectTimeoutMs = 5000,
+    totalTimeoutMs = 15000,
+    maxRedirects = 0,
+    maxResponseBodyBytes = 1048576,
+    allowHttp2 = allowH2,
+    caCertPem = caPem,
+    sslCertFile = "",
+    sslCertDir = "",
+    httpProxy = "",
+    httpsProxy = "",
+    noProxy = "",
+    ignoreEnvProxy = true,
+    poolKey = "bench-" ++ proto ++ "-" ++ @int.toString concurrency
+  }
+  let counter = @ref.new 0
+  let okRef = @ref.new 0
+  let errRef = @ref.new 0
+  let h2Ref = @ref.new 0
+  let workers = buildWorkers cfg url counter totalReqs okRef errRef h2Ref concurrency
+  let t0 = @clock.nowMs ()
+  let parts = @fiber.all workers
+  let elapsedMs = @clock.nowMs () - t0
+  let flat = flattenWorkers parts 0 (@list.len parts) (@mutableArray.new ())
+  let sortBuf = @mutableArray.fromArray flat
+  let _ = insertionSortLoop sortBuf 1 (@mutableArray.len sortBuf)
+  let sorted = @mutableArray.toArray sortBuf
+  let okCount = @ref.get okRef
+  let errCount = @ref.get errRef
+  let h2Count = @ref.get h2Ref
+  let effMs = if elapsedMs <= 0 then 1 else elapsedMs
+  let rpsInt = (okCount * 1000) / effMs
+  let negProto = if h2Count > 0 then "HTTP/2" else "HTTP/1.1"
+  let verified = if errCount == 0 && okCount == totalReqs then "true" else "false"
+  @io.println ("req_per_sec=" ++ @int.toString rpsInt)
+  @io.println ("elapsed_ms=" ++ @int.toString effMs)
+  @io.println ("p50_ms=" ++ @int.toString (percentileVal sorted 50))
+  @io.println ("p95_ms=" ++ @int.toString (percentileVal sorted 95))
+  @io.println ("p99_ms=" ++ @int.toString (percentileVal sorted 99))
+  @io.println ("error_rate_pct=" ++ (if errCount == 0 then "0.00" else "100.00"))
+  @io.println ("total_requests=" ++ @int.toString okCount)
+  @io.println ("negotiated_protocol=" ++ negProto)
+  @io.println ("checksum_verified=" ++ verified)

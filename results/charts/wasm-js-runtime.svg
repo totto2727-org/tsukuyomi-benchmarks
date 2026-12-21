@@ -70,7 +70,7 @@
 </style>
 <rect class="bg" x="0.5" y="0.5" width="919" height="1223" rx="12" />
 <text class="title" x="28" y="32">Wasm &amp; JS Runtime Benchmarks (Median Wall Time, ms)</text>
-<text class="subtitle" x="28" y="54">All Wasm/JS targets on Node · Apple M1 Pro (10 cores) · 5 timed runs (warmup 1) · lower is faster · tky@20f69a20</text>
+<text class="subtitle" x="28" y="54">All Wasm/JS targets on Node · Apple M1 Pro (10 cores) · 5 timed runs (warmup 1) · lower is faster · tky@f73442b1</text>
 <rect class="panel" x="28" y="76" width="864" height="261" rx="10" />
 <text class="panel-title" x="48" y="100">w1_pure_cpu — fib(38), prime count to 500K, 1M mod loop</text>
 <line class="axis-line" x1="338.0" y1="116" x2="338.0" y2="305" />
@@ -83,27 +83,27 @@
 <text class="tick" x="659.0" y="319" text-anchor="middle">750 ms</text>
 <line class="grid" x1="766.0" y1="116" x2="766.0" y2="305" />
 <text class="tick" x="766.0" y="319" text-anchor="middle">1000 ms</text>
-<text class="label" x="326" y="133" text-anchor="end">MoonBit (wasm --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="121" width="75.6" height="17" rx="4" />
-<text class="value" x="423.6" y="133">176.7 ms</text>
-<text class="label" x="326" y="160" text-anchor="end">MoonBit (wasm-gc --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="148" width="76.3" height="17" rx="4" />
-<text class="value" x="424.3" y="160">178.3 ms</text>
+<text class="label" x="326" y="133" text-anchor="end">MoonBit (wasm-gc --release, Node)</text>
+<rect class="bar-moonbit" x="338" y="121" width="75.7" height="17" rx="4" />
+<text class="value" x="423.7" y="133">176.8 ms</text>
+<text class="label" x="326" y="160" text-anchor="end">MoonBit (wasm --release, Node)</text>
+<rect class="bar-moonbit" x="338" y="148" width="75.7" height="17" rx="4" />
+<text class="value" x="423.7" y="160">177.0 ms</text>
 <text class="label-bold" x="326" y="187" text-anchor="end">Tsukuyomi (wasm-jspi --release, Node)</text>
-<rect class="bar-tky-primary" x="338" y="175" width="131.2" height="17" rx="4" />
-<text class="value" x="479.2" y="187">306.5 ms</text>
+<rect class="bar-tky-primary" x="338" y="175" width="109.5" height="17" rx="4" />
+<text class="value" x="457.5" y="187">255.9 ms</text>
 <text class="label-bold" x="326" y="214" text-anchor="end">Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView)</text>
-<rect class="bar-tky-secondary" x="338" y="202" width="186.2" height="17" rx="4" />
-<text class="value" x="534.2" y="214">435.0 ms</text>
+<rect class="bar-tky-secondary" x="338" y="202" width="160.8" height="17" rx="4" />
+<text class="value" x="508.8" y="214">375.7 ms</text>
 <text class="label" x="326" y="241" text-anchor="end">TypeScript (plain, Node)</text>
-<rect class="bar-ts-plain" x="338" y="229" width="188.7" height="17" rx="4" />
-<text class="value" x="536.7" y="241">440.9 ms</text>
+<rect class="bar-ts-plain" x="338" y="229" width="186.8" height="17" rx="4" />
+<text class="value" x="534.8" y="241">436.6 ms</text>
 <text class="label" x="326" y="268" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
-<rect class="bar-ts-effect" x="338" y="256" width="231.4" height="17" rx="4" />
-<text class="value" x="579.4" y="268">540.7 ms</text>
+<rect class="bar-ts-effect" x="338" y="256" width="230.5" height="17" rx="4" />
+<text class="value" x="578.5" y="268">538.6 ms</text>
 <text class="label" x="326" y="295" text-anchor="end">MoonBit (js --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="283" width="345.1" height="17" rx="4" />
-<text class="value" x="693.1" y="295">806.3 ms</text>
+<rect class="bar-moonbit" x="338" y="283" width="345.8" height="17" rx="4" />
+<text class="value" x="693.8" y="295">807.9 ms</text>
 <rect class="panel" x="28" y="359" width="864" height="261" rx="10" />
 <text class="panel-title" x="48" y="383">w2_adt_memory — 200K-node binary tree build, transform, fold</text>
 <line class="axis-line" x1="338.0" y1="399" x2="338.0" y2="588" />
@@ -117,26 +117,26 @@
 <line class="grid" x1="766.0" y1="399" x2="766.0" y2="588" />
 <text class="tick" x="766.0" y="602" text-anchor="middle">200 ms</text>
 <text class="label-bold" x="326" y="416" text-anchor="end">Tsukuyomi (wasm-jspi --release, Node)</text>
-<rect class="bar-tky-primary" x="338" y="404" width="136.9" height="17" rx="4" />
-<text class="value" x="484.9" y="416">64.0 ms</text>
+<rect class="bar-tky-primary" x="338" y="404" width="140.3" height="17" rx="4" />
+<text class="value" x="488.3" y="416">65.6 ms</text>
 <text class="label" x="326" y="443" text-anchor="end">MoonBit (wasm-gc --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="431" width="156.0" height="17" rx="4" />
-<text class="value" x="504" y="443">72.9 ms</text>
+<rect class="bar-moonbit" x="338" y="431" width="157.2" height="17" rx="4" />
+<text class="value" x="505.2" y="443">73.5 ms</text>
 <text class="label" x="326" y="470" text-anchor="end">TypeScript (plain, Node)</text>
-<rect class="bar-ts-plain" x="338" y="458" width="165.4" height="17" rx="4" />
-<text class="value" x="513.4" y="470">77.3 ms</text>
+<rect class="bar-ts-plain" x="338" y="458" width="165.0" height="17" rx="4" />
+<text class="value" x="513" y="470">77.1 ms</text>
 <text class="label" x="326" y="497" text-anchor="end">MoonBit (wasm --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="485" width="173.2" height="17" rx="4" />
-<text class="value" x="521.2" y="497">80.9 ms</text>
+<rect class="bar-moonbit" x="338" y="485" width="171.9" height="17" rx="4" />
+<text class="value" x="519.9" y="497">80.3 ms</text>
 <text class="label" x="326" y="524" text-anchor="end">MoonBit (js --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="512" width="214.9" height="17" rx="4" />
-<text class="value" x="562.9" y="524">100.4 ms</text>
+<rect class="bar-moonbit" x="338" y="512" width="216.5" height="17" rx="4" />
+<text class="value" x="564.5" y="524">101.2 ms</text>
 <text class="label" x="326" y="551" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
-<rect class="bar-ts-effect" x="338" y="539" width="366.7" height="17" rx="4" />
-<text class="value" x="714.7" y="551">171.4 ms</text>
+<rect class="bar-ts-effect" x="338" y="539" width="368.7" height="17" rx="4" />
+<text class="value" x="716.7" y="551">172.3 ms</text>
 <text class="label-bold" x="326" y="578" text-anchor="end">Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView)</text>
-<rect class="bar-tky-secondary" x="338" y="566" width="400.8" height="17" rx="4" />
-<text class="value" x="748.8" y="578">187.3 ms</text>
+<rect class="bar-tky-secondary" x="338" y="566" width="399.1" height="17" rx="4" />
+<text class="value" x="747.1" y="578">186.5 ms</text>
 <rect class="panel" x="28" y="642" width="864" height="261" rx="10" />
 <text class="panel-title" x="48" y="666">w3_buffer_scan — 1M i64 buffer fill, transform, weighted scan</text>
 <line class="axis-line" x1="338.0" y1="682" x2="338.0" y2="871" />
@@ -150,26 +150,26 @@
 <line class="grid" x1="766.0" y1="682" x2="766.0" y2="871" />
 <text class="tick" x="766.0" y="885" text-anchor="middle">500 ms</text>
 <text class="label-bold" x="326" y="699" text-anchor="end">Tsukuyomi (wasm-jspi --release, Node)</text>
-<rect class="bar-tky-primary" x="338" y="687" width="47.8" height="17" rx="4" />
-<text class="value" x="395.8" y="699">55.8 ms</text>
+<rect class="bar-tky-primary" x="338" y="687" width="44.9" height="17" rx="4" />
+<text class="value" x="392.9" y="699">52.5 ms</text>
 <text class="label" x="326" y="726" text-anchor="end">MoonBit (wasm-gc --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="714" width="58.0" height="17" rx="4" />
-<text class="value" x="406" y="726">67.8 ms</text>
+<rect class="bar-moonbit" x="338" y="714" width="57.7" height="17" rx="4" />
+<text class="value" x="405.7" y="726">67.3 ms</text>
 <text class="label" x="326" y="753" text-anchor="end">MoonBit (wasm --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="741" width="69.0" height="17" rx="4" />
-<text class="value" x="417" y="753">80.6 ms</text>
+<rect class="bar-moonbit" x="338" y="741" width="68.7" height="17" rx="4" />
+<text class="value" x="416.7" y="753">80.3 ms</text>
 <text class="label" x="326" y="780" text-anchor="end">TypeScript (plain, Node)</text>
-<rect class="bar-ts-plain" x="338" y="768" width="88.6" height="17" rx="4" />
-<text class="value" x="436.6" y="780">103.5 ms</text>
+<rect class="bar-ts-plain" x="338" y="768" width="89.6" height="17" rx="4" />
+<text class="value" x="437.6" y="780">104.7 ms</text>
 <text class="label" x="326" y="807" text-anchor="end">MoonBit (js --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="795" width="133.3" height="17" rx="4" />
-<text class="value" x="481.3" y="807">155.7 ms</text>
+<rect class="bar-moonbit" x="338" y="795" width="133.7" height="17" rx="4" />
+<text class="value" x="481.7" y="807">156.2 ms</text>
 <text class="label" x="326" y="834" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
-<rect class="bar-ts-effect" x="338" y="822" width="174.1" height="17" rx="4" />
-<text class="value" x="522.1" y="834">203.4 ms</text>
+<rect class="bar-ts-effect" x="338" y="822" width="175.6" height="17" rx="4" />
+<text class="value" x="523.6" y="834">205.1 ms</text>
 <text class="label-bold" x="326" y="861" text-anchor="end">Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView)</text>
-<rect class="bar-tky-secondary" x="338" y="849" width="235.9" height="17" rx="4" />
-<text class="value" x="583.9" y="861">275.6 ms</text>
+<rect class="bar-tky-secondary" x="338" y="849" width="236.4" height="17" rx="4" />
+<text class="value" x="584.4" y="861">276.2 ms</text>
 <rect class="panel" x="28" y="925" width="864" height="261" rx="10" />
 <text class="panel-title" x="48" y="949">w4_effect_concurrency — 64 concurrent scoped tasks + DI</text>
 <line class="axis-line" x1="338.0" y1="965" x2="338.0" y2="1154" />
@@ -183,25 +183,25 @@
 <line class="grid" x1="766.0" y1="965" x2="766.0" y2="1154" />
 <text class="tick" x="766.0" y="1168" text-anchor="middle">200 ms</text>
 <text class="label" x="326" y="982" text-anchor="end">TypeScript (plain, Node)</text>
-<rect class="bar-ts-plain" x="338" y="970" width="77.9" height="17" rx="4" />
-<text class="value" x="425.9" y="982">36.4 ms</text>
+<rect class="bar-ts-plain" x="338" y="970" width="78.6" height="17" rx="4" />
+<text class="value" x="426.6" y="982">36.7 ms</text>
 <text class="label-bold" x="326" y="1009" text-anchor="end">Tsukuyomi (wasm-jspi --release, Node)</text>
-<rect class="bar-tky-primary" x="338" y="997" width="89.3" height="17" rx="4" />
-<text class="value" x="437.3" y="1009">41.7 ms</text>
-<text class="label" x="326" y="1036" text-anchor="end">MoonBit (wasm-gc --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="1024" width="119.5" height="17" rx="4" />
-<text class="value" x="467.5" y="1036">55.8 ms</text>
-<text class="label" x="326" y="1063" text-anchor="end">MoonBit (wasm --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="1051" width="120.9" height="17" rx="4" />
-<text class="value" x="468.9" y="1063">56.5 ms</text>
+<rect class="bar-tky-primary" x="338" y="997" width="87.4" height="17" rx="4" />
+<text class="value" x="435.4" y="1009">40.8 ms</text>
+<text class="label" x="326" y="1036" text-anchor="end">MoonBit (wasm --release, Node)</text>
+<rect class="bar-moonbit" x="338" y="1024" width="120.6" height="17" rx="4" />
+<text class="value" x="468.6" y="1036">56.4 ms</text>
+<text class="label" x="326" y="1063" text-anchor="end">MoonBit (wasm-gc --release, Node)</text>
+<rect class="bar-moonbit" x="338" y="1051" width="122.7" height="17" rx="4" />
+<text class="value" x="470.7" y="1063">57.3 ms</text>
 <text class="label" x="326" y="1090" text-anchor="end">MoonBit (js --release, Node)</text>
-<rect class="bar-moonbit" x="338" y="1078" width="134.8" height="17" rx="4" />
-<text class="value" x="482.8" y="1090">63.0 ms</text>
+<rect class="bar-moonbit" x="338" y="1078" width="133.1" height="17" rx="4" />
+<text class="value" x="481.1" y="1090">62.2 ms</text>
 <text class="label" x="326" y="1117" text-anchor="end">TypeScript (effect@4.1.5, Node)</text>
-<rect class="bar-ts-effect" x="338" y="1105" width="305.2" height="17" rx="4" />
-<text class="value" x="653.2" y="1117">142.6 ms</text>
+<rect class="bar-ts-effect" x="338" y="1105" width="306.2" height="17" rx="4" />
+<text class="value" x="654.2" y="1117">143.1 ms</text>
 <text class="label-bold" x="326" y="1144" text-anchor="end">Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView)</text>
-<rect class="bar-tky-secondary" x="338" y="1132" width="356.6" height="17" rx="4" />
-<text class="value" x="704.6" y="1144">166.6 ms</text>
-<text class="footer" x="28" y="1210">Generated 2026-12-21T03:32:20.458Z · Node v26.15.1 · go version go1.26.10 darwin/arm64 · wasm-opt version 129</text>
+<rect class="bar-tky-secondary" x="338" y="1132" width="351.5" height="17" rx="4" />
+<text class="value" x="699.5" y="1144">164.3 ms</text>
+<text class="footer" x="28" y="1210">Generated 2026-12-21T10:38:04.074Z · Node v26.15.1 · go version go1.26.10 darwin/arm64 · wasm-opt version 129</text>
 </svg>

@@ -1,0 +1,8 @@
+is_main true
+import {
+  "std/http_server" as @http_server
+  "std/json" as @json
+  "std/otel" as @otel
+  "std/metrics" as @metrics
+  "std/random" as @random
+}

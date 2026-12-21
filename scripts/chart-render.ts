@@ -1,5 +1,6 @@
 import { Array, Console, Effect, FileSystem, Match, Option, Path, Predicate } from 'effect'
 
+import { writeExtraCharts } from './chart-render-extra.ts'
 import { WORKLOADS } from './schema.ts'
 import type { BenchmarkReport, CompilerTargetList, RuntimeTargetList } from './schema.ts'
 
@@ -467,4 +468,5 @@ export const writeCharts = Effect.fn('bench.writeCharts')(function* (outDir: str
       yield* Console.log(`Wrote chart ${targetPath}`)
     }),
   )
+  yield* writeExtraCharts(outDir, report)
 })

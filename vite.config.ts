@@ -13,6 +13,7 @@ const ignorePatterns = [
   'result-*',
   'node_modules/**',
   'compiler_bench/workspaces/**',
+  'compiler_bench/workspaces_large/**',
   'compiler_bench/_generated/**',
 ]
 

@@ -57,15 +57,34 @@ tsukuyomi: <repo>/compiler_bench/workspaces/tsukuyomi (updated 24 files: ...)
 
 ## Benchmark results
 
-Recorded on Apple M1 Pro (10 cores, `darwin arm64 27.2.0`) with 5 timed iterations and 1 warmup against `tsukuyomi-lang@20f69a205b5eb6a4bbd3bf6ce651b5372adf3bae`, `node v26.15.1`, `rustc 1.97.1`, `go1.26.10`, `ghc 9.10.3`, `moon 0.1.20261012`, and `wasm-opt version 129`.
-All 52/52 runtime checksums passed with 0 Perceus RC leaks.
-See [results/SUMMARY.md](./results/SUMMARY.md) for min/p95 timings, peak RSS, and raw checksums.
+Recorded on Apple M1 Pro (10 cores, `darwin arm64 27.2.0`) with 5 timed iterations and 1 warmup against `tsukuyomi-lang@f73442b1f3c50aab10cb060ba71ca17426f8af44`, `longbridge/nsh@554163758e30d2f62f814096a6327937dcb4fe49` (`v0.6.0`), `node v26.15.1`, `rustc 1.97.1`, `go1.26.10`, `ghc 9.10.3`, `moon 0.1.20261012`, and `wasm-opt version 129`.
+All 52/52 runtime checksums, 80/80 HTTP concurrency/protocol points, 65-package DAG checksums, Pokédex checksums, and 7/7 CLI utility parity checks passed with 0 Perceus RC leaks.
+See [results/SUMMARY.md](./results/SUMMARY.md) for all full tables, min/p95/p99 timings, peak RSS, Item 327 bottleneck analysis, and raw checksums.
 
 ![Native Runtime Comparison](./results/charts/native-runtime.svg)
 
 ![Wasm and JS Runtime Comparison](./results/charts/wasm-js-runtime.svg)
 
 ![Compiler Throughput Comparison](./results/charts/compiler-throughput.svg)
+
+### Expanded Suites (Suites 1–4)
+
+- **Suite 1 — Pokédex UI (`longbridge/nsh` v0.6.0 vs Tsukuyomi)**: Identical 151-item PokéAPI dataset (`6328830141`). Tsukuyomi Native (`1.30 ms` init, `0.09 ms` search, `0.02 ms` detail switch, `5.81 MiB` RSS, `2.15 s` Cranelift cold) vs `longbridge/nsh` v0.6.0 Rust (`4.38 ms` init, `0.48 ms` search, `0.25 ms` detail switch, `15.84 MiB` RSS, `38.6 s` dev cold).
+- **Suite 2 — Bidirectional HTTP (`127.0.0.1`, Keep-Alive, `c = 1, 8, 32, 128`, `HTTP/1.1` & `HTTPS/H2`)**: Tsukuyomi `std/http_server` reaches `66,097 req/s` (`HTTP/1.1`, `c=128`, `10.0 MiB` RSS) and `37,867 req/s` (`HTTPS/H2`, `c=32`, `9.7 MiB` RSS); Tsukuyomi `std/http_tls` (`rustls` + HTTP/2) reaches `50,000 req/s` (`HTTP/1.1`, `80x` reuse) and `24,615 req/s` (`HTTPS/H2`, `160x` reuse).
+- **Suite 3 — Real-World & Large-Scale 65-Package (`27,339` LOC) Compilation**: On 65 100%-reachable packages (zero dead code), Tsukuyomi Cranelift dev builds in `2,355 ms` cold / `236 ms` 1-leaf inc (`3.35x` faster cold and `32.2x` faster 1-leaf inc than MoonBit Native `7,883 ms` / `7,599 ms`).
+- **Suite 4 — 5 Pure-`.tky` CLI Utilities vs Reference Tools**: `tgrep` (`15.30 ms` vs `rg` `14.29 ms`), `tfd` (`6.62 ms` vs `fd` `11.01 ms`, **1.66x faster**), `tdu` (`6.25 ms` vs `du` `4.75 ms`), `tjq` (`55.28 ms` vs `jq` `28.95 ms`), `tawk` (`169.96 ms` vs `awk` `29.44 ms` / `gawk` `20.58 ms`), 100% output parity verified.
+
+![Pokédex UI Comparison](./results/charts/nsh-vs-tsukuyomi-pokedex.svg)
+
+![HTTP Server Concurrency Scaling](./results/charts/http-server-concurrency-scaling.svg)
+
+![HTTP Client Concurrency Scaling](./results/charts/http-client-h1-h2-concurrency-scaling.svg)
+
+![Real-World App Compilation Speed](./results/charts/realworld-app-compile.svg)
+
+![Large-Scale 65-Package DAG Compilation Scaling](./results/charts/large-dag-compile-scaling.svg)
+
+![Pure-.tky CLI Tools vs Reference Tools](./results/charts/cli-tools-vs-reference.svg)
 
 ### Runtime medians (ms)
 

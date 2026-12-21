@@ -1,0 +1,100 @@
+-- Pure-.tky native HTTP/1.1 Keep-Alive & HTTPS/HTTP/2 server benchmark using std/http_server LoopbackHttpServerLayer
+
+fn parseArgLoop : List String -> String -> String -> Int -> Int -> String
+fn parseArgLoop args flag defVal i n =
+  if i + 1 >= n then defVal
+  else if @list.get args i == flag then @list.get args (i + 1)
+  else parseArgLoop args flag defVal (i + 1) n
+
+fn getArg : List String -> String -> String -> String
+fn getArg args flag defVal =
+  parseArgLoop args flag defVal 0 (@list.len args)
+
+fn handleItem :
+  @http_server.HttpRequest -> @http_server.HttpResponse ! [@http_server.HttpServerError] with { @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn handleItem req =
+  let params = @http_server.requestPathParams req
+  let idStr = @map.getOr params "id" "0"
+  let id = @str.parseInt idStr
+  let checksum = id * 131 + 17
+  let m = @mutableMap.new ()
+  let _ = @mutableMap.set m "id" (@json.JInt id)
+  let _ = @mutableMap.set m "tag" (@json.JString ("item_" ++ idStr))
+  let _ = @mutableMap.set m "checksum" (@json.JInt checksum)
+  let body = @json.stringify (@json.JObject (@mutableMap.toMap m))
+  let _ = @mutableMap.clear m
+  @http_server.responseJson 200 body
+
+fn benchMiddleware : Unit -> @http_server.HttpMiddleware
+fn benchMiddleware () =
+  @http_server.httpMiddlewareMake "bench-mw" (\next ->
+    @http_server.HttpHandler (\req ->
+      let resp = @http_server.runHandler next req
+      @http_server.responseWithHeader resp "x-bench-mw" "ok"
+    )
+  )
+
+fn serveLoop : Unit -> Unit ! [@http_server.HttpServerError] with { @http_server.LoopbackHttpServer, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn serveLoop () =
+  let _ = @http_server.LoopbackHttpServer.serveNext 1000
+  serveLoop ()
+
+fn fillServeWorkers :
+  Int -> MutableArray (Unit -> Unit ! [@http_server.HttpServerError] with { @http_server.LoopbackHttpServer, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }) -> Unit
+fn fillServeWorkers n out =
+  if n <= 0 then ()
+  else
+    let _ = @mutableArray.push out (\_ -> serveLoop ())
+    fillServeWorkers (n - 1) out
+
+fn buildServeWorkers :
+  Int -> List (Unit -> Unit ! [@http_server.HttpServerError] with { @http_server.LoopbackHttpServer, @otel.Tracer, @metrics.Metrics, @otel.TimeSource })
+fn buildServeWorkers n =
+  let buf = @mutableArray.withCapacity n
+  let _ = fillServeWorkers n buf
+  @mutableArray.toList buf
+
+fn loadBenchTransportConfig : Unit -> @http_server.LoopbackTransportConfig ! Never with { Env, Fs }
+fn loadBenchTransportConfig () =
+  let args = @env.args ()
+  let proto = getArg args "--proto" "h1"
+  let certPath = getArg args "--cert" ""
+  let keyPath = getArg args "--key" ""
+  let isH2 = proto == "h2"
+  let certPem = if isH2 && @str.len certPath > 0 then (@fs.readFile certPath) |> catch | IoError _ -> "" else ""
+  let keyPem = if isH2 && @str.len keyPath > 0 then (@fs.readFile keyPath) |> catch | IoError _ -> "" else ""
+  @http_server.LoopbackTransportConfig {
+    port = 0,
+    certPem = certPem,
+    keyPem = keyPem,
+    enableH2 = isH2,
+    h2 = @http_server.defaultHttp2HardeningConfig ()
+  }
+
+layer BenchCfgLayer : @http_server.LoopbackServerConfigProvider with { Env, Fs } = {
+  config = \_ -> loadBenchTransportConfig ()
+}
+
+pub fn main : Unit -> Unit ! Never with { Io, Fs, Env, Clock }
+pub fn main () =
+  let fullLayer =
+    @otel.LiveTimeSourceLayer
+      |> Layer.provideMerge @random.SeededLayer
+      |> Layer.provideMerge @otel.MemoryTracerLayer
+      |> Layer.provideMerge @metrics.MemoryMetricsLayer
+      |> Layer.provideMerge BenchCfgLayer
+      |> Layer.provideMerge @http_server.LoopbackHttpServerLayer
+  (
+    let r0 = @http_server.routerEmpty ()
+    let r1 = @http_server.routerUse r0 (benchMiddleware ())
+    let router = @http_server.routerGet r1 "/api/item/:id" (@http_server.HttpHandler handleItem)
+    let _ = @http_server.LoopbackHttpServer.mount router
+    let url = @http_server.LoopbackHttpServer.baseUrl ()
+    @io.println ("READY url=" ++ url)
+    let _ = @fiber.all (buildServeWorkers 8)
+    ()
+  )
+    |> Effect.provide fullLayer
+    |> catch
+      | @http_server.HttpServerError { kind = _, status = _, message } ->
+        @io.println ("ERR " ++ message)

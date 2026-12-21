@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 756" width="940" height="756" role="img" aria-label="Pokédex UI Comparison: Tsukuyomi vs longbridge/nsh v0.6.0">
+<title>Pokédex UI Comparison: Tsukuyomi vs longbridge/nsh v0.6.0</title>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f8fafc; --border: #e2e8f0; --grid: #e2e8f0;
+    --text: #0f172a; --muted: #475569; --subtle: #64748b;
+    --tky: #4f46e5; --tky2: #0284c7; --rust: #ea580c; --go: #0891b2;
+    --moonbit: #c026d3; --ts: #2563eb; --effect: #64748b; --ref: #10b981;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --border: #334155; --grid: #334155;
+      --text: #f1f5f9; --muted: #cbd5e1; --subtle: #94a3b8;
+      --tky: #818cf8; --tky2: #38bdf8; --rust: #fb923c; --go: #22d3ee;
+      --moonbit: #e879f9; --ts: #60a5fa; --effect: #94a3b8; --ref: #34d399;
+    }
+  }
+  .bg { fill: var(--bg); stroke: var(--border); stroke-width: 1; }
+  .panel { fill: var(--panel); stroke: var(--border); stroke-width: 1; }
+  .grid { stroke: var(--grid); stroke-width: 1; stroke-dasharray: 3,3; }
+  .axis-line { stroke: var(--border); stroke-width: 1; }
+  .title { font: 700 18px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .subtitle { font: 400 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .panel-title { font: 600 13px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .label { font: 400 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--muted); }
+  .label-bold { font: 600 11.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--text); }
+  .value { font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--text); }
+  .tick { font: 400 10px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--subtle); }
+  .footer { font: 400 10.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--subtle); }
+  .bar-tky { fill: var(--tky); } .bar-tky2 { fill: var(--tky2); } .bar-rust { fill: var(--rust); }
+  .bar-go { fill: var(--go); } .bar-moonbit { fill: var(--moonbit); } .bar-ts { fill: var(--ts); }
+  .bar-effect { fill: var(--effect); } .bar-ref { fill: var(--ref); }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="939" height="755" rx="12" />
+<text class="title" x="28" y="32">Pokédex UI Comparison: Tsukuyomi vs longbridge/nsh v0.6.0</text>
+<text class="subtitle" x="28" y="54">Identical 151-item PokéAPI JSON dataset · checksum 6328830141 verified · nsh@55416375</text>
+<rect class="panel" x="28" y="76" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="99">Initial Render + SSR (ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="114" x2="328.0" y2="192" />
+<text class="tick" x="328.0" y="206" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="114" x2="432.0" y2="192" />
+<text class="tick" x="432.0" y="206" text-anchor="middle">1.25 ms</text>
+<line class="grid" x1="536.0" y1="114" x2="536.0" y2="192" />
+<text class="tick" x="536.0" y="206" text-anchor="middle">2.50 ms</text>
+<line class="grid" x1="640.0" y1="114" x2="640.0" y2="192" />
+<text class="tick" x="640.0" y="206" text-anchor="middle">3.75 ms</text>
+<line class="grid" x1="744.0" y1="114" x2="744.0" y2="192" />
+<text class="tick" x="744.0" y="206" text-anchor="middle">5.00 ms</text>
+<text class="label-bold" x="318" y="130" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
+<rect class="bar-tky" x="328" y="119" width="108.2" height="16" rx="4" />
+<text class="value" x="446.2" y="130">1.30 ms</text>
+<text class="label-bold" x="318" y="156" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
+<rect class="bar-tky2" x="328" y="145" width="203.8" height="16" rx="4" />
+<text class="value" x="541.8" y="156">2.45 ms</text>
+<text class="label" x="318" y="182" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
+<rect class="bar-rust" x="328" y="171" width="364.4" height="16" rx="4" />
+<text class="value" x="702.4" y="182">4.38 ms</text>
+<rect class="panel" x="28" y="242" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="265">Reactive Search Filter Latency (ms/op, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="280" x2="328.0" y2="358" />
+<text class="tick" x="328.0" y="372" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="280" x2="432.0" y2="358" />
+<text class="tick" x="432.0" y="372" text-anchor="middle">0.25 ms</text>
+<line class="grid" x1="536.0" y1="280" x2="536.0" y2="358" />
+<text class="tick" x="536.0" y="372" text-anchor="middle">0.50 ms</text>
+<line class="grid" x1="640.0" y1="280" x2="640.0" y2="358" />
+<text class="tick" x="640.0" y="372" text-anchor="middle">0.75 ms</text>
+<line class="grid" x1="744.0" y1="280" x2="744.0" y2="358" />
+<text class="tick" x="744.0" y="372" text-anchor="middle">1.00 ms</text>
+<text class="label-bold" x="318" y="296" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
+<rect class="bar-tky" x="328" y="285" width="37.4" height="16" rx="4" />
+<text class="value" x="375.4" y="296">0.09 ms (11111/s)</text>
+<text class="label-bold" x="318" y="322" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
+<rect class="bar-tky2" x="328" y="311" width="74.9" height="16" rx="4" />
+<text class="value" x="412.9" y="322">0.18 ms (5556/s)</text>
+<text class="label" x="318" y="348" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
+<rect class="bar-rust" x="328" y="337" width="199.7" height="16" rx="4" />
+<text class="value" x="537.7" y="348">0.48 ms (2083/s)</text>
+<rect class="panel" x="28" y="408" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="431">Reactive Detail Switch Latency (ms/op, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="446" x2="328.0" y2="524" />
+<text class="tick" x="328.0" y="538" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="446" x2="432.0" y2="524" />
+<text class="tick" x="432.0" y="538" text-anchor="middle">0.25 ms</text>
+<line class="grid" x1="536.0" y1="446" x2="536.0" y2="524" />
+<text class="tick" x="536.0" y="538" text-anchor="middle">0.50 ms</text>
+<line class="grid" x1="640.0" y1="446" x2="640.0" y2="524" />
+<text class="tick" x="640.0" y="538" text-anchor="middle">0.75 ms</text>
+<line class="grid" x1="744.0" y1="446" x2="744.0" y2="524" />
+<text class="tick" x="744.0" y="538" text-anchor="middle">1.00 ms</text>
+<text class="label-bold" x="318" y="462" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
+<rect class="bar-tky" x="328" y="451" width="8.3" height="16" rx="4" />
+<text class="value" x="346.3" y="462">0.02 ms (50000/s)</text>
+<text class="label-bold" x="318" y="488" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
+<rect class="bar-tky2" x="328" y="477" width="12.5" height="16" rx="4" />
+<text class="value" x="350.5" y="488">0.03 ms (33333/s)</text>
+<text class="label" x="318" y="514" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
+<rect class="bar-rust" x="328" y="503" width="104.0" height="16" rx="4" />
+<text class="value" x="442.0" y="514">0.25 ms (4000/s)</text>
+<rect class="panel" x="28" y="574" width="884" height="146" rx="10" />
+<text class="panel-title" x="48" y="597">Cold Release Build Time (ms, lower is better)</text>
+<line class="axis-line" x1="328.0" y1="612" x2="328.0" y2="690" />
+<text class="tick" x="328.0" y="704" text-anchor="middle">0</text>
+<line class="grid" x1="432.0" y1="612" x2="432.0" y2="690" />
+<text class="tick" x="432.0" y="704" text-anchor="middle">25000.0 ms</text>
+<line class="grid" x1="536.0" y1="612" x2="536.0" y2="690" />
+<text class="tick" x="536.0" y="704" text-anchor="middle">50000.0 ms</text>
+<line class="grid" x1="640.0" y1="612" x2="640.0" y2="690" />
+<text class="tick" x="640.0" y="704" text-anchor="middle">75000.0 ms</text>
+<line class="grid" x1="744.0" y1="612" x2="744.0" y2="690" />
+<text class="tick" x="744.0" y="704" text-anchor="middle">100000.0 ms</text>
+<text class="label-bold" x="318" y="628" text-anchor="end">Tsukuyomi Pokédex (C11 --release)</text>
+<rect class="bar-tky" x="328" y="617" width="52.3" height="16" rx="4" />
+<text class="value" x="390.3" y="628">12568.2 ms (4348.27 KiB)</text>
+<text class="label-bold" x="318" y="654" text-anchor="end">Tsukuyomi Pokédex (Wasm JSPI --release)</text>
+<rect class="bar-tky2" x="328" y="643" width="10.4" height="16" rx="4" />
+<text class="value" x="348.4" y="654">2508.0 ms (457.59 KiB)</text>
+<text class="label" x="318" y="680" text-anchor="end">longbridge/nsh v0.6.0 (Rust --release)</text>
+<rect class="bar-rust" x="328" y="669" width="310.4" height="16" rx="4" />
+<text class="value" x="648.4" y="680">74626.8 ms (18766.17 KiB)</text>
+<text class="footer" x="28" y="742">tsukuyomi@f73442b1 · Apple M1 Pro (10 cores) · 2026-12-21</text>
+</svg>

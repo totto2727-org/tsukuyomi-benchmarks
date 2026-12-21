@@ -1,9 +1,10 @@
 import { NodeRuntime, NodeServices } from '@effect/platform-node'
-import { Effect, FileSystem, Option, Path, Schema } from 'effect'
+import { Console, Effect, FileSystem, Option, Path, Schema } from 'effect'
 import { Command, Flag } from 'effect/cli'
 
 import { writeCharts } from './chart-render.ts'
 import { BenchmarkReportSchema } from './schema.ts'
+import { renderSummary } from './summary.ts'
 
 const decodeReport = Schema.decodeEffect(Schema.fromJsonString(BenchmarkReportSchema))
 
@@ -17,13 +18,19 @@ const outDirFlag = Flag.Directory('out-dir').pipe(
   Flag.optional,
 )
 
+const withSummaryFlag = Flag.Boolean('with-summary').pipe(
+  Flag.withDescription('Also regenerate results/SUMMARY.md from latest.json'),
+  Flag.withDefault(false),
+)
+
 const chartsCommand = Command.make(
   'charts',
   {
     input: inputFlag,
     outDir: outDirFlag,
+    withSummary: withSummaryFlag,
   },
-  ({ input, outDir }) =>
+  ({ input, outDir, withSummary }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const pathSvc = yield* Path.Path
@@ -39,6 +46,11 @@ const chartsCommand = Command.make(
       const rawJson = yield* fs.readFileString(inputPath)
       const report = yield* decodeReport(rawJson)
       yield* writeCharts(chartsDir, report)
+      if (withSummary) {
+        const summaryPath = pathSvc.join(repoRoot, 'results', 'SUMMARY.md')
+        yield* fs.writeFileString(summaryPath, renderSummary(report))
+        yield* Console.log(`Wrote ${summaryPath}`)
+      }
     }),
 )
 

@@ -275,12 +275,17 @@ fn foldW4Results results lo hi acc =
     let acc1 = foldW4Results results lo mid acc
     foldW4Results results mid hi acc1
 
+fn makeW4Thunks : Unit -> List (Unit -> Int ! Never with { ResourceTracker, ComputeConfig })
+fn makeW4Thunks () =
+  let thunks = @mutableArray.withCapacity 64
+  let _ = buildW4Thunks thunks 0 64
+  @mutableArray.toList thunks
+
 pub fn w4WithConfig : Unit -> Int ! Never with { ComputeConfig }
 pub fn w4WithConfig () =
   (
-    let thunks = @mutableArray.withCapacity 64
-    let _ = buildW4Thunks thunks 0 64
-    let results = @fiber.all (@mutableArray.toList thunks)
+    let thunkList = makeW4Thunks ()
+    let results = @fiber.all thunkList
     let acq = ResourceTracker.getAcquired ()
     let rel = ResourceTracker.getReleased ()
     let _ = @test.assertEq acq 64

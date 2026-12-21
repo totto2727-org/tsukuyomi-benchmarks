@@ -1,0 +1,6 @@
+options(
+  "is-main": true,
+  link: {
+    "wasm-gc": { "exports": [ "run_check" ] },
+  },
+)
