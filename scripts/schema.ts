@@ -58,6 +58,20 @@ export const RuntimeTargetResultSchema = Schema.Struct({
 })
 export type RuntimeTargetResult = typeof RuntimeTargetResultSchema.Type
 
+export const TimingsMsSchema = Schema.Struct({
+  discover_cache_ms: Schema.Number,
+  frontend_ms: Schema.Number,
+  mir_opt_ms: Schema.Number,
+  codegen_emit_ms: Schema.Number,
+  wasm_opt_ms: Schema.Number,
+  link_ms: Schema.Number,
+  total_ms: Schema.Number,
+  packagesTotal: Schema.Number,
+  packagesCached: Schema.Number,
+  packagesCompiled: Schema.Number,
+})
+export type TimingsMs = typeof TimingsMsSchema.Type
+
 export const CacheStatsSchema = Schema.Struct({
   status: Schema.String,
   reason: Schema.optional(Schema.String),
@@ -80,6 +94,12 @@ export const CompilerTargetResultSchema = Schema.Struct({
   cache_hit_ms: Schema.Number,
   cache_hit_peak_rss_bytes: Schema.UndefinedOr(Schema.Number),
   cache_hit_peak_rss_mib: Schema.UndefinedOr(Schema.Number),
+  cross_worktree_hit_ms: Schema.UndefinedOr(Schema.Number),
+  cross_worktree_packages_compiled: Schema.UndefinedOr(Schema.Number),
+  cold_timings_ms: Schema.UndefinedOr(TimingsMsSchema),
+  inc_timings_ms: Schema.UndefinedOr(TimingsMsSchema),
+  hit_timings_ms: Schema.UndefinedOr(TimingsMsSchema),
+  cross_worktree_timings_ms: Schema.UndefinedOr(TimingsMsSchema),
   artifact_bytes: Schema.Number,
   artifact_kib: Schema.Number,
   artifact_breakdown: Schema.Record(Schema.String, Schema.Number),

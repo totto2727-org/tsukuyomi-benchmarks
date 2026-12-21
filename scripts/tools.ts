@@ -31,6 +31,7 @@ export interface BuildTkyEnvOptions {
   nodeBin: string
   tkyBin?: string | undefined
   wasmOpt?: string | undefined
+  tkyCacheDir?: string | undefined
 }
 
 const PINNED_WASM_OPT = '/nix/store/47xzp5d808pxywpsr90dd7vmwb8lz2x0-binaryen-129/bin/wasm-opt'
@@ -121,6 +122,9 @@ export const buildTkyEnv = (opts: BuildTkyEnvOptions): Record<string, string> =>
     ['TKY_NODE', opts.nodeBin],
   ]
   const tkyBinEntry: [string, string][] = Predicate.isNotNullish(opts.tkyBin) ? [['TKY_BIN', opts.tkyBin]] : []
+  const tkyCacheEntry: [string, string][] = Predicate.isNotNullish(opts.tkyCacheDir)
+    ? [['TKY_CACHE_DIR', opts.tkyCacheDir]]
+    : []
   const wasmOptEntries: [string, string][] = Predicate.isNotNullish(opts.wasmOpt)
     ? [
         ['TKY_WASM_OPT', opts.wasmOpt],
@@ -130,7 +134,9 @@ export const buildTkyEnv = (opts: BuildTkyEnvOptions): Record<string, string> =>
         ],
       ]
     : []
-  return Object.fromEntries(Array.appendAll(baseEntries, Array.appendAll(tkyBinEntry, wasmOptEntries)))
+  const withBin = Array.appendAll(baseEntries, tkyBinEntry)
+  const withCache = Array.appendAll(withBin, tkyCacheEntry)
+  return Object.fromEntries(Array.appendAll(withCache, wasmOptEntries))
 }
 
 export const resolveTools = Effect.fn('bench.resolveTools')(function* (repoRoot: string) {

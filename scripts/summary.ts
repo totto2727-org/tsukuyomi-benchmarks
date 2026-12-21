@@ -6,8 +6,10 @@ import type {
   BenchmarkReport,
   CacheStats,
   CompilerTargetList,
+  CompilerTargetResult,
   RuntimeTargetList,
   RuntimeTargetResult,
+  TimingsMs,
 } from './schema.ts'
 
 const RATIO_DECIMALS = 2
@@ -80,18 +82,58 @@ const formatCacheLabel = (cacheStats: CacheStats): string => {
   return `${cacheStats.files} files, ${toKib(cacheStats.bytes)} KiB (hit_rate: ${cacheStats.hit_rate})`
 }
 
+const formatCrossWtCell = (ms: number | undefined, compiled: number | undefined): string => {
+  if (Predicate.isNullish(ms)) {
+    return 'n/a'
+  }
+  return Predicate.isNotNullish(compiled) ? `${ms} (${compiled} compiled)` : `${ms}`
+}
+
 const renderCompilerTable = (title: string, rows: CompilerTargetList): string[] => [
   `## ${title}`,
   '',
-  '| Target | Cold (ms) | Cold RSS (MiB) | 1-Leaf Inc (ms) | Cache Hit (ms) | Artifact (KiB) | Cache Stats |',
-  '| --- | ---: | ---: | ---: | ---: | ---: | --- |',
+  '| Target | Cold (ms) | Cold RSS (MiB) | 1-Leaf Inc (ms) | Cache Hit (ms) | Cross-WT Hit (ms) | Artifact (KiB) | Cache Stats |',
+  '| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
   ...Array.map(
     rows,
     (row) =>
-      `| ${row.label} | ${row.cold_ms} | ${row.cold_peak_rss_mib ?? 'n/a'} | ${row.incremental_leaf_ms} | ${row.cache_hit_ms} | ${row.artifact_kib} | ${formatCacheLabel(row.cache_stats)} |`,
+      `| ${row.label} | ${row.cold_ms} | ${row.cold_peak_rss_mib ?? 'n/a'} | ${row.incremental_leaf_ms} | ${row.cache_hit_ms} | ${formatCrossWtCell(row.cross_worktree_hit_ms, row.cross_worktree_packages_compiled)} | ${row.artifact_kib} | ${formatCacheLabel(row.cache_stats)} |`,
   ),
   '',
 ]
+
+const renderTimingRow = (label: string, phase: string, timings: TimingsMs | undefined): string[] => {
+  if (Predicate.isNullish(timings)) {
+    return []
+  }
+  return [
+    `| ${label} | ${phase} | ${timings.discover_cache_ms} | ${timings.frontend_ms} | ${timings.mir_opt_ms} | ${timings.codegen_emit_ms} | ${timings.wasm_opt_ms} | ${timings.link_ms} | ${timings.total_ms} | ${timings.packagesCached}/${timings.packagesTotal} (${timings.packagesCompiled} compiled) |`,
+  ]
+}
+
+const renderTimingsBreakdown = (allTargets: CompilerTargetList): string[] => {
+  const tkyRows = Array.flatMap(allTargets, (row: CompilerTargetResult) =>
+    row.lang === 'tsukuyomi'
+      ? [
+          ...renderTimingRow(row.label, 'Cold', row.cold_timings_ms),
+          ...renderTimingRow(row.label, '1-Leaf Inc', row.inc_timings_ms),
+          ...renderTimingRow(row.label, 'Cache Hit', row.hit_timings_ms),
+          ...renderTimingRow(row.label, 'Cross-WT Hit', row.cross_worktree_timings_ms),
+        ]
+      : [],
+  )
+  if (!Array.isReadonlyArrayNonEmpty(tkyRows)) {
+    return []
+  }
+  return [
+    '## Compiler Phase Breakdown (`timingsMs`, median run)',
+    '',
+    '| Target | Phase | `discover_cache` | `frontend` | `mir_opt` | `codegen_emit` | `wasm_opt` | `link` | `total` | Packages |',
+    '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+    ...tkyRows,
+    '',
+  ]
+}
 
 const renderRuntimeSection = (data: BenchmarkReport): string[] => {
   if (!Array.isReadonlyArrayNonEmpty(data.runtime)) {
@@ -165,6 +207,7 @@ export const renderSummary = (data: BenchmarkReport): string => {
           data.compiler.native_vs_native,
         ),
         ...renderCompilerTable('Compiler Benchmarks — 12-Package DAG (Wasm vs Wasm)', data.compiler.wasm_vs_wasm),
+        ...renderTimingsBreakdown(Array.appendAll(data.compiler.native_vs_native, data.compiler.wasm_vs_wasm)),
         `DAG parity verified: \`--leaf-salt 0\` = \`${EXPECTED_DAG[0]}\`, \`--leaf-salt 1\` = \`${EXPECTED_DAG[1]}\`.`,
         '',
       ]

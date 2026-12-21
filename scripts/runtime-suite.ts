@@ -238,6 +238,7 @@ const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTa
         nodeBin: tools.node,
         tkyBin: tools.tky,
         wasmOpt: tools.wasmOpt,
+        tkyCacheDir: pathSvc.join(tkyDir, '_build', 'cache_runtime'),
       })
     : undefined
   const tkyMissing = Predicate.isNullish(tools.tky) ? 'tky compiler not found' : undefined
