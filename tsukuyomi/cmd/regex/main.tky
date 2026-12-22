@@ -1,0 +1,29 @@
+fn pairs : @regex.Regex -> String -> String -> Int -> Int -> Int
+fn pairs re hit miss n count =
+  if n <= 0 then count
+  else
+    let a = if @regex.isMatch re hit then 1 else 0
+    let b = if @regex.isMatch re miss then 1 else 0
+    pairs re hit miss (n - 1) (count + a + b)
+
+pub fn main : Unit -> Unit ! Never with { Clock, Env, Io }
+pub fn main () =
+  let args = @env.args ()
+  let mode = @list.getOr args 0 ""
+  let pat = @list.getOr args 1 ""
+  let hit = @list.getOr args 2 ""
+  let miss = @list.getOr args 3 ""
+  match @regex.compile pat with
+    | Err err -> @io.eprintln (@regex.toErrorInfo err).message
+    | Ok re ->
+      if not (@regex.isMatch re hit) || @regex.isMatch re miss then
+        @io.eprintln "fixture mismatch"
+      else if mode == "verify" then @io.println "ok"
+      else if mode == "measure" then
+        let warm = pairs re hit miss 1000 0
+        let start = @clock.nowMs ()
+        let count = pairs re hit miss 100000 0
+        let elapsed = @clock.nowMs () - start
+        if count == 100000 && warm == 1000 then @io.println (@int.toString elapsed)
+        else @io.eprintln "checksum mismatch"
+      else @io.eprintln "expected verify or measure"

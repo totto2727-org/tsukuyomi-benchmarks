@@ -31,6 +31,12 @@
             fi
           '';
         };
+        regex = pkgs.mkShell {
+          packages = [
+            pkgs.pkg-config
+            pkgs.re2
+          ];
+        };
         ci = default.overrideAttrs (_: {
           shellHook = "";
         });
