@@ -2,6 +2,8 @@
 
 This separate suite compares native Boolean search in Tsukuyomi, Go regexp, Rust regex, Rust regex-automata PikeVM and C++ RE2. It leaves the main suite and published results unchanged.
 
+See the [Oracle Linux ARM64 results](../results/regex/SUMMARY.md) for medians, raw samples and toolchain details.
+
 Run commands from the repository root. Install Cargo and Nix. Put the integrated release compiler on PATH. If you use an unpackaged compiler, export TKY_STD_DIR, TKY_RT_INCLUDE_DIR and TKY_RT_LIB_PATH from the same build. In the managed workspace, run the build with `with-auth-proxy sh regex/build.sh`.
 
 ```sh
@@ -11,12 +13,12 @@ sh regex/run.sh verify
 
 The build script also runs verification. Each engine receives the same pattern, matching string and nonmatching string from `regex/run.sh`. Verification checks both outcomes before it returns `ok`. It never reads the benchmark clock.
 
-| Workload | Operation |
-| --- | --- |
-| literal | Find a status field in a log entry. |
-| dated | Validate the shape of a date with ASCII digits. |
-| request | Find a method and API path in a request log. |
-| unicode | Match one Japanese character between two literals. |
+| Workload | Operation                                          |
+| -------- | -------------------------------------------------- |
+| literal  | Find a status field in a log entry.                |
+| dated    | Validate the shape of a date with ASCII digits.    |
+| request  | Find a method and API path in a request log.       |
+| unicode  | Match one Japanese character between two literals. |
 
 ## Measurement protocol
 
