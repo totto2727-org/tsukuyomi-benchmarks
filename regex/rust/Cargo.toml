@@ -1,0 +1,12 @@
+[package]
+name = "regex-comparison"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+regex = "1"
+regex-automata = "0.4"
+
+[profile.release]
+lto = "thin"
