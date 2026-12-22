@@ -1,12 +1,15 @@
 import { NodeRuntime, NodeServices } from '@effect/platform-node'
-import { Console, Effect, FileSystem, Option, Path, Schema } from 'effect'
+import { Console, Effect, FileSystem, Option, Path, Predicate, Schema } from 'effect'
 import { Command, Flag } from 'effect/cli'
 
+import { writeLinuxCharts } from './chart-render-linux.ts'
 import { writeCharts } from './chart-render.ts'
+import { LinuxBeforeAfterReportSchema } from './schema-linux.ts'
 import { BenchmarkReportSchema } from './schema.ts'
 import { renderSummary } from './summary.ts'
 
 const decodeReport = Schema.decodeEffect(Schema.fromJsonString(BenchmarkReportSchema))
+const decodeLinuxReport = Schema.decodeEffect(Schema.fromJsonString(LinuxBeforeAfterReportSchema))
 
 const inputFlag = Flag.File('input').pipe(
   Flag.withDescription('Path to benchmark JSON report (default: results/latest.json)'),
@@ -46,9 +49,15 @@ const chartsCommand = Command.make(
       const rawJson = yield* fs.readFileString(inputPath)
       const report = yield* decodeReport(rawJson)
       yield* writeCharts(chartsDir, report)
+      const linuxPath = pathSvc.join(repoRoot, 'results', 'linux-oracle-before-after.json')
+      const linuxExists = yield* fs.exists(linuxPath)
+      const linuxReport = linuxExists ? yield* decodeLinuxReport(yield* fs.readFileString(linuxPath)) : undefined
+      if (Predicate.isNotNullish(linuxReport)) {
+        yield* writeLinuxCharts(chartsDir, linuxReport)
+      }
       if (withSummary) {
         const summaryPath = pathSvc.join(repoRoot, 'results', 'SUMMARY.md')
-        yield* fs.writeFileString(summaryPath, renderSummary(report))
+        yield* fs.writeFileString(summaryPath, renderSummary(report, linuxReport))
         yield* Console.log(`Wrote ${summaryPath}`)
       }
     }),

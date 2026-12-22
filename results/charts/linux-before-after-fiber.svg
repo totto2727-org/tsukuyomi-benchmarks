@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="708" viewBox="0 0 960 708" role="img" aria-label="Oracle Linux ARM64 — Fiber Scaling, Stack Pool &amp; Parallel Array">
+<style>:root{--bg:#fff;--panel:#f8fafc;--border:#e2e8f0;--grid:#e2e8f0;--text:#0f172a;--muted:#475569;--subtle:#64748b;--before:#94a3b8;--after:#4f46e5;--after2:#0284c7;--ref:#10b981;--app:#f59e0b;--stdlib:#0284c7;--runtime:#4f46e5}@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--panel:#1e293b;--border:#334155;--grid:#334155;--text:#f1f5f9;--muted:#cbd5e1;--subtle:#94a3b8;--before:#64748b;--after:#818cf8;--after2:#38bdf8;--ref:#34d399;--app:#fbbf24;--stdlib:#38bdf8;--runtime:#818cf8}}.bg{fill:var(--bg);stroke:var(--border);stroke-width:1}.panel{fill:var(--panel);stroke:var(--border);stroke-width:1}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3,3}.axis-line{stroke:var(--border);stroke-width:1}.title{font:700 18px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.subtitle{font:400 12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.panel-title{font:600 13px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.label{font:400 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.label-bold{font:600 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.value{font:500 10.8px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--text)}.tick{font:400 10px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--subtle)}.footer{font:400 10.5px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--subtle)}.bar-before{fill:var(--before)}.bar-after{fill:var(--after)}.bar-after2{fill:var(--after2)}.bar-ref{fill:var(--ref)}.bar-app{fill:var(--app)}.bar-stdlib{fill:var(--stdlib)}.bar-runtime{fill:var(--runtime)}</style>
+<rect class="bg" x="0.5" y="0.5" width="959" height="707" rx="12" />
+<text class="title" x="28" y="32">Oracle Linux ARM64 — Fiber Scaling, Stack Pool &amp; Parallel Array</text>
+<text class="subtitle" x="28" y="54">5 iterations + 1 warmup · Neoverse-N1 2 vCPU · 4 KiB pages · vm.max_map_count ceiling verified</text>
+<rect class="panel" x="28" y="76" width="904" height="218" rx="10" />
+<text class="panel-title" x="48" y="99">100k Fiber Spawn+Join Churn (k fibers/sec, higher is better)</text>
+<line class="axis-line" x1="348.0" y1="114" x2="348.0" y2="264" />
+<text class="tick" x="348.0" y="278" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="114" x2="451.0" y2="264" />
+<text class="tick" x="451.0" y="278" text-anchor="middle">500.0 k/s</text>
+<line class="grid" x1="554.0" y1="114" x2="554.0" y2="264" />
+<text class="tick" x="554.0" y="278" text-anchor="middle">1000.0 k/s</text>
+<line class="grid" x1="657.0" y1="114" x2="657.0" y2="264" />
+<text class="tick" x="657.0" y="278" text-anchor="middle">1500.0 k/s</text>
+<line class="grid" x1="760.0" y1="114" x2="760.0" y2="264" />
+<text class="tick" x="760.0" y="278" text-anchor="middle">2000.0 k/s</text>
+<text class="label" x="338" y="130" text-anchor="end">W=2 b=64 n=100k · Before (no pool)</text>
+<rect class="bar-before" x="348" y="119" width="7.8" height="15" rx="3" />
+<text class="value" x="365.8" y="130">37.9k/s (2636.95ms)</text>
+<text class="label" x="338" y="155" text-anchor="end">W=2 b=64 n=100k · After (POOL=0)</text>
+<rect class="bar-after2" x="348" y="144" width="8.2" height="15" rx="3" />
+<text class="value" x="366.2" y="155">39.8k/s (2513.54ms)</text>
+<text class="label-bold" x="338" y="180" text-anchor="end">W=2 b=64 n=100k · After (POOL=1)</text>
+<rect class="bar-after" x="348" y="169" width="116.9" height="15" rx="3" />
+<text class="value" x="474.9" y="180">567.3k/s (176.28ms)</text>
+<text class="label" x="338" y="205" text-anchor="end">W=1 b=64 n=100k · Before (no pool)</text>
+<rect class="bar-before" x="348" y="194" width="8.8" height="15" rx="3" />
+<text class="value" x="366.8" y="205">42.9k/s (2328.64ms)</text>
+<text class="label" x="338" y="230" text-anchor="end">W=1 b=64 n=100k · After (POOL=0)</text>
+<rect class="bar-after2" x="348" y="219" width="9.7" height="15" rx="3" />
+<text class="value" x="367.7" y="230">47.2k/s (2117.95ms)</text>
+<text class="label-bold" x="338" y="255" text-anchor="end">W=1 b=64 n=100k · After (POOL=1)</text>
+<rect class="bar-after" x="348" y="244" width="211.7" height="15" rx="3" />
+<text class="value" x="569.7" y="255">1027.7k/s (97.3ms)</text>
+<rect class="panel" x="28" y="314" width="904" height="118" rx="10" />
+<text class="panel-title" x="48" y="337">100k Concurrent Live Fibers Memory Footprint (KiB/Fiber, lower is better)</text>
+<line class="axis-line" x1="348.0" y1="352" x2="348.0" y2="402" />
+<text class="tick" x="348.0" y="416" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="352" x2="451.0" y2="402" />
+<text class="tick" x="451.0" y="416" text-anchor="middle">5.00 KiB</text>
+<line class="grid" x1="554.0" y1="352" x2="554.0" y2="402" />
+<text class="tick" x="554.0" y="416" text-anchor="middle">10.0 KiB</text>
+<line class="grid" x1="657.0" y1="352" x2="657.0" y2="402" />
+<text class="tick" x="657.0" y="416" text-anchor="middle">15.0 KiB</text>
+<line class="grid" x1="760.0" y1="352" x2="760.0" y2="402" />
+<text class="tick" x="760.0" y="416" text-anchor="middle">20.0 KiB</text>
+<text class="label" x="338" y="368" text-anchor="end">100k live · Before (aa3d7904)</text>
+<rect class="bar-before" x="348" y="357" width="263.7" height="15" rx="3" />
+<text class="value" x="621.7" y="368">12.799 KiB/fiber (2 VMA)</text>
+<text class="label-bold" x="338" y="393" text-anchor="end">100k live · After (c23ad8b5)</text>
+<rect class="bar-after" x="348" y="382" width="262.4" height="15" rx="3" />
+<text class="value" x="620.4" y="393">12.738 KiB/fiber (2 VMA)</text>
+<rect class="panel" x="28" y="452" width="904" height="218" rx="10" />
+<text class="panel-title" x="48" y="475">std/array parallelMap (200k elems, ms, lower is better)</text>
+<line class="axis-line" x1="348.0" y1="490" x2="348.0" y2="640" />
+<text class="tick" x="348.0" y="654" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="490" x2="451.0" y2="640" />
+<text class="tick" x="451.0" y="654" text-anchor="middle">25.0 ms</text>
+<line class="grid" x1="554.0" y1="490" x2="554.0" y2="640" />
+<text class="tick" x="554.0" y="654" text-anchor="middle">50.0 ms</text>
+<line class="grid" x1="657.0" y1="490" x2="657.0" y2="640" />
+<text class="tick" x="657.0" y="654" text-anchor="middle">75.0 ms</text>
+<line class="grid" x1="760.0" y1="490" x2="760.0" y2="640" />
+<text class="tick" x="760.0" y="654" text-anchor="middle">100.0 ms</text>
+<text class="label" x="338" y="506" text-anchor="end">parallelMap W=1 · Before</text>
+<rect class="bar-before" x="348" y="495" width="214.2" height="15" rx="3" />
+<text class="value" x="572.2" y="506">52 ms (fill 52ms)</text>
+<text class="label-bold" x="338" y="531" text-anchor="end">parallelMap W=1 · After</text>
+<rect class="bar-after" x="348" y="520" width="210.1" height="15" rx="3" />
+<text class="value" x="568.1" y="531">51 ms (fill 52ms)</text>
+<text class="label" x="338" y="556" text-anchor="end">parallelMap W=2 · Before</text>
+<rect class="bar-before" x="348" y="545" width="119.5" height="15" rx="3" />
+<text class="value" x="477.5" y="556">29 ms (fill 30ms)</text>
+<text class="label-bold" x="338" y="581" text-anchor="end">parallelMap W=2 · After</text>
+<rect class="bar-after" x="348" y="570" width="119.5" height="15" rx="3" />
+<text class="value" x="477.5" y="581">29 ms (fill 32ms)</text>
+<text class="label" x="338" y="606" text-anchor="end">parallelMap W=4 · Before</text>
+<rect class="bar-before" x="348" y="595" width="119.5" height="15" rx="3" />
+<text class="value" x="477.5" y="606">29 ms (fill 30ms)</text>
+<text class="label-bold" x="338" y="631" text-anchor="end">parallelMap W=4 · After</text>
+<rect class="bar-after" x="348" y="620" width="127.7" height="15" rx="3" />
+<text class="value" x="485.7" y="631">31 ms (fill 32ms)</text>
+<text class="footer" x="28" y="694">Oracle Linux ARM64 · aa3d7904 -&gt; c23ad8b5 · ARM Neoverse-N1 (2 cores) · 2026-12-22</text>
+</svg>

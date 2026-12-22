@@ -1,6 +1,7 @@
 import { Array, Option, Predicate } from 'effect'
 
 import { toKib } from './exec.ts'
+import type { LinuxBeforeAfterReport } from './schema-linux.ts'
 import { EXPECTED_DAG, WORKLOADS } from './schema.ts'
 import type {
   BenchmarkReport,
@@ -17,6 +18,7 @@ import type {
   RuntimeTargetResult,
   TimingsMs,
 } from './schema.ts'
+import { renderLinuxSection } from './summary-linux.ts'
 
 const RATIO_DECIMALS = 2
 const SHORT_SHA_LEN = 8
@@ -322,7 +324,7 @@ const renderCliToolsSection = (cli: CliSuiteResult | undefined): string[] => {
   ]
 }
 
-export const renderSummary = (data: BenchmarkReport): string => {
+export const renderSummary = (data: BenchmarkReport, linuxReport?: LinuxBeforeAfterReport): string => {
   const compilerWasmLine = Predicate.isNullish(data.environment.tky_compiler_wasm)
     ? []
     : [`- Tsukuyomi compiler Wasm: \`${data.environment.tky_compiler_wasm}\``]
@@ -379,5 +381,6 @@ export const renderSummary = (data: BenchmarkReport): string => {
     ...renderHttpSection(data.http),
     ...renderSuite3Section(data.realworld_compile, data.large_dag),
     ...renderCliToolsSection(data.cli_tools),
+    ...renderLinuxSection(linuxReport),
   ].join('\n')
 }

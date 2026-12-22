@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1020" viewBox="0 0 960 1020" role="img" aria-label="Oracle Linux ARM64 — Runtime w1-w4 &amp; Incremental Compile Before vs After">
+<style>:root{--bg:#fff;--panel:#f8fafc;--border:#e2e8f0;--grid:#e2e8f0;--text:#0f172a;--muted:#475569;--subtle:#64748b;--before:#94a3b8;--after:#4f46e5;--after2:#0284c7;--ref:#10b981;--app:#f59e0b;--stdlib:#0284c7;--runtime:#4f46e5}@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--panel:#1e293b;--border:#334155;--grid:#334155;--text:#f1f5f9;--muted:#cbd5e1;--subtle:#94a3b8;--before:#64748b;--after:#818cf8;--after2:#38bdf8;--ref:#34d399;--app:#fbbf24;--stdlib:#38bdf8;--runtime:#818cf8}}.bg{fill:var(--bg);stroke:var(--border);stroke-width:1}.panel{fill:var(--panel);stroke:var(--border);stroke-width:1}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3,3}.axis-line{stroke:var(--border);stroke-width:1}.title{font:700 18px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.subtitle{font:400 12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.panel-title{font:600 13px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.label{font:400 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.label-bold{font:600 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.value{font:500 10.8px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--text)}.tick{font:400 10px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--subtle)}.footer{font:400 10.5px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--subtle)}.bar-before{fill:var(--before)}.bar-after{fill:var(--after)}.bar-after2{fill:var(--after2)}.bar-ref{fill:var(--ref)}.bar-app{fill:var(--app)}.bar-stdlib{fill:var(--stdlib)}.bar-runtime{fill:var(--runtime)}</style>
+<rect class="bg" x="0.5" y="0.5" width="959" height="1019" rx="12" />
+<text class="title" x="28" y="32">Oracle Linux ARM64 — Runtime w1-w4 &amp; Incremental Compile Before vs After</text>
+<text class="subtitle" x="28" y="54">w1-w4: 5 iters + 1 warmup (0 RC leaks) · Compile: 3 cold / 5 warm iters + 1 warmup (host tky -O2 parity)</text>
+<rect class="panel" x="28" y="76" width="904" height="568" rx="10" />
+<text class="panel-title" x="48" y="99">Native &amp; Wasm w1-w4 Runtime (median ms, lower is better)</text>
+<line class="axis-line" x1="348.0" y1="114" x2="348.0" y2="614" />
+<text class="tick" x="348.0" y="628" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="114" x2="451.0" y2="614" />
+<text class="tick" x="451.0" y="628" text-anchor="middle">125.0 ms</text>
+<line class="grid" x1="554.0" y1="114" x2="554.0" y2="614" />
+<text class="tick" x="554.0" y="628" text-anchor="middle">250.0 ms</text>
+<line class="grid" x1="657.0" y1="114" x2="657.0" y2="614" />
+<text class="tick" x="657.0" y="628" text-anchor="middle">375.0 ms</text>
+<line class="grid" x1="760.0" y1="114" x2="760.0" y2="614" />
+<text class="tick" x="760.0" y="628" text-anchor="middle">500.0 ms</text>
+<text class="label" x="338" y="130" text-anchor="end">w1_pure_cpu · Before C11 -O3</text>
+<rect class="bar-before" x="348" y="119" width="198.0" height="15" rx="3" />
+<text class="value" x="556.0" y="130">240.3 ms</text>
+<text class="label-bold" x="338" y="155" text-anchor="end">w1_pure_cpu · After C11 -O3</text>
+<rect class="bar-after" x="348" y="144" width="198.2" height="15" rx="3" />
+<text class="value" x="556.2" y="155">240.6 ms</text>
+<text class="label" x="338" y="180" text-anchor="end">w1_pure_cpu · Rust native</text>
+<rect class="bar-ref" x="348" y="169" width="178.6" height="15" rx="3" />
+<text class="value" x="536.6" y="180">216.7 ms</text>
+<text class="label" x="338" y="205" text-anchor="end">w1_pure_cpu · Before Wasm-JSPI</text>
+<rect class="bar-after2" x="348" y="194" width="352.0" height="15" rx="3" />
+<text class="value" x="710.0" y="205">427.2 ms</text>
+<text class="label-bold" x="338" y="230" text-anchor="end">w1_pure_cpu · After Wasm-JSPI</text>
+<rect class="bar-stdlib" x="348" y="219" width="352.5" height="15" rx="3" />
+<text class="value" x="710.5" y="230">427.8 ms</text>
+<text class="label" x="338" y="255" text-anchor="end">w2_adt_memory · Before C11 -O3</text>
+<rect class="bar-before" x="348" y="244" width="50.7" height="15" rx="3" />
+<text class="value" x="408.7" y="255">61.5 ms</text>
+<text class="label-bold" x="338" y="280" text-anchor="end">w2_adt_memory · After C11 -O3</text>
+<rect class="bar-after" x="348" y="269" width="33.9" height="15" rx="3" />
+<text class="value" x="391.9" y="280">41.2 ms</text>
+<text class="label" x="338" y="305" text-anchor="end">w2_adt_memory · Rust native</text>
+<rect class="bar-ref" x="348" y="294" width="39.0" height="15" rx="3" />
+<text class="value" x="397.0" y="305">47.4 ms</text>
+<text class="label" x="338" y="330" text-anchor="end">w2_adt_memory · Before Wasm-JSPI</text>
+<rect class="bar-after2" x="348" y="319" width="96.6" height="15" rx="3" />
+<text class="value" x="454.6" y="330">117.3 ms</text>
+<text class="label-bold" x="338" y="355" text-anchor="end">w2_adt_memory · After Wasm-JSPI</text>
+<rect class="bar-stdlib" x="348" y="344" width="96.1" height="15" rx="3" />
+<text class="value" x="454.1" y="355">116.6 ms</text>
+<text class="label" x="338" y="380" text-anchor="end">w3_buffer_scan · Before C11 -O3</text>
+<rect class="bar-before" x="348" y="369" width="18.3" height="15" rx="3" />
+<text class="value" x="376.3" y="380">22.2 ms</text>
+<text class="label-bold" x="338" y="405" text-anchor="end">w3_buffer_scan · After C11 -O3</text>
+<rect class="bar-after" x="348" y="394" width="18.0" height="15" rx="3" />
+<text class="value" x="376.0" y="405">21.9 ms</text>
+<text class="label" x="338" y="430" text-anchor="end">w3_buffer_scan · Rust native</text>
+<rect class="bar-ref" x="348" y="419" width="14.5" height="15" rx="3" />
+<text class="value" x="372.5" y="430">17.6 ms</text>
+<text class="label" x="338" y="455" text-anchor="end">w3_buffer_scan · Before Wasm-JSPI</text>
+<rect class="bar-after2" x="348" y="444" width="75.1" height="15" rx="3" />
+<text class="value" x="433.1" y="455">91.2 ms</text>
+<text class="label-bold" x="338" y="480" text-anchor="end">w3_buffer_scan · After Wasm-JSPI</text>
+<rect class="bar-stdlib" x="348" y="469" width="75.7" height="15" rx="3" />
+<text class="value" x="433.7" y="480">91.8 ms</text>
+<text class="label" x="338" y="505" text-anchor="end">w4_effect_concurrency · Before C11 -O3</text>
+<rect class="bar-before" x="348" y="494" width="2.8" height="15" rx="3" />
+<text class="value" x="360.8" y="505">3.44 ms</text>
+<text class="label-bold" x="338" y="530" text-anchor="end">w4_effect_concurrency · After C11 -O3</text>
+<rect class="bar-after" x="348" y="519" width="3.5" height="15" rx="3" />
+<text class="value" x="361.5" y="530">4.21 ms</text>
+<text class="label" x="338" y="555" text-anchor="end">w4_effect_concurrency · Rust native</text>
+<rect class="bar-ref" x="348" y="544" width="4.7" height="15" rx="3" />
+<text class="value" x="362.7" y="555">5.76 ms</text>
+<text class="label" x="338" y="580" text-anchor="end">w4_effect_concurrency · Before Wasm-JSPI</text>
+<rect class="bar-after2" x="348" y="569" width="54.0" height="15" rx="3" />
+<text class="value" x="412.0" y="580">65.5 ms</text>
+<text class="label-bold" x="338" y="605" text-anchor="end">w4_effect_concurrency · After Wasm-JSPI</text>
+<rect class="bar-stdlib" x="348" y="594" width="53.2" height="15" rx="3" />
+<text class="value" x="411.2" y="605">64.5 ms</text>
+<rect class="panel" x="28" y="664" width="904" height="318" rx="10" />
+<text class="panel-title" x="48" y="687">Incremental Compile Cold Build (median ms, lower is better)</text>
+<line class="axis-line" x1="348.0" y1="702" x2="348.0" y2="952" />
+<text class="tick" x="348.0" y="966" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="702" x2="451.0" y2="952" />
+<text class="tick" x="451.0" y="966" text-anchor="middle">12500.0 ms</text>
+<line class="grid" x1="554.0" y1="702" x2="554.0" y2="952" />
+<text class="tick" x="554.0" y="966" text-anchor="middle">25000.0 ms</text>
+<line class="grid" x1="657.0" y1="702" x2="657.0" y2="952" />
+<text class="tick" x="657.0" y="966" text-anchor="middle">37500.0 ms</text>
+<line class="grid" x1="760.0" y1="702" x2="760.0" y2="952" />
+<text class="tick" x="760.0" y="966" text-anchor="middle">50000.0 ms</text>
+<text class="label" x="338" y="718" text-anchor="end">http_app C11 --release · Before cold</text>
+<rect class="bar-before" x="348" y="707" width="185.1" height="15" rx="3" />
+<text class="value" x="543.1" y="718">22464.3 ms (inc 18815.5)</text>
+<text class="label-bold" x="338" y="743" text-anchor="end">http_app C11 --release · After cold</text>
+<rect class="bar-after" x="348" y="732" width="238.6" height="15" rx="3" />
+<text class="value" x="596.6" y="743">28957.9 ms (inc 25369.3)</text>
+<text class="label" x="338" y="768" text-anchor="end">http_app Cranelift dev · Before cold</text>
+<rect class="bar-before" x="348" y="757" width="24.2" height="15" rx="3" />
+<text class="value" x="382.2" y="768">2932.5 ms (inc 2307.6)</text>
+<text class="label-bold" x="338" y="793" text-anchor="end">http_app Cranelift dev · After cold</text>
+<rect class="bar-after" x="348" y="782" width="106.2" height="15" rx="3" />
+<text class="value" x="464.2" y="793">12882.7 ms (inc 4447.0)</text>
+<text class="label" x="338" y="818" text-anchor="end">dag65 C11 --release · Before cold</text>
+<rect class="bar-before" x="348" y="807" width="308.1" height="15" rx="3" />
+<text class="value" x="666.1" y="818">37389.2 ms (inc 436.7)</text>
+<text class="label-bold" x="338" y="843" text-anchor="end">dag65 C11 --release · After cold</text>
+<rect class="bar-after" x="348" y="832" width="318.9" height="15" rx="3" />
+<text class="value" x="676.9" y="843">38705.2 ms (inc 501.0)</text>
+<text class="label" x="338" y="868" text-anchor="end">dag65 Cranelift dev · Before cold</text>
+<rect class="bar-before" x="348" y="857" width="68.3" height="15" rx="3" />
+<text class="value" x="426.3" y="868">8292.9 ms (inc 455.0)</text>
+<text class="label-bold" x="338" y="893" text-anchor="end">dag65 Cranelift dev · After cold</text>
+<rect class="bar-after" x="348" y="882" width="73.9" height="15" rx="3" />
+<text class="value" x="431.9" y="893">8970.0 ms (inc 505.4)</text>
+<text class="label" x="338" y="918" text-anchor="end">dag65 Wasm --release · Before cold</text>
+<rect class="bar-before" x="348" y="907" width="277.6" height="15" rx="3" />
+<text class="value" x="635.6" y="918">33686.2 ms (inc 31242.2)</text>
+<text class="label-bold" x="338" y="943" text-anchor="end">dag65 Wasm --release · After cold</text>
+<rect class="bar-after" x="348" y="932" width="288.7" height="15" rx="3" />
+<text class="value" x="646.7" y="943">35036.7 ms (inc 32072.3)</text>
+<text class="footer" x="28" y="1006">Oracle Linux ARM64 · aa3d7904 -&gt; c23ad8b5 · ARM Neoverse-N1 (2 cores) · 2026-12-22</text>
+</svg>

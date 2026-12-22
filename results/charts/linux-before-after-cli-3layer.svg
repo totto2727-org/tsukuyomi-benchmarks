@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1044" viewBox="0 0 960 1044" role="img" aria-label="Oracle Linux ARM64 — CLI Tools Before vs After &amp; 3-Layer Profile">
+<style>:root{--bg:#fff;--panel:#f8fafc;--border:#e2e8f0;--grid:#e2e8f0;--text:#0f172a;--muted:#475569;--subtle:#64748b;--before:#94a3b8;--after:#4f46e5;--after2:#0284c7;--ref:#10b981;--app:#f59e0b;--stdlib:#0284c7;--runtime:#4f46e5}@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--panel:#1e293b;--border:#334155;--grid:#334155;--text:#f1f5f9;--muted:#cbd5e1;--subtle:#94a3b8;--before:#64748b;--after:#818cf8;--after2:#38bdf8;--ref:#34d399;--app:#fbbf24;--stdlib:#38bdf8;--runtime:#818cf8}}.bg{fill:var(--bg);stroke:var(--border);stroke-width:1}.panel{fill:var(--panel);stroke:var(--border);stroke-width:1}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3,3}.axis-line{stroke:var(--border);stroke-width:1}.title{font:700 18px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.subtitle{font:400 12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.panel-title{font:600 13px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.label{font:400 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.label-bold{font:600 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.value{font:500 10.8px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--text)}.tick{font:400 10px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--subtle)}.footer{font:400 10.5px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--subtle)}.bar-before{fill:var(--before)}.bar-after{fill:var(--after)}.bar-after2{fill:var(--after2)}.bar-ref{fill:var(--ref)}.bar-app{fill:var(--app)}.bar-stdlib{fill:var(--stdlib)}.bar-runtime{fill:var(--runtime)}</style>
+<rect class="bg" x="0.5" y="0.5" width="959" height="1043" rx="12" />
+<text class="title" x="28" y="32">Oracle Linux ARM64 — CLI Tools Before vs After &amp; 3-Layer Profile</text>
+<text class="subtitle" x="28" y="54">5 iterations + 1 warmup · 100% output parity verified · SIGPROF + nm exact pNN package attribution</text>
+<rect class="panel" x="28" y="76" width="904" height="518" rx="10" />
+<text class="panel-title" x="48" y="99">CLI Runtime (median ms, lower is better)</text>
+<line class="axis-line" x1="348.0" y1="114" x2="348.0" y2="564" />
+<text class="tick" x="348.0" y="578" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="114" x2="451.0" y2="564" />
+<text class="tick" x="451.0" y="578" text-anchor="middle">125.0 ms</text>
+<line class="grid" x1="554.0" y1="114" x2="554.0" y2="564" />
+<text class="tick" x="554.0" y="578" text-anchor="middle">250.0 ms</text>
+<line class="grid" x1="657.0" y1="114" x2="657.0" y2="564" />
+<text class="tick" x="657.0" y="578" text-anchor="middle">375.0 ms</text>
+<line class="grid" x1="760.0" y1="114" x2="760.0" y2="564" />
+<text class="tick" x="760.0" y="578" text-anchor="middle">500.0 ms</text>
+<text class="label" x="338" y="130" text-anchor="end">tgrep Before (tgrep_literal)</text>
+<rect class="bar-before" x="348" y="119" width="10.6" height="15" rx="3" />
+<text class="value" x="368.6" y="130">12.9 ms</text>
+<text class="label-bold" x="338" y="155" text-anchor="end">tgrep After (tgrep_literal)</text>
+<rect class="bar-after" x="348" y="144" width="8.7" height="15" rx="3" />
+<text class="value" x="366.7" y="155">10.6 ms (1.22x faster)</text>
+<text class="label" x="338" y="180" text-anchor="end">rg (ripgrep) (ref)</text>
+<rect class="bar-ref" x="348" y="169" width="8.2" height="15" rx="3" />
+<text class="value" x="366.2" y="180">9.90 ms</text>
+<text class="label" x="338" y="205" text-anchor="end">tgrep Before (tgrep_regex_files)</text>
+<rect class="bar-before" x="348" y="194" width="14.5" height="15" rx="3" />
+<text class="value" x="372.5" y="205">17.6 ms</text>
+<text class="label-bold" x="338" y="230" text-anchor="end">tgrep After (tgrep_regex_files)</text>
+<rect class="bar-after" x="348" y="219" width="9.6" height="15" rx="3" />
+<text class="value" x="367.6" y="230">11.7 ms (1.51x faster)</text>
+<text class="label" x="338" y="255" text-anchor="end">rg (ripgrep) (ref)</text>
+<rect class="bar-ref" x="348" y="244" width="6.3" height="15" rx="3" />
+<text class="value" x="364.3" y="255">7.68 ms</text>
+<text class="label" x="338" y="280" text-anchor="end">tdu Before (tdu_disk_usage)</text>
+<rect class="bar-before" x="348" y="269" width="3.0" height="15" rx="3" />
+<text class="value" x="361.0" y="280">3.67 ms</text>
+<text class="label-bold" x="338" y="305" text-anchor="end">tdu After (tdu_disk_usage)</text>
+<rect class="bar-after" x="348" y="294" width="2.9" height="15" rx="3" />
+<text class="value" x="360.9" y="305">3.50 ms (1.05x faster)</text>
+<text class="label" x="338" y="330" text-anchor="end">du (GNU coreutils) (ref)</text>
+<rect class="bar-ref" x="348" y="319" width="2.0" height="15" rx="3" />
+<text class="value" x="360.0" y="330">1.94 ms</text>
+<text class="label" x="338" y="355" text-anchor="end">tjq Before (tjq_id_20k)</text>
+<rect class="bar-before" x="348" y="344" width="65.7" height="15" rx="3" />
+<text class="value" x="423.7" y="355">79.7 ms</text>
+<text class="label-bold" x="338" y="380" text-anchor="end">tjq After (tjq_id_20k)</text>
+<rect class="bar-after" x="348" y="369" width="60.3" height="15" rx="3" />
+<text class="value" x="418.3" y="380">73.2 ms (1.09x faster)</text>
+<text class="label" x="338" y="405" text-anchor="end">jq (ref)</text>
+<rect class="bar-ref" x="348" y="394" width="37.9" height="15" rx="3" />
+<text class="value" x="395.9" y="405">46.0 ms</text>
+<text class="label" x="338" y="430" text-anchor="end">tjq Before (tjq_filter_20k)</text>
+<rect class="bar-before" x="348" y="419" width="156.2" height="15" rx="3" />
+<text class="value" x="514.2" y="430">189.6 ms</text>
+<text class="label-bold" x="338" y="455" text-anchor="end">tjq After (tjq_filter_20k)</text>
+<rect class="bar-after" x="348" y="444" width="89.8" height="15" rx="3" />
+<text class="value" x="447.8" y="455">109.0 ms (1.74x faster)</text>
+<text class="label" x="338" y="480" text-anchor="end">jq (ref)</text>
+<rect class="bar-ref" x="348" y="469" width="46.9" height="15" rx="3" />
+<text class="value" x="404.9" y="480">56.9 ms</text>
+<text class="label" x="338" y="505" text-anchor="end">tawk Before (tawk_tsv_50k)</text>
+<rect class="bar-before" x="348" y="494" width="230.9" height="15" rx="3" />
+<text class="value" x="588.9" y="505">280.2 ms</text>
+<text class="label-bold" x="338" y="530" text-anchor="end">tawk After (tawk_tsv_50k)</text>
+<rect class="bar-after" x="348" y="519" width="177.5" height="15" rx="3" />
+<text class="value" x="535.5" y="530">215.4 ms (1.30x faster)</text>
+<text class="label" x="338" y="555" text-anchor="end">awk (GNU) (ref)</text>
+<rect class="bar-ref" x="348" y="544" width="24.6" height="15" rx="3" />
+<text class="value" x="382.6" y="555">29.8 ms</text>
+<rect class="panel" x="28" y="614" width="904" height="392" rx="10" />
+<text class="panel-title" x="48" y="637">3-Layer CPU Share (App / Stdlib / Compiler+Runtime, %)</text>
+<rect class="bar-app" x="348" y="652" width="10" height="10" rx="2" />
+<text class="tick" x="364" y="661">App (tools/*)</text>
+<rect class="bar-stdlib" x="508" y="652" width="10" height="10" rx="2" />
+<text class="tick" x="524" y="661">Stdlib (std/*)</text>
+<rect class="bar-runtime" x="668" y="652" width="10" height="10" rx="2" />
+<text class="tick" x="684" y="661">Compiler/Runtime (tky_rt + libc)</text>
+<line class="axis-line" x1="348.0" y1="676" x2="348.0" y2="976" />
+<text class="tick" x="348.0" y="990" text-anchor="middle">0%</text>
+<line class="grid" x1="451.0" y1="676" x2="451.0" y2="976" />
+<text class="tick" x="451.0" y="990" text-anchor="middle">25%</text>
+<line class="grid" x1="554.0" y1="676" x2="554.0" y2="976" />
+<text class="tick" x="554.0" y="990" text-anchor="middle">50%</text>
+<line class="grid" x1="657.0" y1="676" x2="657.0" y2="976" />
+<text class="tick" x="657.0" y="990" text-anchor="middle">75%</text>
+<line class="grid" x1="760.0" y1="676" x2="760.0" y2="976" />
+<text class="tick" x="760.0" y="990" text-anchor="middle">100%</text>
+<text class="label" x="338" y="692" text-anchor="end">tgrep_literal · Before (n=78)</text>
+<rect class="bar-app" x="348.0" y="681" width="84.5" height="15" />
+<rect class="bar-stdlib" x="432.5" y="681" width="15.9" height="15" />
+<rect class="bar-runtime" x="448.4" y="681" width="311.6" height="15" />
+<text class="value" x="770.0" y="692">20.51/3.85/75.64%</text>
+<text class="label-bold" x="338" y="717" text-anchor="end">tgrep_literal · After (n=49)</text>
+<rect class="bar-app" x="348.0" y="706" width="126.1" height="15" />
+<rect class="bar-stdlib" x="474.1" y="706" width="0.0" height="15" />
+<rect class="bar-runtime" x="474.1" y="706" width="285.9" height="15" />
+<text class="value" x="770.0" y="717">30.61/0/69.39%</text>
+<text class="label" x="338" y="742" text-anchor="end">tgrep_regex_files · Before (n=168)</text>
+<rect class="bar-app" x="348.0" y="731" width="17.2" height="15" />
+<rect class="bar-stdlib" x="365.2" y="731" width="80.9" height="15" />
+<rect class="bar-runtime" x="446.1" y="731" width="313.9" height="15" />
+<text class="value" x="770.0" y="742">4.17/19.64/76.19%</text>
+<text class="label-bold" x="338" y="767" text-anchor="end">tgrep_regex_files · After (n=64)</text>
+<rect class="bar-app" x="348.0" y="756" width="38.6" height="15" />
+<rect class="bar-stdlib" x="386.6" y="756" width="141.6" height="15" />
+<rect class="bar-runtime" x="528.3" y="756" width="231.7" height="15" />
+<text class="value" x="770.0" y="767">9.38/34.38/56.25%</text>
+<text class="label" x="338" y="792" text-anchor="end">tdu_disk_usage · Before (n=14)</text>
+<rect class="bar-app" x="348.0" y="781" width="29.4" height="15" />
+<rect class="bar-stdlib" x="377.4" y="781" width="29.4" height="15" />
+<rect class="bar-runtime" x="406.8" y="781" width="353.2" height="15" />
+<text class="value" x="770.0" y="792">7.14/7.14/85.71%</text>
+<text class="label-bold" x="338" y="817" text-anchor="end">tdu_disk_usage · After (n=29)</text>
+<rect class="bar-app" x="348.0" y="806" width="14.2" height="15" />
+<rect class="bar-stdlib" x="362.2" y="806" width="0.0" height="15" />
+<rect class="bar-runtime" x="362.2" y="806" width="397.8" height="15" />
+<text class="value" x="770.0" y="817">3.45/0/96.55%</text>
+<text class="label" x="338" y="842" text-anchor="end">tjq_id_20k · Before (n=295)</text>
+<rect class="bar-app" x="348.0" y="831" width="103.3" height="15" />
+<rect class="bar-stdlib" x="451.3" y="831" width="76.8" height="15" />
+<rect class="bar-runtime" x="528.1" y="831" width="231.9" height="15" />
+<text class="value" x="770.0" y="842">25.08/18.64/56.27%</text>
+<text class="label-bold" x="338" y="867" text-anchor="end">tjq_id_20k · After (n=254)</text>
+<rect class="bar-app" x="348.0" y="856" width="150.8" height="15" />
+<rect class="bar-stdlib" x="498.8" y="856" width="102.2" height="15" />
+<rect class="bar-runtime" x="601.0" y="856" width="159.0" height="15" />
+<text class="value" x="770.0" y="867">36.61/24.8/38.58%</text>
+<text class="label" x="338" y="892" text-anchor="end">tjq_filter_20k · Before (n=699)</text>
+<rect class="bar-app" x="348.0" y="881" width="226.4" height="15" />
+<rect class="bar-stdlib" x="574.4" y="881" width="34.2" height="15" />
+<rect class="bar-runtime" x="608.5" y="881" width="151.5" height="15" />
+<text class="value" x="770.0" y="892">54.94/8.3/36.77%</text>
+<text class="label-bold" x="338" y="917" text-anchor="end">tjq_filter_20k · After (n=379)</text>
+<rect class="bar-app" x="348.0" y="906" width="196.8" height="15" />
+<rect class="bar-stdlib" x="544.8" y="906" width="59.8" height="15" />
+<rect class="bar-runtime" x="604.6" y="906" width="155.4" height="15" />
+<text class="value" x="770.0" y="917">47.76/14.51/37.73%</text>
+<text class="label" x="338" y="942" text-anchor="end">tawk_tsv_50k · Before (n=1384)</text>
+<rect class="bar-app" x="348.0" y="931" width="265.0" height="15" />
+<rect class="bar-stdlib" x="613.0" y="931" width="39.9" height="15" />
+<rect class="bar-runtime" x="652.8" y="931" width="107.2" height="15" />
+<text class="value" x="770.0" y="942">64.31/9.68/26.01%</text>
+<text class="label-bold" x="338" y="967" text-anchor="end">tawk_tsv_50k · After (n=1082)</text>
+<rect class="bar-app" x="348.0" y="956" width="274.1" height="15" />
+<rect class="bar-stdlib" x="622.1" y="956" width="44.2" height="15" />
+<rect class="bar-runtime" x="666.3" y="956" width="93.7" height="15" />
+<text class="value" x="770.0" y="967">66.54/10.72/22.74%</text>
+<text class="footer" x="28" y="1030">Oracle Linux ARM64 · aa3d7904 -&gt; c23ad8b5 · ARM Neoverse-N1 (2 cores) · 2026-12-22</text>
+</svg>

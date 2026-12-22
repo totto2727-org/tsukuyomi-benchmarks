@@ -1,0 +1,235 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1946" viewBox="0 0 960 1946" role="img" aria-label="Oracle Linux ARM64 — HTTP/1.1 &amp; HTTPS/H2 Before vs After (c = 1..1024)">
+<style>:root{--bg:#fff;--panel:#f8fafc;--border:#e2e8f0;--grid:#e2e8f0;--text:#0f172a;--muted:#475569;--subtle:#64748b;--before:#94a3b8;--after:#4f46e5;--after2:#0284c7;--ref:#10b981;--app:#f59e0b;--stdlib:#0284c7;--runtime:#4f46e5}@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--panel:#1e293b;--border:#334155;--grid:#334155;--text:#f1f5f9;--muted:#cbd5e1;--subtle:#94a3b8;--before:#64748b;--after:#818cf8;--after2:#38bdf8;--ref:#34d399;--app:#fbbf24;--stdlib:#38bdf8;--runtime:#818cf8}}.bg{fill:var(--bg);stroke:var(--border);stroke-width:1}.panel{fill:var(--panel);stroke:var(--border);stroke-width:1}.grid{stroke:var(--grid);stroke-width:1;stroke-dasharray:3,3}.axis-line{stroke:var(--border);stroke-width:1}.title{font:700 18px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.subtitle{font:400 12px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.panel-title{font:600 13px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.label{font:400 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--muted)}.label-bold{font:600 11.2px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--text)}.value{font:500 10.8px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--text)}.tick{font:400 10px ui-monospace,SFMono-Regular,Menlo,monospace;fill:var(--subtle)}.footer{font:400 10.5px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:var(--subtle)}.bar-before{fill:var(--before)}.bar-after{fill:var(--after)}.bar-after2{fill:var(--after2)}.bar-ref{fill:var(--ref)}.bar-app{fill:var(--app)}.bar-stdlib{fill:var(--stdlib)}.bar-runtime{fill:var(--runtime)}</style>
+<rect class="bg" x="0.5" y="0.5" width="959" height="1945" rx="12" />
+<text class="title" x="28" y="32">Oracle Linux ARM64 — HTTP/1.1 &amp; HTTPS/H2 Before vs After (c = 1..1024)</text>
+<text class="subtitle" x="28" y="54">5 iterations + 1 warmup · 127.0.0.1 Keep-Alive · 0% errors · throughput req/s (higher is better)</text>
+<rect class="panel" x="28" y="76" width="904" height="443" rx="10" />
+<text class="panel-title" x="48" y="99">HTTP/1.1 Server Throughput (req/s)</text>
+<line class="axis-line" x1="348.0" y1="114" x2="348.0" y2="489" />
+<text class="tick" x="348.0" y="503" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="114" x2="451.0" y2="489" />
+<text class="tick" x="451.0" y="503" text-anchor="middle">6250.0 rps</text>
+<line class="grid" x1="554.0" y1="114" x2="554.0" y2="489" />
+<text class="tick" x="554.0" y="503" text-anchor="middle">12500.0 rps</text>
+<line class="grid" x1="657.0" y1="114" x2="657.0" y2="489" />
+<text class="tick" x="657.0" y="503" text-anchor="middle">18750.0 rps</text>
+<line class="grid" x1="760.0" y1="114" x2="760.0" y2="489" />
+<text class="tick" x="760.0" y="503" text-anchor="middle">25000.0 rps</text>
+<text class="label" x="338" y="130" text-anchor="end">c=1 · Before W=8</text>
+<rect class="bar-before" x="348" y="119" width="83.5" height="15" rx="3" />
+<text class="value" x="441.5" y="130">5069 rps (p99 0.539ms)</text>
+<text class="label-bold" x="338" y="155" text-anchor="end">c=1 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="144" width="104.2" height="15" rx="3" />
+<text class="value" x="462.2" y="155">6322 rps (p99 0.729ms)</text>
+<text class="label" x="338" y="180" text-anchor="end">c=1 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="169" width="189.7" height="15" rx="3" />
+<text class="value" x="547.7" y="180">11512 rps (p99 0.156ms)</text>
+<text class="label" x="338" y="205" text-anchor="end">c=32 · Before W=8</text>
+<rect class="bar-before" x="348" y="194" width="233.3" height="15" rx="3" />
+<text class="value" x="591.3" y="205">14158 rps (p99 4.497ms)</text>
+<text class="label-bold" x="338" y="230" text-anchor="end">c=32 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="219" width="263.4" height="15" rx="3" />
+<text class="value" x="621.4" y="230">15980 rps (p99 4.6ms)</text>
+<text class="label" x="338" y="255" text-anchor="end">c=32 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="244" width="394.2" height="15" rx="3" />
+<text class="value" x="752.2" y="255">23921 rps (p99 2.687ms)</text>
+<text class="label" x="338" y="280" text-anchor="end">c=128 · Before W=8</text>
+<rect class="bar-before" x="348" y="269" width="183.6" height="15" rx="3" />
+<text class="value" x="541.6" y="280">11139 rps (p99 48.369ms)</text>
+<text class="label-bold" x="338" y="305" text-anchor="end">c=128 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="294" width="199.2" height="15" rx="3" />
+<text class="value" x="557.2" y="305">12088 rps (p99 49.367ms)</text>
+<text class="label" x="338" y="330" text-anchor="end">c=128 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="319" width="234.7" height="15" rx="3" />
+<text class="value" x="592.7" y="330">14241 rps (p99 52.085ms)</text>
+<text class="label" x="338" y="355" text-anchor="end">c=512 · Before W=8</text>
+<rect class="bar-before" x="348" y="344" width="143.2" height="15" rx="3" />
+<text class="value" x="501.2" y="355">8691 rps (p99 129.003ms)</text>
+<text class="label-bold" x="338" y="380" text-anchor="end">c=512 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="369" width="154.0" height="15" rx="3" />
+<text class="value" x="512.0" y="380">9347 rps (p99 118.728ms)</text>
+<text class="label" x="338" y="405" text-anchor="end">c=512 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="394" width="166.8" height="15" rx="3" />
+<text class="value" x="524.8" y="405">10121 rps (p99 124.604ms)</text>
+<text class="label" x="338" y="430" text-anchor="end">c=1024 · Before W=8</text>
+<rect class="bar-before" x="348" y="419" width="133.1" height="15" rx="3" />
+<text class="value" x="491.1" y="430">8079 rps (p99 236.896ms)</text>
+<text class="label-bold" x="338" y="455" text-anchor="end">c=1024 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="444" width="138.3" height="15" rx="3" />
+<text class="value" x="496.3" y="455">8392 rps (p99 239.212ms)</text>
+<text class="label" x="338" y="480" text-anchor="end">c=1024 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="469" width="159.3" height="15" rx="3" />
+<text class="value" x="517.3" y="480">9669 rps (p99 207.478ms)</text>
+<rect class="panel" x="28" y="539" width="904" height="443" rx="10" />
+<text class="panel-title" x="48" y="562">HTTPS/HTTP/2 Server Throughput (req/s)</text>
+<line class="axis-line" x1="348.0" y1="577" x2="348.0" y2="952" />
+<text class="tick" x="348.0" y="966" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="577" x2="451.0" y2="952" />
+<text class="tick" x="451.0" y="966" text-anchor="middle">2500.0 rps</text>
+<line class="grid" x1="554.0" y1="577" x2="554.0" y2="952" />
+<text class="tick" x="554.0" y="966" text-anchor="middle">5000.0 rps</text>
+<line class="grid" x1="657.0" y1="577" x2="657.0" y2="952" />
+<text class="tick" x="657.0" y="966" text-anchor="middle">7500.0 rps</text>
+<line class="grid" x1="760.0" y1="577" x2="760.0" y2="952" />
+<text class="tick" x="760.0" y="966" text-anchor="middle">10000.0 rps</text>
+<text class="label" x="338" y="593" text-anchor="end">c=1 · Before W=8</text>
+<rect class="bar-before" x="348" y="582" width="139.6" height="15" rx="3" />
+<text class="value" x="497.6" y="593">3387 rps (p99 0.411ms)</text>
+<text class="label-bold" x="338" y="618" text-anchor="end">c=1 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="607" width="145.8" height="15" rx="3" />
+<text class="value" x="503.8" y="618">3538 rps (p99 0.91ms)</text>
+<text class="label" x="338" y="643" text-anchor="end">c=1 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="632" width="238.4" height="15" rx="3" />
+<text class="value" x="596.4" y="643">5787 rps (p99 0.232ms)</text>
+<text class="label" x="338" y="668" text-anchor="end">c=32 · Before W=8</text>
+<rect class="bar-before" x="348" y="657" width="345.7" height="15" rx="3" />
+<text class="value" x="703.7" y="668">8392 rps (p99 52.605ms)</text>
+<text class="label-bold" x="338" y="693" text-anchor="end">c=32 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="682" width="358.9" height="15" rx="3" />
+<text class="value" x="716.9" y="693">8712 rps (p99 53.712ms)</text>
+<text class="label" x="338" y="718" text-anchor="end">c=32 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="707" width="368.5" height="15" rx="3" />
+<text class="value" x="726.5" y="718">8945 rps (p99 70.848ms)</text>
+<text class="label" x="338" y="743" text-anchor="end">c=128 · Before W=8</text>
+<rect class="bar-before" x="348" y="732" width="201.7" height="15" rx="3" />
+<text class="value" x="559.7" y="743">4895 rps (p99 241.356ms)</text>
+<text class="label-bold" x="338" y="768" text-anchor="end">c=128 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="757" width="205.4" height="15" rx="3" />
+<text class="value" x="563.4" y="768">4985 rps (p99 217.339ms)</text>
+<text class="label" x="338" y="793" text-anchor="end">c=128 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="782" width="174.0" height="15" rx="3" />
+<text class="value" x="532.0" y="793">4223 rps (p99 300.526ms)</text>
+<text class="label" x="338" y="818" text-anchor="end">c=512 · Before W=8</text>
+<rect class="bar-before" x="348" y="807" width="128.1" height="15" rx="3" />
+<text class="value" x="486.1" y="818">3109 rps (p99 802.594ms)</text>
+<text class="label-bold" x="338" y="843" text-anchor="end">c=512 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="832" width="137.9" height="15" rx="3" />
+<text class="value" x="495.9" y="843">3347 rps (p99 770.684ms)</text>
+<text class="label" x="338" y="868" text-anchor="end">c=512 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="857" width="105.7" height="15" rx="3" />
+<text class="value" x="463.7" y="868">2565 rps (p99 1111.624ms)</text>
+<text class="label" x="338" y="893" text-anchor="end">c=1024 · Before W=8</text>
+<rect class="bar-before" x="348" y="882" width="164.1" height="15" rx="3" />
+<text class="value" x="522.1" y="893">3984 rps (p99 817.244ms)</text>
+<text class="label-bold" x="338" y="918" text-anchor="end">c=1024 · After FW=8 TW=2</text>
+<rect class="bar-after" x="348" y="907" width="160.7" height="15" rx="3" />
+<text class="value" x="518.7" y="918">3901 rps (p99 888.848ms)</text>
+<text class="label" x="338" y="943" text-anchor="end">c=1024 · Rust hyper</text>
+<rect class="bar-ref" x="348" y="932" width="135.3" height="15" rx="3" />
+<text class="value" x="493.3" y="943">3284 rps (p99 1118ms)</text>
+<rect class="panel" x="28" y="1002" width="904" height="443" rx="10" />
+<text class="panel-title" x="48" y="1025">HTTP/1.1 Client Throughput (req/s)</text>
+<line class="axis-line" x1="348.0" y1="1040" x2="348.0" y2="1415" />
+<text class="tick" x="348.0" y="1429" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="1040" x2="451.0" y2="1415" />
+<text class="tick" x="451.0" y="1429" text-anchor="middle">6250.0 rps</text>
+<line class="grid" x1="554.0" y1="1040" x2="554.0" y2="1415" />
+<text class="tick" x="554.0" y="1429" text-anchor="middle">12500.0 rps</text>
+<line class="grid" x1="657.0" y1="1040" x2="657.0" y2="1415" />
+<text class="tick" x="657.0" y="1429" text-anchor="middle">18750.0 rps</text>
+<line class="grid" x1="760.0" y1="1040" x2="760.0" y2="1415" />
+<text class="tick" x="760.0" y="1429" text-anchor="middle">25000.0 rps</text>
+<text class="label" x="338" y="1056" text-anchor="end">c=1 · Before W=2</text>
+<rect class="bar-before" x="348" y="1045" width="87.7" height="15" rx="3" />
+<text class="value" x="445.7" y="1056">5319 rps (p99 1ms)</text>
+<text class="label-bold" x="338" y="1081" text-anchor="end">c=1 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1070" width="111.3" height="15" rx="3" />
+<text class="value" x="469.3" y="1081">6756 rps (p99 1ms)</text>
+<text class="label" x="338" y="1106" text-anchor="end">c=1 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1095" width="198.3" height="15" rx="3" />
+<text class="value" x="556.3" y="1106">12033 rps (p99 0.146ms)</text>
+<text class="label" x="338" y="1131" text-anchor="end">c=32 · Before W=2</text>
+<rect class="bar-before" x="348" y="1120" width="131.8" height="15" rx="3" />
+<text class="value" x="489.8" y="1131">8000 rps (p99 12ms)</text>
+<text class="label-bold" x="338" y="1156" text-anchor="end">c=32 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1145" width="166.5" height="15" rx="3" />
+<text class="value" x="524.5" y="1156">10101 rps (p99 1ms)</text>
+<text class="label" x="338" y="1181" text-anchor="end">c=32 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1170" width="390.0" height="15" rx="3" />
+<text class="value" x="748.0" y="1181">23664 rps (p99 2.44ms)</text>
+<text class="label" x="338" y="1206" text-anchor="end">c=128 · Before W=2</text>
+<rect class="bar-before" x="348" y="1195" width="119.8" height="15" rx="3" />
+<text class="value" x="477.8" y="1206">7272 rps (p99 52ms)</text>
+<text class="label-bold" x="338" y="1231" text-anchor="end">c=128 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1220" width="152.4" height="15" rx="3" />
+<text class="value" x="510.4" y="1231">9248 rps (p99 3ms)</text>
+<text class="label" x="338" y="1256" text-anchor="end">c=128 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1245" width="266.4" height="15" rx="3" />
+<text class="value" x="624.4" y="1256">16168 rps (p99 40.684ms)</text>
+<text class="label" x="338" y="1281" text-anchor="end">c=512 · Before W=2</text>
+<rect class="bar-before" x="348" y="1270" width="125.9" height="15" rx="3" />
+<text class="value" x="483.9" y="1281">7641 rps (p99 180ms)</text>
+<text class="label-bold" x="338" y="1306" text-anchor="end">c=512 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1295" width="179.5" height="15" rx="3" />
+<text class="value" x="537.5" y="1306">10893 rps (p99 21ms)</text>
+<text class="label" x="338" y="1331" text-anchor="end">c=512 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1320" width="189.8" height="15" rx="3" />
+<text class="value" x="547.8" y="1331">11517 rps (p99 109.48ms)</text>
+<text class="label" x="338" y="1356" text-anchor="end">c=1024 · Before W=2</text>
+<rect class="bar-before" x="348" y="1345" width="128.6" height="15" rx="3" />
+<text class="value" x="486.6" y="1356">7801 rps (p99 112ms)</text>
+<text class="label-bold" x="338" y="1381" text-anchor="end">c=1024 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1370" width="158.8" height="15" rx="3" />
+<text class="value" x="516.8" y="1381">9637 rps (p99 31ms)</text>
+<text class="label" x="338" y="1406" text-anchor="end">c=1024 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1395" width="164.4" height="15" rx="3" />
+<text class="value" x="522.4" y="1406">9973 rps (p99 186.089ms)</text>
+<rect class="panel" x="28" y="1465" width="904" height="443" rx="10" />
+<text class="panel-title" x="48" y="1488">HTTPS/HTTP/2 Client Throughput (req/s)</text>
+<line class="axis-line" x1="348.0" y1="1503" x2="348.0" y2="1878" />
+<text class="tick" x="348.0" y="1892" text-anchor="middle">0</text>
+<line class="grid" x1="451.0" y1="1503" x2="451.0" y2="1878" />
+<text class="tick" x="451.0" y="1892" text-anchor="middle">2500.0 rps</text>
+<line class="grid" x1="554.0" y1="1503" x2="554.0" y2="1878" />
+<text class="tick" x="554.0" y="1892" text-anchor="middle">5000.0 rps</text>
+<line class="grid" x1="657.0" y1="1503" x2="657.0" y2="1878" />
+<text class="tick" x="657.0" y="1892" text-anchor="middle">7500.0 rps</text>
+<line class="grid" x1="760.0" y1="1503" x2="760.0" y2="1878" />
+<text class="tick" x="760.0" y="1892" text-anchor="middle">10000.0 rps</text>
+<text class="label" x="338" y="1519" text-anchor="end">c=1 · Before W=2</text>
+<rect class="bar-before" x="348" y="1508" width="85.8" height="15" rx="3" />
+<text class="value" x="443.8" y="1519">2083 rps (p99 1ms)</text>
+<text class="label-bold" x="338" y="1544" text-anchor="end">c=1 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1533" width="92.0" height="15" rx="3" />
+<text class="value" x="450.0" y="1544">2232 rps (p99 1ms)</text>
+<text class="label" x="338" y="1569" text-anchor="end">c=1 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1558" width="229.0" height="15" rx="3" />
+<text class="value" x="587.0" y="1569">5559 rps (p99 0.219ms)</text>
+<text class="label" x="338" y="1594" text-anchor="end">c=32 · Before W=2</text>
+<rect class="bar-before" x="348" y="1583" width="183.9" height="15" rx="3" />
+<text class="value" x="541.9" y="1594">4464 rps (p99 17ms)</text>
+<text class="label-bold" x="338" y="1619" text-anchor="end">c=32 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1608" width="196.2" height="15" rx="3" />
+<text class="value" x="554.2" y="1619">4761 rps (p99 97ms)</text>
+<text class="label" x="338" y="1644" text-anchor="end">c=32 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1633" width="375.3" height="15" rx="3" />
+<text class="value" x="733.3" y="1644">9110 rps (p99 76.466ms)</text>
+<text class="label" x="338" y="1669" text-anchor="end">c=128 · Before W=2</text>
+<rect class="bar-before" x="348" y="1658" width="201.0" height="15" rx="3" />
+<text class="value" x="559.0" y="1669">4878 rps (p99 63ms)</text>
+<text class="label-bold" x="338" y="1694" text-anchor="end">c=128 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1683" width="225.0" height="15" rx="3" />
+<text class="value" x="583.0" y="1694">5460 rps (p99 161ms)</text>
+<text class="label" x="338" y="1719" text-anchor="end">c=128 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1708" width="173.2" height="15" rx="3" />
+<text class="value" x="531.2" y="1719">4205 rps (p99 306.927ms)</text>
+<text class="label" x="338" y="1744" text-anchor="end">c=512 · Before W=2</text>
+<rect class="bar-before" x="348" y="1733" width="217.5" height="15" rx="3" />
+<text class="value" x="575.5" y="1744">5278 rps (p99 236ms)</text>
+<text class="label-bold" x="338" y="1769" text-anchor="end">c=512 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1758" width="249.1" height="15" rx="3" />
+<text class="value" x="607.1" y="1769">6047 rps (p99 325ms)</text>
+<text class="label" x="338" y="1794" text-anchor="end">c=512 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1783" width="111.3" height="15" rx="3" />
+<text class="value" x="469.3" y="1794">2702 rps (p99 1064.269ms)</text>
+<text class="label" x="338" y="1819" text-anchor="end">c=1024 · Before W=2</text>
+<rect class="bar-before" x="348" y="1808" width="212.3" height="15" rx="3" />
+<text class="value" x="570.3" y="1819">5152 rps (p99 522ms)</text>
+<text class="label-bold" x="338" y="1844" text-anchor="end">c=1024 · After FW=2 TW=2 S=8</text>
+<rect class="bar-after" x="348" y="1833" width="254.9" height="15" rx="3" />
+<text class="value" x="612.9" y="1844">6187 rps (p99 422ms)</text>
+<text class="label" x="338" y="1869" text-anchor="end">c=1024 · Rust reqwest</text>
+<rect class="bar-ref" x="348" y="1858" width="133.3" height="15" rx="3" />
+<text class="value" x="491.3" y="1869">3237 rps (p99 1125.99ms)</text>
+<text class="footer" x="28" y="1932">Oracle Linux ARM64 · aa3d7904 -&gt; c23ad8b5 · ARM Neoverse-N1 (2 cores) · 2026-12-22</text>
+</svg>
