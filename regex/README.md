@@ -19,7 +19,7 @@ The build includes verification. Each engine compiles the pattern once and check
 | dated                             |          100,000 | Validate an anchored ASCII date.                   |
 | request                           |          100,000 | Search a request with method alternation.          |
 | unicode                           |          100,000 | Match one Japanese character between literals.     |
-| alternative-256, alternative-1024 |            5,000 | Search `a*b\|a` on runs of a or x.                 |
+| alternative-256, alternative-1024 |          100,000 | Search `a*b\|a` on runs of a or x.                 |
 | nested-256, nested-1024           |            5,000 | Search `(a+)+b` on runs of a followed by b or !.   |
 | captures-date                     |           20,000 | Extract year, month and day.                       |
 | captures-request                  |           20,000 | Extract method, path prefix and resource.          |

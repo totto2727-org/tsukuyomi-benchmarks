@@ -34,7 +34,7 @@ run_case unicode '東京.駅' '路線 東京東駅 到着' '路線 東京駅 到
 for size in 256 1024; do
   a=$(printf "%0${size}d" 0 | tr 0 a)
   x=$(printf "%0${size}d" 0 | tr 0 x)
-  run_case "alternative-$size" 'a*b|a' "$a" "$x" boolean 5000 '' ''
+  run_case "alternative-$size" 'a*b|a' "$a" "$x" boolean 100000 '' ''
   run_case "nested-$size" '(a+)+b' "${a}b" "${a}!" boolean 5000 '' ''
 done
 
