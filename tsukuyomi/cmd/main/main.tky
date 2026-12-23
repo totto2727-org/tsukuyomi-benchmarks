@@ -6,7 +6,7 @@ fn runW2 : Unit -> Unit ! Never with { Io }
 fn runW2 () =
   @io.println ("w2_adt_memory=" ++ @int.toString (@wl.w2AdtMemory ()))
 
-fn runW3 : Unit -> Unit ! Never with { Io }
+fn runW3 : Unit -> Unit ! Never with { Io, Mut }
 fn runW3 () =
   @io.println ("w3_buffer_scan=" ++ @int.toString (@wl.w3BufferScan ()))
 
@@ -15,14 +15,18 @@ fn runW3SlabProbe () =
   let slab = @slab.fromList [0]
   @io.println ("w3_slab_probe=" ++ @int.toString (@wl.w3SumTransformedSlab slab))
 
-fn runW4 : Unit -> Unit ! Never with { Io }
+fn runW4 : Unit -> Unit ! Never with { Io, Mut, Async, Proc }
 fn runW4 () =
-  @io.println ("w4_effect_concurrency=" ++ @int.toString (@wl.w4EffectConcurrency ()))
+  (@io.println ("w4_effect_concurrency=" ++ @int.toString (@wl.w4EffectConcurrency ())))
+    |> catch
+      | @wl.ResourceMismatch { acquired, released } ->
+        let _ = @io.eprintln ("expected 64 acquisitions and releases, got " ++ @int.toString acquired ++ " and " ++ @int.toString released)
+        @proc.setExitCode 1
 
-pub fn main : Unit -> Unit ! Never with { Io, Env }
+pub fn main : Unit -> Unit ! Never with { Io, Env, Mut, Async, Proc }
 pub fn main () =
   let args = @env.args ()
-  let mode = if @list.len args > 0 then @list.get args 0 else "all"
+  let mode = @list.getOr args 0 "all"
   match mode with
     | "w1" -> runW1 ()
     | "w2" -> runW2 ()
@@ -36,4 +40,4 @@ pub fn main () =
       runW4 ()
     | _ ->
       let _ = @io.eprintln ("unknown workload: " ++ mode)
-      @test.assertTrue false
+      @proc.setExitCode 1

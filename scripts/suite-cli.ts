@@ -133,27 +133,27 @@ const ensureCliBinaries = Effect.fn('bench.cli.ensureCliBinaries')(function* (re
   const { tkyRoot } = tools
   const outRoot = pathSvc.join(repoRoot, '_build', 'cli-tools')
   const relDir = pathSvc.join(outRoot, 'release')
-  const clDir = pathSvc.join(outRoot, 'cranelift')
+  const devDir = pathSvc.join(outRoot, 'c-dev')
   yield* fs.makeDirectory(relDir, { recursive: true })
-  yield* fs.makeDirectory(clDir, { recursive: true })
+  yield* fs.makeDirectory(devDir, { recursive: true })
   const env = buildTkyEnv({ pathSvc, tkyRoot, nodeBin: tools.node, tkyBin })
 
   yield* Effect.forEach(CLI_TOOL_NAMES, (name) =>
     Effect.gen(function* () {
       const relBin = pathSvc.join(relDir, name)
-      const clBin = pathSvc.join(clDir, name)
+      const devBin = pathSvc.join(devDir, name)
       const srcDir = pathSvc.join(tkyRoot, 'tools', name)
       if (!(yield* fs.exists(relBin))) {
         yield* Console.log(`[cli] building ${name} (C11 --release)...`)
         yield* runTimed(tkyBin, ['build', '--release', '-o', relBin, srcDir], { env })
       }
-      if (!(yield* fs.exists(clBin))) {
-        yield* Console.log(`[cli] building ${name} (Cranelift dev)...`)
-        yield* runTimed(tkyBin, ['build', '--backend', 'cranelift', '-o', clBin, srcDir], { env })
+      if (!(yield* fs.exists(devBin))) {
+        yield* Console.log(`[cli] building ${name} (C11 dev)...`)
+        yield* runTimed(tkyBin, ['build', '--backend', 'c', '-o', devBin, srcDir], { env })
       }
     }),
   )
-  return { relDir, clDir }
+  return { relDir, devDir }
 })
 
 const measureInvocation = Effect.fn('bench.cli.measureInvocation')(function* (inv: ToolInvocation, sortLines: boolean) {
@@ -227,7 +227,7 @@ const runWorkload = Effect.fn('bench.cli.runWorkload')(function* (spec: Workload
 
 const buildTgrepWorkloads = (
   pathSvc: Path.Path,
-  dirs: { relDir: string; clDir: string; corpusDir: string },
+  dirs: { relDir: string; devDir: string; corpusDir: string },
 ): WorkloadSpec[] => {
   const regexPat = globalThis.String.raw`Schema\.Struct_[0-9]+_Field_1[0-9]`
   return [
@@ -247,9 +247,9 @@ const buildTgrepWorkloads = (
           checkLeak: true,
         },
         {
-          id: 'tky-cranelift',
-          label: 'tgrep (Cranelift dev)',
-          cmd: pathSvc.join(dirs.clDir, 'tgrep'),
+          id: 'tky-c-dev',
+          label: 'tgrep (C11 dev)',
+          cmd: pathSvc.join(dirs.devDir, 'tgrep'),
           args: ['-F', '-j4', '--no-ignore', '--no-line-number', 'Effect.provide', dirs.corpusDir],
           checkLeak: true,
         },
@@ -277,9 +277,9 @@ const buildTgrepWorkloads = (
           checkLeak: true,
         },
         {
-          id: 'tky-cranelift',
-          label: 'tgrep (Cranelift dev)',
-          cmd: pathSvc.join(dirs.clDir, 'tgrep'),
+          id: 'tky-c-dev',
+          label: 'tgrep (C11 dev)',
+          cmd: pathSvc.join(dirs.devDir, 'tgrep'),
           args: ['-j4', '-l', '--no-ignore', regexPat, dirs.corpusDir],
           checkLeak: true,
         },
@@ -291,7 +291,7 @@ const buildTgrepWorkloads = (
 
 const buildFsWorkloads = (
   pathSvc: Path.Path,
-  dirs: { relDir: string; clDir: string; corpusDir: string },
+  dirs: { relDir: string; devDir: string; corpusDir: string },
 ): WorkloadSpec[] => [
   {
     id: 'tfd_walk',
@@ -309,9 +309,9 @@ const buildFsWorkloads = (
         checkLeak: true,
       },
       {
-        id: 'tky-cranelift',
-        label: 'tfd (Cranelift dev)',
-        cmd: pathSvc.join(dirs.clDir, 'tfd'),
+        id: 'tky-c-dev',
+        label: 'tfd (C11 dev)',
+        cmd: pathSvc.join(dirs.devDir, 'tfd'),
         args: ['--no-ignore', '--color', 'never', '-e', 'tky', '', dirs.corpusDir],
         checkLeak: true,
       },
@@ -334,9 +334,9 @@ const buildFsWorkloads = (
         checkLeak: true,
       },
       {
-        id: 'tky-cranelift',
-        label: 'tdu (Cranelift dev)',
-        cmd: pathSvc.join(dirs.clDir, 'tdu'),
+        id: 'tky-c-dev',
+        label: 'tdu (C11 dev)',
+        cmd: pathSvc.join(dirs.devDir, 'tdu'),
         args: ['-k', '-s', dirs.corpusDir],
         checkLeak: true,
       },
@@ -347,7 +347,7 @@ const buildFsWorkloads = (
 
 const buildDataWorkloads = (
   pathSvc: Path.Path,
-  dirs: { relDir: string; clDir: string; ndjsonPath: string; tsvPath: string },
+  dirs: { relDir: string; devDir: string; ndjsonPath: string; tsvPath: string },
 ): WorkloadSpec[] => [
   {
     id: 'tjq_id_20k',
@@ -365,9 +365,9 @@ const buildDataWorkloads = (
         checkLeak: true,
       },
       {
-        id: 'tky-cranelift',
-        label: 'tjq (Cranelift dev)',
-        cmd: pathSvc.join(dirs.clDir, 'tjq'),
+        id: 'tky-c-dev',
+        label: 'tjq (C11 dev)',
+        cmd: pathSvc.join(dirs.devDir, 'tjq'),
         args: ['--ndjson', '-c', '.id', dirs.ndjsonPath],
         checkLeak: true,
       },
@@ -390,9 +390,9 @@ const buildDataWorkloads = (
         checkLeak: true,
       },
       {
-        id: 'tky-cranelift',
-        label: 'tjq (Cranelift dev)',
-        cmd: pathSvc.join(dirs.clDir, 'tjq'),
+        id: 'tky-c-dev',
+        label: 'tjq (C11 dev)',
+        cmd: pathSvc.join(dirs.devDir, 'tjq'),
         args: ['--ndjson', '-c', 'select(.active) | {id, score}', dirs.ndjsonPath],
         checkLeak: true,
       },
@@ -415,9 +415,9 @@ const buildDataWorkloads = (
         checkLeak: true,
       },
       {
-        id: 'tky-cranelift',
-        label: 'tawk (Cranelift dev)',
-        cmd: pathSvc.join(dirs.clDir, 'tawk'),
+        id: 'tky-c-dev',
+        label: 'tawk (C11 dev)',
+        cmd: pathSvc.join(dirs.devDir, 'tawk'),
         args: ['-F', '\t', '{s+=$2} END{print s}', dirs.tsvPath],
         checkLeak: true,
       },
@@ -441,12 +441,12 @@ const program = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
   const repoRoot = pathSvc.resolve(import.meta.dirname, '..')
-  const { relDir, clDir } = yield* ensureCliBinaries(repoRoot)
+  const { relDir, devDir } = yield* ensureCliBinaries(repoRoot)
   const { corpusDir, ndjsonPath, tsvPath } = yield* generateDatasets(pathSvc.join(repoRoot, '_build', 'cli-datasets'))
   const workloads = Array.flatten([
-    buildTgrepWorkloads(pathSvc, { relDir, clDir, corpusDir }),
-    buildFsWorkloads(pathSvc, { relDir, clDir, corpusDir }),
-    buildDataWorkloads(pathSvc, { relDir, clDir, ndjsonPath, tsvPath }),
+    buildTgrepWorkloads(pathSvc, { relDir, devDir, corpusDir }),
+    buildFsWorkloads(pathSvc, { relDir, devDir, corpusDir }),
+    buildDataWorkloads(pathSvc, { relDir, devDir, ndjsonPath, tsvPath }),
   ])
   const results = yield* Effect.forEach(workloads, runWorkload)
   const cliResult: CliSuiteResult = { workloads: results }

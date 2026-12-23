@@ -48,10 +48,10 @@ tsukuyomi: <repo>/compiler_bench/workspaces/tsukuyomi (updated 24 files: ...)
 ## Key features
 
 - Compares 13 runtime targets across Rust, Go, Haskell, MoonBit, TypeScript (plain and `effect@4.1.5`), and Tsukuyomi.
-- Uses fair release flags: `tky build --release` (C11 `-O3`), `tky build --backend cranelift`, and `tky build --target wasm-jspi --emit-js --release` (Binaryen `wasm-opt -O3`).
+- Builds Tsukuyomi targets with `tky build --release` (C11 `-O3`), `tky build --backend c` (C11 dev), and `tky build --target wasm-jspi --emit-js --release` (Binaryen `wasm-opt -O3`).
 - Verifies identical 64-bit checksums for `w1_pure_cpu`, `w2_adt_memory`, `w3_buffer_scan`, and `w4_effect_concurrency`.
 - Enforces zero Perceus reference-counting leaks on all Tsukuyomi native and Wasm runs.
-- Benchmarks `TKY_CACHE_DIR`-isolated cold, 1-leaf incremental, cache-hit, and cross-worktree cache-hit builds on a 12-package diamond DAG across 5 Tsukuyomi modes and 3 MoonBit modes, recording `tky build --build-stats` JSON and `timingsMs` phase breakdowns.
+- Benchmarks `TKY_CACHE_DIR`-isolated cold, 1-leaf incremental, cache-hit, and cross-worktree cache-hit builds on a 12-package diamond DAG across 4 Tsukuyomi modes and 3 MoonBit modes, recording `tky build --build-stats` JSON and `timingsMs` phase breakdowns.
 - Generates light/dark SVG comparison charts directly from `results/latest.json` via `scripts/charts.ts`.
 - Links to the canonical 2-tier, 514-entry compatibility matrix in `totto2727-org/tsukuyomi-lang`.
 
@@ -157,7 +157,7 @@ Median-run `timingsMs` at `20f69a2` (in ms; `Cold` includes first-time compiler 
 
 - **Node.js 24 or later**: Executes the TypeScript CLI tools and all JavaScript and WebAssembly targets.
 - **Vite+ (`vp`)**: Installs locked dependencies and runs project tasks.
-- **Language toolchains (optional per target)**: Nix (`nix develop .#ci` supplies `ghc`, `go`, `just`, `git`, and `nixfmt`), Rust (`cargo` and `rustc`), MoonBit (`moon` and `moonrun`), a local Tsukuyomi checkout (`TKY_ROOT` with `_build/bin/tky` and `_build/wasm/tky.wasm`), and Binaryen `wasm-opt` for Tsukuyomi `--release` Wasm optimization.
+- **Language toolchains (optional per target)**: Nix (`nix develop .#ci` supplies `ghc`, `go`, `just`, `git`, and `nixfmt`), Rust (`cargo` and `rustc`), MoonBit (`moon` and `moonrun`), a local Tsukuyomi 0.3.0 checkout (`TKY_ROOT` with `_build/bin/tky` and `_build/wasm/tky.wasm`), and Binaryen `wasm-opt` for Tsukuyomi `--release` Wasm optimization.
 
 ## Setup
 
@@ -229,7 +229,7 @@ dag_checksum(--leaf-salt 1)=652584373618
 8.  ts-plain                     node typescript/dist/plain.js [mode]
 9.  ts-effect                    node typescript/dist/effect-bench.js [mode]
 10. tsukuyomi-native-c           tky build --release -> tsukuyomi/_build/tsukuyomi_bench [mode]
-11. tsukuyomi-native-cranelift   tky build --backend cranelift -> tsukuyomi/_build/tsukuyomi_bench_cranelift [mode]
+11. tsukuyomi-native-c-dev       tky build --backend c -> tsukuyomi/_build/tsukuyomi_bench_c_dev [mode]
 12. tsukuyomi-wasm               tky build --target wasm-jspi --emit-js --release -> node tsukuyomi/_build/wasm/tsukuyomi_bench.mjs [mode]
 13. tsukuyomi-wasm-js            node tsukuyomi/run-wasm-js.ts [mode]
 ```

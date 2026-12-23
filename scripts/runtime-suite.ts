@@ -244,7 +244,7 @@ const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTa
   const tkyMissing = Predicate.isNullish(tools.tky) ? 'tky compiler not found' : undefined
   const tkyBin = tools.tky ?? 'tky'
   const cBin = pathSvc.join(tkyDir, '_build', 'tsukuyomi_bench')
-  const clBin = pathSvc.join(tkyDir, '_build', 'tsukuyomi_bench_cranelift')
+  const cDevBin = pathSvc.join(tkyDir, '_build', 'tsukuyomi_bench_c_dev')
   const wasmBin = pathSvc.join(tkyDir, '_build', 'wasm', 'tsukuyomi_bench.wasm')
   const wasmMjs = pathSvc.join(tkyDir, '_build', 'wasm', 'tsukuyomi_bench.mjs')
   const buildWasm = runTimed(tkyBin, ['build', '--target', 'wasm-jspi', '--emit-js', '--release', tkyDir], {
@@ -262,14 +262,14 @@ const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTa
       run: (workloadId) => ({ cmd: cBin, args: [workloadId], env: tkyEnv, checkLeak: true }),
     },
     {
-      id: 'tsukuyomi-native-cranelift',
-      label: 'Tsukuyomi (native Cranelift)',
+      id: 'tsukuyomi-native-c-dev',
+      label: 'Tsukuyomi (native C11 dev)',
       category: 'native',
       unavailableReason: tkyMissing,
-      artifactPaths: [clBin],
-      buildNeeded: missingFile(clBin),
-      build: runTimed(tkyBin, ['build', '--backend', 'cranelift', '-o', clBin, tkyDir], { env: tkyEnv }),
-      run: (workloadId) => ({ cmd: clBin, args: [workloadId], env: tkyEnv, checkLeak: true }),
+      artifactPaths: [cDevBin],
+      buildNeeded: missingFile(cDevBin),
+      build: runTimed(tkyBin, ['build', '--backend', 'c', '-o', cDevBin, tkyDir], { env: tkyEnv }),
+      run: (workloadId) => ({ cmd: cDevBin, args: [workloadId], env: tkyEnv, checkLeak: true }),
     },
     {
       id: 'tsukuyomi-wasm',

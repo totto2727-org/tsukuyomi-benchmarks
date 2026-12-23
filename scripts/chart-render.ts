@@ -60,6 +60,7 @@ const NATIVE_TARGET_IDS = [
   'rust-native',
   'go-native',
   'tsukuyomi-native-c',
+  'tsukuyomi-native-c-dev',
   'tsukuyomi-native-cranelift',
   'moonbit-native',
   'haskell-native',
@@ -150,6 +151,7 @@ const barColorClass = (targetId: string): string =>
   Match.value(targetId).pipe(
     Match.when('tsukuyomi-native-c', () => 'bar-tky-primary'),
     Match.when('tsukuyomi-wasm', () => 'bar-tky-primary'),
+    Match.when('tsukuyomi-native-c-dev', () => 'bar-tky-secondary'),
     Match.when('tsukuyomi-native-cranelift', () => 'bar-tky-secondary'),
     Match.when('tsukuyomi-wasm-js', () => 'bar-tky-secondary'),
     Match.when('rust-native', () => 'bar-rust'),

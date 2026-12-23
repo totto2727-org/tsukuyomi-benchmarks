@@ -35,17 +35,18 @@ fn jsonStrField obj key =
         | _ -> ""
     | None -> ""
 
-fn jsonStrArrayLoop : Array @json.JsonValue -> Int -> Int -> MutableArray String -> Array String
+fn jsonStrArrayLoop : Array @json.JsonValue -> Int -> Int -> MutableArray String -> Array String with { Mut }
+  requires i >= 0 && n == @array.len xs
 fn jsonStrArrayLoop xs i n out =
   if i >= n then @mutableArray.toArray out
   else
     let _ =
-      match @array.get xs i with
+      match @array.at xs i with
         | @json.JString s -> @mutableArray.push out s
         | _ -> ()
     jsonStrArrayLoop xs (i + 1) n out
 
-fn jsonStrArrayField : @json.JsonValue -> String -> Array String
+fn jsonStrArrayField : @json.JsonValue -> String -> Array String with { Mut }
 fn jsonStrArrayField obj key =
   match @json.getField obj key with
     | Some v ->
@@ -54,11 +55,12 @@ fn jsonStrArrayField obj key =
         | _ -> @array.empty ()
     | None -> @array.empty ()
 
-fn parsePokemonListLoop : Array @json.JsonValue -> Int -> Int -> MutableArray Pokemon -> Array Pokemon
+fn parsePokemonListLoop : Array @json.JsonValue -> Int -> Int -> MutableArray Pokemon -> Array Pokemon with { Mut }
+  requires i >= 0 && n == @array.len xs
 fn parsePokemonListLoop xs i n out =
   if i >= n then @mutableArray.toArray out
   else
-    let item = @array.get xs i
+    let item = @array.at xs i
     let p = Pokemon {
       id = jsonIntField item "id",
       name = jsonStrField item "name",
@@ -71,7 +73,7 @@ fn parsePokemonListLoop xs i n out =
     let _ = @mutableArray.push out p
     parsePokemonListLoop xs (i + 1) n out
 
-fn parseDataset : String -> Array Pokemon
+fn parseDataset : String -> Array Pokemon with { Mut }
 fn parseDataset raw =
   match @json.parse raw with
     | Ok val ->
@@ -81,22 +83,25 @@ fn parseDataset raw =
     | Err _ -> @array.empty ()
 
 fn hasTypeExact : Array String -> String -> Int -> Int -> Bool
+  requires i >= 0 && n == @array.len ts
 fn hasTypeExact ts needle i n =
   if i >= n then false
-  else if @array.get ts i == needle then true
+  else if @array.at ts i == needle then true
   else hasTypeExact ts needle (i + 1) n
 
 fn hasTypeSubstr : Array String -> String -> Int -> Int -> Bool
+  requires i >= 0 && n == @array.len ts
 fn hasTypeSubstr ts needle i n =
   if i >= n then false
-  else if @str.contains (@array.get ts i) needle then true
+  else if @str.contains (@array.at ts i) needle then true
   else hasTypeSubstr ts needle (i + 1) n
 
-fn filterLoop : Array Pokemon -> String -> String -> Int -> Int -> MutableArray Pokemon -> Array Pokemon
+fn filterLoop : Array Pokemon -> String -> String -> Int -> Int -> MutableArray Pokemon -> Array Pokemon with { Mut }
+  requires i >= 0 && n == @array.len all
 fn filterLoop all q ty i n out =
   if i >= n then @mutableArray.toArray out
   else
-    let p = @array.get all i
+    let p = @array.at all i
     let typeOk = ty == "" || ty == "all" || hasTypeExact p.types ty 0 (@array.len p.types)
     let queryOk =
       q == ""
@@ -106,29 +111,31 @@ fn filterLoop all q ty i n out =
     let _ = if typeOk && queryOk then @mutableArray.push out p else ()
     filterLoop all q ty (i + 1) n out
 
-fn filterPokemon : Array Pokemon -> String -> String -> Array Pokemon
+fn filterPokemon : Array Pokemon -> String -> String -> Array Pokemon with { Mut }
 fn filterPokemon all q ty =
   filterLoop all q ty 0 (@array.len all) (@mutableArray.new ())
 
 fn findByIdLoop : Array Pokemon -> Int -> Int -> Int -> Option Pokemon
+  requires i >= 0 && n == @array.len all
 fn findByIdLoop all id i n =
   if i >= n then None
   else
-    let p = @array.get all i
+    let p = @array.at all i
     if p.id == id then Some p
     else findByIdLoop all id (i + 1) n
 
-fn toKeyedLoop : Array Pokemon -> Int -> Int -> MutableArray @ui.KeyedItem -> Array @ui.KeyedItem
+fn toKeyedLoop : Array Pokemon -> Int -> Int -> MutableArray @ui.KeyedItem -> Array @ui.KeyedItem with { Mut }
+  requires i >= 0 && n == @array.len items
 fn toKeyedLoop items i n out =
   if i >= n then @mutableArray.toArray out
   else
-    let p = @array.get items i
+    let p = @array.at items i
     let idStr = @int.toString p.id
     let lbl = "#" ++ idStr ++ " " ++ p.name
     let _ = @mutableArray.push out (@ui.keyedItem idStr lbl idStr)
     toKeyedLoop items (i + 1) n out
 
-fn buildPlan : @ui.ReactiveScope -> @ui.ReadSignal BenchModel -> @ui.TemplatePlan
+fn buildPlan : @ui.ReactiveScope -> @ui.ReadSignal BenchModel -> @ui.TemplatePlan with { Mut, @ui.RendererHost }
 fn buildPlan scope modelSig =
   let filteredComp = @ui.createComputed scope (\() ->
     let m = @ui.readGet modelSig
@@ -192,28 +199,33 @@ fn resetModel : BenchModel -> BenchModel
 fn resetModel cur =
   BenchModel { items = cur.items, query = "", activeType = "all", selectedId = 25 }
 
+fn cycleValue : Array String -> Int -> String
+fn cycleValue values i =
+  if @array.len values == 0 then ""
+  else @array.getOr values (i % @array.len values) ""
+
 fn runSearchLoop :
-  @ui.Signal BenchModel -> Array String -> Int -> Int -> Int -> Int ! Never with { @ui_web.WebDomBridge }
+  @ui.Signal BenchModel -> Array String -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost, @ui_web.WebDomBridge }
 fn runSearchLoop modelSig queries i n acc =
   if i >= n then acc
   else
-    let q = @array.get queries (i % @array.len queries)
+    let q = cycleValue queries i
     let _ = @ui.update modelSig (\cur -> setQuery q cur)
     let _ = @ui_web.WebDomBridge.flushOpSlab ()
     runSearchLoop modelSig queries (i + 1) n acc
 
 fn runTypeLoop :
-  @ui.Signal BenchModel -> Array String -> Int -> Int -> Int -> Int ! Never with { @ui_web.WebDomBridge }
+  @ui.Signal BenchModel -> Array String -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost, @ui_web.WebDomBridge }
 fn runTypeLoop modelSig types i n acc =
   if i >= n then acc
   else
-    let ty = @array.get types (i % @array.len types)
+    let ty = cycleValue types i
     let _ = @ui.update modelSig (\cur -> setType ty cur)
     let _ = @ui_web.WebDomBridge.flushOpSlab ()
     runTypeLoop modelSig types (i + 1) n acc
 
 fn runDetailLoop :
-  @ui.Signal BenchModel -> Int -> Int -> Int -> Int ! Never with { @ui_web.WebDomBridge }
+  @ui.Signal BenchModel -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost, @ui_web.WebDomBridge }
 fn runDetailLoop modelSig i n acc =
   if i >= n then acc
   else
@@ -222,15 +234,15 @@ fn runDetailLoop modelSig i n acc =
     let _ = @ui_web.WebDomBridge.flushOpSlab ()
     runDetailLoop modelSig (i + 1) n (acc + nextId)
 
-fn sumFilterLoop : Array Pokemon -> Array String -> Bool -> Int -> Int -> Int -> Int
+fn sumFilterLoop : Array Pokemon -> Array String -> Bool -> Int -> Int -> Int -> Int with { Mut }
 fn sumFilterLoop all vals isSearch i n acc =
   if i >= n then acc
   else
-    let v = @array.get vals (i % @array.len vals)
+    let v = cycleValue vals i
     let flt = if isSearch then filterPokemon all v "all" else filterPokemon all "" v
     sumFilterLoop all vals isSearch (i + 1) n (acc + @array.len flt)
 
-fn runInitialRenderLoop : String -> Int -> Int -> Int -> Int ! Never
+fn runInitialRenderLoop : String -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost }
 fn runInitialRenderLoop rawJson i n acc =
   if i >= n then acc
   else
@@ -243,11 +255,11 @@ fn runInitialRenderLoop rawJson i n acc =
     let _ = @ui.disposeScope ssrScope
     runInitialRenderLoop rawJson (i + 1) n (acc + @str.len ssrHtml)
 
-pub fn runBenchWithJson : String -> String ! Never with { Clock }
+pub fn runBenchWithJson : String -> String ! Never with { Clock, Mut }
 pub fn runBenchWithJson rawJson =
   let initIters = 20
   let tInit0 = @clock.nowMs ()
-  let ssrTotal = runInitialRenderLoop rawJson 0 initIters 0
+  let ssrTotal = runInitialRenderLoop rawJson 0 initIters 0 |> Effect.provide @ui.NoopRendererLayer
   let tInit1 = @clock.nowMs ()
   let initTotalMs = tInit1 - tInit0
 
@@ -310,7 +322,7 @@ fn sumDetailIds i n acc =
   if i >= n then acc
   else sumDetailIds (i + 1) n (acc + ((i % 151) + 1))
 
-pub fn main : Unit -> Unit ! Never with { Io, Fs, Clock }
+pub fn main : Unit -> Unit ! Never with { Io, Fs, Clock, Mut }
 pub fn main () =
   let raw = (@fs.readFile "pokedex_bench/data/pokedex_151.json") |> catch | IoError _ -> "[]"
   @io.println (runBenchWithJson raw)

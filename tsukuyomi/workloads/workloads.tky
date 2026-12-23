@@ -1,10 +1,12 @@
 -- Canonical 4 Tsukuyomi benchmark workloads (MOD = 1000000000039)
 -- Uses divide-and-conquer binary recursion (bounded call stack < 85 frames)
--- across all large ranges for C11, Cranelift, and Wasm portability.
+-- across all large ranges for C11 and Wasm portability.
 
 type Tree = Leaf | Node Int Tree Tree
 
 pub error TaskRejected { id : Int, code : Int }
+
+pub error ResourceMismatch { acquired : Int, released : Int }
 
 pub capability ComputeConfig {
   multiplier : Unit -> Int ! Never,
@@ -20,7 +22,7 @@ pub capability ResourceTracker {
 
 record TrackerState { acq : Ref, rel : Ref }
 
-pub scoped layer TrackerLayer : ResourceTracker = {
+pub scoped layer TrackerLayer : ResourceTracker with { Mut } = {
   acquire = TrackerState { acq = @ref.new 0, rel = @ref.new 0 },
   release = \_ -> (),
   make = \st ->
@@ -48,7 +50,7 @@ fn fib n =
 
 fn hasDivisorSmall : Int -> Int -> Int -> Bool
 fn hasDivisorSmall n d hi =
-  if d > hi || d * d > n then false
+  if d <= 0 || d > hi || d * d > n then false
   else if n % d == 0 then true
   else hasDivisorSmall n (d + 2) hi
 
@@ -143,14 +145,14 @@ pub fn w2AdtMemory () =
 
 -- ---- Workload 3: w3_buffer_scan (expected: 808221520636) ----
 
-fn w3FillSmall : MutableArray Int -> Int -> Int -> Unit
+fn w3FillSmall : MutableArray Int -> Int -> Int -> Unit with { Mut }
 fn w3FillSmall ma i hi =
   if i >= hi then ()
   else
     let _ = @mutableArray.push ma ((i * 2654435761 + 1013904223) % 1000000007)
     w3FillSmall ma (i + 1) hi
 
-fn w3FillRange : MutableArray Int -> Int -> Int -> Unit
+fn w3FillRange : MutableArray Int -> Int -> Int -> Unit with { Mut }
 fn w3FillRange ma lo hi =
   if hi - lo <= 32 then w3FillSmall ma lo hi
   else
@@ -158,15 +160,15 @@ fn w3FillRange ma lo hi =
     let _ = w3FillRange ma lo mid
     w3FillRange ma mid hi
 
-fn w3TransformSmall : MutableArray Int -> Int -> Int -> Unit
+fn w3TransformSmall : MutableArray Int -> Int -> Int -> Unit with { Mut }
 fn w3TransformSmall ma i hi =
   if i >= hi then ()
   else
-    let v = @mutableArray.get ma i
+    let v = @mutableArray.getOr ma i 0
     let _ = @mutableArray.set ma i ((v * 7 + (i % 97) * 13 + 3) % 1000000007)
     w3TransformSmall ma (i + 1) hi
 
-fn w3TransformRange : MutableArray Int -> Int -> Int -> Unit
+fn w3TransformRange : MutableArray Int -> Int -> Int -> Unit with { Mut }
 fn w3TransformRange ma lo hi =
   if hi - lo <= 32 then w3TransformSmall ma lo hi
   else
@@ -178,7 +180,7 @@ fn w3ScanSmall : Array Int -> Int -> Int -> Int -> Int
 fn w3ScanSmall arr i hi acc =
   if i >= hi then acc
   else
-    let v = @array.get arr i
+    let v = @array.getOr arr i 0
     let w = (i % 251) + 1
     w3ScanSmall arr (i + 1) hi ((acc * 131 + v * w + 17) % 1000000000039)
 
@@ -190,7 +192,7 @@ fn w3ScanRange arr lo hi acc =
     let acc1 = w3ScanRange arr lo mid acc
     w3ScanRange arr mid hi acc1
 
-pub fn w3BufferScan : Unit -> Int ! Never
+pub fn w3BufferScan : Unit -> Int ! Never with { Mut }
 pub fn w3BufferScan () =
   let ma = @mutableArray.withCapacity 1000000
   let _ = w3FillRange ma 0 1000000
@@ -200,9 +202,9 @@ pub fn w3BufferScan () =
 
 fn w3ScanSlabSmall : Slab Int -> Int -> Int -> Int -> Int
 fn w3ScanSlabSmall slab i hi acc =
-  if i >= hi then acc
+  if i < 0 || i >= hi || i >= @slab.len slab then acc
   else
-    let v = @slab.get slab i
+    let v = @slab.at slab i
     let w = (i % 251) + 1
     w3ScanSlabSmall slab (i + 1) hi ((acc * 131 + v * w + 17) % 1000000000039)
 
@@ -253,7 +255,7 @@ fn w4RunTask id =
       | TaskRejected { id = rid, code } ->
         (code * 1009 + rid * 29 + 7) % 1000000000039
 
-fn buildW4Thunks : MutableArray (Unit -> Int ! Never with { ResourceTracker, ComputeConfig }) -> Int -> Int -> Unit
+fn buildW4Thunks : MutableArray (Unit -> Int ! Never with { ResourceTracker, ComputeConfig }) -> Int -> Int -> Unit with { Mut }
 fn buildW4Thunks thunks lo hi =
   if lo >= hi then ()
   else if hi - lo == 1 then
@@ -268,33 +270,32 @@ fn foldW4Results : List Int -> Int -> Int -> Int -> Int
 fn foldW4Results results lo hi acc =
   if lo >= hi then acc
   else if hi - lo == 1 then
-    let v = @list.get results lo
+    let v = @list.getOr results lo 0
     (acc * 131 + v + 17) % 1000000000039
   else
     let mid = lo + (hi - lo) / 2
     let acc1 = foldW4Results results lo mid acc
     foldW4Results results mid hi acc1
 
-fn makeW4Thunks : Unit -> List (Unit -> Int ! Never with { ResourceTracker, ComputeConfig })
+fn makeW4Thunks : Unit -> List (Unit -> Int ! Never with { ResourceTracker, ComputeConfig }) with { Mut }
 fn makeW4Thunks () =
   let thunks = @mutableArray.withCapacity 64
   let _ = buildW4Thunks thunks 0 64
   @mutableArray.toList thunks
 
-pub fn w4WithConfig : Unit -> Int ! Never with { ComputeConfig }
+pub fn w4WithConfig : Unit -> Int ! [ResourceMismatch] with { ComputeConfig, Mut, Async }
 pub fn w4WithConfig () =
   (
     let thunkList = makeW4Thunks ()
     let results = @fiber.all thunkList
     let acq = ResourceTracker.getAcquired ()
     let rel = ResourceTracker.getReleased ()
-    let _ = @test.assertEq acq 64
-    let _ = @test.assertEq rel 64
+    let _ = if acq != 64 || rel != 64 then raise (ResourceMismatch { acquired = acq, released = rel }) else ()
     let acc0 = (acq * 1000003 + rel * 131) % 1000000000039
     foldW4Results results 0 (@list.len results) acc0
   )
     |> Effect.provide TrackerLayer
 
-pub fn w4EffectConcurrency : Unit -> Int ! Never
+pub fn w4EffectConcurrency : Unit -> Int ! [ResourceMismatch] with { Mut, Async }
 pub fn w4EffectConcurrency () =
   w4WithConfig () |> Effect.provide LiveComputeConfig

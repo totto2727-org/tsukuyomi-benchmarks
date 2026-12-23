@@ -93,8 +93,9 @@ pub fn evalPred pred x =
   let safeX = if x < 0 then 0 - x else x
   match pred with
     | ModZero k ->
-      let d = if k <= 0 then 2 else k
-      if safeX % d == 0 then Keep (safeX + d) else Drop
+      if k <= 0 then
+        if safeX % 2 == 0 then Keep (safeX + 2) else Drop
+      else if safeX % k == 0 then Keep (safeX + k) else Drop
     | Above lim ->
       if safeX > lim then Keep safeX else Trim lim
     | Below lim ->

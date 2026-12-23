@@ -246,13 +246,6 @@ const createTkyCompilerSpecs = (pathSvc: Path.Path, tools: ToolPaths, tkyHasBuil
   const defs: { group: CompilerSpec['group']; id: string; label: string; buildArgs: string[]; isWasm: boolean }[] = [
     {
       group: 'native_vs_native',
-      id: 'tsukuyomi-native-cranelift',
-      label: 'Tsukuyomi (native Cranelift dev)',
-      buildArgs: ['--backend', 'cranelift'],
-      isWasm: false,
-    },
-    {
-      group: 'native_vs_native',
       id: 'tsukuyomi-native-c-dev',
       label: 'Tsukuyomi (native C11 dev)',
       buildArgs: ['--backend', 'c'],

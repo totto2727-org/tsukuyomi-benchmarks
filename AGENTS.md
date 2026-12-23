@@ -50,7 +50,7 @@
 ### Naming and toolchain resolution
 
 - Standardize compiler Wasm references on `tky.wasm`; `scripts/tools.ts` checks `_build/wasm/tky.wasm` first with a temporary fallback to `_build/wasm/tsukuyomi.wasm`.
-- Build Tsukuyomi targets with `tky build --release` (C11 `-O3`), `tky build --backend cranelift` (dev), and `tky build --target wasm-jspi --emit-js --release` (Binaryen `wasm-opt -O3`).
+- Build Tsukuyomi targets with `tky build --release` (C11 `-O3`), `tky build --backend c` (dev), and `tky build --target wasm-jspi --emit-js --release` (Binaryen `wasm-opt -O3`).
 - `scripts/tools.ts` resolves Binaryen `wasm-opt` (`TKY_WASM_OPT`, `PATH`, or Nix store) and exposes it via both `TKY_WASM_OPT` and `PATH` in `buildTkyEnv`.
 - `scripts/runtime-suite.ts` and `scripts/compiler-suite.ts` skip unavailable external toolchains unless `--require-all` is set.
 - `scripts/compiler-suite.ts` probes `tky build --help` for `build-stats` and decodes `--build-stats` JSON via Effect `Schema`.
@@ -66,7 +66,7 @@
 
 ## Package-specific rules
 
-- Keep `CLAUDE.md` as the relative symlink `CLAUDE.md -> AGENTS.md`.
+- Keep the `@AGENTS.md` import in `CLAUDE.md`.
 - Keep `effect` pinned to `4.1.5` and `typescript` pinned to `6.0.3` for benchmark parity.
 - Do not add `readonly`, `Readonly*`, `Layer.merge`, `Layer.mergeAll`, `Reflect.*`, `JSON.parse`, `allow(`, `#[allow(`, or shell heredocs (`<<`).
 - Use `BigInt('...')` string literals for values other than `0` and `1` and derive immutable data types from Effect `Schema`.

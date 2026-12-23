@@ -522,9 +522,14 @@ const renderRuntimeCompileChart = (
 
   const compSpecs: [LinuxCompileRowList, string, string, string][] = [
     [compile.http_app, 'before-http-c-release', 'after-http-c-release', 'http_app C11 --release'],
+    [compile.http_app, 'before-http-c-dev', 'after-http-c-dev', 'http_app C11 dev'],
     [compile.http_app, 'before-http-cranelift-dev', 'after-http-cranelift-dev', 'http_app Cranelift dev'],
     [compile.dag65, 'before-dag65-c-release', 'after-dag65-c-release', 'dag65 C11 --release'],
-    [compile.dag65, 'before-dag65-cranelift-dev', 'after-dag65-cranelift-dev', 'dag65 Cranelift dev'],
+    // Keep the original comparison for reports that also recorded an implicit c-dev build.
+    Predicate.isNotNullish(findComp(compile.dag65, 'before-dag65-cranelift-dev')) &&
+    Predicate.isNotNullish(findComp(compile.dag65, 'after-dag65-cranelift-dev'))
+      ? [compile.dag65, 'before-dag65-cranelift-dev', 'after-dag65-cranelift-dev', 'dag65 Cranelift dev']
+      : [compile.dag65, 'before-dag65-c-dev', 'after-dag65-c-dev', 'dag65 C11 dev'],
     [compile.dag65, 'before-dag65-wasm-release', 'after-dag65-wasm-release', 'dag65 Wasm --release'],
   ]
   const compRows = Array.flatMap(compSpecs, ([list, bId, aId, title]) =>

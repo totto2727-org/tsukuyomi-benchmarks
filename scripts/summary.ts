@@ -313,7 +313,7 @@ const renderCliToolsSection = (cli: CliSuiteResult | undefined): string[] => {
   return [
     '## Suite 4 — 5 Pure-`.tky` Real-World CLI Utilities vs Reference Tools (`rg`, `fd`, `du`, `jq`, `awk`/`gawk`)',
     '',
-    'Built from current `tsukuyomi` `main` with `--release` `TKY_RT_STATS=0` (and Cranelift `dev`); 5 iterations + 1 warmup on idle CPU; 100% output parity and 0 Perceus RC leaks verified.',
+    'Tool labels identify the backend for each `dev` and `--release` build. Release builds use `TKY_RT_STATS=0`. Each tool ran for 5 iterations after 1 warmup with 100% output parity and 0 Perceus RC leaks.',
     '',
     '![Pure-.tky CLI Tools vs Reference Tools](./charts/cli-tools-vs-reference.svg)',
     '',

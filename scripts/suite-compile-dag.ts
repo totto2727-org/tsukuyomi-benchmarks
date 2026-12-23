@@ -206,16 +206,16 @@ export const makeDagTargetResult = (opts: {
 })
 
 export const buildBottleneckNotes = (targets: CompilerTargetResult[]): string[] => {
-  const clTarget = targets.find((item) => item.id === 'tsukuyomi-dag64-cranelift')
+  const cdevTarget = targets.find((item) => item.id === 'tsukuyomi-dag64-c-dev')
   const crelTarget = targets.find((item) => item.id === 'tsukuyomi-dag64-c-release')
-  const note1 = Predicate.isNotNullish(clTarget?.cold_timings_ms)
+  const note1 = Predicate.isNotNullish(cdevTarget?.cold_timings_ms)
     ? [
-        `Cranelift dev 65-pkg cold (${clTarget.cold_ms} ms): frontend=${clTarget.cold_timings_ms.frontend_ms} ms (${round2((clTarget.cold_timings_ms.frontend_ms * PCT_100) / Math.max(1, clTarget.cold_timings_ms.total_ms))}%), mir_opt=${clTarget.cold_timings_ms.mir_opt_ms} ms (${round2((clTarget.cold_timings_ms.mir_opt_ms * PCT_100) / Math.max(1, clTarget.cold_timings_ms.total_ms))}%), codegen_emit=${clTarget.cold_timings_ms.codegen_emit_ms} ms (${round2((clTarget.cold_timings_ms.codegen_emit_ms * PCT_100) / Math.max(1, clTarget.cold_timings_ms.total_ms))}%), link=${clTarget.cold_timings_ms.link_ms} ms.`,
+        `C11 dev 65-pkg cold (${cdevTarget.cold_ms} ms): frontend=${cdevTarget.cold_timings_ms.frontend_ms} ms (${round2((cdevTarget.cold_timings_ms.frontend_ms * PCT_100) / Math.max(1, cdevTarget.cold_timings_ms.total_ms))}%), mir_opt=${cdevTarget.cold_timings_ms.mir_opt_ms} ms (${round2((cdevTarget.cold_timings_ms.mir_opt_ms * PCT_100) / Math.max(1, cdevTarget.cold_timings_ms.total_ms))}%), codegen_emit=${cdevTarget.cold_timings_ms.codegen_emit_ms} ms (${round2((cdevTarget.cold_timings_ms.codegen_emit_ms * PCT_100) / Math.max(1, cdevTarget.cold_timings_ms.total_ms))}%), link=${cdevTarget.cold_timings_ms.link_ms} ms.`,
       ]
     : []
-  const note2 = Predicate.isNotNullish(clTarget?.inc_timings_ms)
+  const note2 = Predicate.isNotNullish(cdevTarget?.inc_timings_ms)
     ? [
-        `Cranelift dev 65-pkg 1-leaf inc (${clTarget.incremental_leaf_ms} ms): ${clTarget.inc_timings_ms.packagesCached}/${clTarget.inc_timings_ms.packagesTotal} cached (${clTarget.inc_timings_ms.packagesCompiled} compiled), discover_cache=${clTarget.inc_timings_ms.discover_cache_ms} ms, frontend=${clTarget.inc_timings_ms.frontend_ms} ms, link=${clTarget.inc_timings_ms.link_ms} ms.`,
+        `C11 dev 65-pkg 1-leaf inc (${cdevTarget.incremental_leaf_ms} ms): ${cdevTarget.inc_timings_ms.packagesCached}/${cdevTarget.inc_timings_ms.packagesTotal} cached (${cdevTarget.inc_timings_ms.packagesCompiled} compiled), discover_cache=${cdevTarget.inc_timings_ms.discover_cache_ms} ms, frontend=${cdevTarget.inc_timings_ms.frontend_ms} ms, link=${cdevTarget.inc_timings_ms.link_ms} ms.`,
       ]
     : []
   const note3 = Predicate.isNotNullish(crelTarget?.cold_timings_ms)
@@ -235,22 +235,14 @@ interface TkyDagVariant {
 }
 
 const buildTkyDagVariants = (pathSvc: Path.Path, tkyWs: string, workDir: string): TkyDagVariant[] => {
-  const clOut = pathSvc.join(workDir, 'tky_dag64_cl')
   const cdevOut = pathSvc.join(workDir, 'tky_dag64_cdev')
   const crelOut = pathSvc.join(workDir, 'tky_dag64_crel')
   const wasmOut = pathSvc.join(tkyWs, '_build', 'wasm', 'dag64.wasm')
   return [
     {
-      id: 'tsukuyomi-dag64-cranelift',
-      label: 'Tsukuyomi (Cranelift dev)',
-      args: ['build', '--backend', 'cranelift', '--build-stats', '-o', clOut, tkyWs],
-      isWasm: false,
-      outFile: clOut,
-    },
-    {
       id: 'tsukuyomi-dag64-c-dev',
       label: 'Tsukuyomi (C11 dev)',
-      args: ['build', '--build-stats', '-o', cdevOut, tkyWs],
+      args: ['build', '--backend', 'c', '--build-stats', '-o', cdevOut, tkyWs],
       isWasm: false,
       outFile: cdevOut,
     },

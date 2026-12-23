@@ -167,13 +167,13 @@ const measureTkyBuilds = Effect.fn('bench.pokedex.measureTkyBuilds')(function* (
     tkyCacheDir: isoCache,
   })
   const outNative = pathSvc.join(repoRoot, '_build', 'pokedex', 'pokedex_tky')
-  const outNativeDev = pathSvc.join(repoRoot, '_build', 'pokedex', 'pokedex_tky_dev')
+  const outNativeDev = pathSvc.join(repoRoot, '_build', 'pokedex', 'pokedex_tky_c_dev')
   yield* fs.makeDirectory(pathSvc.join(repoRoot, '_build', 'pokedex'), { recursive: true })
   const cleanPaths = [isoCache, pathSvc.join(tkyDir, '_build')]
   const tkyNatDev = yield* measureBuildTriplet({
     label: 'tsukuyomi-native-dev',
     cmd: tools.tky,
-    args: ['build', '--backend', 'cranelift', '-o', outNativeDev, tkyDir],
+    args: ['build', '--backend', 'c', '-o', outNativeDev, tkyDir],
     cwd: repoRoot,
     env: tkyEnv,
     cleanPaths,

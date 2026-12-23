@@ -1,5 +1,8 @@
 is_main true
 import {
+  "std/option" as @option
+  "std/http_server_tls" as @http_server_tls
+  "std/parallelism" as @parallelism
   "std/http_server" as @http_server
   "std/json" as @json
   "std/otel" as @otel

@@ -42,9 +42,9 @@ const runSuite3ATky = Effect.fn('bench.compile.suite3A.tky')(function* (tools: T
   const tkyDevOut = pathSvc.join(workDir, 'tky_http_dev')
   const tkyRelOut = pathSvc.join(workDir, 'tky_http_rel')
   const tkyDev = yield* measureTriplet({
-    label: '3A tsukuyomi-http-cranelift-dev',
+    label: '3A tsukuyomi-http-c-dev',
     cmd: tools.tky,
-    args: ['build', '--backend', 'cranelift', '--build-stats', '-o', tkyDevOut, tkyDir],
+    args: ['build', '--backend', 'c', '--build-stats', '-o', tkyDevOut, tkyDir],
     cwd: tools.repoRoot,
     env: tkyEnv,
     cleanPaths: [tkyCache, pathSvc.join(tkyDir, '_build')],
@@ -68,7 +68,7 @@ const runSuite3ATky = Effect.fn('bench.compile.suite3A.tky')(function* (tools: T
   const out: RealworldCompileTarget[] = [
     {
       id: 'tsukuyomi-http-dev',
-      label: 'Tsukuyomi HTTP Server (Cranelift dev)',
+      label: 'Tsukuyomi HTTP Server (C11 dev)',
       lang: 'tsukuyomi',
       profile: 'dev',
       cold_ms: tkyDev.coldMs,

@@ -202,7 +202,7 @@ const renderPanelsDoc = (opts: {
 
 const colorForLangOrId = (id: string): string => {
   if (id.includes('tsukuyomi') || id.startsWith('tky')) {
-    return id.includes('wasm') || id.includes('cranelift') ? 'bar-tky2' : 'bar-tky'
+    return id.includes('wasm') || id.endsWith('-dev') || id.endsWith('-cranelift') ? 'bar-tky2' : 'bar-tky'
   }
   if (id.includes('rust') || id.includes('nsh')) {
     return 'bar-rust'
@@ -374,42 +374,45 @@ const renderRealworldCompileChart = (
 }
 
 const buildTimingRows = (dag: LargeDagSuiteResult): SimpleBarRow[] => {
-  const clTarget = dag.targets.find((item) => item.id === 'tsukuyomi-dag64-cranelift')
+  // Historical reports also have a c-dev entry that used the compiler default.
+  const legacyDev = dag.targets.find((item) => item.id === 'tsukuyomi-dag64-cranelift')
+  const devTarget = legacyDev ?? dag.targets.find((item) => item.id === 'tsukuyomi-dag64-c-dev')
+  const devLabel = Predicate.isNotNullish(legacyDev) ? 'Cranelift' : 'C11 dev'
   const crelTarget = dag.targets.find((item) => item.id === 'tsukuyomi-dag64-c-release')
-  const clRows: SimpleBarRow[] = Predicate.isNotNullish(clTarget?.cold_timings_ms)
+  const devRows: SimpleBarRow[] = Predicate.isNotNullish(devTarget?.cold_timings_ms)
     ? [
         {
-          label: 'Cranelift cold · discover_cache',
-          value: clTarget.cold_timings_ms.discover_cache_ms,
-          valueText: `${clTarget.cold_timings_ms.discover_cache_ms} ms`,
+          label: `${devLabel} cold · discover_cache`,
+          value: devTarget.cold_timings_ms.discover_cache_ms,
+          valueText: `${devTarget.cold_timings_ms.discover_cache_ms} ms`,
           colorClass: 'bar-tky2',
           bold: false,
         },
         {
-          label: 'Cranelift cold · frontend',
-          value: clTarget.cold_timings_ms.frontend_ms,
-          valueText: `${clTarget.cold_timings_ms.frontend_ms} ms`,
+          label: `${devLabel} cold · frontend`,
+          value: devTarget.cold_timings_ms.frontend_ms,
+          valueText: `${devTarget.cold_timings_ms.frontend_ms} ms`,
           colorClass: 'bar-tky',
           bold: true,
         },
         {
-          label: 'Cranelift cold · mir_opt',
-          value: clTarget.cold_timings_ms.mir_opt_ms,
-          valueText: `${clTarget.cold_timings_ms.mir_opt_ms} ms`,
+          label: `${devLabel} cold · mir_opt`,
+          value: devTarget.cold_timings_ms.mir_opt_ms,
+          valueText: `${devTarget.cold_timings_ms.mir_opt_ms} ms`,
           colorClass: 'bar-tky',
           bold: true,
         },
         {
-          label: 'Cranelift cold · codegen_emit',
-          value: clTarget.cold_timings_ms.codegen_emit_ms,
-          valueText: `${clTarget.cold_timings_ms.codegen_emit_ms} ms`,
+          label: `${devLabel} cold · codegen_emit`,
+          value: devTarget.cold_timings_ms.codegen_emit_ms,
+          valueText: `${devTarget.cold_timings_ms.codegen_emit_ms} ms`,
           colorClass: 'bar-tky2',
           bold: true,
         },
         {
-          label: 'Cranelift cold · link',
-          value: clTarget.cold_timings_ms.link_ms,
-          valueText: `${clTarget.cold_timings_ms.link_ms} ms`,
+          label: `${devLabel} cold · link`,
+          value: devTarget.cold_timings_ms.link_ms,
+          valueText: `${devTarget.cold_timings_ms.link_ms} ms`,
           colorClass: 'bar-ref',
           bold: false,
         },
@@ -426,7 +429,7 @@ const buildTimingRows = (dag: LargeDagSuiteResult): SimpleBarRow[] => {
         },
       ]
     : []
-  return Array.appendAll(clRows, crelRows)
+  return Array.appendAll(devRows, crelRows)
 }
 
 const renderLargeDagChart = (dag: LargeDagSuiteResult, footer: string): string => {
@@ -470,13 +473,13 @@ const cliBarColor = (entryId: string): string => {
   if (entryId === 'tky-release') {
     return 'bar-tky'
   }
-  return entryId === 'tky-cranelift' ? 'bar-tky2' : 'bar-ref'
+  return entryId === 'tky-c-dev' || entryId === 'tky-cranelift' ? 'bar-tky2' : 'bar-ref'
 }
 
 const renderCliToolsChart = (cli: CliSuiteResult, footer: string): string =>
   renderPanelsDoc({
     title: 'Pure-.tky CLI Utilities vs Reference Tools (tgrep/tfd/tdu/tjq/tawk)',
-    subtitle: '5 iterations + 1 warmup · 100% output parity verified · 0 Perceus RC leaks · TKY_RT_STATS=0',
+    subtitle: '5 iterations + 1 warmup · 100% output parity verified · 0 Perceus RC leaks · release TKY_RT_STATS=0',
     footer,
     panels: Array.map(cli.workloads, (wl) => ({
       title: `${wl.label} — ${wl.dataset_desc} (median ms, lower is better)`,

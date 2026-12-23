@@ -118,7 +118,6 @@ export const buildTkyEnv = (opts: BuildTkyEnvOptions): Record<string, string> =>
     ['TKY_RT_INCLUDE_DIR', opts.pathSvc.join(opts.tkyRoot, 'crates', 'tky-runtime', 'csrc')],
     ['TKY_RT_LIB_PATH', opts.pathSvc.join(opts.tkyRoot, 'target', 'release', 'libtky_rt.a')],
     ['TKY_STD_DIR', opts.pathSvc.join(opts.tkyRoot, 'std')],
-    ['TKY_CRANELIFT_EMIT_BIN', opts.pathSvc.join(opts.tkyRoot, 'target', 'release', 'tky-cranelift-emit')],
     ['TKY_NODE', opts.nodeBin],
   ]
   const tkyBinEntry: [string, string][] = Predicate.isNotNullish(opts.tkyBin) ? [['TKY_BIN', opts.tkyBin]] : []
