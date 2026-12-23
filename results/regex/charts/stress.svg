@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 792" role="img" aria-labelledby="title desc">
+<title id="title">Bounded stress cases · Oracle Linux ARM64</title>
+<desc id="desc">Median and range of five samples. Labels show median milliseconds.</desc>
+<rect width="960" height="792" fill="#ffffff"/>
+<g font-family="sans-serif" fill="#15263b">
+<text x="28" y="37" font-size="25" font-weight="700" text-anchor="start">Bounded stress cases</text>
+<text x="28" y="66" font-size="16" font-weight="400" text-anchor="start">200,000 alternative or 10,000 nested calls   /   Median and range (ms)   /   log₁₀(1 + ms)   /   Lower is faster</text>
+<text x="200.0" y="100" font-size="13" font-weight="500" text-anchor="middle">0</text>
+<path d="M200.0 110V770" stroke="#dde4eb"/>
+<text x="248.62" y="100" font-size="13" font-weight="500" text-anchor="middle">1</text>
+<path d="M248.62 110V770" stroke="#dde4eb"/>
+<text x="368.18" y="100" font-size="13" font-weight="500" text-anchor="middle">10</text>
+<path d="M368.18 110V770" stroke="#dde4eb"/>
+<text x="523.7" y="100" font-size="13" font-weight="500" text-anchor="middle">100</text>
+<path d="M523.7 110V770" stroke="#dde4eb"/>
+<text x="684.57" y="100" font-size="13" font-weight="500" text-anchor="middle">1000</text>
+<path d="M684.57 110V770" stroke="#dde4eb"/>
+<text x="846.01" y="100" font-size="13" font-weight="500" text-anchor="middle">10000</text>
+<path d="M846.01 110V770" stroke="#dde4eb"/>
+<text x="28" y="131" font-size="17" font-weight="700" text-anchor="start">alternative-256</text>
+<text x="45" y="161" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>alternative-256 / Tsukuyomi · 410–411 ms</title><path d="M622.14 156H622.31" stroke-width="3"/><circle cx="622.31" cy="156" r="5"/></g>
+<text x="923" y="161" font-size="14" font-weight="600" text-anchor="end">411</text>
+<text x="45" y="185" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>alternative-256 / Go regexp · 1986–1993 ms</title><path d="M732.66 180H732.91" stroke-width="3"/><circle cx="732.66" cy="180" r="5"/></g>
+<text x="923" y="185" font-size="14" font-weight="600" text-anchor="end">1986</text>
+<text x="45" y="209" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>alternative-256 / Rust regex · 7–7 ms</title><path d="M345.85 204H345.85" stroke-width="3"/><circle cx="345.85" cy="204" r="5"/></g>
+<text x="923" y="209" font-size="14" font-weight="600" text-anchor="end">7</text>
+<text x="45" y="233" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>alternative-256 / PikeVM · 1451–1490 ms</title><path d="M710.66 228H712.52" stroke-width="3"/><circle cx="710.71" cy="228" r="5"/></g>
+<text x="923" y="233" font-size="14" font-weight="600" text-anchor="end">1452</text>
+<text x="45" y="257" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>alternative-256 / C++ RE2 · 61–61 ms</title><path d="M489.47 252H489.47" stroke-width="3"/><circle cx="489.47" cy="252" r="5"/></g>
+<text x="923" y="257" font-size="14" font-weight="600" text-anchor="end">61</text>
+<text x="28" y="296" font-size="17" font-weight="700" text-anchor="start">nested-256</text>
+<text x="45" y="326" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>nested-256 / Tsukuyomi · 35–36 ms</title><path d="M451.34 321H453.26" stroke-width="3"/><circle cx="451.34" cy="321" r="5"/></g>
+<text x="923" y="326" font-size="14" font-weight="600" text-anchor="end">35</text>
+<text x="45" y="350" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>nested-256 / Go regexp · 95–95 ms</title><path d="M520.14 345H520.14" stroke-width="3"/><circle cx="520.14" cy="345" r="5"/></g>
+<text x="923" y="350" font-size="14" font-weight="600" text-anchor="end">95</text>
+<text x="45" y="374" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>nested-256 / Rust regex · 5–5 ms</title><path d="M325.67 369H325.67" stroke-width="3"/><circle cx="325.67" cy="369" r="5"/></g>
+<text x="923" y="374" font-size="14" font-weight="600" text-anchor="end">5</text>
+<text x="45" y="398" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>nested-256 / PikeVM · 161–163 ms</title><path d="M556.84 393H557.7" stroke-width="3"/><circle cx="557.27" cy="393" r="5"/></g>
+<text x="923" y="398" font-size="14" font-weight="600" text-anchor="end">162</text>
+<text x="45" y="422" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>nested-256 / C++ RE2 · 5–5 ms</title><path d="M325.67 417H325.67" stroke-width="3"/><circle cx="325.67" cy="417" r="5"/></g>
+<text x="923" y="422" font-size="14" font-weight="600" text-anchor="end">5</text>
+<text x="28" y="461" font-size="17" font-weight="700" text-anchor="start">alternative-1024</text>
+<text x="45" y="491" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>alternative-1024 / Tsukuyomi · 1493–1501 ms</title><path d="M712.66 486H713.03" stroke-width="3"/><circle cx="712.7" cy="486" r="5"/></g>
+<text x="923" y="491" font-size="14" font-weight="600" text-anchor="end">1494</text>
+<text x="45" y="515" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>alternative-1024 / Go regexp · 7869–7879 ms</title><path d="M829.2 510H829.29" stroke-width="3"/><circle cx="829.23" cy="510" r="5"/></g>
+<text x="923" y="515" font-size="14" font-weight="600" text-anchor="end">7872</text>
+<text x="45" y="539" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>alternative-1024 / Rust regex · 11–12 ms</title><path d="M374.29 534H379.9" stroke-width="3"/><circle cx="379.9" cy="534" r="5"/></g>
+<text x="923" y="539" font-size="14" font-weight="600" text-anchor="end">12</text>
+<text x="45" y="563" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>alternative-1024 / PikeVM · 5805–5876 ms</title><path d="M807.87 558H808.72" stroke-width="3"/><circle cx="808.23" cy="558" r="5"/></g>
+<text x="923" y="563" font-size="14" font-weight="600" text-anchor="end">5835</text>
+<text x="45" y="587" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>alternative-1024 / C++ RE2 · 198–199 ms</title><path d="M571.26 582H571.62" stroke-width="3"/><circle cx="571.26" cy="582" r="5"/></g>
+<text x="923" y="587" font-size="14" font-weight="600" text-anchor="end">198</text>
+<text x="28" y="626" font-size="17" font-weight="700" text-anchor="start">nested-1024</text>
+<text x="45" y="656" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>nested-1024 / Tsukuyomi · 133–134 ms</title><path d="M543.53 651H544.05" stroke-width="3"/><circle cx="544.05" cy="651" r="5"/></g>
+<text x="923" y="656" font-size="14" font-weight="600" text-anchor="end">134</text>
+<text x="45" y="680" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>nested-1024 / Go regexp · 376–380 ms</title><path d="M616.08 675H616.82" stroke-width="3"/><circle cx="616.08" cy="675" r="5"/></g>
+<text x="923" y="680" font-size="14" font-weight="600" text-anchor="end">376</text>
+<text x="45" y="704" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>nested-1024 / Rust regex · 19–20 ms</title><path d="M410.12 699H413.54" stroke-width="3"/><circle cx="410.12" cy="699" r="5"/></g>
+<text x="923" y="704" font-size="14" font-weight="600" text-anchor="end">19</text>
+<text x="45" y="728" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>nested-1024 / PikeVM · 654–661 ms</title><path d="M654.82 723H655.57" stroke-width="3"/><circle cx="655.36" cy="723" r="5"/></g>
+<text x="923" y="728" font-size="14" font-weight="600" text-anchor="end">659</text>
+<text x="45" y="752" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>nested-1024 / C++ RE2 · 19–20 ms</title><path d="M410.12 747H413.54" stroke-width="3"/><circle cx="410.12" cy="747" r="5"/></g>
+<text x="923" y="752" font-size="14" font-weight="600" text-anchor="end">19</text>
+</g></svg>

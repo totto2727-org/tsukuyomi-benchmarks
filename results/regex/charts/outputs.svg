@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 792" role="img" aria-labelledby="title desc">
+<title id="title">Captures and all matches · Oracle Linux ARM64</title>
+<desc id="desc">Median and range of five samples. Labels show median milliseconds.</desc>
+<rect width="960" height="792" fill="#ffffff"/>
+<g font-family="sans-serif" fill="#15263b">
+<text x="28" y="37" font-size="25" font-weight="700" text-anchor="start">Captures and all matches</text>
+<text x="28" y="66" font-size="16" font-weight="400" text-anchor="start">40,000 calls   /   Median and range (ms)   /   log₁₀(1 + ms)   /   Lower is faster</text>
+<text x="200.0" y="100" font-size="13" font-weight="500" text-anchor="middle">0</text>
+<path d="M200.0 110V770" stroke="#dde4eb"/>
+<text x="264.82" y="100" font-size="13" font-weight="500" text-anchor="middle">1</text>
+<path d="M264.82 110V770" stroke="#dde4eb"/>
+<text x="424.25" y="100" font-size="13" font-weight="500" text-anchor="middle">10</text>
+<path d="M424.25 110V770" stroke="#dde4eb"/>
+<text x="631.6" y="100" font-size="13" font-weight="500" text-anchor="middle">100</text>
+<path d="M631.6 110V770" stroke="#dde4eb"/>
+<text x="846.09" y="100" font-size="13" font-weight="500" text-anchor="middle">1000</text>
+<path d="M846.09 110V770" stroke="#dde4eb"/>
+<text x="28" y="131" font-size="17" font-weight="700" text-anchor="start">captures-date</text>
+<text x="45" y="161" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>captures-date / Tsukuyomi · 479–487 ms</title><path d="M777.36 156H778.91" stroke-width="3"/><circle cx="777.56" cy="156" r="5"/></g>
+<text x="923" y="161" font-size="14" font-weight="600" text-anchor="end">480</text>
+<text x="45" y="185" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>captures-date / Go regexp · 10–11 ms</title><path d="M424.25 180H432.38" stroke-width="3"/><circle cx="432.38" cy="180" r="5"/></g>
+<text x="923" y="185" font-size="14" font-weight="600" text-anchor="end">11</text>
+<text x="45" y="209" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>captures-date / Rust regex · 4–5 ms</title><path d="M350.51 204H367.56" stroke-width="3"/><circle cx="350.51" cy="204" r="5"/></g>
+<text x="923" y="209" font-size="14" font-weight="600" text-anchor="end">4</text>
+<text x="45" y="233" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>captures-date / PikeVM · 10–10 ms</title><path d="M424.25 228H424.25" stroke-width="3"/><circle cx="424.25" cy="228" r="5"/></g>
+<text x="923" y="233" font-size="14" font-weight="600" text-anchor="end">10</text>
+<text x="45" y="257" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>captures-date / C++ RE2 · 5–6 ms</title><path d="M367.56 252H381.98" stroke-width="3"/><circle cx="367.56" cy="252" r="5"/></g>
+<text x="923" y="257" font-size="14" font-weight="600" text-anchor="end">5</text>
+<text x="28" y="296" font-size="17" font-weight="700" text-anchor="start">captures-request</text>
+<text x="45" y="326" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>captures-request / Tsukuyomi · 895–920 ms</title><path d="M835.73 321H838.3" stroke-width="3"/><circle cx="835.94" cy="321" r="5"/></g>
+<text x="923" y="326" font-size="14" font-weight="600" text-anchor="end">897</text>
+<text x="45" y="350" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>captures-request / Go regexp · 42–45 ms</title><path d="M551.74 345H558.05" stroke-width="3"/><circle cx="551.74" cy="345" r="5"/></g>
+<text x="923" y="350" font-size="14" font-weight="600" text-anchor="end">42</text>
+<text x="45" y="374" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>captures-request / Rust regex · 8–9 ms</title><path d="M405.48 369H415.33" stroke-width="3"/><circle cx="415.33" cy="369" r="5"/></g>
+<text x="923" y="374" font-size="14" font-weight="600" text-anchor="end">9</text>
+<text x="45" y="398" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>captures-request / PikeVM · 46–46 ms</title><path d="M560.06 393H560.06" stroke-width="3"/><circle cx="560.06" cy="393" r="5"/></g>
+<text x="923" y="398" font-size="14" font-weight="600" text-anchor="end">46</text>
+<text x="45" y="422" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>captures-request / C++ RE2 · 11–11 ms</title><path d="M432.38 417H432.38" stroke-width="3"/><circle cx="432.38" cy="417" r="5"/></g>
+<text x="923" y="422" font-size="14" font-weight="600" text-anchor="end">11</text>
+<text x="28" y="461" font-size="17" font-weight="700" text-anchor="start">findAll</text>
+<text x="45" y="491" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>findAll / Tsukuyomi · 75–76 ms</title><path d="M605.0 486H606.22" stroke-width="3"/><circle cx="605.0" cy="486" r="5"/></g>
+<text x="923" y="491" font-size="14" font-weight="600" text-anchor="end">75</text>
+<text x="45" y="515" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>findAll / Go regexp · 23–24 ms</title><path d="M497.21 510H501.02" stroke-width="3"/><circle cx="501.02" cy="510" r="5"/></g>
+<text x="923" y="515" font-size="14" font-weight="600" text-anchor="end">24</text>
+<text x="45" y="539" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>findAll / Rust regex · 7–8 ms</title><path d="M394.47 534H405.48" stroke-width="3"/><circle cx="405.48" cy="534" r="5"/></g>
+<text x="923" y="539" font-size="14" font-weight="600" text-anchor="end">8</text>
+<text x="45" y="563" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>findAll / PikeVM · 19–19 ms</title><path d="M480.16 558H480.16" stroke-width="3"/><circle cx="480.16" cy="558" r="5"/></g>
+<text x="923" y="563" font-size="14" font-weight="600" text-anchor="end">19</text>
+<text x="45" y="587" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>findAll / C++ RE2 · 13–16 ms</title><path d="M446.8 582H464.96" stroke-width="3"/><circle cx="446.8" cy="582" r="5"/></g>
+<text x="923" y="587" font-size="14" font-weight="600" text-anchor="end">13</text>
+<text x="28" y="626" font-size="17" font-weight="700" text-anchor="start">replaceAll</text>
+<text x="45" y="656" font-size="14" font-weight="400" text-anchor="start">Tsukuyomi</text>
+<g stroke="#6941bf" fill="#6941bf"><title>replaceAll / Tsukuyomi · 86–87 ms</title><path d="M617.64 651H618.71" stroke-width="3"/><circle cx="618.71" cy="651" r="5"/></g>
+<text x="923" y="656" font-size="14" font-weight="600" text-anchor="end">87</text>
+<text x="45" y="680" font-size="14" font-weight="400" text-anchor="start">Go regexp</text>
+<g stroke="#007486" fill="#007486"><title>replaceAll / Go regexp · 20–21 ms</title><path d="M484.72 675H489.07" stroke-width="3"/><circle cx="484.72" cy="675" r="5"/></g>
+<text x="923" y="680" font-size="14" font-weight="600" text-anchor="end">20</text>
+<text x="45" y="704" font-size="14" font-weight="400" text-anchor="start">Rust regex</text>
+<g stroke="#b74710" fill="#b74710"><title>replaceAll / Rust regex · 7–7 ms</title><path d="M394.47 699H394.47" stroke-width="3"/><circle cx="394.47" cy="699" r="5"/></g>
+<text x="923" y="704" font-size="14" font-weight="600" text-anchor="end">7</text>
+<text x="45" y="728" font-size="14" font-weight="400" text-anchor="start">PikeVM</text>
+<g stroke="#3264a6" fill="#3264a6"><title>replaceAll / PikeVM · 19–19 ms</title><path d="M480.16 723H480.16" stroke-width="3"/><circle cx="480.16" cy="723" r="5"/></g>
+<text x="923" y="728" font-size="14" font-weight="600" text-anchor="end">19</text>
+<text x="45" y="752" font-size="14" font-weight="400" text-anchor="start">C++ RE2</text>
+<g stroke="#395c3a" fill="#395c3a"><title>replaceAll / C++ RE2 · 16–16 ms</title><path d="M464.96 747H464.96" stroke-width="3"/><circle cx="464.96" cy="747" r="5"/></g>
+<text x="923" y="752" font-size="14" font-weight="600" text-anchor="end">16</text>
+</g></svg>

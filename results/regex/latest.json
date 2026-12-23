@@ -1,13 +1,11 @@
 {
-  "timestamp": "2026-12-22T20:40:55Z",
-  "finished": "2026-12-22T20:42:59Z",
+  "timestamp": "2026-12-23T03:52:49Z",
+  "finished": "2026-12-23T03:54:52Z",
   "config": {
     "iterations": 5,
-    "warmup_pairs": 1000,
-    "timed_pairs": 100000,
-    "expected_hits": 100000,
+    "warmup_percent": 1,
     "engine_order": ["tsukuyomi", "go", "rust", "pike", "re2"],
-    "operation": "Boolean search"
+    "unit": "ms"
   },
   "environment": {
     "platform": "Oracle Linux Server 10.2 6.12.0-208.112.5.2.el10uek.aarch64",
@@ -16,11 +14,11 @@
     "mem_kib": 11159748,
     "affinity": [1],
     "idle_percent_before_run": {
-      "cpu0": 98.58,
-      "cpu1": 98.59
+      "cpu0": 99.0,
+      "cpu1": 96.19
     },
-    "tky_commit": "a51dbfc17c27b8b3531fa567513e77027ff4afcf",
-    "bench_commit": "8665842d87d2f1a06869772831513343958925db",
+    "tky_commit": "685c392c0ef2e69ab4e291ce72ca49dd8be9aeff",
+    "bench_commit": "ec749e4ac0893ee0933ac260e8279a31de1c29b2",
     "tky": "tky 0.3.0",
     "clang": "23.1.3",
     "go": "go1.26.10 linux/arm64",
@@ -34,22 +32,118 @@
     "literal": {
       "pattern": "status=ready",
       "hit": "worker=5 status=ready",
-      "miss": "worker=5 status=queued"
+      "miss": "worker=5 status=queued",
+      "operation": "boolean",
+      "timed_pairs": 100000,
+      "warmup_pairs": 1000,
+      "expected_hits": 100000
     },
     "dated": {
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
       "hit": "2026-12-22",
-      "miss": "2026/12/22"
+      "miss": "2026/12/22",
+      "operation": "boolean",
+      "timed_pairs": 100000,
+      "warmup_pairs": 1000,
+      "expected_hits": 100000
     },
     "request": {
       "pattern": "(GET|POST) /api/[a-z]+",
       "hit": "09:30 GET /api/orders",
-      "miss": "09:30 GET /assets/icon"
+      "miss": "09:30 GET /assets/icon",
+      "operation": "boolean",
+      "timed_pairs": 100000,
+      "warmup_pairs": 1000,
+      "expected_hits": 100000
     },
     "unicode": {
       "pattern": "東京.駅",
       "hit": "路線 東京東駅 到着",
-      "miss": "路線 東京駅 到着"
+      "miss": "路線 東京駅 到着",
+      "operation": "boolean",
+      "timed_pairs": 100000,
+      "warmup_pairs": 1000,
+      "expected_hits": 100000
+    },
+    "alternative-256": {
+      "pattern": "a*b|a",
+      "hit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "miss": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "operation": "boolean",
+      "timed_pairs": 100000,
+      "warmup_pairs": 1000,
+      "expected_hits": 100000
+    },
+    "nested-256": {
+      "pattern": "(a+)+b",
+      "hit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+      "miss": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!",
+      "operation": "boolean",
+      "timed_pairs": 5000,
+      "warmup_pairs": 50,
+      "expected_hits": 5000
+    },
+    "alternative-1024": {
+      "pattern": "a*b|a",
+      "hit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "miss": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "operation": "boolean",
+      "timed_pairs": 100000,
+      "warmup_pairs": 1000,
+      "expected_hits": 100000
+    },
+    "nested-1024": {
+      "pattern": "(a+)+b",
+      "hit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+      "miss": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!",
+      "operation": "boolean",
+      "timed_pairs": 5000,
+      "warmup_pairs": 50,
+      "expected_hits": 5000
+    },
+    "captures-date": {
+      "pattern": "^([0-9]{4})-([0-9]{2})-([0-9]{2})$",
+      "hit": "2026-12-22",
+      "miss": "2026/12/22",
+      "operation": "captures",
+      "timed_pairs": 20000,
+      "warmup_pairs": 200,
+      "expected_hit_output": "2026|12|22",
+      "expected_miss_output": "",
+      "expected_checks": 40000
+    },
+    "captures-request": {
+      "pattern": "(GET|POST) /([a-z]+)/([a-z]+)",
+      "hit": "09:30 GET /api/orders",
+      "miss": "09:30 GET /assets",
+      "operation": "captures",
+      "timed_pairs": 20000,
+      "warmup_pairs": 200,
+      "expected_hit_output": "GET|api|orders",
+      "expected_miss_output": "",
+      "expected_checks": 40000
+    },
+    "findAll": {
+      "pattern": "[0-9]+",
+      "hit": "a12 b345 c6",
+      "miss": "none",
+      "operation": "findAll",
+      "timed_pairs": 20000,
+      "warmup_pairs": 200,
+      "expected_hit_output": "12|345|6",
+      "expected_miss_output": "",
+      "expected_checks": 40000
+    },
+    "replaceAll": {
+      "pattern": "[0-9]+",
+      "hit": "a12 b345 c6",
+      "miss": "none",
+      "operation": "replaceAll",
+      "timed_pairs": 20000,
+      "warmup_pairs": 200,
+      "expected_hit_output": "a# b# c#",
+      "expected_miss_output": "none",
+      "expected_checks": 40000
     }
   },
   "results": [
@@ -57,14 +151,14 @@
       "workload": "literal",
       "engine": "tsukuyomi",
       "verified": true,
-      "samples_ms": [37, 37, 37, 37, 37],
+      "samples_ms": [37, 37, 36, 37, 36],
       "median_ms": 37
     },
     {
       "workload": "literal",
       "engine": "go",
       "verified": true,
-      "samples_ms": [24, 24, 25, 24, 24],
+      "samples_ms": [24, 24, 24, 24, 24],
       "median_ms": 24
     },
     {
@@ -78,22 +172,22 @@
       "workload": "literal",
       "engine": "pike",
       "verified": true,
-      "samples_ms": [156, 155, 156, 157, 156],
-      "median_ms": 156
+      "samples_ms": [158, 155, 157, 157, 156],
+      "median_ms": 157
     },
     {
       "workload": "literal",
       "engine": "re2",
       "verified": true,
-      "samples_ms": [21, 21, 21, 21, 21],
+      "samples_ms": [21, 21, 22, 21, 21],
       "median_ms": 21
     },
     {
       "workload": "dated",
       "engine": "tsukuyomi",
       "verified": true,
-      "samples_ms": [2300, 2298, 2302, 2285, 2290],
-      "median_ms": 2298
+      "samples_ms": [67, 67, 68, 67, 68],
+      "median_ms": 67
     },
     {
       "workload": "dated",
@@ -113,8 +207,8 @@
       "workload": "dated",
       "engine": "pike",
       "verified": true,
-      "samples_ms": [40, 40, 40, 40, 41],
-      "median_ms": 40
+      "samples_ms": [40, 40, 39, 39, 39],
+      "median_ms": 39
     },
     {
       "workload": "dated",
@@ -127,28 +221,28 @@
       "workload": "request",
       "engine": "tsukuyomi",
       "verified": true,
-      "samples_ms": [15032, 15220, 14963, 14963, 14952],
-      "median_ms": 14963
+      "samples_ms": [87, 87, 88, 88, 87],
+      "median_ms": 87
     },
     {
       "workload": "request",
       "engine": "go",
       "verified": true,
-      "samples_ms": [153, 153, 153, 153, 154],
-      "median_ms": 153
+      "samples_ms": [154, 154, 154, 154, 153],
+      "median_ms": 154
     },
     {
       "workload": "request",
       "engine": "rust",
       "verified": true,
-      "samples_ms": [12, 13, 12, 12, 12],
+      "samples_ms": [12, 12, 12, 12, 14],
       "median_ms": 12
     },
     {
       "workload": "request",
       "engine": "pike",
       "verified": true,
-      "samples_ms": [170, 170, 169, 170, 170],
+      "samples_ms": [170, 169, 170, 170, 169],
       "median_ms": 170
     },
     {
@@ -162,8 +256,8 @@
       "workload": "unicode",
       "engine": "tsukuyomi",
       "verified": true,
-      "samples_ms": [6151, 6144, 6129, 6124, 6136],
-      "median_ms": 6136
+      "samples_ms": [112, 112, 111, 110, 112],
+      "median_ms": 112
     },
     {
       "workload": "unicode",
@@ -176,15 +270,15 @@
       "workload": "unicode",
       "engine": "rust",
       "verified": true,
-      "samples_ms": [12, 13, 12, 12, 12],
+      "samples_ms": [12, 12, 12, 12, 12],
       "median_ms": 12
     },
     {
       "workload": "unicode",
       "engine": "pike",
       "verified": true,
-      "samples_ms": [164, 161, 164, 164, 162],
-      "median_ms": 164
+      "samples_ms": [161, 161, 161, 160, 159],
+      "median_ms": 161
     },
     {
       "workload": "unicode",
@@ -192,6 +286,296 @@
       "verified": true,
       "samples_ms": [23, 23, 23, 23, 23],
       "median_ms": 23
+    },
+    {
+      "workload": "alternative-256",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [410, 410, 411, 411, 411],
+      "median_ms": 411
+    },
+    {
+      "workload": "alternative-256",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [1993, 1986, 1986, 1991, 1986],
+      "median_ms": 1986
+    },
+    {
+      "workload": "alternative-256",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [7, 7, 7, 7, 7],
+      "median_ms": 7
+    },
+    {
+      "workload": "alternative-256",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [1490, 1452, 1451, 1451, 1462],
+      "median_ms": 1452
+    },
+    {
+      "workload": "alternative-256",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [61, 61, 61, 61, 61],
+      "median_ms": 61
+    },
+    {
+      "workload": "nested-256",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [35, 35, 36, 35, 36],
+      "median_ms": 35
+    },
+    {
+      "workload": "nested-256",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [95, 95, 95, 95, 95],
+      "median_ms": 95
+    },
+    {
+      "workload": "nested-256",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [5, 5, 5, 5, 5],
+      "median_ms": 5
+    },
+    {
+      "workload": "nested-256",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [161, 163, 162, 162, 162],
+      "median_ms": 162
+    },
+    {
+      "workload": "nested-256",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [5, 5, 5, 5, 5],
+      "median_ms": 5
+    },
+    {
+      "workload": "alternative-1024",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [1501, 1495, 1494, 1493, 1494],
+      "median_ms": 1494
+    },
+    {
+      "workload": "alternative-1024",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [7877, 7879, 7872, 7869, 7869],
+      "median_ms": 7872
+    },
+    {
+      "workload": "alternative-1024",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [12, 11, 12, 12, 12],
+      "median_ms": 12
+    },
+    {
+      "workload": "alternative-1024",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [5805, 5876, 5835, 5876, 5834],
+      "median_ms": 5835
+    },
+    {
+      "workload": "alternative-1024",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [198, 198, 198, 199, 198],
+      "median_ms": 198
+    },
+    {
+      "workload": "nested-1024",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [133, 133, 134, 134, 134],
+      "median_ms": 134
+    },
+    {
+      "workload": "nested-1024",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [376, 376, 376, 380, 376],
+      "median_ms": 376
+    },
+    {
+      "workload": "nested-1024",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [19, 19, 20, 19, 19],
+      "median_ms": 19
+    },
+    {
+      "workload": "nested-1024",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [654, 659, 660, 661, 659],
+      "median_ms": 659
+    },
+    {
+      "workload": "nested-1024",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [19, 19, 19, 20, 19],
+      "median_ms": 19
+    },
+    {
+      "workload": "captures-date",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [487, 479, 480, 480, 480],
+      "median_ms": 480
+    },
+    {
+      "workload": "captures-date",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [11, 10, 11, 11, 11],
+      "median_ms": 11
+    },
+    {
+      "workload": "captures-date",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [4, 5, 4, 5, 4],
+      "median_ms": 4
+    },
+    {
+      "workload": "captures-date",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [10, 10, 10, 10, 10],
+      "median_ms": 10
+    },
+    {
+      "workload": "captures-date",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [5, 5, 6, 5, 5],
+      "median_ms": 5
+    },
+    {
+      "workload": "captures-request",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [895, 895, 920, 897, 902],
+      "median_ms": 897
+    },
+    {
+      "workload": "captures-request",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [42, 45, 43, 42, 42],
+      "median_ms": 42
+    },
+    {
+      "workload": "captures-request",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [8, 8, 9, 9, 9],
+      "median_ms": 9
+    },
+    {
+      "workload": "captures-request",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [46, 46, 46, 46, 46],
+      "median_ms": 46
+    },
+    {
+      "workload": "captures-request",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [11, 11, 11, 11, 11],
+      "median_ms": 11
+    },
+    {
+      "workload": "findAll",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [75, 75, 76, 76, 75],
+      "median_ms": 75
+    },
+    {
+      "workload": "findAll",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [23, 23, 24, 24, 24],
+      "median_ms": 24
+    },
+    {
+      "workload": "findAll",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [8, 8, 7, 8, 7],
+      "median_ms": 8
+    },
+    {
+      "workload": "findAll",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [19, 19, 19, 19, 19],
+      "median_ms": 19
+    },
+    {
+      "workload": "findAll",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [13, 13, 16, 13, 13],
+      "median_ms": 13
+    },
+    {
+      "workload": "replaceAll",
+      "engine": "tsukuyomi",
+      "verified": true,
+      "samples_ms": [86, 87, 87, 87, 86],
+      "median_ms": 87
+    },
+    {
+      "workload": "replaceAll",
+      "engine": "go",
+      "verified": true,
+      "samples_ms": [20, 21, 20, 20, 20],
+      "median_ms": 20
+    },
+    {
+      "workload": "replaceAll",
+      "engine": "rust",
+      "verified": true,
+      "samples_ms": [7, 7, 7, 7, 7],
+      "median_ms": 7
+    },
+    {
+      "workload": "replaceAll",
+      "engine": "pike",
+      "verified": true,
+      "samples_ms": [19, 19, 19, 19, 19],
+      "median_ms": 19
+    },
+    {
+      "workload": "replaceAll",
+      "engine": "re2",
+      "verified": true,
+      "samples_ms": [16, 16, 16, 16, 16],
+      "median_ms": 16
     }
-  ]
+  ],
+  "baseline": {
+    "tky_commit": "a51dbfc17c27b8b3531fa567513e77027ff4afcf",
+    "report_commit": "22048e9e807c5e2ed5317cf730772aff00f6ea55",
+    "tsukuyomi_median_ms": {
+      "literal": 37,
+      "dated": 2298,
+      "request": 14963,
+      "unicode": 6136
+    }
+  }
 }
