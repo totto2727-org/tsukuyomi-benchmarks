@@ -39,7 +39,12 @@ fn outputPairs re op hit miss a b n count =
     let y = if output re op miss == b then 1 else 0
     outputPairs re op hit miss a b (n - 1) (count + x + y)
 
-pub fn main : Unit -> Unit ! Never with { Clock, Env, Io }
+fn failVerification : String -> Unit ! Never with { Io, Proc }
+fn failVerification message =
+  let _ = @io.eprintln message
+  @proc.setExitCode 1
+
+pub fn main : Unit -> Unit ! Never with { Clock, Env, Io, Proc }
 pub fn main () =
   let args = @env.args ()
   let mode = @list.getOr args 0 ""
@@ -51,13 +56,13 @@ pub fn main () =
   let a = @list.getOr args 6 ""
   let b = @list.getOr args 7 ""
   match @regex.compile pat with
-    | Err err -> @io.eprintln (@regex.toErrorInfo err).message
+    | Err err -> failVerification (@regex.toErrorInfo err).message
     | Ok re ->
       let boolean = op == "boolean"
       let valid =
         if boolean then @regex.isMatch re hit && not (@regex.isMatch re miss)
         else outputPairs re op hit miss a b 1 0 == 2
-      if not valid || n < 100 then @io.eprintln "fixture mismatch"
+      if not valid || n < 100 then failVerification "fixture mismatch"
       else if mode == "verify" then @io.println "ok"
       else if mode == "measure" then
         let factor = if boolean then 1 else 2
@@ -66,5 +71,5 @@ pub fn main () =
         let count = if boolean then pairs re hit miss n 0 else outputPairs re op hit miss a b n 0
         let elapsed = @clock.nowMs () - start
         if count == n * factor && warm == (n / 100) * factor then @io.println (@int.toString elapsed)
-        else @io.eprintln "checksum mismatch"
-      else @io.eprintln "expected verify or measure"
+        else failVerification "checksum mismatch"
+      else failVerification "expected verify or measure"

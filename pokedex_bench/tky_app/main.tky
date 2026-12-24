@@ -322,7 +322,10 @@ fn sumDetailIds i n acc =
   if i >= n then acc
   else sumDetailIds (i + 1) n (acc + ((i % 151) + 1))
 
-pub fn main : Unit -> Unit ! Never with { Io, Fs, Clock, Mut }
+pub fn main : Unit -> Unit ! Never with { Io, Fs, Clock, Mut, Proc }
 pub fn main () =
-  let raw = (@fs.readFile "pokedex_bench/data/pokedex_151.json") |> catch | IoError _ -> "[]"
-  @io.println (runBenchWithJson raw)
+  (@io.println (runBenchWithJson (@fs.readFile "pokedex_bench/data/pokedex_151.json")))
+    |> catch
+      | IoError _ ->
+        let _ = @io.eprintln "cannot read pokedex_151.json"
+        @proc.setExitCode 1
