@@ -43,12 +43,16 @@ func runServer(proto, certPath, keyPath string) {
 		}
 		payload := itemPayload{
 			ID:       id,
-			Tag:      fmt.Sprintf("item_%d", id),
+			Tag:      "item_" + strconv.FormatUint(id, 10),
 			Checksum: id*131 + 17,
 		}
+		body, err := json.Marshal(payload)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("content-type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_ = json.NewEncoder(w).Encode(payload)
+		_, _ = w.Write(body)
 	})
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

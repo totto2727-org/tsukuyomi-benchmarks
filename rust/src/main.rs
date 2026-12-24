@@ -55,54 +55,53 @@ fn w1_pure_cpu() -> i64 {
     acc
 }
 
-enum Tree {
-    Leaf,
-    Node {
-        val: i64,
-        left: Box<Tree>,
-        right: Box<Tree>,
-    },
+type Tree = Option<Box<Node>>;
+
+struct Node {
+    val: i64,
+    left: Tree,
+    right: Tree,
 }
 
 fn build_tree(n: i64, seed: i64) -> Tree {
     if n <= 0 {
-        Tree::Leaf
+        None
     } else {
         let left_n = (n - 1) / 2;
         let right_n = n - 1 - left_n;
         let v = (seed * 131 + n * 17 + 29) % MOD;
         let left_seed = (seed * 31 + 7) % MOD;
         let right_seed = (seed * 37 + 13) % MOD;
-        Tree::Node {
+        Some(Box::new(Node {
             val: v,
-            left: Box::new(build_tree(left_n, left_seed)),
-            right: Box::new(build_tree(right_n, right_seed)),
-        }
+            left: build_tree(left_n, left_seed),
+            right: build_tree(right_n, right_seed),
+        }))
     }
 }
 
 fn transform_tree(t: &Tree, depth: i64) -> Tree {
-    match t {
-        Tree::Leaf => Tree::Leaf,
-        Tree::Node { val, left, right } => {
+    match t.as_deref() {
+        None => None,
+        Some(Node { val, left, right }) => {
             let nv = if depth % 2 == 0 {
                 (val * 3 + depth * 11 + 5) % MOD
             } else {
                 (val * 5 + depth * 7 + 13) % MOD
             };
-            Tree::Node {
+            Some(Box::new(Node {
                 val: nv,
-                left: Box::new(transform_tree(left, depth + 1)),
-                right: Box::new(transform_tree(right, depth + 1)),
-            }
+                left: transform_tree(left, depth + 1),
+                right: transform_tree(right, depth + 1),
+            }))
         }
     }
 }
 
 fn fold_tree(t: &Tree, acc: i64) -> i64 {
-    match t {
-        Tree::Leaf => (acc * 131 + 1) % MOD,
-        Tree::Node { val, left, right } => {
+    match t.as_deref() {
+        None => (acc * 131 + 1) % MOD,
+        Some(Node { val, left, right }) => {
             let a1 = (acc * 131 + val + 17) % MOD;
             let a2 = fold_tree(left, a1);
             fold_tree(right, a2)

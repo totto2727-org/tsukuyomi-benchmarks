@@ -12,7 +12,6 @@ const BIG_TWENTY_NINE = BigInt('29')
 const BIG_THIRTY_ONE = BigInt('31')
 const BIG_THIRTY_SEVEN = BigInt('37')
 const BIG_FORTY_TWO = BigInt('42')
-const BIG_NINETY_SEVEN = BigInt('97')
 const BIG_ONE_THIRTY_ONE = BigInt('131')
 const BIG_ONE_THOUSAND_NINE = BigInt('1009')
 const BIG_FIVE_HUNDRED = BigInt('500')
@@ -29,6 +28,7 @@ const TREE_NODES = 200_000
 const BUFFER_LEN = 1_000_000
 const TASK_COUNT = 64
 const REJECT_INTERVAL = 5
+const INDEX_MOD = 97
 const WEIGHT_MOD = 251
 const FIRST_ODD_DIVISOR = 3
 const EVEN_DIVISOR = 2
@@ -137,7 +137,7 @@ const w3BufferScan = (): bigint => {
   // oxlint-disable-next-line rules/no-for-loops, rules/no-let -- In-place buffer transform avoids allocation in the w3 benchmark.
   for (let idx = 0; idx < BUFFER_LEN; idx += 1) {
     const current = buf[idx] ?? BIG_ZERO
-    buf[idx] = (current * BIG_SEVEN + BigInt(idx % Number(BIG_NINETY_SEVEN)) * BIG_THIRTEEN + BIG_THREE) % MOD32
+    buf[idx] = (current * BIG_SEVEN + BigInt(idx % INDEX_MOD) * BIG_THIRTEEN + BIG_THREE) % MOD32
   }
   // oxlint-disable-next-line rules/no-let -- Accumulator avoids allocation across 1M elements in w3.
   let acc = BIG_ZERO
