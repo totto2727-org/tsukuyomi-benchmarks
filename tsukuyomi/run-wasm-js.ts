@@ -1,44 +1,23 @@
 import { Console, Data, Effect, Layer, Match, Predicate } from 'effect'
-import type { Scope } from 'effect'
 
-const MOD32 = BigInt('1000000007')
 const BIG_ZERO = BigInt(0)
-const BIG_THREE = BigInt('3')
-const BIG_SEVEN = BigInt('7')
-const BIG_THIRTEEN = BigInt('13')
-const BIG_NINETY_SEVEN = BigInt('97')
-const BIG_LCG_MUL = BigInt('2654435761')
-const BIG_LCG_ADD = BigInt('1013904223')
 const BIG_MULTIPLIER = BigInt('37')
 const BIG_BIAS = BigInt('13')
-const BUFFER_LEN = 1_000_000
-const SLAB_ALIGNMENT = 64
 const MODE_ARG_INDEX = 2
 
-interface SlabView {
-  magic: string
-  version: number
-  ptr: number
-  data: BigInt64Array
-}
-
 interface GeneratedTsukuyomiModule {
-  memory: { buffer: ArrayBufferLike }
   liveAllocations: () => bigint
-  SlabView: {
-    scopedFromBigInts: (values: BigInt64Array) => Effect.Effect<SlabView, unknown, Scope.Scope>
-  }
   effects: {
     workloads_w1PureCpu: () => Effect.Effect<bigint>
     workloads_w2AdtMemory: () => Effect.Effect<bigint>
-    workloads_w3SumTransformedSlab: (slab: SlabView) => Effect.Effect<bigint>
+    workloads_w3BufferScan: () => Effect.Effect<bigint>
     workloads_w4WithConfig: () => Effect.Effect<bigint, unknown>
   }
 }
 
 interface GeneratedExports {
   ComputeConfig: Parameters<typeof Layer.succeed>[0]
-  loadModule: () => Promise<GeneratedTsukuyomiModule>
+  loadModule: () => Effect.Effect<GeneratedTsukuyomiModule, unknown>
 }
 
 class BenchmarkAssertionError extends Data.TaggedError('BenchmarkAssertionError')<{
@@ -48,24 +27,6 @@ class BenchmarkAssertionError extends Data.TaggedError('BenchmarkAssertionError'
 const assertCondition = (condition: boolean, message: string): Effect.Effect<void, BenchmarkAssertionError> =>
   condition ? Effect.void : Effect.fail(new BenchmarkAssertionError({ message }))
 
-const fillInitialBuffer = (): BigInt64Array => {
-  const initBuf = new BigInt64Array(BUFFER_LEN)
-  // oxlint-disable-next-line rules/no-for-loops, rules/no-let -- In-place fill of 1M BigInt64Array elements avoids extra allocations in w3.
-  for (let idx = 0; idx < BUFFER_LEN; idx += 1) {
-    const bigIdx = BigInt(idx)
-    initBuf[idx] = (bigIdx * BIG_LCG_MUL + BIG_LCG_ADD) % MOD32
-  }
-  return initBuf
-}
-
-const transformSlabInPlace = (data: BigInt64Array): void => {
-  // oxlint-disable-next-line rules/no-for-loops, rules/no-let -- In-place zero-copy transform of 1M SlabView elements is the w3 benchmark contract.
-  for (let idx = 0; idx < BUFFER_LEN; idx += 1) {
-    const bigIdx = BigInt(idx)
-    const current = data[idx] ?? BIG_ZERO
-    data[idx] = (current * BIG_SEVEN + (bigIdx % BIG_NINETY_SEVEN) * BIG_THIRTEEN + BIG_THREE) % MOD32
-  }
-}
 
 const loadGeneratedExports = Effect.fn('tky.loadGeneratedExports')(function* () {
   const wrapperUrl = new URL('_build/wasm/tsukuyomi_bench.mjs', import.meta.url).href
@@ -87,21 +48,7 @@ const runW2 = Effect.fn('tky.runW2')(function* (mod: GeneratedTsukuyomiModule) {
 })
 
 const runW3 = Effect.fn('tky.runW3')(function* (mod: GeneratedTsukuyomiModule) {
-  const initBuf = fillInitialBuffer()
-  const res = yield* Effect.scoped(
-    Effect.gen(function* () {
-      const slab = yield* mod.SlabView.scopedFromBigInts(initBuf)
-      yield* assertCondition(slab.magic === 'IBSL', "SlabView magic must be 'IBSL'")
-      yield* assertCondition(slab.version === 1, 'SlabView version must be 1')
-      yield* assertCondition(slab.ptr % SLAB_ALIGNMENT === 0, 'SlabView ptr must be 64-byte aligned')
-      yield* assertCondition(
-        slab.data.buffer === mod.memory.buffer,
-        'SlabView data must alias mod.memory.buffer zero-copy',
-      )
-      transformSlabInPlace(slab.data)
-      return yield* mod.effects.workloads_w3SumTransformedSlab(slab)
-    }),
-  )
+  const res = yield* mod.effects.workloads_w3BufferScan()
   yield* Console.log(`w3_buffer_scan=${res}`)
 })
 
@@ -123,10 +70,7 @@ const runW4 = Effect.fn('tky.runW4')(function* (
 const program = Effect.gen(function* () {
   const mode = process.argv[MODE_ARG_INDEX] ?? 'all'
   const generated = yield* loadGeneratedExports()
-  const mod = yield* Effect.promise(async () => {
-    const loaded = await generated.loadModule()
-    return loaded
-  })
+  const mod = yield* generated.loadModule()
   const initialLeaks = mod.liveAllocations()
   yield* assertCondition(initialLeaks === BIG_ZERO, `initial liveAllocations must be 0n, got ${initialLeaks}`)
 

@@ -15,7 +15,7 @@ interface WasmBenchModule {
 }
 
 interface WrapperExports {
-  loadModule: () => Promise<WasmBenchModule>
+  loadModule: () => Effect.Effect<WasmBenchModule, unknown>
 }
 
 const importWrapper = async (wrapperPath: string): Promise<WrapperExports> => {
@@ -31,7 +31,7 @@ const program = Effect.gen(function* () {
   const rawJson = yield* fs.readFileString(pathSvc.join(repoRoot, 'pokedex_bench', 'data', 'pokedex_151.json'))
   const wrapperPath = pathSvc.join(repoRoot, 'pokedex_bench', 'tky_app', '_build', 'wasm', 'pokedex_tky_bench.mjs')
   const wrapper = yield* Effect.promise(async () => importWrapper(wrapperPath))
-  const mod = yield* Effect.promise(async () => wrapper.loadModule())
+  const mod = yield* wrapper.loadModule()
   const output = yield* mod.effects.runBenchWithJson(rawJson)
   const leaks = mod.liveAllocations()
   if (leaks !== ZERO_ALLOCS) {

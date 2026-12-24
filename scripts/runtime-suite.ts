@@ -284,7 +284,7 @@ const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTa
     },
     {
       id: 'tsukuyomi-wasm-js',
-      label: 'Tsukuyomi (wasm+JSPI+effect@4.1.5+SlabView)',
+      label: 'Tsukuyomi (wasm+JSPI+effect@4.1.5)',
       category: 'wasm',
       sharedBuildKey: 'tky-wasm',
       unavailableReason: tkyMissing,
