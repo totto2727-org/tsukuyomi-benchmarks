@@ -6,13 +6,20 @@ const tools = new Map([
   ['awk', { cmd: 'bawk', version: '0.1.3' }],
 ])
 
-export const bloodInvocation = (reference: { id: string; args: readonly string[] }) => {
+export const bloodInvocation = (reference: {
+  id: string
+  args: string[]
+}): { id: string; label: string; cmd: string; args: string[] } | undefined => {
   const tool = tools.get(reference.id)
-  if (!tool) return undefined
-  return {
-    id: tool.cmd,
-    label: tool.cmd + ' ' + tool.version,
-    cmd: tool.cmd,
-    args: [...reference.args],
-  }
+  return tool
+    ? {
+        id: tool.cmd,
+        label: `${tool.cmd} ${tool.version}`,
+        cmd: tool.cmd,
+        args: [...reference.args],
+      }
+    : undefined
 }
+
+export const normalizeSmoke = (id: string, out: string): string =>
+  id === 'rg' || id === 'fd' ? out.split('\n').toSorted().join('\n') : out

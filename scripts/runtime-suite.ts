@@ -3,6 +3,7 @@ import type { ChildProcessSpawner } from 'effect/process'
 
 import type { BenchmarkCommandError } from './benchmark-command-error.ts'
 import { BenchmarkError } from './benchmark-error.ts'
+import { readEnvVar } from './env.ts'
 import { fileSize, parseChecksumLine, runTimed, summarizeMs, toKib, toMib } from './exec.ts'
 import type { RunTimedResult } from './exec.ts'
 import { WORKLOADS } from './schema.ts'
@@ -28,7 +29,7 @@ interface RuntimeTargetSpec {
   unavailableReason: string | undefined
   artifactPaths: string[]
   buildNeeded: Effect.Effect<boolean, never, FileSystem.FileSystem>
-  build: Effect.Effect<RunTimedResult, RuntimeError, RuntimeEnv>
+  build: Effect.Effect<unknown, RuntimeError, RuntimeEnv>
   run: (workloadId: string) => RunSpec
 }
 
@@ -301,8 +302,23 @@ const createTsukuyomiTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTa
   ]
 }
 
+const ultraTarget = (): RuntimeTargetSpec => {
+  const binary = readEnvVar('ULTRA_BENCH_BIN') ?? ''
+  return {
+    id: 'ultra-native',
+    label: 'Ultra (native)',
+    category: 'native',
+    unavailableReason: binary.length ? undefined : 'ULTRA_BENCH_BIN is unset',
+    artifactPaths: [binary],
+    buildNeeded: Effect.succeed(false),
+    build: Effect.void,
+    run: (workloadId) => ({ cmd: binary, args: [workloadId], checkLeak: false }),
+  }
+}
+
 const createTargets = (pathSvc: Path.Path, tools: ToolPaths): RuntimeTargetSpec[] => [
   ...createNativeTargets(pathSvc, tools),
+  ultraTarget(),
   ...createMoonBitTargets(pathSvc, tools),
   ...createTsTargets(pathSvc, tools),
   ...createTsukuyomiTargets(pathSvc, tools),
@@ -392,7 +408,7 @@ export const runRuntimeSuite = Effect.fn('bench.runRuntimeSuite')(function* (too
       const needsBuild = opts.rebuild || (yield* target.buildNeeded)
       const builtSet = yield* Ref.get(builtShared)
       const alreadyBuilt = Predicate.isString(target.sharedBuildKey) && builtSet.has(target.sharedBuildKey)
-      if (needsBuild && !alreadyBuilt) {
+      if (needsBuild && !alreadyBuilt && target.id !== 'ultra-native') {
         yield* Console.log(`[runtime] building ${target.id}...`)
         yield* target.build
         if (Predicate.isString(target.sharedBuildKey)) {

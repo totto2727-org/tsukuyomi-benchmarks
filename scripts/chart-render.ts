@@ -58,6 +58,7 @@ const COMP_VALUE_OFFSET = 11
 
 const NATIVE_TARGET_IDS = [
   'rust-native',
+  'ultra-native',
   'go-native',
   'tsukuyomi-native-c',
   'tsukuyomi-native-c-dev',
@@ -154,6 +155,7 @@ const barColorClass = (targetId: string): string =>
     Match.when('tsukuyomi-native-c-dev', () => 'bar-tky-secondary'),
     Match.when('tsukuyomi-native-cranelift', () => 'bar-tky-secondary'),
     Match.when('tsukuyomi-wasm-js', () => 'bar-tky-secondary'),
+    Match.when('ultra-native', () => 'bar-ultra'),
     Match.when('rust-native', () => 'bar-rust'),
     Match.when('go-native', () => 'bar-go'),
     Match.when('haskell-native', () => 'bar-haskell'),
@@ -227,6 +229,7 @@ const buildStyles = (): string =>
     '  .footer { font: 400 10.5px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--subtle); }',
     '  .bar-tky-primary { fill: var(--tky-primary); }',
     '  .bar-tky-secondary { fill: var(--tky-secondary); }',
+    '  .bar-ultra { fill: #9874cf; }',
     '  .bar-rust { fill: var(--rust); }',
     '  .bar-go { fill: var(--go); }',
     '  .bar-haskell { fill: var(--haskell); }',

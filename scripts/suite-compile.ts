@@ -1,10 +1,10 @@
 import { NodeRuntime, NodeServices } from '@effect/platform-node'
-import { Array, Console, Effect, FileSystem, Path, Predicate, Schema } from 'effect'
+import { Array, Console, Effect, FileSystem, Path, Predicate, Schema, String } from 'effect'
 
 import { BenchmarkError } from './benchmark-error.ts'
 import { fileSize, parseChecksumLine, runTimed, toKib, toMib } from './exec.ts'
 import { BenchmarkReportSchema } from './schema.ts'
-import type { LargeDagSuiteResult, RealworldCompileTarget } from './schema.ts'
+import type { RealworldCompileTarget } from './schema.ts'
 import {
   benchTkyDagVariants,
   buildBottleneckNotes,
@@ -76,8 +76,8 @@ const runSuite3ATky = Effect.fn('bench.compile.suite3A.tky')(function* (tools: T
       cache_hit_ms: tkyDev.hitMs,
       cold_peak_rss_mib: toMib(tkyDev.coldRssBytes),
       artifact_kib: toKib(yield* fileSize(tkyDevOut)) ?? 0,
-      checksum: 'verified-suite2',
-      verified: true,
+      checksum: '',
+      verified: false,
       cold_timings_ms: tkyDev.coldTimings,
     },
     {
@@ -90,8 +90,8 @@ const runSuite3ATky = Effect.fn('bench.compile.suite3A.tky')(function* (tools: T
       cache_hit_ms: tkyRel.hitMs,
       cold_peak_rss_mib: toMib(tkyRel.coldRssBytes),
       artifact_kib: toKib(yield* fileSize(tkyRelOut)) ?? 0,
-      checksum: 'verified-suite2',
-      verified: true,
+      checksum: '',
+      verified: false,
       cold_timings_ms: tkyRel.coldTimings,
     },
   ]
@@ -227,8 +227,8 @@ const runSuite3ARustGo = Effect.fn('bench.compile.suite3A.rustGo')(function* (to
       cache_hit_ms: rustDev.hitMs,
       cold_peak_rss_mib: toMib(rustDev.coldRssBytes),
       artifact_kib: toKib(rustDevSize) ?? 0,
-      checksum: 'verified-suite2',
-      verified: true,
+      checksum: '',
+      verified: false,
       cold_timings_ms: undefined,
     },
     {
@@ -241,8 +241,8 @@ const runSuite3ARustGo = Effect.fn('bench.compile.suite3A.rustGo')(function* (to
       cache_hit_ms: rustRel.hitMs,
       cold_peak_rss_mib: toMib(rustRel.coldRssBytes),
       artifact_kib: toKib(yield* fileSize(pathSvc.join(rustIso, 'release', 'rust-http-bench'))) ?? 0,
-      checksum: 'verified-suite2',
-      verified: true,
+      checksum: '',
+      verified: false,
       cold_timings_ms: undefined,
     },
     {
@@ -255,8 +255,8 @@ const runSuite3ARustGo = Effect.fn('bench.compile.suite3A.rustGo')(function* (to
       cache_hit_ms: goRes.hitMs,
       cold_peak_rss_mib: toMib(goRes.coldRssBytes),
       artifact_kib: toKib(yield* fileSize(goOut)) ?? 0,
-      checksum: 'verified-suite2',
-      verified: true,
+      checksum: '',
+      verified: false,
       cold_timings_ms: undefined,
     },
   ]
@@ -458,7 +458,15 @@ const runSuite3B = Effect.fn('bench.compile.suite3B')(function* (tools: ToolPath
   const rustTargets = yield* benchRustDag({ tools, wsRoot, workDir, genScript })
   const goTargets = yield* benchGoDag({ tools, wsRoot, workDir, genScript })
   const targets = Array.flatten([tkyTargets, mbtTargets, rustTargets, goTargets])
-  const result: LargeDagSuiteResult = {
+  if (
+    String.isEmpty(expected0) ||
+    String.isEmpty(expected1) ||
+    expected0 === expected1 ||
+    targets.some((row) => row.checksum_salt_0 !== expected0 || row.checksum_salt_1 !== expected1)
+  ) {
+    return yield* new BenchmarkError({ message: 'Invalid 65-package DAG output' })
+  }
+  return {
     packages: PACKAGES_COUNT,
     loc: tkyLoc,
     expected_checksum_salt_0: expected0,
@@ -466,7 +474,6 @@ const runSuite3B = Effect.fn('bench.compile.suite3B')(function* (tools: ToolPath
     targets,
     bottleneck_notes: buildBottleneckNotes(targets),
   }
-  return result
 })
 
 const program = Effect.gen(function* () {
@@ -475,7 +482,7 @@ const program = Effect.gen(function* () {
   const repoRoot = pathSvc.resolve(import.meta.dirname, '..')
   const tools = yield* resolveTools(repoRoot)
   const latestPath = pathSvc.join(repoRoot, 'results', 'latest.json')
-  if (!process.argv.includes('--skip-3a')) {
+  if (process.argv.includes('--diagnostic-3a')) {
     const work3a = pathSvc.join(repoRoot, '_build', 'suite3a')
     yield* fs.makeDirectory(work3a, { recursive: true })
     const realworldCompile = Array.flatten([
@@ -483,17 +490,17 @@ const program = Effect.gen(function* () {
       yield* runSuite3AMoon(tools),
       yield* runSuite3ARustGo(tools, work3a),
     ])
-    const report1 = yield* decodeReport(yield* fs.readFileString(latestPath))
+    // Different HTTP applications cannot establish cross-language parity.
     yield* fs.writeFileString(
-      latestPath,
-      `${JSON.stringify({ ...report1, realworld_compile: realworldCompile }, undefined, JSON_INDENT)}\n`,
+      pathSvc.join(work3a, 'diagnostics.json'),
+      JSON.stringify(realworldCompile, undefined, JSON_INDENT),
     )
   }
   const largeDag = yield* runSuite3B(tools)
   const report2 = yield* decodeReport(yield* fs.readFileString(latestPath))
   yield* fs.writeFileString(
     latestPath,
-    `${JSON.stringify({ ...report2, large_dag: largeDag }, undefined, JSON_INDENT)}\n`,
+    `${JSON.stringify({ ...report2, realworld_compile: undefined, large_dag: largeDag }, undefined, JSON_INDENT)}\n`,
   )
   yield* Console.log(`[compile] Saved ${largeDag.targets.length} Suite-3B targets to ${latestPath}.`)
 })

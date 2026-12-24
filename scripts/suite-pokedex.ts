@@ -5,13 +5,11 @@ import { BenchmarkError } from './benchmark-error.ts'
 import { fileSize, round2, runTimed, summarizeMs, toKib, toMib } from './exec.ts'
 import { BenchmarkReportSchema } from './schema.ts'
 import type { PokedexSuiteResult, PokedexTargetResult } from './schema.ts'
+import { measureTriplet as measureBuildTriplet } from './suite-compile-dag.ts'
 import { buildTkyEnv, resolveTools } from './tools.ts'
 
 const ITERATIONS = 5
 const WARMUP = 1
-const BUILD_COLD_ITERS = 3
-const BUILD_WARM_ITERS = 5
-const EVEN_MOD = 2
 const MS_PER_SEC = 1000
 const EXPECTED_CHECKSUM = '6328830141'
 const NSH_REF = 'tag v0.6.0'
@@ -35,46 +33,6 @@ const parseKv = (stdout: string): Record<string, string> => {
 }
 
 const round4 = (val: number): number => Number(val.toFixed(DECIMALS_FOUR))
-
-interface BuildTripletOpts {
-  label: string
-  cmd: string
-  args: string[]
-  cwd: string
-  env?: Record<string, string | undefined> | undefined
-  cleanPaths: string[]
-  touchFile: string
-  touchOriginal: string
-  touchMutated: string
-}
-
-const measureBuildTriplet = Effect.fn('bench.pokedex.measureBuildTriplet')(function* (opts: BuildTripletOpts) {
-  const fs = yield* FileSystem.FileSystem
-  const coldRuns = yield* Effect.forEach(
-    Array.makeBy(BUILD_COLD_ITERS + 1, (idx) => idx),
-    () =>
-      Effect.gen(function* () {
-        yield* Effect.forEach(opts.cleanPaths, (cleanPath) => fs.remove(cleanPath, { recursive: true, force: true }))
-        return yield* runTimed(opts.cmd, opts.args, { cwd: opts.cwd, env: opts.env })
-      }),
-  )
-  const warmRuns = yield* Effect.forEach(
-    Array.makeBy(BUILD_WARM_ITERS + 1, (idx) => idx),
-    (idx) =>
-      Effect.gen(function* () {
-        yield* fs.writeFileString(opts.touchFile, idx % EVEN_MOD === 0 ? opts.touchMutated : opts.touchOriginal)
-        const incRes = yield* runTimed(opts.cmd, opts.args, { cwd: opts.cwd, env: opts.env })
-        const hitRes = yield* runTimed(opts.cmd, opts.args, { cwd: opts.cwd, env: opts.env })
-        return { incMs: incRes.wallMs, hitMs: hitRes.wallMs }
-      }),
-  )
-  yield* fs.writeFileString(opts.touchFile, opts.touchOriginal)
-  const coldMs = summarizeMs(Array.map(coldRuns.slice(1), (item) => item.wallMs)).median_ms
-  const incMs = summarizeMs(Array.map(warmRuns.slice(1), (item) => item.incMs)).median_ms
-  const hitMs = summarizeMs(Array.map(warmRuns.slice(1), (item) => item.hitMs)).median_ms
-  yield* Console.log(`[pokedex] build ${opts.label}: cold=${coldMs}ms inc=${incMs}ms hit=${hitMs}ms`)
-  return { coldMs, incMs, hitMs }
-})
 
 const extractRuntimeSample = (
   kv: Record<string, string>,
@@ -107,22 +65,22 @@ const measureRuntime = Effect.fn('bench.pokedex.measureRuntime')(function* (opts
   checkLeak?: boolean | undefined
   mode: 'tky' | 'nsh'
 }) {
-  yield* Effect.forEach(
-    Array.makeBy(WARMUP, (idx) => idx),
-    () => runTimed(opts.cmd, opts.args, { cwd: opts.cwd, checkLeak: opts.checkLeak }),
-  )
-  const runs = yield* Effect.forEach(
-    Array.makeBy(ITERATIONS, (idx) => idx),
+  const allRuns = yield* Effect.forEach(
+    Array.makeBy(ITERATIONS + WARMUP, (idx) => idx),
     () =>
       Effect.gen(function* () {
         const res = yield* runTimed(opts.cmd, opts.args, { cwd: opts.cwd, checkLeak: opts.checkLeak })
         const kv = parseKv(res.stdout)
-        if (kv['pokedex_checksum'] !== EXPECTED_CHECKSUM) {
+        if (
+          kv['pokedex_checksum'] !== EXPECTED_CHECKSUM ||
+          (opts.mode === 'tky' && (kv['initial_render_iters'] !== '20' || kv['ops'] !== '200'))
+        ) {
           return yield* new BenchmarkError({ message: `${opts.id}: checksum mismatch` })
         }
         return { sample: extractRuntimeSample(kv, opts.mode), rss: res.peakRssBytes }
       }),
   )
+  const runs = allRuns.slice(WARMUP)
   const initMs = round4(summarizeMs(Array.map(runs, (item) => item.sample.init)).median_ms)
   const searchMs = round4(summarizeMs(Array.map(runs, (item) => item.sample.search)).median_ms)
   const typeMs = round4(summarizeMs(Array.map(runs, (item) => item.sample.typeFlt)).median_ms)

@@ -114,10 +114,17 @@ const resolveWasmOpt = Effect.fn('bench.resolveWasmOpt')(function* () {
 export const buildTkyEnv = (opts: BuildTkyEnvOptions): Record<string, string> => {
   const pathSep = opts.pathSvc.sep === '\\' ? ';' : ':'
   const existingPath = readEnvVar('PATH') ?? ''
+  const nativeLib = readEnvVar('TKY_NATIVE_LIB_DIR')
   const baseEntries: [string, string][] = [
-    ['TKY_RT_INCLUDE_DIR', opts.pathSvc.join(opts.tkyRoot, 'crates', 'tky-runtime', 'csrc')],
-    ['TKY_RT_LIB_PATH', opts.pathSvc.join(opts.tkyRoot, 'target', 'release', 'libtky_rt.a')],
-    ['TKY_STD_DIR', opts.pathSvc.join(opts.tkyRoot, 'std')],
+    [
+      'TKY_RT_INCLUDE_DIR',
+      readEnvVar('TKY_RT_INCLUDE_DIR') ?? opts.pathSvc.join(opts.tkyRoot, 'crates', 'tky-runtime', 'csrc'),
+    ],
+    [
+      'TKY_RT_LIB_PATH',
+      readEnvVar('TKY_RT_LIB_PATH') ?? opts.pathSvc.join(opts.tkyRoot, 'target', 'release', 'libtky_rt.a'),
+    ],
+    ['TKY_STD_DIR', readEnvVar('TKY_STD_DIR') ?? opts.pathSvc.join(opts.tkyRoot, 'std')],
     ['TKY_NODE', opts.nodeBin],
   ]
   const tkyBinEntry: [string, string][] = Predicate.isNotNullish(opts.tkyBin) ? [['TKY_BIN', opts.tkyBin]] : []
@@ -133,7 +140,8 @@ export const buildTkyEnv = (opts: BuildTkyEnvOptions): Record<string, string> =>
         ],
       ]
     : []
-  const withBin = Array.appendAll(baseEntries, tkyBinEntry)
+  const nativeEntries: [string, string][] = Predicate.isNotNullish(nativeLib) ? [['TKY_NATIVE_LIB_DIR', nativeLib]] : []
+  const withBin = Array.appendAll(Array.appendAll(baseEntries, nativeEntries), tkyBinEntry)
   const withCache = Array.appendAll(withBin, tkyCacheEntry)
   return Object.fromEntries(Array.appendAll(withCache, wasmOptEntries))
 }
@@ -149,7 +157,8 @@ export const resolveTools = Effect.fn('bench.resolveTools')(function* (repoRoot:
   const ghc = yield* findExecutable('ghc')
   const nix = yield* findExecutable('nix')
   const tkyRoot = yield* resolveTkyRoot(repoRoot)
-  const tkyCandidate = Predicate.isNullish(tkyRoot) ? undefined : pathSvc.join(tkyRoot, '_build', 'bin', 'tky')
+  const tkyCandidate =
+    readEnvVar('TKY_BIN') ?? (Predicate.isNullish(tkyRoot) ? undefined : pathSvc.join(tkyRoot, '_build', 'bin', 'tky'))
   const tky =
     Predicate.isNotNullish(tkyCandidate) && (yield* fs.exists(tkyCandidate).pipe(Effect.orElseSucceed(() => false)))
       ? tkyCandidate

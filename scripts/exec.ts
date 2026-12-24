@@ -1,4 +1,4 @@
-import { Array, Effect, FileSystem, Option, Path, Predicate, Schema, Stream, String } from 'effect'
+import { Array, Effect, FileSystem, Path, Predicate, Schema, Stream, String } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
 import { BenchmarkCommandError } from './benchmark-command-error.ts'
@@ -22,6 +22,7 @@ export type RunTimedResult = typeof RunTimedResultSchema.Type
 export interface RunOptions {
   cwd?: string | undefined
   env?: Record<string, string | undefined> | undefined
+  untimed?: boolean | undefined
   checkLeak?: boolean | undefined
 }
 
@@ -46,10 +47,11 @@ export const runTimed = Effect.fn('bench.runTimed')(function* (cmd: string, args
   const fs = yield* FileSystem.FileSystem
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const isDarwin = process.platform === 'darwin'
-  const hasTime = yield* fs.exists('/usr/bin/time').pipe(Effect.orElseSucceed(() => false))
+  const hasTime =
+    options?.untimed !== true && (yield* fs.exists('/usr/bin/time').pipe(Effect.orElseSucceed(() => false)))
   const execCmd = hasTime ? '/usr/bin/time' : cmd
   const execArgs = hasTime ? [isDarwin ? '-l' : '-v', cmd, ...args] : args
-  const startMs = performance.now()
+  const startMs = options?.untimed === true ? undefined : performance.now()
   const command = ChildProcess.make(execCmd, execArgs, {
     cwd: options?.cwd,
     env: options?.env,
@@ -67,7 +69,7 @@ export const runTimed = Effect.fn('bench.runTimed')(function* (cmd: string, args
   ).pipe(
     Effect.mapError((cause) => new BenchmarkCommandError({ message: `Failed to run ${cmd} ${args.join(' ')}`, cause })),
   )
-  const wallMs = performance.now() - startMs
+  const wallMs = Predicate.isNullish(startMs) ? 0 : performance.now() - startMs
   if (Number(outcome.exitCode) !== 0) {
     return yield* new BenchmarkError({
       message: `Command failed (exit ${outcome.exitCode}): ${cmd} ${args.join(' ')}\nSTDOUT:\n${outcome.stdout}\nSTDERR:\n${outcome.stderr}`,
@@ -151,6 +153,7 @@ export const summarizeMs = (
 
 export const parseChecksumLine = (stdout: string, expectedKey: string): string | undefined => {
   const prefix = `${expectedKey}=`
-  const matched = Array.findFirst(stdout.split(/\r?\n/u), (line) => line.trim().startsWith(prefix))
-  return Option.isSome(matched) ? matched.value.trim().slice(prefix.length) : undefined
+  const matched = Array.filter(stdout.split(/\r?\n/u), (line) => line.trim().startsWith(prefix))
+  const value = matched[0]?.trim().slice(prefix.length)
+  return matched.length === 1 && Predicate.isString(value) && /^\d+$/u.test(value) ? value : undefined
 }

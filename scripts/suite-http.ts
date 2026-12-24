@@ -45,6 +45,18 @@ const parseKvLine = (line: string): Option.Option<[string, string]> => {
     : Option.none<[string, string]>()
 }
 
+const validatePoint = (
+  kv: Record<string, string>,
+  proto: string,
+  requests: number,
+): Effect.Effect<void, BenchmarkError> =>
+  kv['checksum_verified'] === 'true' &&
+  Number(kv['total_requests']) === requests &&
+  Number(kv['error_rate_pct']) === 0 &&
+  kv['negotiated_protocol'] === (proto === 'h2' ? 'HTTP/2' : 'HTTP/1.1')
+    ? Effect.void
+    : Effect.fail(new BenchmarkError({ message: `Invalid HTTP output for ${proto} requests=${String(requests)}` }))
+
 const parseKv = (stdout: string): Record<string, string> => {
   const entries = Array.getSomes(Array.map(stdout.split(/\r?\n/u), parseKvLine))
   return Object.fromEntries(entries)
@@ -249,14 +261,12 @@ const benchServerPoint = Effect.fn('bench.http.benchServerPoint')(function* (opt
     '--requests',
     String(reqCount),
   ]
-  yield* Effect.forEach(
-    Array.makeBy(WARMUP, (idx) => idx),
-    () => runTimed(opts.loadgenBin, lgArgs),
-  )
-  const runs = yield* Effect.forEach(
-    Array.makeBy(ITERATIONS, (idx) => idx),
+  const allRuns = yield* Effect.forEach(
+    Array.makeBy(ITERATIONS + WARMUP, (idx) => idx),
     () => Effect.map(runTimed(opts.loadgenBin, lgArgs), (res) => parseKv(res.stdout)),
   )
+  yield* Effect.forEach(allRuns, (kv) => validatePoint(kv, opts.proto, reqCount))
+  const runs = allRuns.slice(WARMUP)
   const srvRssMib = Option.getOrUndefined(yield* readProcessRssMib(opts.server.pid))
   const maxErrPct = Math.max(...Array.map(runs, (kv) => Number(kv['error_rate_pct'] ?? '0')), 0)
   const allVerified = Array.every(runs, (kv) => kv['checksum_verified'] === 'true')
@@ -347,12 +357,8 @@ const benchClientPoint = Effect.fn('bench.http.benchClientPoint')(function* (opt
         requests: reqCount,
       })
       const cliEnv = { SSL_CERT_FILE: opts.caPem, NODE_EXTRA_CA_CERTS: opts.caPem }
-      yield* Effect.forEach(
-        Array.makeBy(WARMUP, (idx) => idx),
-        () => runTimed(opts.target.cmd, cliArgs, { env: cliEnv, checkLeak: opts.target.checkLeak }),
-      )
-      const runs = yield* Effect.forEach(
-        Array.makeBy(ITERATIONS, (idx) => idx),
+      const allRuns = yield* Effect.forEach(
+        Array.makeBy(ITERATIONS + WARMUP, (idx) => idx),
         () =>
           Effect.gen(function* () {
             const before = yield* fetchRefServerStats(server.url, opts.proto, opts.caPem)
@@ -362,6 +368,8 @@ const benchClientPoint = Effect.fn('bench.http.benchClientPoint')(function* (opt
             return { kv: parseKv(res.stdout), deltaConns, rss: res.peakRssBytes }
           }),
       )
+      yield* Effect.forEach(allRuns, (item) => validatePoint(item.kv, opts.proto, reqCount))
+      const runs = allRuns.slice(WARMUP)
       const connMed = summarizeMs(Array.map(runs, (item) => item.deltaConns)).median_ms
       const medConns = Math.max(1, Math.round(connMed))
       const rssVals = Array.filter(

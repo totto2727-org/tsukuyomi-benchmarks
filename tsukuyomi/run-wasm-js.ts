@@ -27,7 +27,6 @@ class BenchmarkAssertionError extends Data.TaggedError('BenchmarkAssertionError'
 const assertCondition = (condition: boolean, message: string): Effect.Effect<void, BenchmarkAssertionError> =>
   condition ? Effect.void : Effect.fail(new BenchmarkAssertionError({ message }))
 
-
 const loadGeneratedExports = Effect.fn('tky.loadGeneratedExports')(function* () {
   const wrapperUrl = new URL('_build/wasm/tsukuyomi_bench.mjs', import.meta.url).href
   return yield* Effect.promise(async () => {

@@ -13,7 +13,7 @@ passes the same checksum and edit sequence with equivalent cache states.
 The [official app index](https://github.com/anomalyco/blood/blob/v0.0.22/apps/README.md)
 identifies these tools as Blood programs. App releases have independent versions.
 [releases.json](releases.json) records archive URLs and SHA-256 values from
-the linked manifests. Only macOS arm64 archives were verified and run.
+the linked manifests. The macOS arm64 and Linux x64 archives were verified and run.
 
 | Release manifest | Reference | Output on small fixtures |
 | --- | --- | --- |
@@ -27,11 +27,10 @@ Put the verified binaries and references on PATH. Run `node blood/smoke.mjs`
 with Node 24 or later. This checks versions and outputs without timing.
 Only file discovery and parallel search permit line reordering.
 
-For [suite-cli](../scripts/suite-cli.ts), pass the invocation whose ID equals
-`spec.refTool` to `bloodInvocation` in [cli.ts](cli.ts). Append the returned
-invocation once to the same workload. Check versions before the run. Use the
-same generated files, environment, warmups, repetitions and output checks
-for every entry. Reject mismatches. Full corpus parity and timing are pending.
+Run `node scripts/suite-cli.ts --verify-blood` for untimed checks on the full corpus.
+All seven Linux x64 outputs matched the references with the pinned versions.
+The comparison appends each Blood tool once using the reference arguments,
+checks every invocation before timing, then validates warmups and samples.
 
 ## UI
 

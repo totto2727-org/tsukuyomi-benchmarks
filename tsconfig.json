@@ -10,6 +10,7 @@
   },
   "include": [
     "vite.config.ts",
+    "blood/**/*.ts",
     "scripts/**/*.ts",
     "compiler_bench/**/*.ts",
     "moonbit/**/*.ts",

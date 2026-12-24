@@ -422,13 +422,14 @@ const runOneIteration = Effect.fn('bench.runCompilerIteration')(function* (
   const incStats = yield* parseStatsIfEnabled(spec, tkyHasBuildStats, incRes.stdout)
 
   const hitRes = yield* spec.build
+  const hitChecksum = yield* spec.verify(1)
   const hitStats = yield* parseStatsIfEnabled(spec, tkyHasBuildStats, hitRes.stdout)
   const xwt = yield* runCrossWorktreeStep(tools, spec, tkyHasBuildStats)
 
   return {
     cold: { wallMs: coldRes.wallMs, peakRssBytes: coldRes.peakRssBytes, stats: coldStats, checksum: coldChecksum },
     inc: { wallMs: incRes.wallMs, peakRssBytes: incRes.peakRssBytes, stats: incStats, checksum: incChecksum },
-    hit: { wallMs: hitRes.wallMs, peakRssBytes: hitRes.peakRssBytes, stats: hitStats, checksum: incChecksum },
+    hit: { wallMs: hitRes.wallMs, peakRssBytes: hitRes.peakRssBytes, stats: hitStats, checksum: hitChecksum },
     xwt,
   }
 })

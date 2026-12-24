@@ -9,7 +9,6 @@ import type { ToolPaths } from './tools.ts'
 
 const COLD_ITERS = 3
 const WARM_ITERS = 5
-const EVEN_MOD = 2
 const PCT_100 = 100
 
 const TkyBuildStatsSchema = Schema.Struct({
@@ -87,9 +86,13 @@ export const measureTriplet = Effect.fn('bench.compile.measureTriplet')(function
   )
   const warmRuns = yield* Effect.forEach(
     Array.makeBy(WARM_ITERS + 1, (idx) => idx),
-    (idx) =>
+    () =>
       Effect.gen(function* () {
-        yield* fs.writeFileString(opts.touchFile, idx % EVEN_MOD === 0 ? opts.touchMutated : opts.touchOriginal)
+        // Never reuse a previously compiled mutation as an incremental sample.
+        yield* fs.writeFileString(opts.touchFile, opts.touchOriginal)
+        yield* Effect.forEach(opts.cleanPaths, (cleanPath) => fs.remove(cleanPath, { recursive: true, force: true }))
+        yield* runTimed(opts.cmd, opts.args, { cwd: opts.cwd, env: opts.env })
+        yield* fs.writeFileString(opts.touchFile, opts.touchMutated)
         const incRes = yield* runTimed(opts.cmd, opts.args, { cwd: opts.cwd, env: opts.env })
         const hitRes = yield* runTimed(opts.cmd, opts.args, { cwd: opts.cwd, env: opts.env })
         const incSt = opts.isTky === true ? yield* parseTkyTimings(incRes.stdout) : undefined
@@ -146,12 +149,7 @@ export const verifyTkyWasmJspiDag = Effect.fn('bench.compile.verifyTkyWasmJspiDa
   nodeBin: string,
   mjsPath: string,
 ) {
-  const code = [
-    'const w = await import(process.argv[1]);',
-    'const m = await w.loadModule();',
-    'if (m.liveAllocations() !== 0n) throw new Error("leak " + m.liveAllocations());',
-  ].join(' ')
-  const res = yield* runTimed(nodeBin, ['--input-type=module', '-e', code, mjsPath])
+  const res = yield* runTimed(nodeBin, [mjsPath], { checkLeak: true, untimed: true })
   return parseChecksumLine(res.stdout, 'dag64_checksum') ?? ''
 })
 

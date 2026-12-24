@@ -1,5 +1,7 @@
 import { NodeRuntime, NodeServices } from '@effect/platform-node'
-import { Array, Console, Effect, FileSystem, Option, Path, Predicate, Schema } from 'effect'
+import { Array, Console, Effect, FileSystem, Option, Path, Predicate, Schema, String } from 'effect'
+
+import { bloodInvocation } from '#blood-cli'
 
 import { BenchmarkError } from './benchmark-error.ts'
 import { round2, runTimed, summarizeMs, toMib } from './exec.ts'
@@ -92,7 +94,7 @@ const generateDatasets = Effect.fn('bench.cli.generateDatasets')(function* (base
     Array.makeBy(CORPUS_DIRS, (dirIdx) => dirIdx),
     (dirIdx) =>
       Effect.gen(function* () {
-        const subDir = pathSvc.join(corpusDir, `pkg_${String(dirIdx).padStart(RATIO_DECIMALS, '0')}`)
+        const subDir = pathSvc.join(corpusDir, `pkg_${dirIdx.toString().padStart(RATIO_DECIMALS, '0')}`)
         yield* fs.makeDirectory(subDir, { recursive: true })
         yield* Effect.forEach(
           Array.makeBy(FILES_PER_DIR, (fileIdx) => fileIdx),
@@ -157,7 +159,7 @@ const ensureCliBinaries = Effect.fn('bench.cli.ensureCliBinaries')(function* (re
 })
 
 const measureInvocation = Effect.fn('bench.cli.measureInvocation')(function* (inv: ToolInvocation, sortLines: boolean) {
-  yield* Effect.forEach(
+  const warmups = yield* Effect.forEach(
     Array.makeBy(WARMUP, (idx) => idx),
     () => runTimed(inv.cmd, inv.args, { checkLeak: inv.checkLeak }),
   )
@@ -172,7 +174,41 @@ const measureInvocation = Effect.fn('bench.cli.measureInvocation')(function* (in
   )
   const maxRss = Array.isArrayNonEmpty(rssValues) ? Math.max(...rssValues) : undefined
   const firstOut = Option.match(Array.head(runs), { onNone: () => '', onSome: (item) => item.stdout })
-  return { stats: summarizeMs(samples), peakRssMib: toMib(maxRss), normalizedOut: normalizeOutput(firstOut, sortLines) }
+  const normalizedOut = normalizeOutput(firstOut, sortLines)
+  if (
+    String.isEmpty(normalizedOut) ||
+    [...warmups, ...runs].some((item) => normalizeOutput(item.stdout, sortLines) !== normalizedOut)
+  ) {
+    return yield* new BenchmarkError({ message: `Empty or unstable output from ${inv.id}` })
+  }
+  return { stats: summarizeMs(samples), peakRssMib: toMib(maxRss), normalizedOut }
+})
+
+const prepareWorkload = Effect.fn('bench.cli.prepare')(function* (spec: WorkloadSpec, verifyOnly: boolean) {
+  const ref = spec.invocations.find((inv) => inv.id === spec.refTool)
+  const blood = ref && bloodInvocation(ref)
+  if (!ref || !blood) {
+    return yield* new BenchmarkError({ message: `Missing Blood reference for ${spec.id}` })
+  }
+  const version = yield* runTimed(blood.cmd, ['--version'], { untimed: true })
+  if (version.stdout.trim() !== blood.label) {
+    return yield* new BenchmarkError({ message: `Expected ${blood.label}` })
+  }
+  const expected = normalizeOutput((yield* runTimed(ref.cmd, ref.args, { untimed: true })).stdout, spec.sortLines)
+  const invocations: ToolInvocation[] = [...spec.invocations, blood]
+  yield* Effect.forEach(verifyOnly ? [blood] : invocations.filter((inv) => inv.id !== ref.id), (inv: ToolInvocation) =>
+    Effect.gen(function* () {
+      const actual = normalizeOutput(
+        (yield* runTimed(inv.cmd, inv.args, { untimed: true, checkLeak: inv.checkLeak })).stdout,
+        spec.sortLines,
+      )
+      if (String.isEmpty(expected) || expected !== actual) {
+        yield* new BenchmarkError({ message: `Output mismatch for ${spec.id} ${inv.id}` })
+      }
+    }),
+  )
+  yield* Console.log(`${spec.id} ${blood.label} OK`)
+  return { ...spec, invocations }
 })
 
 const runWorkload = Effect.fn('bench.cli.runWorkload')(function* (spec: WorkloadSpec) {
@@ -340,7 +376,7 @@ const buildFsWorkloads = (
         args: ['-k', '-s', dirs.corpusDir],
         checkLeak: true,
       },
-      { id: 'du', label: 'du (macOS)', cmd: '/usr/bin/du', args: ['-k', '-s', dirs.corpusDir] },
+      { id: 'du', label: 'du (system)', cmd: 'du', args: ['-k', '-s', dirs.corpusDir] },
     ],
   },
 ]
@@ -371,7 +407,7 @@ const buildDataWorkloads = (
         args: ['--ndjson', '-c', '.id', dirs.ndjsonPath],
         checkLeak: true,
       },
-      { id: 'jq', label: 'jq', cmd: '/usr/bin/jq', args: ['-c', '.id', dirs.ndjsonPath] },
+      { id: 'jq', label: 'jq', cmd: 'jq', args: ['-c', '.id', dirs.ndjsonPath] },
     ],
   },
   {
@@ -396,7 +432,7 @@ const buildDataWorkloads = (
         args: ['--ndjson', '-c', 'select(.active) | {id, score}', dirs.ndjsonPath],
         checkLeak: true,
       },
-      { id: 'jq', label: 'jq', cmd: '/usr/bin/jq', args: ['-c', 'select(.active) | {id, score}', dirs.ndjsonPath] },
+      { id: 'jq', label: 'jq', cmd: 'jq', args: ['-c', 'select(.active) | {id, score}', dirs.ndjsonPath] },
     ],
   },
   {
@@ -423,14 +459,14 @@ const buildDataWorkloads = (
       },
       {
         id: 'awk',
-        label: 'awk (macOS)',
-        cmd: '/usr/bin/awk',
+        label: 'awk (system)',
+        cmd: 'awk',
         args: ['-F', '\t', '{s+=$2} END{print s}', dirs.tsvPath],
       },
       {
         id: 'gawk',
         label: 'gawk (GNU)',
-        cmd: '/opt/homebrew/bin/gawk',
+        cmd: 'gawk',
         args: ['-F', '\t', '{s+=$2} END{print s}', dirs.tsvPath],
       },
     ],
@@ -441,14 +477,19 @@ const program = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
   const repoRoot = pathSvc.resolve(import.meta.dirname, '..')
-  const { relDir, devDir } = yield* ensureCliBinaries(repoRoot)
+  const verifyOnly = process.argv.includes('--verify-blood')
+  const { relDir, devDir } = verifyOnly ? { relDir: '', devDir: '' } : yield* ensureCliBinaries(repoRoot)
   const { corpusDir, ndjsonPath, tsvPath } = yield* generateDatasets(pathSvc.join(repoRoot, '_build', 'cli-datasets'))
   const workloads = Array.flatten([
     buildTgrepWorkloads(pathSvc, { relDir, devDir, corpusDir }),
     buildFsWorkloads(pathSvc, { relDir, devDir, corpusDir }),
     buildDataWorkloads(pathSvc, { relDir, devDir, ndjsonPath, tsvPath }),
   ])
-  const results = yield* Effect.forEach(workloads, runWorkload)
+  const prepared = yield* Effect.forEach(workloads, (spec) => prepareWorkload(spec, verifyOnly))
+  if (verifyOnly) {
+    return
+  }
+  const results = yield* Effect.forEach(prepared, runWorkload)
   const cliResult: CliSuiteResult = { workloads: results }
   const latestPath = pathSvc.join(repoRoot, 'results', 'latest.json')
   const report = yield* decodeReport(yield* fs.readFileString(latestPath))

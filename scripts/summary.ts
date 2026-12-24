@@ -23,7 +23,7 @@ import { renderLinuxSection } from './summary-linux.ts'
 const RATIO_DECIMALS = 2
 const SHORT_SHA_LEN = 8
 
-const BASELINE_IDS = ['ts-plain', 'ts-effect', 'go-native', 'rust-native']
+const BASELINE_IDS = ['ts-plain', 'ts-effect', 'go-native', 'rust-native', 'ultra-native']
 const SUBJECT_IDS = ['tsukuyomi-native-c', 'tsukuyomi-wasm']
 
 const formatRatioCell = (subjectMs: number | undefined, baselineMs: number | undefined): string => {
@@ -324,7 +324,11 @@ const renderCliToolsSection = (cli: CliSuiteResult | undefined): string[] => {
   ]
 }
 
-export const renderSummary = (data: BenchmarkReport, linuxReport?: LinuxBeforeAfterReport): string => {
+export const renderSummary = (
+  data: BenchmarkReport,
+  linuxReport?: LinuxBeforeAfterReport,
+  includeTokens = false,
+): string => {
   const compilerWasmLine = Predicate.isNullish(data.environment.tky_compiler_wasm)
     ? []
     : [`- Tsukuyomi compiler Wasm: \`${data.environment.tky_compiler_wasm}\``]
@@ -373,6 +377,12 @@ export const renderSummary = (data: BenchmarkReport, linuxReport?: LinuxBeforeAf
     `- Tsukuyomi commit: \`${data.environment.tky_commit}\``,
     ...compilerWasmLine,
     '',
+    ...(includeTokens
+      ? [
+          '[Source tokens and ratios by verified workload](./SOURCE_TOKENS.md). Counts depend on the tokenizer and model.',
+          '',
+        ]
+      : []),
     ...smokeNotice,
     ...chartsSection,
     ...renderRuntimeSection(data),
