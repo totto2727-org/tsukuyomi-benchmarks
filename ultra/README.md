@@ -34,11 +34,46 @@ w4_effect_concurrency=758682580898
 - W3 fills, updates and folds one million 64-bit elements in three passes.
 - W4 schedules 64 cooperative fibers on one thread. Each fiber acquires a resource, yields and performs 500 updates. Negative results encode rejection codes. Both paths release the resource before recovery. The program checks both counters and folds results in task order.
 
-## Coverage limits
+## CLI and regex verification
 
-The [upstream examples](https://github.com/leostera/ultralang/tree/53fae9faa2dcff69c7b78df326841ebe537624a0/examples) include CLI tools and HTTP servers.
-Their command options, output and HTTP responses still need fixture checks against [CLI](../scripts/suite-cli.ts) and [HTTP](../scripts/suite-http.ts).
-The [compiler generators](../compiler_bench/) lack UltraLang package sources for both DAG sizes.
-The [real-world](../realworld_compile/) and [Pokédex](../pokedex_bench/) suites lack equivalent UltraLang applications.
-The [regex suite](../regex/) needs an adapter for the [UltraLang regex library](https://github.com/leostera/ultralang/blob/53fae9faa2dcff69c7b78df326841ebe537624a0/lib/std/regex.ultra) and matching fixture counts.
-These suites remain unverified.
+Use the same checkout and compiler as above. This command only checks correctness.
+
+```sh
+bash ultra/verify-extra.sh "$d/ultrac-linux-x86_64" "$d/src" "$d/extra"
+```
+
+The verifier builds four [official examples](https://github.com/leostera/ultralang/tree/53fae9faa2dcff69c7b78df326841ebe537624a0/examples).
+For ultrafind and ultrajq it places the schema first and the entry point last.
+The compiler rejected the default directory order for these two tools.
+
+Six [CLI workloads](../scripts/suite-cli.ts) matched on Linux x86-64.
+The verifier mirrors the 400-file corpus, 20000 JSON records and 50000 TSV rows.
+It compares sorted search results and preserves the order of JSON records.
+
+| Command | Verified output |
+| --- | --- |
+| `ultragrep -rF Effect.provide CORPUS` | 2824 lines |
+| `ultragrep -rlE 'Schema\.Struct_[0-9]+_Field_1[0-9]' CORPUS` | 200 paths |
+| `ultrafind CORPUS -name '*.tky'` | 140 paths |
+| `ultrajq -c '.id' DATA` | 20000 IDs |
+| `ultrajq -c 'select(.active) \| {id, score}' DATA` | 6667 objects |
+| `ultraawk -F $'\t' '{s+=$2} END{print s}' DATA` | 249975000 |
+
+The search tools use recursive traversal without the reference tools' four-worker option.
+This verifies output only. The shared timing harness does not include these commands.
+
+The adapter passed 11 of 12 [regex fixtures](../regex/run.sh) in verify mode.
+The [official engine](https://github.com/leostera/ultralang/blob/53fae9faa2dcff69c7b78df326841ebe537624a0/lib/std/regex.ultra#L1086-L1111) advances one byte for a dot.
+Consequently `東京.駅` matches `東京A駅` but misses `東京東駅`.
+The verifier reports this case separately and checks the ASCII control.
+The adapter rejects measurement mode.
+
+## Unverified workloads
+
+- CLI disk usage needs allocated block counts for `du -ks`. The [find metadata reader](https://github.com/leostera/ultralang/blob/53fae9faa2dcff69c7b78df326841ebe537624a0/examples/ultrafind/stat.ultra) lacks that field.
+- The [HTTP reference](../http_bench/go_http/main.go) binds to loopback and serves item JSON with middleware over HTTP/1.1 and HTTP/2 with TLS.
+  The [example](https://github.com/leostera/ultralang/blob/53fae9faa2dcff69c7b78df326841ebe537624a0/examples/ultrahttp/main.ultra) serves HTTP/1.1 static files and key-value data.
+  Its [Linux listener](https://github.com/leostera/ultralang/blob/53fae9faa2dcff69c7b78df326841ebe537624a0/lib/compiler/x86_64.ultra#L4512-L4527) binds all interfaces.
+- The [compiler generators](../compiler_bench/) lack UltraLang package sources and incremental rebuild checks for both DAG sizes.
+- The [real-world suite](../realworld_compile/) lacks an equivalent UltraLang HTTP application for its build targets.
+- The [Pokédex workload](../pokedex_bench/tky_app/main.tky) requires initial HTML rendering, search, type filtering and detail views. No equivalent UI port was verified.

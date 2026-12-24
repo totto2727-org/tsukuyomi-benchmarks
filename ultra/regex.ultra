@@ -1,0 +1,75 @@
+use std/regex
+
+io check_result (re:Regex, idx)
+  p = arg_ptr idx
+  n = arg_len idx
+  op = arg_ptr 4
+  l = arg_len 4
+  if str_eq op l "boolean"
+    return (regex_is_match re p n) == (idx == 2)
+  end
+  out = bytes_new 64
+  caps = vec_new 20
+  if str_eq op l "captures"
+    if (regex_find re p n caps) != 0
+      for i in 1..4
+        start = vec_get caps (i * 2)
+        stop = vec_get caps (i * 2 + 1)
+        if start < 0 || stop < start
+          return 0
+        end
+        if i > 1
+          bytes_push out "|"
+        end
+        bytes_push out (p + start) (stop - start)
+      end
+    end
+  elif str_eq op l "findAll"
+    pos = 0
+    while (regex_find_at re p n pos caps) != 0
+      a = vec_get caps 0
+      b = vec_get caps 1
+      if b <= a || a < pos
+        return 0
+      end
+      if pos > 0
+        bytes_push out "|"
+      end
+      bytes_push out (p + a) (b - a)
+      pos = b
+    end
+  elif str_eq op l "replaceAll"
+    regex_replace_all re p n "#" 1 out
+  else
+    return 0
+  end
+  size = bytes_len out
+  if size != (arg_len (idx + 4))
+    return 0
+  end
+  return mem_eq (bytes_ptr out) (arg_ptr (idx + 4)) size
+
+io main ()
+  if (arg_count) != 8 || (str_eq (arg_ptr 0) (arg_len 0) "verify") == 0
+    exit 2
+  end
+  count = 0
+  for i in 0..(arg_len 5)
+    digit = (ptr_read_u8 (arg_ptr 5) i) - 48
+    if digit < 0 || digit > 9
+      exit 2
+    end
+    count = count * 10 + digit
+  end
+  if count < 100
+    exit 2
+  end
+  re = regex_compile (arg_ptr 1) (arg_len 1)
+  if (regex_ok re) == 0
+    exit 3
+  end
+  if (check_result re 2) == 0 || (check_result re 3) == 0
+    exit 1
+  end
+  io_write 1 "ok\n" 3
+  exit 0
