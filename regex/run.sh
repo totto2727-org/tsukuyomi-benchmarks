@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 
+ultra_dir=${ULTRA_EXTRA_DIR:-}
 mode=${1:-verify}
 case "$mode" in
   verify|measure) ;;
@@ -11,8 +12,14 @@ run_case() {
   label=$1
   shift
   if [ "$#" = 3 ]; then set -- "$@" boolean 100000 "" ""; fi
-  for engine in tsukuyomi go rust pike re2; do
+  engines="tsukuyomi go rust pike re2"
+  case "$label" in
+    literal|dated|request|alternative-256|alternative-1024|nested-256|nested-1024|captures-date|captures-request|findAll|replaceAll)
+      if [ -n "$ultra_dir" ]; then engines="$engines ultra"; fi ;;
+  esac
+  for engine in $engines; do
     case "$engine" in
+      ultra) result=$("$ultra_dir/ultra-regex" "$mode" "$@") ;;
       rust|pike) result=$(regex/rust/target/release/regex-comparison "$engine" "$mode" "$@") ;;
       *) result=$("_build/$engine" "$mode" "$@") ;;
     esac

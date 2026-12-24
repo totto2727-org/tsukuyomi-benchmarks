@@ -28,6 +28,8 @@ The build includes verification. Each engine compiles the pattern once and check
 
 The two stress patterns use fixed expressions and fourfold growth in run length. The alternative can short-circuit on a Boolean match. The nested expression includes a late failure. These cases probe scaling on bounded inputs. Two sizes cannot prove a complexity bound or establish general ReDoS resistance.
 
+For the integrated sweep, build [Ultra](../ultra/README.md#cli-and-regex-verification) and export `ULTRA_EXTRA_DIR` before verification. Its byte-oriented dot misses `東京東駅` for `東京.駅`. The runner excludes Ultra on this case and includes it on the other eleven. Compare each case independently. Keep mismatches distinct from unverified tasks and do not sum different case sets.
+
 ## Measurement protocol
 
 Confirm no other benchmark or compiler is active and record per-CPU idle percentages over five seconds. Record revisions, hardware, toolchain versions and UTC start and end times. Pin the whole run to the same core. On the Oracle host use CPU 1.

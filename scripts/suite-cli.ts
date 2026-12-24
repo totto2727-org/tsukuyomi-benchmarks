@@ -4,10 +4,12 @@ import { Array, Console, Effect, FileSystem, Option, Path, Predicate, Schema, St
 import { bloodInvocation } from '#blood-cli'
 
 import { BenchmarkError } from './benchmark-error.ts'
+import { readEnvVar } from './env.ts'
 import { round2, runTimed, summarizeMs, toMib } from './exec.ts'
 import { BenchmarkReportSchema } from './schema.ts'
 import type { CliSuiteResult, CliToolEntry, CliWorkloadResult } from './schema.ts'
 import { buildTkyEnv, resolveTools } from './tools.ts'
+import { ultraInvocations } from './ultra-cli.ts'
 
 const ITERATIONS = 5
 const WARMUP = 1
@@ -195,8 +197,9 @@ const prepareWorkload = Effect.fn('bench.cli.prepare')(function* (spec: Workload
     return yield* new BenchmarkError({ message: `Expected ${blood.label}` })
   }
   const expected = normalizeOutput((yield* runTimed(ref.cmd, ref.args, { untimed: true })).stdout, spec.sortLines)
-  const invocations: ToolInvocation[] = [...spec.invocations, blood]
-  yield* Effect.forEach(verifyOnly ? [blood] : invocations.filter((inv) => inv.id !== ref.id), (inv: ToolInvocation) =>
+  const peers: ToolInvocation[] = [blood, ...ultraInvocations(spec.id, ref.args, readEnvVar('ULTRA_EXTRA_DIR'))]
+  const invocations: ToolInvocation[] = [...spec.invocations, ...peers]
+  yield* Effect.forEach(verifyOnly ? peers : invocations.filter((inv) => inv.id !== ref.id), (inv: ToolInvocation) =>
     Effect.gen(function* () {
       const actual = normalizeOutput(
         (yield* runTimed(inv.cmd, inv.args, { untimed: true, checkLeak: inv.checkLeak })).stdout,
@@ -207,7 +210,7 @@ const prepareWorkload = Effect.fn('bench.cli.prepare')(function* (spec: Workload
       }
     }),
   )
-  yield* Console.log(`${spec.id} ${blood.label} OK`)
+  yield* Console.log(`${spec.id} ${peers.map((peer) => peer.label).join(', ')} OK`)
   return { ...spec, invocations }
 })
 
@@ -341,17 +344,22 @@ const buildFsWorkloads = (
         id: 'tky-release',
         label: 'tfd (C11 --release)',
         cmd: pathSvc.join(dirs.relDir, 'tfd'),
-        args: ['--no-ignore', '--color', 'never', '-e', 'tky', '', dirs.corpusDir],
+        args: ['--threads', '1', '--no-ignore', '--color', 'never', '-e', 'tky', '', dirs.corpusDir],
         checkLeak: true,
       },
       {
         id: 'tky-c-dev',
         label: 'tfd (C11 dev)',
         cmd: pathSvc.join(dirs.devDir, 'tfd'),
-        args: ['--no-ignore', '--color', 'never', '-e', 'tky', '', dirs.corpusDir],
+        args: ['--threads', '1', '--no-ignore', '--color', 'never', '-e', 'tky', '', dirs.corpusDir],
         checkLeak: true,
       },
-      { id: 'fd', label: 'fd', cmd: 'fd', args: ['--no-ignore', '--color', 'never', '-e', 'tky', '', dirs.corpusDir] },
+      {
+        id: 'fd',
+        label: 'fd',
+        cmd: 'fd',
+        args: ['--threads', '1', '--no-ignore', '--color', 'never', '-e', 'tky', '', dirs.corpusDir],
+      },
     ],
   },
   {

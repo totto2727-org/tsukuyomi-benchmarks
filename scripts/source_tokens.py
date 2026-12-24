@@ -215,7 +215,7 @@ def markdown(data):
         "", "## Other verified source components", "",
         "HTTP covers item responses and validation across both protocols. Union counts shared payload types once.",
         "Pokédex covers search and type filtering on the 151-record fixture. These are partial implementation sizes.",
-        "Blood CLI releases provide executable parity only. The adapters are excluded.", "",
+        "CLI and regex adapters lack reviewed implementation boundaries and are excluded for all languages. Compare only identical task sets within each column. There is no cross-suite total.", "",
         "| Source | HTTP server | HTTP client | HTTP union | Pokédex filter |",
         "| --- | ---: | ---: | ---: | ---: |",
     ])

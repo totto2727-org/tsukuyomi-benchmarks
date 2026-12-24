@@ -50,23 +50,30 @@ Six [CLI workloads](../scripts/suite-cli.ts) matched on Linux x86-64.
 The verifier mirrors the 400-file corpus, 20000 JSON records and 50000 TSV rows.
 It compares sorted search results and preserves the order of JSON records.
 
-| Command | Verified output |
-| --- | --- |
-| `ultragrep -rF Effect.provide CORPUS` | 2824 lines |
-| `ultragrep -rlE 'Schema\.Struct_[0-9]+_Field_1[0-9]' CORPUS` | 200 paths |
-| `ultrafind CORPUS -name '*.tky'` | 140 paths |
-| `ultrajq -c '.id' DATA` | 20000 IDs |
-| `ultrajq -c 'select(.active) \| {id, score}' DATA` | 6667 objects |
-| `ultraawk -F $'\t' '{s+=$2} END{print s}' DATA` | 249975000 |
+| Command                                                      | Verified output |
+| ------------------------------------------------------------ | --------------- |
+| `ultragrep -rF Effect.provide CORPUS`                        | 2824 lines      |
+| `ultragrep -rlE 'Schema\.Struct_[0-9]+_Field_1[0-9]' CORPUS` | 200 paths       |
+| `ultrafind CORPUS -name '*.tky'`                             | 140 paths       |
+| `ultrajq -c '.id' DATA`                                      | 20000 IDs       |
+| `ultrajq -c 'select(.active) \| {id, score}' DATA`           | 6667 objects    |
+| `ultraawk -F $'\t' '{s+=$2} END{print s}' DATA`              | 249975000       |
 
 The search tools use recursive traversal without the reference tools' four-worker option.
-This verifies output only. The shared timing harness does not include these commands.
+Both grep cases are output checks only. Their worker counts differ. Disk usage remains unverified.
+Set `ULTRA_EXTRA_DIR` to the freshly built `$d/extra` directory before running the shared harness.
+`node scripts/suite-cli.ts --verify-blood` also checks the four eligible Ultra commands when this variable is set.
+File discovery uses one worker for each tool. Both JSON projections and TSV aggregation use the reference arguments.
+Every peer reads the same generated files. Compare only rows within the same workload.
 
 The adapter passed 11 of 12 [regex fixtures](../regex/run.sh) in verify mode.
 The [official engine](https://github.com/leostera/ultralang/blob/53fae9faa2dcff69c7b78df326841ebe537624a0/lib/std/regex.ultra#L1086-L1111) advances one byte for a dot.
 Consequently `東京.駅` matches `東京A駅` but misses `東京東駅`.
 The verifier reports this case separately and checks the ASCII control.
-The adapter rejects measurement mode.
+This is an output mismatch, distinct from the unverified disk-usage case.
+The shared regex runner includes Ultra only on the eleven explicitly listed matching cases.
+Verification exits before reading the clock. After clearance, measurement uses the shared pair count, one compiled pattern and a 1% warmup.
+Keep the original Unicode case for the other engines. Never compare an eleven-case total with a twelve-case total.
 
 ## Unverified workloads
 

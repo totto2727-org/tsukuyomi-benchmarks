@@ -4,6 +4,7 @@ import { bloodInvocation } from '#blood-cli'
 
 import { EXPECTED_DAG, WORKLOADS } from './schema.ts'
 import type { BenchmarkReport, CompilerTargetList, HttpTargetResult } from './schema.ts'
+import { ultraCliId } from './ultra-cli.ts'
 
 const native = ['moonbit-native', 'tsukuyomi-native-c-dev', 'tsukuyomi-native-c']
 const wasm = ['moonbit-wasm', 'moonbit-wasm-gc', 'tsukuyomi-wasm-dev', 'tsukuyomi-wasm']
@@ -47,6 +48,14 @@ const dag = [
 const same = (actual: string[], expected: string[]): boolean =>
   actual.length === expected.length && Array.every(expected, (id) => actual.includes(id))
 const ids = (rows: Iterable<{ id: string }>): string[] => Array.fromIterable(rows).map((row) => row.id)
+export const validUltraEntries = (workload: string, entries: string[]): boolean => {
+  const expected = ultraCliId(workload)
+  return same(
+    entries.filter((id) => id.startsWith('ultra')),
+    Predicate.isNotNullish(expected) ? [expected] : [],
+  )
+}
+
 const validDag = (rows: CompilerTargetList, zero: string, one: string): boolean =>
   /^\d+$/u.test(zero) &&
   /^\d+$/u.test(one) &&
@@ -108,6 +117,7 @@ export const failedComparisons = (report: BenchmarkReport): string[] => {
         tools.workloads,
         (row) =>
           row.parity_verified &&
+          validUltraEntries(row.id, ids(row.entries)) &&
           row.entries.filter((entry) => entry.id === bloodInvocation({ id: row.ref_tool, args: [] })?.id).length ===
             1 &&
           row.entries.some((entry) => entry.id === row.ref_tool) &&

@@ -19,6 +19,7 @@ import type {
   TimingsMs,
 } from './schema.ts'
 import { renderLinuxSection } from './summary-linux.ts'
+import { eligibleCliEntry } from './ultra-cli.ts'
 
 const RATIO_DECIMALS = 2
 const SHORT_SHA_LEN = 8
@@ -305,7 +306,7 @@ const renderCliToolsSection = (cli: CliSuiteResult | undefined): string[] => {
   }
   const rows = Array.flatMap(cli.workloads, (wl) =>
     Array.map(
-      wl.entries,
+      wl.entries.filter((entry) => eligibleCliEntry(wl.id, entry.id, wl.parity_verified)),
       (entry) =>
         `| ${wl.label} | ${entry.label} | ${entry.median_ms} / ${entry.min_ms} / ${entry.p95_ms} ms | **${entry.ratio_label}** | ${entry.peak_rss_mib ?? 'n/a'} MiB | ${wl.parity_verified ? `OK (${wl.parity_summary})` : 'FAIL'} |`,
     ),
@@ -315,6 +316,12 @@ const renderCliToolsSection = (cli: CliSuiteResult | undefined): string[] => {
     '',
     'Tool labels identify the backend for each `dev` and `--release` build. Release builds use `TKY_RT_STATS=0`. Each tool ran for 5 iterations after 1 warmup with 100% output parity and 0 Perceus RC leaks.',
     '',
+    ...(cli.workloads.some((wl) => wl.entries.some((entry) => entry.id.startsWith('ultra')))
+      ? [
+          'UltraLang comparisons cover single-worker file discovery, both JSON projections and TSV aggregation. Grep outputs matched with different worker counts. Disk usage is unverified. Compare within each workload only.',
+          '',
+        ]
+      : []),
     '![Pure-.tky CLI Tools vs Reference Tools](./charts/cli-tools-vs-reference.svg)',
     '',
     '| Workload | Tool | Median / Min / p95 | Speed Ratio vs Ref | Peak RSS | Output Parity |',

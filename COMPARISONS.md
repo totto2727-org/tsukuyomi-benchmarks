@@ -15,6 +15,19 @@ Use a fresh linked worktree and one host per sweep. The [report checks](scripts/
 | Linux before/after | HTTP, fibers (live, churn, switching, parallel arrays), CLI, runtime and compilation.                                                                                        | Historical paired experiment only. A new pair needs both revisions, identical host limits, worker counts, inputs and tooling. Never combine the old pair with a fresh sweep. |
 | Source tokens      | [Verified source ranges](scripts/source_tokens.md) per workload.                                                                                                             | Report language/tky ratios with tokenizer name, version and scope. Model-dependent estimates use a local dictionary. No inference.                                           |
 
+## Ultra eligibility
+
+| Workload                                     | Output                                                      | Performance                                | Source tokens                  |
+| -------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------ | ------------------------------ |
+| W1–4                                         | Matched                                                     | Compare each workload                      | Reviewed implementation ranges |
+| File discovery, both jq projections, TSV sum | Matched                                                     | Compare per task with one traversal worker | Excluded, external tools       |
+| Literal and regex grep                       | Matched                                                     | Excluded, worker counts differ             | Excluded                       |
+| Allocated disk usage                         | Unverified                                                  | Excluded                                   | Excluded                       |
+| Regex except Unicode dot                     | 11 matched                                                  | Compare within each case                   | Excluded, external engine      |
+| Unicode dot                                  | Mismatch. `東京.駅` misses `東京東駅` but matches `東京A駅` | Excluded for Ultra only                    | Excluded                       |
+
+Build the [extra adapters](ultra/README.md#cli-and-regex-verification) and export `ULTRA_EXTRA_DIR` pointing at their output directory. The full report requires all four eligible CLI entries. Compare matching task sets only. The [token table](scripts/source_tokens.md) keeps W1–4 and HTTP unions separate and reports Pokédex filtering independently.
+
 ## Untimed checks
 
 Use the compiler and runtime from one revision. Set `TKY_ROOT`, `TKY_BIN`, `TKY_NATIVE_LIB_DIR`, `TKY_RT_LIB_PATH`, `TKY_RT_INCLUDE_DIR` and `TKY_STD_DIR` to the matching paths. Build [Ultra](ultra/README.md) and export `ULTRA_BENCH_BIN`. Install [Blood](blood/README.md) and reference tools on PATH.
@@ -49,4 +62,4 @@ node scripts/suite-cli.ts
 node scripts/charts.ts --require-complete --with-summary
 ```
 
-Follow the [regex procedure](regex/README.md) separately on the same host. Review the generated summary, source token table and SVGs against raw JSON before updating README tables. Remove obsolete charts from the new report. Keep unsupported ports and missing data out of ratios.
+Prepare the [pinned offline token environment](scripts/source_tokens.md) before the chart step. Follow the [regex procedure](regex/README.md) separately on the same host. Review the generated summary, source token table and SVGs against raw JSON before updating README tables. Remove obsolete charts from the new report. Keep unsupported ports and missing data out of ratios.

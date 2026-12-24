@@ -90,3 +90,14 @@ class CounterTest(unittest.TestCase):
         self.assertIn("Pokédex filter", st.markdown(data))
         dex["targets"][1]["verified"] = False
         self.assertIsNone(st.other_tasks(report, self)["tky"]["pokedex_filter"])
+
+    def test_extra_adapters_cannot_create_token_totals(self):
+        self.report["cli_tools"] = {"workloads": [
+            {"id": "tjq_id_20k", "parity_verified": True, "entries": [{"id": "ultrajq"}]}
+        ]}
+        self.report["regex"] = {"verified": True, "engine": "ultra"}
+        data = st.compare(self.report, self)
+        self.assertTrue(all(value is None for value in data["Ultra"].values()))
+        self.assertNotIn("total", data["Go"])
+        self.assertNotIn("ultrajq", st.markdown(data))
+        self.assertIn("no cross-suite total", st.markdown(data))

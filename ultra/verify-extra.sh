@@ -42,7 +42,7 @@ run_case() {
   if [[ $label == unicode && $rc == 1 ]]; then
     # Confirm the same pattern accepts one ASCII byte in place of the three-byte character.
     [[ $("$dest/ultra-regex" verify "$1" '路線 東京A駅 到着' "$3" boolean 100000 '' '') == ok ]]
-    echo 'unicode: unsupported (byte-oriented dot)'
+    echo 'unicode: mismatch (東京.駅 misses 東京東駅, matches 東京A駅)'
     return
   fi
   [[ $rc == 0 && $result == ok ]]

@@ -9,6 +9,7 @@ import type {
   PokedexSuiteResult,
   RealworldCompileTargetList,
 } from './schema.ts'
+import { eligibleCliEntry } from './ultra-cli.ts'
 
 const TWO = 2
 const FOUR = 4
@@ -484,13 +485,16 @@ const renderCliToolsChart = (cli: CliSuiteResult, footer: string): string =>
     panels: Array.map(cli.workloads, (wl) => ({
       title: `${wl.label} — ${wl.dataset_desc} (median ms, lower is better)`,
       unit: 'ms',
-      rows: Array.map(wl.entries, (entry) => ({
-        label: entry.label,
-        value: entry.median_ms,
-        valueText: `${formatNum(entry.median_ms)} ms (${entry.ratio_label})`,
-        colorClass: cliBarColor(entry.id),
-        bold: entry.id.startsWith('tky'),
-      })),
+      rows: Array.map(
+        wl.entries.filter((entry) => eligibleCliEntry(wl.id, entry.id, wl.parity_verified)),
+        (entry) => ({
+          label: entry.label,
+          value: entry.median_ms,
+          valueText: `${formatNum(entry.median_ms)} ms (${entry.ratio_label})`,
+          colorClass: cliBarColor(entry.id),
+          bold: entry.id.startsWith('tky'),
+        }),
+      ),
     })),
   })
 

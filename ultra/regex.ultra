@@ -49,8 +49,16 @@ io check_result (re:Regex, idx)
   end
   return mem_eq (bytes_ptr out) (arg_ptr (idx + 4)) size
 
+io run_pairs (re:Regex, count)
+  checks = 0
+  for i in 0..count
+    checks = checks + (check_result re 2)
+    checks = checks + (check_result re 3)
+  end
+  return checks
+
 io main ()
-  if (arg_count) != 8 || (str_eq (arg_ptr 0) (arg_len 0) "verify") == 0
+  if (arg_count) != 8
     exit 2
   end
   count = 0
@@ -71,5 +79,25 @@ io main ()
   if (check_result re 2) == 0 || (check_result re 3) == 0
     exit 1
   end
-  io_write 1 "ok\n" 3
+  if str_eq (arg_ptr 0) (arg_len 0) "verify"
+    io_write 1 "ok\n" 3
+    exit 0
+  end
+  if (str_eq (arg_ptr 0) (arg_len 0) "measure") == 0
+    exit 2
+  end
+  warm = count / 100
+  if (run_pairs re warm) != warm * 2
+    exit 1
+  end
+  start_ns = clock_ns
+  checks = run_pairs re count
+  stop_ns = clock_ns
+  if checks != count * 2
+    exit 1
+  end
+  output = bytes_new 32
+  bytes_push_i64 output ((stop_ns - start_ns) / 1000000)
+  bytes_push output "\n"
+  io_write 1 (bytes_ptr output) (bytes_len output)
   exit 0
