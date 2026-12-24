@@ -24,7 +24,7 @@ Omit `--markdown` for JSON on stdout. Missing values are null. The script verifi
 
 ## Scope
 
-Only W1 pure CPU, W2 ADT memory, W3 buffer scan and W4 effect concurrency have reviewed source boundaries here. HTTP, CLI, Pokedex and compiler suites are outside this comparison. Blood supplies CLI adapters and has no comparable W1–W4 port. Its row stays N/A.
+Runtime covers W1 pure CPU, W2 ADT memory, W3 buffer scan and W4 effect concurrency. See the other suites below for HTTP, Pokédex and exclusions.
 
 The [source manifest](source_tokens.py) gives inclusive line ranges, canonical target IDs and source hashes. Review ranges before updating any digest. Use one native implementation per language where available. Alternate backends reuse source and do not supply extra observations. TS plain and TS Effect are distinct implementations.
 
@@ -42,4 +42,24 @@ The [source manifest](source_tokens.py) gives inclusive line ranges, canonical t
 
 Exclude module headers, imports, dependency code, generated files, build scripts, dispatch, printing and benchmark harnesses. Keep internal whitespace and comments in selected ranges. Read UTF-8 with LF normalization, concatenate selected lines in original order per file, encode each file separately and sum lengths. Each task includes its required shared definitions. Union uses unique source lines across all four tasks, so adding individual cells can overcount.
 
-Each cell requires runtime.workloads verified true and the exact canonical checksum from scripts/schema.ts for both the candidate and tky. The report's expected checksum must also match. The baseline needs a comparable peer. Union requires all four matches for the same pair. Ratios divide source tokens by tky tokens for that column. Missing source or evidence yields N/A. Source hashes protect range boundaries but cannot establish when a report was generated.
+Each runtime cell requires runtime.workloads verified true and the exact canonical checksum from scripts/schema.ts for both the candidate and tky. The report's expected checksum must also match. The baseline needs a comparable peer. Union requires all four matches for the same pair. Ratios divide source tokens by tky tokens for that column. Missing source or evidence yields N/A. Source hashes protect range boundaries but cannot establish when a report was generated.
+
+## Other suites
+
+[HTTP checks](suite-http.ts) cover HTTP/1.1 and HTTP/2 at concurrency/request pairs 1/250, 8/600, 32/1000 and 128/1600. Require all eight points per role, correct negotiated protocol, verified checksum and zero errors for both tky and the peer. Report only the following components of tky, Rust, Go, TS plain and TS Effect.
+
+- Server includes item routing, ID parsing, payload types, JSON serialization, response status and middleware header. Both protocol paths count when distinct. Exclude listeners, TLS setup, statistics and unrelated endpoints.
+- Client includes response body collection and decoding, schema, status, header, ID and checksum checks. Inline predicates include the source line containing the condition. Exclude request generation, transport setup, load scheduling, timers, error counters and latency reports.
+- HTTP union requires both roles. It merges overlapping lines in the same file before encoding, including Go and Rust payload definitions. Separate TS files count separately. HTTP/1.1 and HTTP/2 share one column per role.
+
+[Pokédex checks](suite-pokedex.ts) verify aggregate checksum 6328830141. Require 151 records and verified native tky and nsh Rust entries. Count the record type and the combined query/type filter once, including tky exact and substring helpers and recursion. Rust ranges are relative to the reviewed block from the Pokemon derive through filter_pokemon. The checksum covers filter counts on the fixed queries and selected IDs. It does not establish general query equivalence or identical rendered UI. Exclude dataset loading, UI and event wiring, rendering, selection, benchmark loops and the Wasm host.
+
+The [manifest](source_tokens.py) lists the exact ranges in SERVER, CLIENT and FILTER. Each role uses one source observation per implementation. Duplicate target IDs, missing files or incomplete validation yield N/A. A changed reviewed digest stops publication. There is no cross-suite total.
+
+## Excluded comparisons
+
+- [CLI](suite-cli.ts) checks tgrep literal and regex file search, tfd walk, tdu disk usage, tjq identity and filter, and tawk TSV aggregation. [Blood releases](../blood/README.md) supply bgrep, bfd, bdu, bjq and bawk binaries with matching reference outputs. The checkout contains invocations and fixtures. It lacks corresponding reviewed implementation sources and helper boundaries for the distributed binaries and reference tools. tky tools are built from a separate checkout. Counting command adapters would measure the harness. Blood also has no matching Pokédex app, HTTP pair or runtime port.
+- The 12- and 64-package compiler DAGs use generated inputs. Shared generators, compiler binaries and build drivers are excluded. Real-world compilation lacks a matched verified task in the integrated comparison.
+- [Regex](../regex/README.md) checks library engines through drivers. Engine sources belong to dependencies or standard libraries. Counting the drivers would omit the implementations.
+- Additional backends and targets without paired verified implementations have no separate source comparison.
+- Ultra commit 3dec270 verifies six CLI outputs using external examples. The checkout contains the verifier, with no reviewed task-level boundaries for those multi-purpose tools or the external tky counterparts. Disk usage lacks allocated blocks. The Ultra regex driver passes 11 of 12 cases and misses a multibyte dot match. Neither the driver nor the verification script counts as an implementation.

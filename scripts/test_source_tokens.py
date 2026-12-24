@@ -57,3 +57,36 @@ class CounterTest(unittest.TestCase):
         data = st.compare(self.report, enc)
         self.assertGreater(data["Go"][key]["ratio"], 0)
         self.assertIsNone(data["Go"]["union"])
+
+    def test_http_gate_and_union(self):
+        def target(name):
+            return {"id": name, **{
+                key: [{"concurrency": c, "total_requests": n, "error_rate_pct": 0,
+                       "checksum_verified": True, "negotiated_protocol": proto}
+                      for c, n in sorted(st.LOADS)]
+                for key, proto in (("http1", "HTTP/1.1"), ("http2", "HTTP/2"))
+            }}
+
+        server = [target("tsukuyomi"), target("go")]
+        client = [target("tsukuyomi"), target("go")]
+        report = {"http": {"servers": server, "clients": client}}
+        cells = st.other_tasks(report, self)
+        go = cells["Go"]
+        self.assertLess(go["http_union"]["tokens"],
+                        go["http_server"]["tokens"] + go["http_client"]["tokens"])
+        self.assertEqual(cells["tky"]["http_union"]["ratio"], 1)
+        self.assertIsNone(cells["Blood"]["http_union"])
+        client[1]["http2"][0]["negotiated_protocol"] = "HTTP/1.1"
+        server[0]["http1"].pop()
+        self.assertTrue(all(value is None for value in st.other_tasks(report, self)["Go"].values()))
+
+    def test_filter_gate(self):
+        dex = {"dataset_items": 151, "targets": [
+            {"id": entry[0], "verified": True} for entry in st.FILTER.values()
+        ]}
+        report = {"pokedex": dex}
+        data = st.other_tasks(report, self)
+        self.assertGreater(data["Rust"]["pokedex_filter"]["ratio"], 0)
+        self.assertIn("Pokédex filter", st.markdown(data))
+        dex["targets"][1]["verified"] = False
+        self.assertIsNone(st.other_tasks(report, self)["tky"]["pokedex_filter"])
