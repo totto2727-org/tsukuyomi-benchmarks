@@ -32,10 +32,14 @@ const withSummaryFlag = Flag.Boolean('with-summary').pipe(
 const writeTokens = Effect.fn('bench.writeTokens')(function* (root: string, input: string) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  const output = yield* runTimed('python3', ['scripts/source_tokens.py', input, '--markdown'], {
-    cwd: root,
-    untimed: true,
-  })
+  const output = yield* runTimed(
+    path.join(root, '_build', 'token-env', 'bin', 'python'),
+    ['-B', 'scripts/source_tokens.py', input, '--markdown'],
+    {
+      cwd: root,
+      untimed: true,
+    },
+  )
   yield* fs.writeFileString(path.join(root, 'results', 'SOURCE_TOKENS.md'), output.stdout)
 })
 

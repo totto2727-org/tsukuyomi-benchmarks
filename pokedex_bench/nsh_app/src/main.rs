@@ -9,6 +9,7 @@ use serde::Deserialize;
 const DATASET_JSON: &str = include_str!("../../data/pokedex_151.json");
 const SEARCH_QUERIES: [&str; 5] = ["pika", "char", "bulba", "mew", ""];
 const TYPE_FILTERS: [&str; 5] = ["fire", "water", "grass", "electric", "all"];
+const INITIAL_RENDERS: usize = 20;
 const OPS_PER_BENCH: usize = 200;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -155,15 +156,25 @@ pub fn PokedexApp() -> impl IntoElement {
 }
 
 fn main() {
-    let t_init = Instant::now();
-    let clock = Clock::manual(UNIX_EPOCH);
-    let mut cfg = EngineConfig::new(Root::of::<PokedexApp>());
-    cfg.clock = clock;
-    let mut app = Headless::start(cfg).expect("start nsh headless engine");
-    app.wait_for("COUNT=151|SEL=pikachu")
-        .expect("initial 151 render");
-    let initial_render_ms = t_init.elapsed().as_secs_f64() * 1000.0;
-
+    let render = || {
+        let t_init = Instant::now();
+        let clock = Clock::manual(UNIX_EPOCH);
+        let mut cfg = EngineConfig::new(Root::of::<PokedexApp>());
+        cfg.clock = clock;
+        let mut app = Headless::start(cfg).expect("start nsh headless engine");
+        app.wait_for("COUNT=151|SEL=pikachu")
+            .expect("initial 151 render");
+        (app, t_init.elapsed())
+    };
+    let mut total = std::time::Duration::ZERO;
+    for _ in 1..INITIAL_RENDERS {
+        let (_app, elapsed) = render();
+        total += elapsed;
+    }
+    let (mut app, elapsed) = render();
+    let initial_render_ms = (total + elapsed).as_secs_f64() * 1000.0 / INITIAL_RENDERS as f64;
+    println!("initial_render_iters={INITIAL_RENDERS}");
+    println!("ops={OPS_PER_BENCH}");
     let parsed_all: Vec<Pokemon> = serde_json::from_str(DATASET_JSON).expect("valid pokedex JSON");
     let mut search_sum: u64 = 0;
     let t_search = Instant::now();

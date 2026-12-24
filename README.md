@@ -6,6 +6,8 @@ See [results/SUMMARY.md](./results/SUMMARY.md) for the full idle-CPU multi-itera
 
 ## Usage
 
+See the [comparison ledger](COMPARISONS.md) for the full sweep, eligibility checks and cache policy.
+
 Run one smoke iteration across all available runtime targets without modifying saved reports:
 
 ```bash

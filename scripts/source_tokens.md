@@ -28,17 +28,17 @@ Only W1 pure CPU, W2 ADT memory, W3 buffer scan and W4 effect concurrency have r
 
 The [source manifest](source_tokens.py) gives inclusive line ranges, canonical target IDs and source hashes. Review ranges before updating any digest. Use one native implementation per language where available. Alternate backends reuse source and do not supply extra observations. TS plain and TS Effect are distinct implementations.
 
-| Source | Included code |
-| --- | --- |
-| tky | tsukuyomi/workloads/workloads.tky including Tree, capabilities, layers and task helpers. Excludes the separate slab probe. |
-| Rust | rust/src/main.rs including MOD, tree and resource guards |
-| Go | go/main.go including the const block, mod32 for W3, tracker and errors |
-| Haskell | haskell/Main.hs including modVal and task types, excluding runW wrappers |
-| MoonBit | moonbit/bench/bench.mbt including mod_val and task state machine |
-| TS plain | typescript/src/plain.ts including referenced constants and local W4 helpers |
+| Source    | Included code                                                                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| tky       | tsukuyomi/workloads/workloads.tky including Tree, capabilities, layers and task helpers. Excludes the separate slab probe.                                 |
+| Rust      | rust/src/main.rs including MOD, tree and resource guards                                                                                                   |
+| Go        | go/main.go including the const block, mod32 for W3, tracker and errors                                                                                     |
+| Haskell   | haskell/Main.hs including modVal and task types, excluding runW wrappers                                                                                   |
+| MoonBit   | moonbit/bench/bench.mbt including mod_val and task state machine                                                                                           |
+| TS plain  | typescript/src/plain.ts including referenced constants and local W4 helpers                                                                                |
 | TS Effect | typescript/src/effect-bench.ts including referenced constants and W4 modules benchmark-invariant-error, compute-config, resource-tracker and task-rejected |
-| Ultra | ultra/main.ultra including fib, prime, tree routines and task. Excludes main and upstream fiber scheduler library. |
-| Blood | No runtime source |
+| Ultra     | ultra/main.ultra including fib, prime, tree routines and task. Excludes main and upstream fiber scheduler library.                                         |
+| Blood     | No runtime source                                                                                                                                          |
 
 Exclude module headers, imports, dependency code, generated files, build scripts, dispatch, printing and benchmark harnesses. Keep internal whitespace and comments in selected ranges. Read UTF-8 with LF normalization, concatenate selected lines in original order per file, encode each file separately and sum lengths. Each task includes its required shared definitions. Union uses unique source lines across all four tasks, so adding individual cells can overcount.
 

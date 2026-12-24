@@ -73,7 +73,8 @@ const measureRuntime = Effect.fn('bench.pokedex.measureRuntime')(function* (opts
         const kv = parseKv(res.stdout)
         if (
           kv['pokedex_checksum'] !== EXPECTED_CHECKSUM ||
-          (opts.mode === 'tky' && (kv['initial_render_iters'] !== '20' || kv['ops'] !== '200'))
+          kv['initial_render_iters'] !== '20' ||
+          kv['ops'] !== '200'
         ) {
           return yield* new BenchmarkError({ message: `${opts.id}: checksum mismatch` })
         }

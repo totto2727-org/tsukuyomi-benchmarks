@@ -15,13 +15,13 @@ identifies these tools as Blood programs. App releases have independent versions
 [releases.json](releases.json) records archive URLs and SHA-256 values from
 the linked manifests. The macOS arm64 and Linux x64 archives were verified and run.
 
-| Release manifest | Reference | Output on small fixtures |
-| --- | --- | --- |
-| [bgrep 0.1.9](https://anoma.ly/release/bgrep/cli/stable.json) | rg | Literal lines and regex file lists matched |
-| [bfd 0.1.5](https://anoma.ly/release/bfd/cli/stable.json) | fd | Extension walk matched |
-| [bdu 0.1.3](https://anoma.ly/release/bdu/cli/stable.json) | du | Allocated KiB matched |
-| [bjq 0.1.2](https://anoma.ly/release/bjq/cli/stable.json) | jq | Both projections matched in order |
-| [bawk 0.1.3](https://anoma.ly/release/bawk/cli/stable.json) | awk | TSV sum matched |
+| Release manifest                                              | Reference | Output on small fixtures                   |
+| ------------------------------------------------------------- | --------- | ------------------------------------------ |
+| [bgrep 0.1.9](https://anoma.ly/release/bgrep/cli/stable.json) | rg        | Literal lines and regex file lists matched |
+| [bfd 0.1.5](https://anoma.ly/release/bfd/cli/stable.json)     | fd        | Extension walk matched                     |
+| [bdu 0.1.3](https://anoma.ly/release/bdu/cli/stable.json)     | du        | Allocated KiB matched                      |
+| [bjq 0.1.2](https://anoma.ly/release/bjq/cli/stable.json)     | jq        | Both projections matched in order          |
+| [bawk 0.1.3](https://anoma.ly/release/bawk/cli/stable.json)   | awk       | TSV sum matched                            |
 
 Put the verified binaries and references on PATH. Run `node blood/smoke.mjs`
 with Node 24 or later. This checks versions and outputs without timing.
