@@ -391,12 +391,19 @@ const runCrossWorktreeStep = Effect.fn('bench.runCrossWorktreeStep')(function* (
   const xwtRes = yield* spec.buildWt2
   const xwtChecksum = yield* spec.verifyWt2(1)
   const xwtStats = yield* parseStatsIfEnabled(spec, tkyHasBuildStats, xwtRes.stdout)
-  if (Option.isSome(xwtStats) && Predicate.isNotNullish(xwtStats.value.timingsMs)) {
-    const compiled = xwtStats.value.timingsMs.packagesCompiled
-    if (compiled !== 0) {
+  if (Option.isSome(xwtStats)) {
+    if (xwtStats.value.packages_rebuilt !== 0) {
       return yield* new BenchmarkError({
-        message: `Cross-worktree cache miss for ${spec.id}: expected 0 packages compiled, got ${compiled}`,
+        message: `Cross-worktree cache miss for ${spec.id}: expected 0 packages_rebuilt, got ${xwtStats.value.packages_rebuilt}`,
       })
+    }
+    if (spec.id.endsWith('-dev') && Predicate.isNotNullish(xwtStats.value.timingsMs)) {
+      const compiled = xwtStats.value.timingsMs.packagesCompiled
+      if (compiled !== 0) {
+        return yield* new BenchmarkError({
+          message: `Cross-worktree cache miss for ${spec.id}: expected 0 packages compiled, got ${compiled}`,
+        })
+      }
     }
   }
   return { wallMs: xwtRes.wallMs, peakRssBytes: xwtRes.peakRssBytes, stats: xwtStats, checksum: xwtChecksum }
