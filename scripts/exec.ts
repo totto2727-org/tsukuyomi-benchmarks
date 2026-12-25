@@ -3,6 +3,7 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
 import { BenchmarkCommandError } from './benchmark-command-error.ts'
 import { BenchmarkError } from './benchmark-error.ts'
+import { readEnvVar } from './env.ts'
 
 const BYTES_PER_KIB = 1024
 const BYTES_PER_MIB = BYTES_PER_KIB * BYTES_PER_KIB
@@ -47,9 +48,10 @@ export const runTimed = Effect.fn('bench.runTimed')(function* (cmd: string, args
   const fs = yield* FileSystem.FileSystem
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const isDarwin = process.platform === 'darwin'
-  const hasTime =
-    options?.untimed !== true && (yield* fs.exists('/usr/bin/time').pipe(Effect.orElseSucceed(() => false)))
-  const execCmd = hasTime ? '/usr/bin/time' : cmd
+  const envTimeBin = readEnvVar('BENCH_TIME_BIN')
+  const timeCandidate = Predicate.isString(envTimeBin) && String.isNonEmpty(envTimeBin) ? envTimeBin : '/usr/bin/time'
+  const hasTime = options?.untimed !== true && (yield* fs.exists(timeCandidate).pipe(Effect.orElseSucceed(() => false)))
+  const execCmd = hasTime ? timeCandidate : cmd
   const execArgs = hasTime ? [isDarwin ? '-l' : '-v', cmd, ...args] : args
   const startMs = options?.untimed === true ? undefined : performance.now()
   const command = ChildProcess.make(execCmd, execArgs, {

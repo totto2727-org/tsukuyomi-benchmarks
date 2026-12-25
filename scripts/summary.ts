@@ -259,6 +259,29 @@ const renderHttpSection = (http: HttpSuiteResult | undefined): string[] => {
   ]
 }
 
+const buildDagTakeaway = (targets: CompilerTargetList): string[] => {
+  const cdev = targets.find((item) => item.id === 'tsukuyomi-dag64-c-dev')
+  const crel = targets.find((item) => item.id === 'tsukuyomi-dag64-c-release')
+  const wasmDev = targets.find((item) => item.id === 'tsukuyomi-dag64-wasm-dev')
+  const wasmRel = targets.find((item) => item.id === 'tsukuyomi-dag64-wasm-release')
+  const parts = Array.flatten([
+    Predicate.isNotNullish(cdev) && Predicate.isNotNullish(cdev.inc_timings_ms)
+      ? [
+          `C11 dev 1-leaf incremental takes ${cdev.incremental_leaf_ms} ms (${cdev.inc_timings_ms.packagesCached}/${cdev.inc_timings_ms.packagesTotal} cached, discover_cache ${cdev.inc_timings_ms.discover_cache_ms} ms, frontend ${cdev.inc_timings_ms.frontend_ms} ms).`,
+        ]
+      : [],
+    Predicate.isNotNullish(crel) && Predicate.isNotNullish(crel.cold_timings_ms)
+      ? [`C11 --release cold takes ${crel.cold_ms} ms (link ${crel.cold_timings_ms.link_ms} ms).`]
+      : [],
+    Predicate.isNotNullish(wasmDev) && Predicate.isNotNullish(wasmRel)
+      ? [
+          `Wasm JSPI 1-leaf incremental takes ${wasmDev.incremental_leaf_ms} ms (dev) and ${wasmRel.incremental_leaf_ms} ms (release, wasm_opt ${wasmRel.inc_timings_ms?.wasm_opt_ms ?? 'n/a'} ms).`,
+        ]
+      : [],
+  ])
+  return Array.isReadonlyArrayNonEmpty(parts) ? [`- **Takeaway**: ${parts.join(' ')}`] : []
+}
+
 const renderSuite3Section = (
   realworld: RealworldCompileTargetList | undefined,
   largeDag: LargeDagSuiteResult | undefined,
@@ -293,7 +316,7 @@ const renderSuite3Section = (
         '### Item 327 Bottleneck Analysis (65 Reachable Packages)',
         '',
         ...Array.map(largeDag.bottleneck_notes, (note) => `- ${note}`),
-        '- **Takeaway for Item 327**: On Native 1-leaf incremental builds (`226–236 ms`), per-package `.o` caching already skips 64/65 packages and `discover_cache` (`119–122 ms`, ~53%) is the dominant fixed floor while `frontend` is only `39–40 ms`. On C11 `--release` cold (`5,261 ms`), parallel `clang -O3` + link takes `2,591 ms` (49.4%). On Wasm JSPI incremental builds (`1,977 ms` dev / `4,136 ms` release), whole-module `codegen_emit` (`1,609–1,620 ms`) and Binaryen `wasm_opt` (`2,148 ms`) re-run across all 65 packages — making incremental Wasm emission and fast `discover_cache` the highest-ROI Item 327 targets.',
+        ...buildDagTakeaway(largeDag.targets),
         '',
       ]
     : []

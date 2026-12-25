@@ -215,7 +215,7 @@ const fetchRefServerStats = Effect.fn('bench.http.fetchRefServerStats')(function
   caPem: string,
 ) {
   const args = proto === 'h2' ? ['--cacert', caPem, '-sS', `${baseUrl}/__stats`] : ['-sS', `${baseUrl}/__stats`]
-  const res = yield* runTimed('/usr/bin/curl', args)
+  const res = yield* runTimed('curl', args)
   const parsed = yield* decodeServerStats(res.stdout.trim()).pipe(
     Effect.mapError((cause) => new BenchmarkError({ message: String(cause) })),
   )

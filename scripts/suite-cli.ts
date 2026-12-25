@@ -146,7 +146,10 @@ const ensureCliBinaries = Effect.fn('bench.cli.ensureCliBinaries')(function* (re
     Effect.gen(function* () {
       const relBin = pathSvc.join(relDir, name)
       const devBin = pathSvc.join(devDir, name)
-      const srcDir = pathSvc.join(tkyRoot, 'tools', name)
+      const projectSrcDir = pathSvc.join(tkyRoot, 'projects', 'cli', name)
+      const srcDir = (yield* fs.exists(projectSrcDir).pipe(Effect.orElseSucceed(() => false)))
+        ? projectSrcDir
+        : pathSvc.join(tkyRoot, 'tools', name)
       if (!(yield* fs.exists(relBin))) {
         yield* Console.log(`[cli] building ${name} (C11 --release)...`)
         yield* runTimed(tkyBin, ['build', '--release', '-o', relBin, srcDir], { env })

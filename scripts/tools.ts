@@ -75,10 +75,22 @@ const resolveTkyRoot = Effect.fn('bench.resolveTkyRoot')(function* (repoRoot: st
 const resolveTkyCompilerWasm = Effect.fn('bench.resolveTkyCompilerWasm')(function* (tkyRoot: string | undefined) {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
+  const envCompilerWasm = readEnvVar('TKY_COMPILER_WASM')
+  if (
+    Predicate.isString(envCompilerWasm) &&
+    String.isNonEmpty(envCompilerWasm) &&
+    (yield* fs.exists(envCompilerWasm).pipe(Effect.orElseSucceed(() => false)))
+  ) {
+    return envCompilerWasm
+  }
   // Check tky.wasm first; fall back temporarily to tsukuyomi.wasm until CLI cutover completes.
   const candidates = Predicate.isNullish(tkyRoot)
     ? []
-    : [pathSvc.join(tkyRoot, '_build', 'wasm', 'tky.wasm'), pathSvc.join(tkyRoot, '_build', 'wasm', 'tsukuyomi.wasm')]
+    : [
+        pathSvc.join(tkyRoot, '_build', 'wasm', 'tky.wasm'),
+        pathSvc.join(tkyRoot, 'toolchain', '_build', 'wasm', 'tky.wasm'),
+        pathSvc.join(tkyRoot, '_build', 'wasm', 'tsukuyomi.wasm'),
+      ]
   const found = yield* Effect.findFirst(candidates, (filePath) =>
     fs.exists(filePath).pipe(Effect.orElseSucceed(() => false)),
   )
