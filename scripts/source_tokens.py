@@ -115,7 +115,7 @@ def compare(report, encoder):
 
 # Each entry is a report ID, source file and inclusive source ranges.
 SERVER = {
-    "tky": ("tsukuyomi", "http_bench/tky_server/main.tky", "13-35 70-73"),
+    "tky": ("tsukuyomi", "http_bench/tky_server/main.tky", "13-35 72-75"),
     "Rust": ("rust", "http_bench/rust_http/src/main.rs", "20-25 49-50 73-98"),
     "Go": ("go", "http_bench/go_http/main.go", "21-32 35-56 63"),
     "TS plain": ("ts-plain", "http_bench/ts_http/plain-server.ts", "10-14 16 24-36 45-55 62-69"),
@@ -247,7 +247,7 @@ DIGESTS = {
     "http_bench/go_http/main.go": "47090833323d64528f6525e12b46eddba82b63fe43aae2e8c505158289185d4a",
     "http_bench/rust_http/src/main.rs": "7adfb497de9d2b3f98c16ef00e80467643e95df9084006f08675c789123503df",
     "http_bench/tky_client/main.tky": "7fec374f4d25ec356c0ad5097a553cb3e573ee0c359d7fc09aa6369e27964adc",
-    "http_bench/tky_server/main.tky": "11f671298509fa626ea3407f66ef93e17a36006779be51440f9d143db92bd00c",
+    "http_bench/tky_server/main.tky": "48c9439eee24e94ba7dca361aa2d53498f90bfb4aaf86838737cba22250670b2",
     "http_bench/ts_http/effect-client.ts": "7433013b52368346547df921d37a6bba7b68898d612cd26bdbce9634fabee6b2",
     "http_bench/ts_http/effect-server.ts": "a3904c10988e857fda0db1cbb9192c4ecc78ea33d612d4a9e36cbba513f26b43",
     "http_bench/ts_http/plain-client.ts": "6f16afa6cfe75be60ba9d3232da083db79c48bad81092626cf0b9b6d1d98f6d5",

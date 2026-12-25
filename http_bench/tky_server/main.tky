@@ -44,7 +44,9 @@ fn loadBenchTransportConfig () =
   let certPem = if isH2 && @str.len certPath > 0 then (@fs.readFile certPath) |> catch | IoError _ -> "" else ""
   let keyPem = if isH2 && @str.len keyPath > 0 then (@fs.readFile keyPath) |> catch | IoError _ -> "" else ""
   @http_server_tls.LoopbackTransportConfig {
+    bindAddr = "127.0.0.1",
     port = 0,
+    workers = 0,
     certPem = certPem,
     keyPem = keyPem,
     enableH2 = isH2,
