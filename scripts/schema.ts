@@ -1,270 +1,185 @@
 import { Schema } from 'effect'
 
-export const BenchmarkOptionsSchema = Schema.Struct({
-  iterations: Schema.Number,
-  warmup: Schema.Number,
-  rebuild: Schema.Boolean,
-  skipRuntime: Schema.Boolean,
-  skipCompiler: Schema.Boolean,
-  noWrite: Schema.Boolean,
-  requireAll: Schema.Boolean,
-})
-export type BenchmarkOptions = typeof BenchmarkOptionsSchema.Type
+export const SuiteIdSchema = Schema.Literals(['suite-compile', 'suite-core', 'suite-parallel', 'suite-std', 'suite-ui'])
+export type SuiteId = typeof SuiteIdSchema.Type
 
-export const WorkloadSpecSchema = Schema.Struct({
-  id: Schema.String,
-  key: Schema.String,
-  expected: Schema.String,
+export const TargetKindSchema = Schema.Literals([
+  'tky-native',
+  'tky-wasm-jspi',
+  'tky-wasm-cm',
+  'rust-native',
+  'rust-wasm32-wasip2',
+  'rust-wasm32-unknown',
+  'blood-native',
+  'nsh-native',
+])
+export type TargetKind = typeof TargetKindSchema.Type
+
+export const HostInfoSchema = Schema.Struct({
+  hostname: Schema.String,
+  cpu_model: Schema.String,
+  logical_cpus: Schema.Number,
+  arch: Schema.String,
+  os: Schema.String,
+  kernel: Schema.String,
+  load_avg_before: Schema.String,
 })
-export type WorkloadSpec = typeof WorkloadSpecSchema.Type
+export type HostInfo = typeof HostInfoSchema.Type
+
+export const ArtifactSizeSchema = Schema.Struct({
+  size_bytes_raw: Schema.Number,
+  size_bytes_stripped: Schema.optional(Schema.Number),
+  size_bytes_gzip: Schema.optional(Schema.Number),
+  size_bytes_brotli: Schema.optional(Schema.Number),
+  wasm_imports_count: Schema.optional(Schema.Number),
+  section_breakdown: Schema.optional(Schema.Record(Schema.String, Schema.Number)),
+})
+export type ArtifactSize = typeof ArtifactSizeSchema.Type
 
 export const ToolVersionsSchema = Schema.Struct({
   node: Schema.String,
   rustc: Schema.String,
-  go: Schema.String,
-  ghc: Schema.String,
-  moon: Schema.String,
+  cargo: Schema.String,
+  blood: Schema.String,
+  nsh: Schema.String,
   tky: Schema.String,
-  wasm_opt: Schema.String,
   tky_commit: Schema.String,
-  tky_compiler_wasm: Schema.optional(Schema.String),
   bench_commit: Schema.String,
-  platform: Schema.String,
-  cpu: Schema.String,
-  cpu_cores: Schema.Number,
+  wasm_opt: Schema.String,
+  wasm_tools: Schema.String,
+  wasmtime: Schema.String,
+  strip: Schema.String,
+  brotli: Schema.String,
+  gzip: Schema.String,
 })
 export type ToolVersions = typeof ToolVersionsSchema.Type
 
 export const WorkloadResultSchema = Schema.Struct({
+  suite: SuiteIdSchema,
+  workload: Schema.String,
+  target: TargetKindSchema,
+  tight_compute: Schema.optional(Schema.Boolean),
   min_ms: Schema.Number,
   median_ms: Schema.Number,
   p95_ms: Schema.Number,
   samples_ms: Schema.Array(Schema.Number),
   peak_rss_bytes: Schema.optional(Schema.Number),
   peak_rss_mib: Schema.optional(Schema.Number),
+  compile_ms: Schema.optional(Schema.Number),
+  size: Schema.optional(ArtifactSizeSchema),
+  size_justification: Schema.optional(Schema.String),
   checksum: Schema.String,
   verified: Schema.Boolean,
+  live_allocations: Schema.optional(Schema.Number),
+  abba_order: Schema.Array(Schema.String),
 })
 export type WorkloadResult = typeof WorkloadResultSchema.Type
 
-export const RuntimeTargetResultSchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  category: Schema.String,
-  artifact_bytes: Schema.Number,
-  artifact_kib: Schema.Number,
-  artifact_breakdown: Schema.Record(Schema.String, Schema.Number),
-  workloads: Schema.Record(Schema.String, WorkloadResultSchema),
+export const ScalingResultSchema = Schema.Struct({
+  suite: SuiteIdSchema,
+  workload: Schema.String,
+  target: TargetKindSchema,
+  threads_1_ms: Schema.Number,
+  threads_2_ms: Schema.Number,
+  threads_4_ms: Schema.Number,
+  threads_8_ms: Schema.Number,
+  speedup_8t: Schema.Number,
+  scaling_break: Schema.Boolean,
 })
-export type RuntimeTargetResult = typeof RuntimeTargetResultSchema.Type
+export type ScalingResult = typeof ScalingResultSchema.Type
 
-export const TimingsMsSchema = Schema.Struct({
-  discover_cache_ms: Schema.Number,
-  frontend_ms: Schema.Number,
-  mir_opt_ms: Schema.Number,
-  codegen_emit_ms: Schema.Number,
-  wasm_opt_ms: Schema.Number,
-  link_ms: Schema.Number,
-  total_ms: Schema.Number,
-  packagesTotal: Schema.Number,
-  packagesCached: Schema.Number,
-  packagesCompiled: Schema.Number,
+export const AuditStatusSchema = Schema.Literals(['pending', 'fixed_rerun_required', 'verified_fair'])
+export type AuditStatus = typeof AuditStatusSchema.Type
+
+export const FairnessAuditSchema = Schema.Struct({
+  impl_alloc_copy: Schema.String,
+  api_buffering: Schema.String,
+  algorithm_equivalence: Schema.String,
+  build_opt_strip_flags: Schema.String,
+  audit_status: AuditStatusSchema,
+  audit_note: Schema.String,
 })
-export type TimingsMs = typeof TimingsMsSchema.Type
+export type FairnessAudit = typeof FairnessAuditSchema.Type
 
-export const CacheStatsSchema = Schema.Struct({
-  status: Schema.String,
-  reason: Schema.optional(Schema.String),
-  files: Schema.Number,
-  bytes: Schema.Number,
-  hit_rate: Schema.String,
+export const TriageSeveritySchema = Schema.Literals(['P0', 'P1', 'FAIRNESS_AUDIT_NEEDED'])
+export type TriageSeverity = typeof TriageSeveritySchema.Type
+
+export const TriageCategorySchema = Schema.Literals([
+  'speed',
+  'size_raw',
+  'size_stripped',
+  'size_gzip',
+  'size_brotli',
+  'scaling',
+  'rc_leak',
+  'rss',
+])
+export type TriageCategory = typeof TriageCategorySchema.Type
+
+export const TriageItemSchema = Schema.Struct({
+  severity: TriageSeveritySchema,
+  critical_10x: Schema.Boolean,
+  category: TriageCategorySchema,
+  suite: SuiteIdSchema,
+  workload: Schema.String,
+  target: TargetKindSchema,
+  competitor: Schema.String,
+  ratio: Schema.Number,
+  reason: Schema.String,
+  fairness_audit: Schema.optional(FairnessAuditSchema),
 })
-export type CacheStats = typeof CacheStatsSchema.Type
+export type TriageItem = typeof TriageItemSchema.Type
 
-export const CompilerTargetResultSchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  lang: Schema.String,
-  cold_ms: Schema.Number,
-  cold_peak_rss_bytes: Schema.optional(Schema.Number),
-  cold_peak_rss_mib: Schema.optional(Schema.Number),
-  incremental_leaf_ms: Schema.Number,
-  incremental_leaf_peak_rss_bytes: Schema.optional(Schema.Number),
-  incremental_leaf_peak_rss_mib: Schema.optional(Schema.Number),
-  cache_hit_ms: Schema.Number,
-  cache_hit_peak_rss_bytes: Schema.optional(Schema.Number),
-  cache_hit_peak_rss_mib: Schema.optional(Schema.Number),
-  cross_worktree_hit_ms: Schema.optional(Schema.Number),
-  cross_worktree_packages_compiled: Schema.optional(Schema.Number),
-  cold_timings_ms: Schema.optional(TimingsMsSchema),
-  inc_timings_ms: Schema.optional(TimingsMsSchema),
-  hit_timings_ms: Schema.optional(TimingsMsSchema),
-  cross_worktree_timings_ms: Schema.optional(TimingsMsSchema),
-  artifact_bytes: Schema.Number,
-  artifact_kib: Schema.Number,
-  artifact_breakdown: Schema.Record(Schema.String, Schema.Number),
-  cache_stats: CacheStatsSchema,
-  checksum_salt_0: Schema.String,
-  checksum_salt_1: Schema.String,
+export const NaEntrySchema = Schema.Struct({
+  suite: SuiteIdSchema,
+  workload: Schema.String,
+  target: TargetKindSchema,
+  reason: Schema.String,
 })
-export type CompilerTargetResult = typeof CompilerTargetResultSchema.Type
+export type NaEntry = typeof NaEntrySchema.Type
 
-export const CompilerTargetListSchema = Schema.Array(CompilerTargetResultSchema)
-export type CompilerTargetList = typeof CompilerTargetListSchema.Type
-
-export const RuntimeTargetListSchema = Schema.Array(RuntimeTargetResultSchema)
-export type RuntimeTargetList = typeof RuntimeTargetListSchema.Type
-
-export const CompilerSuiteResultSchema = Schema.Struct({
-  native_vs_native: CompilerTargetListSchema,
-  wasm_vs_wasm: CompilerTargetListSchema,
-})
-export type CompilerSuiteResult = typeof CompilerSuiteResultSchema.Type
-
-export const CliToolEntrySchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  median_ms: Schema.Number,
-  min_ms: Schema.Number,
-  p95_ms: Schema.Number,
-  samples_ms: Schema.Array(Schema.Number),
-  peak_rss_mib: Schema.optional(Schema.Number),
-  speed_ratio_vs_ref: Schema.Number,
-  ratio_label: Schema.String,
-})
-export type CliToolEntry = typeof CliToolEntrySchema.Type
-
-export const CliWorkloadResultSchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  dataset_desc: Schema.String,
-  tky_tool: Schema.String,
-  ref_tool: Schema.String,
-  parity_verified: Schema.Boolean,
-  parity_summary: Schema.String,
-  entries: Schema.Array(CliToolEntrySchema),
-})
-export type CliWorkloadResult = typeof CliWorkloadResultSchema.Type
-
-export const CliSuiteResultSchema = Schema.Struct({
-  workloads: Schema.Array(CliWorkloadResultSchema),
-})
-export type CliSuiteResult = typeof CliSuiteResultSchema.Type
-
-export const PokedexTargetResultSchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  initial_render_ms: Schema.Number,
-  search_filter_ms: Schema.Number,
-  search_filter_ops_sec: Schema.Number,
-  type_filter_ms: Schema.Number,
-  type_filter_ops_sec: Schema.Number,
-  detail_switch_ms: Schema.Number,
-  detail_switch_ops_sec: Schema.Number,
-  artifact_kib: Schema.Number,
-  peak_rss_mib: Schema.optional(Schema.Number),
-  build_dev_cold_ms: Schema.Number,
-  build_dev_inc_ms: Schema.Number,
-  build_dev_hit_ms: Schema.Number,
-  build_rel_cold_ms: Schema.Number,
-  build_rel_inc_ms: Schema.Number,
-  build_rel_hit_ms: Schema.Number,
+export const CompileMetricSchema = Schema.Struct({
+  workload: Schema.String,
+  target: TargetKindSchema,
+  cold_release_ms: Schema.optional(Schema.Number),
+  warm_leaf_ms: Schema.optional(Schema.Number),
+  warm_root_ms: Schema.optional(Schema.Number),
+  check_ms: Schema.optional(Schema.Number),
+  prove_ms: Schema.optional(Schema.Number),
+  size: Schema.optional(ArtifactSizeSchema),
   verified: Schema.Boolean,
 })
-export type PokedexTargetResult = typeof PokedexTargetResultSchema.Type
+export type CompileMetric = typeof CompileMetricSchema.Type
 
-export const PokedexSuiteResultSchema = Schema.Struct({
-  nsh_ref: Schema.String,
-  nsh_sha: Schema.String,
-  dataset_items: Schema.Number,
-  targets: Schema.Array(PokedexTargetResultSchema),
-})
-export type PokedexSuiteResult = typeof PokedexSuiteResultSchema.Type
-
-export const HttpBenchPointSchema = Schema.Struct({
-  concurrency: Schema.Number,
-  req_per_sec: Schema.Number,
-  p50_ms: Schema.Number,
-  p95_ms: Schema.Number,
-  p99_ms: Schema.Number,
-  peak_rss_mib: Schema.optional(Schema.Number),
-  error_rate_pct: Schema.Number,
-  checksum_verified: Schema.Boolean,
-  accepted_connections: Schema.optional(Schema.Number),
-  total_requests: Schema.Number,
-  reuse_ratio: Schema.optional(Schema.Number),
-  negotiated_protocol: Schema.String,
-})
-export type HttpBenchPoint = typeof HttpBenchPointSchema.Type
-
-export const HttpTargetResultSchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  http1: Schema.Array(HttpBenchPointSchema),
-  http2: Schema.Array(HttpBenchPointSchema),
-})
-export type HttpTargetResult = typeof HttpTargetResultSchema.Type
-
-export const HttpTargetListSchema = Schema.Array(HttpTargetResultSchema)
-export type HttpTargetList = typeof HttpTargetListSchema.Type
-
-export const HttpSuiteResultSchema = Schema.Struct({
-  servers: HttpTargetListSchema,
-  clients: HttpTargetListSchema,
-})
-export type HttpSuiteResult = typeof HttpSuiteResultSchema.Type
-
-export const RealworldCompileTargetSchema = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  lang: Schema.String,
-  profile: Schema.String,
-  cold_ms: Schema.Number,
-  inc_leaf_ms: Schema.Number,
-  cache_hit_ms: Schema.Number,
-  cold_peak_rss_mib: Schema.optional(Schema.Number),
-  artifact_kib: Schema.Number,
-  checksum: Schema.String,
-  verified: Schema.Boolean,
-  cold_timings_ms: Schema.optional(TimingsMsSchema),
-})
-export type RealworldCompileTarget = typeof RealworldCompileTargetSchema.Type
-export const RealworldCompileTargetListSchema = Schema.Array(RealworldCompileTargetSchema)
-export type RealworldCompileTargetList = typeof RealworldCompileTargetListSchema.Type
-
-export const LargeDagSuiteResultSchema = Schema.Struct({
-  packages: Schema.Number,
-  loc: Schema.Number,
-  expected_checksum_salt_0: Schema.String,
-  expected_checksum_salt_1: Schema.String,
-  targets: CompilerTargetListSchema,
-  bottleneck_notes: Schema.Array(Schema.String),
-})
-export type LargeDagSuiteResult = typeof LargeDagSuiteResultSchema.Type
-
-export const BenchmarkReportSchema = Schema.Struct({
+export const BenchmarkV2ReportSchema = Schema.Struct({
+  schema_version: Schema.Literal('2.0.0'),
   timestamp: Schema.String,
-  config: BenchmarkOptionsSchema,
-  environment: ToolVersionsSchema,
-  expected_checksums: Schema.Record(Schema.String, Schema.String),
-  runtime: RuntimeTargetListSchema,
-  compiler: Schema.optional(CompilerSuiteResultSchema),
-  pokedex: Schema.optional(PokedexSuiteResultSchema),
-  http: Schema.optional(HttpSuiteResultSchema),
-  realworld_compile: Schema.optional(RealworldCompileTargetListSchema),
-  large_dag: Schema.optional(LargeDagSuiteResultSchema),
-  cli_tools: Schema.optional(CliSuiteResultSchema),
+  host: HostInfoSchema,
+  tools: ToolVersionsSchema,
+  iterations: Schema.Number,
+  warmup: Schema.Number,
+  compile: Schema.Array(CompileMetricSchema),
+  workloads: Schema.Array(WorkloadResultSchema),
+  scaling: Schema.Array(ScalingResultSchema),
+  na_entries: Schema.Array(NaEntrySchema),
+  triage: Schema.Array(TriageItemSchema),
+  fairness_audits: Schema.Record(Schema.String, FairnessAuditSchema),
 })
-export type BenchmarkReport = typeof BenchmarkReportSchema.Type
+export type BenchmarkV2Report = typeof BenchmarkV2ReportSchema.Type
 
-export const WORKLOADS: WorkloadSpec[] = [
-  { id: 'w1', key: 'w1_pure_cpu', expected: '872746227152' },
-  { id: 'w2', key: 'w2_adt_memory', expected: '397279225400' },
-  { id: 'w3', key: 'w3_buffer_scan', expected: '808221520636' },
-  { id: 'w4', key: 'w4_effect_concurrency', expected: '758682580898' },
-]
+export const WorkloadCatalogEntrySchema = Schema.Struct({
+  suite: SuiteIdSchema,
+  workload: Schema.String,
+  tight_compute: Schema.Boolean,
+  targets: Schema.Array(TargetKindSchema),
+  na: Schema.Array(NaEntrySchema),
+})
+export type WorkloadCatalogEntry = typeof WorkloadCatalogEntrySchema.Type
 
-export const EXPECTED_DAG: Record<number, string> = {
-  0: '888820047737',
-  1: '652584373618',
-}
+export const SuiteManifestSchema = Schema.Struct({
+  schema_version: Schema.Literal('2.0.0'),
+  cli_layout: Schema.String,
+  remaining_stubs: Schema.Number,
+  workloads: Schema.Array(WorkloadCatalogEntrySchema),
+})
+export type SuiteManifest = typeof SuiteManifestSchema.Type

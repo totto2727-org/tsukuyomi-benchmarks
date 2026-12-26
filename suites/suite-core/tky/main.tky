@@ -1,0 +1,257 @@
+-- Suite B: Core runtime, memory (Perceus RC), algebraic effects, and SIMD (MOD = 1000000000039)
+
+type Tree = Leaf | Node Int Tree Tree
+
+pub error TaskRejected { id : Int, code : Int }
+pub error ResourceMismatch { acquired : Int, released : Int }
+
+pub capability ComputeConfig {
+  multiplier : Unit -> Int ! Never,
+  bias : Unit -> Int ! Never
+}
+
+pub capability ResourceTracker {
+  acquire : Unit -> Int ! Never,
+  release : Unit -> Int ! Never,
+  getAcquired : Unit -> Int ! Never,
+  getReleased : Unit -> Int ! Never
+}
+
+record TrackerState { acq : Ref, rel : Ref }
+
+pub scoped layer TrackerLayer : ResourceTracker with { Mut } = {
+  acquire = TrackerState { acq = @ref.new 0, rel = @ref.new 0 },
+  release = \_ -> (),
+  make = \st ->
+    match st with
+      | TrackerState { acq, rel } ->
+        {
+          acquire = \_ -> @ref.inc acq,
+          release = \_ -> @ref.inc rel,
+          getAcquired = \_ -> @ref.get acq,
+          getReleased = \_ -> @ref.get rel
+        }
+}
+
+pub layer LiveComputeConfig : ComputeConfig = {
+  multiplier = \_ -> 37,
+  bias = \_ -> 13
+}
+
+fn fib : Int -> Int
+fn fib n =
+  if n <= 1 then n else fib (n - 1) + fib (n - 2)
+
+fn hasDivisorSmall : Int -> Int -> Int -> Bool
+fn hasDivisorSmall n d hi =
+  if d <= 0 || d > hi || d * d > n then false
+  else if n % d == 0 then true
+  else hasDivisorSmall n (d + 2) hi
+
+fn hasDivisorRange : Int -> Int -> Int -> Bool
+fn hasDivisorRange n kLo kHi =
+  let dLo = 2 * kLo + 1
+  if kLo >= kHi || dLo * dLo > n then false
+  else if kHi - kLo <= 16 then hasDivisorSmall n dLo (2 * (kHi - 1) + 1)
+  else
+    let kMid = kLo + (kHi - kLo) / 2
+    if hasDivisorRange n kLo kMid then true
+    else
+      let dMid = 2 * kMid + 1
+      if dMid * dMid > n then false else hasDivisorRange n kMid kHi
+
+fn isPrime : Int -> Bool
+fn isPrime n =
+  if n < 2 then false
+  else if n == 2 then true
+  else if n % 2 == 0 then false
+  else not (hasDivisorRange n 1 355)
+
+fn countPrimesRange : Int -> Int -> Int
+fn countPrimesRange lo hi =
+  if lo >= hi then 0
+  else if hi - lo == 1 then (if isPrime lo then 1 else 0)
+  else
+    let mid = lo + (hi - lo) / 2
+    countPrimesRange lo mid + countPrimesRange mid hi
+
+fn modLoopSmall : Int -> Int -> Int -> Int
+fn modLoopSmall i hi acc =
+  if i >= hi then acc
+  else modLoopSmall (i + 1) hi ((acc * 131 + i * 31 + 17) % 1000000000039)
+
+fn modLoopRange : Int -> Int -> Int -> Int
+fn modLoopRange lo hi acc =
+  if hi - lo <= 32 then modLoopSmall lo hi acc
+  else
+    let mid = lo + (hi - lo) / 2
+    modLoopRange mid hi (modLoopRange lo mid acc)
+
+pub fn w1PureCpu : Unit -> Int ! Never
+pub fn w1PureCpu () =
+  let f38 = fib 38
+  let pCount = countPrimesRange 2 500001
+  modLoopRange 0 1000000 ((f38 * 131 + pCount) % 1000000000039)
+
+fn buildTree : Int -> Int -> Tree
+fn buildTree n seed =
+  if n <= 0 then Leaf
+  else
+    let leftN = (n - 1) / 2
+    let rightN = n - 1 - leftN
+    let v = (seed * 131 + n * 17 + 29) % 1000000000039
+    Node v (buildTree leftN ((seed * 31 + 7) % 1000000000039)) (buildTree rightN ((seed * 37 + 13) % 1000000000039))
+
+fn transformTree : Tree -> Int -> Tree
+fn transformTree tree depth =
+  match tree with
+    | Leaf -> Leaf
+    | Node v l r ->
+      let nv =
+        if depth % 2 == 0 then (v * 3 + depth * 11 + 5) % 1000000000039
+        else (v * 5 + depth * 7 + 13) % 1000000000039
+      Node nv (transformTree l (depth + 1)) (transformTree r (depth + 1))
+
+fn foldTree : Tree -> Int -> Int
+fn foldTree tree acc =
+  match tree with
+    | Leaf -> (acc * 131 + 1) % 1000000000039
+    | Node v l r -> foldTree r (foldTree l ((acc * 131 + v + 17) % 1000000000039))
+
+pub fn w2AdtMemory : Unit -> Int ! Never
+pub fn w2AdtMemory () =
+  foldTree (transformTree (buildTree 200000 42) 0) 0
+
+fn w3FillSmall : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn w3FillSmall ma i hi =
+  if i >= hi then ()
+  else
+    let _ = @mutableArray.push ma ((i * 2654435761 + 1013904223) % 1000000007)
+    w3FillSmall ma (i + 1) hi
+
+fn w3FillRange : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn w3FillRange ma lo hi =
+  if hi - lo <= 32 then w3FillSmall ma lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = w3FillRange ma lo mid
+    w3FillRange ma mid hi
+
+fn w3TransformSmall : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn w3TransformSmall ma i hi =
+  if i >= hi then ()
+  else
+    let v = @mutableArray.getOr ma i 0
+    let _ = @mutableArray.set ma i ((v * 7 + (i % 97) * 13 + 3) % 1000000007)
+    w3TransformSmall ma (i + 1) hi
+
+fn w3TransformRange : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn w3TransformRange ma lo hi =
+  if hi - lo <= 32 then w3TransformSmall ma lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = w3TransformRange ma lo mid
+    w3TransformRange ma mid hi
+
+fn w3ScanSmall : Array Int -> Int -> Int -> Int -> Int
+fn w3ScanSmall arr i hi acc =
+  if i >= hi then acc
+  else
+    let v = @array.getOr arr i 0
+    let w = (i % 251) + 1
+    w3ScanSmall arr (i + 1) hi ((acc * 131 + v * w + 17) % 1000000000039)
+
+fn w3ScanRange : Array Int -> Int -> Int -> Int -> Int
+fn w3ScanRange arr lo hi acc =
+  if hi - lo <= 32 then w3ScanSmall arr lo hi acc
+  else
+    let mid = lo + (hi - lo) / 2
+    w3ScanRange arr mid hi (w3ScanRange arr lo mid acc)
+
+pub fn w3BufferScan : Unit -> Int ! Never with { Mut }
+pub fn w3BufferScan () =
+  let ma = @mutableArray.withCapacity 1000000
+  let _ = w3FillRange ma 0 1000000
+  let _ = w3TransformRange ma 0 1000000
+  w3ScanRange (@mutableArray.toArray ma) 0 1000000 0
+
+fn w4InnerSmall : Int -> Int -> Int -> Int -> Int
+fn w4InnerSmall id k hi x =
+  if k >= hi then x
+  else w4InnerSmall id (k + 1) hi ((x * 131 + k * 7 + id + 17) % 1000000000039)
+
+fn w4InnerRange : Int -> Int -> Int -> Int -> Int
+fn w4InnerRange id lo hi x =
+  if hi - lo <= 32 then w4InnerSmall id lo hi x
+  else
+    let mid = lo + (hi - lo) / 2
+    w4InnerRange id mid hi (w4InnerRange id lo mid x)
+
+fn w4RunTask : Int -> Int ! Never with { ResourceTracker, ComputeConfig }
+fn w4RunTask id =
+  (@scope.acquireRelease
+    (\_ -> ResourceTracker.acquire ())
+    (\_ ->
+      let _ = ResourceTracker.release ()
+      ())
+    (\_ ->
+      let x0 = (id + 1) * (ComputeConfig.multiplier ()) + (ComputeConfig.bias ())
+      let x = w4InnerRange id 0 500 x0
+      if id % 5 == 0 then raise (TaskRejected { id = id, code = (x % 997) + 1 }) else x))
+    |> catch
+      | TaskRejected { id = rid, code } -> (code * 1009 + rid * 29 + 7) % 1000000000039
+
+fn w4SeqLoop : Int -> Int -> Int -> Int ! Never with { ResourceTracker, ComputeConfig }
+fn w4SeqLoop i n acc =
+  if i >= n then acc
+  else w4SeqLoop (i + 1) n ((acc * 131 + w4RunTask i + 17) % 1000000000039)
+
+pub fn w4EffectHandlers : Unit -> Int ! [ResourceMismatch] with { Mut }
+pub fn w4EffectHandlers () =
+  (
+    let acq0 = ResourceTracker.getAcquired ()
+    let _ = acq0
+    let bodySum = w4SeqLoop 0 64 0
+    let acq = ResourceTracker.getAcquired ()
+    let rel = ResourceTracker.getReleased ()
+    let _ = if acq != 64 || rel != 64 then raise (ResourceMismatch { acquired = acq, released = rel }) else ()
+    (bodySum + acq * 1000003 + rel * 131) % 1000000000039
+  )
+    |> Effect.provide TrackerLayer
+    |> Effect.provide LiveComputeConfig
+
+fn w5SimdLoop : Int -> Int -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Int
+fn w5SimdLoop i n x y bias0 bias1 y0 acc =
+  if i >= n then acc
+  else
+    let b = if (acc + i) % 2 == 0 then bias0 else bias1
+    let z = @simd.axpyF32 x b 0.5
+    let d = @simd.dotF32 z y
+    let di = @float.toInt (d * 256.0)
+    let nextAcc = (acc * 131 + di + 17) % 1000000000039
+    let nextX = if i % 4 == 3 then bias0 else z
+    let nextY = if i % 4 == 3 then y0 else x
+    w5SimdLoop (i + 1) n nextX nextY bias0 bias1 y0 nextAcc
+
+pub fn w5SimdMath : Unit -> Int ! Never
+pub fn w5SimdMath () =
+  let bias0 : Simd F32 4 = @simd.fromLanes4 1.0 2.0 3.0 4.0
+  let bias1 : Simd F32 4 = @simd.fromLanes4 0.5 0.75 1.25 1.5
+  let y0 : Simd F32 4 = @simd.fromLanes4 0.5 0.25 0.125 0.0625
+  w5SimdLoop 0 200000 bias0 y0 bias0 bias1 y0 0
+
+pub fn main : Unit -> Unit ! [ResourceMismatch] with { Io, Env, Mut }
+pub fn main () =
+  let args = @env.args ()
+  let mode = @list.getOr args 1 "w1"
+  if mode == "w1" then @io.println ("w1_pure_cpu=" ++ @int.toString (w1PureCpu ()))
+  else if mode == "w2" then @io.println ("w2_adt_memory=" ++ @int.toString (w2AdtMemory ()))
+  else if mode == "w3" then @io.println ("w3_buffer_scan=" ++ @int.toString (w3BufferScan ()))
+  else if mode == "w4" then @io.println ("w4_effect_handlers=" ++ @int.toString (w4EffectHandlers ()))
+  else if mode == "w5" then @io.println ("w5_simd_math=" ++ @int.toString (w5SimdMath ()))
+  else
+    let _ = @io.println ("w1_pure_cpu=" ++ @int.toString (w1PureCpu ()))
+    let _ = @io.println ("w2_adt_memory=" ++ @int.toString (w2AdtMemory ()))
+    let _ = @io.println ("w3_buffer_scan=" ++ @int.toString (w3BufferScan ()))
+    let _ = @io.println ("w4_effect_handlers=" ++ @int.toString (w4EffectHandlers ()))
+    @io.println ("w5_simd_math=" ++ @int.toString (w5SimdMath ()))

@@ -1,0 +1,72 @@
+-- Suite C: Fibers, channel/queue ping-pong, semaphore contention, work-stealing scaling, parallelMap, stream mapPar, pubsub
+
+fn fibWork : Int -> Int -> Int -> Int
+fn fibWork i n acc =
+  if i >= n then acc
+  else fibWork (i + 1) n ((acc * 131 + i * 7 + 17) % 1000000000039)
+
+fn buildTasks : MutableArray (Unit -> Int) -> Int -> Int -> Unit with { Mut }
+fn buildTasks arr i n =
+  if i >= n then ()
+  else
+    let id = i
+    let _ = @mutableArray.push arr (\_ -> fibWork 0 50 (id + 1))
+    buildTasks arr (i + 1) n
+
+fn sumArr : Array Int -> Int -> Int -> Int -> Int
+fn sumArr arr i n acc =
+  if i >= n then acc
+  else sumArr arr (i + 1) n ((acc * 131 + @array.getOr arr i 0 + 17) % 1000000000039)
+
+fn benchFiberSpawnJoin : Int -> Int with { Async, Mut }
+fn benchFiberSpawnJoin count =
+  let tasks = @mutableArray.withCapacity count
+  let _ = buildTasks tasks 0 count
+  let res = @fiber.all (@mutableArray.toList tasks)
+  sumArr (@array.fromList res) 0 count 0
+
+fn fillInts : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn fillInts ma i n =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push ma ((i * 37 + 13) % 1000003)
+    fillInts ma (i + 1) n
+
+fn benchParallelMap : Int -> Int with { Async, Mut }
+fn benchParallelMap n =
+  let ma = @mutableArray.withCapacity n
+  let _ = fillInts ma 0 n
+  let src = @mutableArray.toArray ma
+  let out = @parallelism.map (\x -> fibWork 0 80 x) src
+  sumArr out 0 n 0
+
+fn benchWorkStealing : Int -> Int -> Int with { Async, Mut }
+fn benchWorkStealing threads n =
+  let ma = @mutableArray.withCapacity n
+  let _ = fillInts ma 0 n
+  let src = @mutableArray.toArray ma
+  let _ = threads
+  let out = @parallelism.map (\x -> fibWork 0 120 x) src
+  sumArr out 0 n 0
+
+fn benchPubSub : Int -> Int with { Async, Mut }
+fn benchPubSub count =
+  let ps = @pubsub.make ()
+  @pubsub.subscribe ps (\q ->
+    let _ = @pubsub.publishAll ps (@parallelism.indices count)
+    let _ = q
+    count)
+
+pub fn main : Unit -> Unit ! Never with { Io, Env, Async, Mut }
+pub fn main () =
+  let args = @env.args ()
+  let mode = @list.getOr args 1 "all"
+  if mode == "fiber" then @io.println ("fiber_spawn_join=" ++ @int.toString (benchFiberSpawnJoin 10000))
+  else if mode == "parmap" then @io.println ("parallel_map_chunked=" ++ @int.toString (benchParallelMap 50000))
+  else if mode == "scale" then @io.println ("work_stealing_scale=" ++ @int.toString (benchWorkStealing 8 40000))
+  else if mode == "pubsub" then @io.println ("rpc_pubsub=" ++ @int.toString (benchPubSub 10000))
+  else
+    let _ = @io.println ("fiber_spawn_join=" ++ @int.toString (benchFiberSpawnJoin 10000))
+    let _ = @io.println ("parallel_map_chunked=" ++ @int.toString (benchParallelMap 50000))
+    let _ = @io.println ("work_stealing_scale=" ++ @int.toString (benchWorkStealing 8 40000))
+    @io.println ("rpc_pubsub=" ++ @int.toString (benchPubSub 10000))

@@ -1,0 +1,32 @@
+-- Suite D: Text, Glob, Regex (canonical fixture parity)
+
+fn regexLoop : @regex.Regex -> String -> String -> Int -> Int -> Int
+fn regexLoop re hit miss n acc =
+  if n <= 0 then acc
+  else
+    let h = if @regex.isMatch re hit then 1 else 0
+    let m = if @regex.isMatch re miss then 1 else 0
+    regexLoop re hit miss (n - 1) (acc + h + m)
+
+fn globLoop : @glob.CompiledGlob -> String -> String -> Int -> Int -> Int
+fn globLoop g hit miss n acc =
+  if n <= 0 then acc
+  else
+    let h = if @glob.matches g hit then 1 else 0
+    let m = if @glob.matches g miss then 1 else 0
+    globLoop g hit miss (n - 1) (acc + h + m)
+
+pub fn main : Unit -> Unit ! [@regex.RegexError, @glob.GlobError] with { Io }
+pub fn main () =
+  let re1 = @regex.compileOrRaise "status=ready"
+  let re2 = @regex.compileOrRaise "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+  let re3 = @regex.compileOrRaise "(GET|POST) /api/[a-z]+"
+  let re4 = @regex.compileOrRaise "東京.駅"
+  let c1 = regexLoop re1 "worker=5 status=ready" "worker=5 status=queued" 50000 0
+  let c2 = regexLoop re2 "2026-12-22" "2026/12/22" 50000 0
+  let c3 = regexLoop re3 "09:30 GET /api/orders" "09:30 GET /assets/icon" 50000 0
+  let c4 = regexLoop re4 "路線 東京東駅 到着" "路線 東京駅 到着" 50000 0
+  let g = @glob.compile "src/**/*.tky"
+  let c5 = globLoop g "src/compiler/mir/lower.tky" "src/compiler/mir/lower.rs" 20000 0
+  let total = (c1 * 1000003 + c2 * 1009 + c3 * 131 + c4 * 31 + c5) % 1000000000039
+  @io.println ("text_unicode_glob_regex=" ++ @int.toString total)

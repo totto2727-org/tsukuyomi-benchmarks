@@ -13,6 +13,6 @@ tmp/
 *.o
 *.hi
 *.tgz
-compiler_bench/workspaces/
-compiler_bench/workspaces_large/
-compiler_bench/_generated/
+suites/suite-compile/dag/workspaces/
+suites/suite-compile/dag/workspaces_large/
+suites/suite-compile/dag/_generated/

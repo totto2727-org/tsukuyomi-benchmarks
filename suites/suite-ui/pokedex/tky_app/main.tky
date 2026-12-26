@@ -1,0 +1,368 @@
+-- Pure-.tky Pokédex benchmark (reactive std/ui + std/ui_web matching nsh_app, plus --filter-only matching rust_app)
+
+pub(all) record Pokemon {
+  id : Int,
+  name : String,
+  types : Array String,
+  hp : Int,
+  attack : Int,
+  defense : Int,
+  speed : Int
+}
+
+pub(all) record BenchModel {
+  items : Array Pokemon,
+  query : String,
+  activeType : String,
+  selectedId : Int
+}
+
+fn jsonIntField : @json.JsonValue -> String -> Int
+fn jsonIntField obj key =
+  match @json.getField obj key with
+    | Some v ->
+      match v with
+        | @json.JInt n -> n
+        | _ -> 0
+    | None -> 0
+
+fn jsonStrField : @json.JsonValue -> String -> String
+fn jsonStrField obj key =
+  match @json.getField obj key with
+    | Some v ->
+      match v with
+        | @json.JString s -> s
+        | _ -> ""
+    | None -> ""
+
+fn jsonStrArrayLoop : Array @json.JsonValue -> Int -> Int -> MutableArray String -> Array String with { Mut }
+  requires i >= 0 && n == @array.len xs
+fn jsonStrArrayLoop xs i n out =
+  if i >= n then @mutableArray.toArray out
+  else
+    let _ =
+      match @array.at xs i with
+        | @json.JString s -> @mutableArray.push out s
+        | _ -> ()
+    jsonStrArrayLoop xs (i + 1) n out
+
+fn jsonStrArrayField : @json.JsonValue -> String -> Array String with { Mut }
+fn jsonStrArrayField obj key =
+  match @json.getField obj key with
+    | Some v ->
+      match v with
+        | @json.JArray xs -> jsonStrArrayLoop xs 0 (@array.len xs) (@mutableArray.new ())
+        | _ -> @array.empty ()
+    | None -> @array.empty ()
+
+fn parsePokemonListLoop : Array @json.JsonValue -> Int -> Int -> MutableArray Pokemon -> Array Pokemon with { Mut }
+  requires i >= 0 && n == @array.len xs
+fn parsePokemonListLoop xs i n out =
+  if i >= n then @mutableArray.toArray out
+  else
+    let item = @array.at xs i
+    let p = Pokemon {
+      id = jsonIntField item "id",
+      name = jsonStrField item "name",
+      types = jsonStrArrayField item "types",
+      hp = jsonIntField item "hp",
+      attack = jsonIntField item "attack",
+      defense = jsonIntField item "defense",
+      speed = jsonIntField item "speed"
+    }
+    let _ = @mutableArray.push out p
+    parsePokemonListLoop xs (i + 1) n out
+
+fn parseDataset : String -> Array Pokemon with { Mut }
+fn parseDataset raw =
+  match @json.parse raw with
+    | Ok val ->
+      match val with
+        | @json.JArray xs -> parsePokemonListLoop xs 0 (@array.len xs) (@mutableArray.new ())
+        | _ -> @array.empty ()
+    | Err _ -> @array.empty ()
+
+fn hasTypeExact : Array String -> String -> Int -> Int -> Bool
+  requires i >= 0 && n == @array.len ts
+fn hasTypeExact ts needle i n =
+  if i >= n then false
+  else if @array.at ts i == needle then true
+  else hasTypeExact ts needle (i + 1) n
+
+fn hasTypeSubstr : Array String -> String -> Int -> Int -> Bool
+  requires i >= 0 && n == @array.len ts
+fn hasTypeSubstr ts needle i n =
+  if i >= n then false
+  else if @str.contains (@array.at ts i) needle then true
+  else hasTypeSubstr ts needle (i + 1) n
+
+fn filterLoop : Array Pokemon -> String -> String -> Int -> Int -> MutableArray Pokemon -> Array Pokemon with { Mut }
+  requires i >= 0 && n == @array.len all
+fn filterLoop all q ty i n out =
+  if i >= n then @mutableArray.toArray out
+  else
+    let p = @array.at all i
+    let typeOk = ty == "" || ty == "all" || hasTypeExact p.types ty 0 (@array.len p.types)
+    let queryOk =
+      q == ""
+        || @str.contains p.name q
+        || @str.contains (@int.toString p.id) q
+        || hasTypeSubstr p.types q 0 (@array.len p.types)
+    let _ = if typeOk && queryOk then @mutableArray.push out p else ()
+    filterLoop all q ty (i + 1) n out
+
+fn filterPokemon : Array Pokemon -> String -> String -> Array Pokemon with { Mut }
+fn filterPokemon all q ty =
+  filterLoop all q ty 0 (@array.len all) (@mutableArray.new ())
+
+fn filterCountOnly : Array Pokemon -> String -> String -> Int -> Int -> Int -> Int
+  requires i >= 0 && n == @array.len all
+fn filterCountOnly all q ty i n acc =
+  if i >= n then acc
+  else
+    let p = @array.at all i
+    let typeOk = ty == "" || ty == "all" || hasTypeExact p.types ty 0 (@array.len p.types)
+    let queryOk = q == "" || @str.contains p.name q || @str.contains (@int.toString p.id) q
+    filterCountOnly all q ty (i + 1) n (if typeOk && queryOk then acc + 1 else acc)
+
+fn runFilterOnlyOps : Array Pokemon -> Int -> Int -> Int -> Int -> Int -> Int
+fn runFilterOnlyOps items i ops sSum tSum dSum =
+  if i >= ops then sSum * 1000003 + tSum * 1009 + dSum
+  else
+    let q =
+      let m = i % 5
+      if m == 0 then "pika" else if m == 1 then "char" else if m == 2 then "bulba" else if m == 3 then "mew" else ""
+    let ty =
+      let m = i % 5
+      if m == 0 then "fire" else if m == 1 then "water" else if m == 2 then "grass" else if m == 3 then "electric" else "all"
+    let n = @array.len items
+    let sC = filterCountOnly items q "all" 0 n 0
+    let tC = filterCountOnly items "" ty 0 n 0
+    let sel = (i % 151) + 1
+    runFilterOnlyOps items (i + 1) ops (sSum + sC) (tSum + tC) (dSum + sel)
+
+fn findByIdLoop : Array Pokemon -> Int -> Int -> Int -> Option Pokemon
+  requires i >= 0 && n == @array.len all
+fn findByIdLoop all id i n =
+  if i >= n then None
+  else
+    let p = @array.at all i
+    if p.id == id then Some p
+    else findByIdLoop all id (i + 1) n
+
+fn toKeyedLoop : Array Pokemon -> Int -> Int -> MutableArray @ui.KeyedItem -> Array @ui.KeyedItem with { Mut }
+  requires i >= 0 && n == @array.len items
+fn toKeyedLoop items i n out =
+  if i >= n then @mutableArray.toArray out
+  else
+    let p = @array.at items i
+    let idStr = @int.toString p.id
+    let lbl = "#" ++ idStr ++ " " ++ p.name
+    let _ = @mutableArray.push out (@ui.keyedItem idStr lbl idStr)
+    toKeyedLoop items (i + 1) n out
+
+fn buildPlan : @ui.ReactiveScope -> @ui.ReadSignal BenchModel -> @ui.TemplatePlan with { Mut, @ui.RendererHost }
+fn buildPlan scope modelSig =
+  let filteredComp = @ui.createComputed scope (\() ->
+    let m = @ui.readGet modelSig
+    filterPokemon m.items m.query m.activeType)
+  let keyedComp = @ui.createComputed scope (\() ->
+    let flt = @ui.computedGet filteredComp
+    toKeyedLoop flt 0 (@array.len flt) (@mutableArray.new ()))
+  let summaryComp = @ui.createComputed scope (\() ->
+    let m = @ui.readGet modelSig
+    let flt = @ui.computedGet filteredComp
+    let selName =
+      match findByIdLoop m.items m.selectedId 0 (@array.len m.items) with
+        | Some p -> p.name
+        | None -> "none"
+    "COUNT=" ++ @int.toString (@array.len flt) ++ "|SEL=" ++ selName)
+  let detailComp = @ui.createComputed scope (\() ->
+    let m = @ui.readGet modelSig
+    match findByIdLoop m.items m.selectedId 0 (@array.len m.items) with
+      | Some p ->
+        "DETAIL #" ++ @int.toString p.id ++ " " ++ p.name
+          ++ " HP=" ++ @int.toString p.hp
+          ++ " ATK=" ++ @int.toString p.attack
+          ++ " DEF=" ++ @int.toString p.defense
+          ++ " SPD=" ++ @int.toString p.speed
+      | None -> "DETAIL NONE")
+  let vlState = @ui.createVirtualListState 32 420 2
+  let scrollSig = @ui.createSignal scope 0
+  let root =
+    @ui.uiColumn (@array.fromList [
+      @ui.uiText "COUNT=0|SEL=none" |> @ui.nodeWithTestId "summary-text",
+      @ui.uiColumn (@array.empty ()) |> @ui.nodeWithTestId "pokemon-list",
+      @ui.uiText "DETAIL NONE" |> @ui.nodeWithTestId "detail-text"
+    ]) |> @ui.nodeWithTestId "pokedex-root"
+  let bindings = @array.fromList [
+    @ui.BindText (@array.fromList [0]) (\() -> @ui.computedGet summaryComp),
+    @ui.BindVirtualList
+      (@array.fromList [1])
+      vlState
+      (\() -> @ui.computedGet keyedComp)
+      (@ui.readOnly scrollSig)
+      (\it ->
+        let @ui.KeyedItem { kiKey = _, kiLabel, kiPayload } = it
+        @ui.staticTemplate (@ui.uiText kiLabel |> @ui.nodeWithTestId ("row-" ++ kiPayload))),
+    @ui.BindText (@array.fromList [2]) (\() -> @ui.computedGet detailComp)
+  ]
+  @ui.templateWithBindings root bindings
+
+fn setQuery : String -> BenchModel -> BenchModel
+fn setQuery q cur =
+  BenchModel { items = cur.items, query = q, activeType = cur.activeType, selectedId = cur.selectedId }
+
+fn setType : String -> BenchModel -> BenchModel
+fn setType ty cur =
+  BenchModel { items = cur.items, query = cur.query, activeType = ty, selectedId = cur.selectedId }
+
+fn setSelectedId : Int -> BenchModel -> BenchModel
+fn setSelectedId nextId cur =
+  BenchModel { items = cur.items, query = cur.query, activeType = cur.activeType, selectedId = nextId }
+
+fn resetModel : BenchModel -> BenchModel
+fn resetModel cur =
+  BenchModel { items = cur.items, query = "", activeType = "all", selectedId = 25 }
+
+fn cycleValue : Array String -> Int -> String
+fn cycleValue values i =
+  if @array.len values == 0 then ""
+  else @array.getOr values (i % @array.len values) ""
+
+fn runSearchLoop :
+  @ui.Signal BenchModel -> Array String -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost, @ui_web.WebDomBridge }
+fn runSearchLoop modelSig queries i n acc =
+  if i >= n then acc
+  else
+    let q = cycleValue queries i
+    let _ = @ui.update modelSig (\cur -> setQuery q cur)
+    let _ = @ui_web.WebDomBridge.flushOpSlab ()
+    runSearchLoop modelSig queries (i + 1) n acc
+
+fn runTypeLoop :
+  @ui.Signal BenchModel -> Array String -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost, @ui_web.WebDomBridge }
+fn runTypeLoop modelSig types i n acc =
+  if i >= n then acc
+  else
+    let ty = cycleValue types i
+    let _ = @ui.update modelSig (\cur -> setType ty cur)
+    let _ = @ui_web.WebDomBridge.flushOpSlab ()
+    runTypeLoop modelSig types (i + 1) n acc
+
+fn runDetailLoop :
+  @ui.Signal BenchModel -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost, @ui_web.WebDomBridge }
+fn runDetailLoop modelSig i n acc =
+  if i >= n then acc
+  else
+    let nextId = (i % 151) + 1
+    let _ = @ui.update modelSig (\cur -> setSelectedId nextId cur)
+    let _ = @ui_web.WebDomBridge.flushOpSlab ()
+    runDetailLoop modelSig (i + 1) n (acc + nextId)
+
+fn sumFilterLoop : Array Pokemon -> Array String -> Bool -> Int -> Int -> Int -> Int with { Mut }
+fn sumFilterLoop all vals isSearch i n acc =
+  if i >= n then acc
+  else
+    let v = cycleValue vals i
+    let flt = if isSearch then filterPokemon all v "all" else filterPokemon all "" v
+    sumFilterLoop all vals isSearch (i + 1) n (acc + @array.len flt)
+
+fn runInitialRenderLoop : String -> Int -> Int -> Int -> Int ! Never with { Mut, @ui.RendererHost }
+fn runInitialRenderLoop rawJson i n acc =
+  if i >= n then acc
+  else
+    let items = parseDataset rawJson
+    let initM = BenchModel { items = items, query = "", activeType = "all", selectedId = 25 }
+    let ssrScope = @ui.createScope ()
+    let ssrSig = @ui.createSignal ssrScope initM
+    let ssrPlan = buildPlan ssrScope (@ui.readOnly ssrSig)
+    let ssrHtml = @ui_web.renderTemplateToHtml ssrPlan
+    let _ = @ui.disposeScope ssrScope
+    runInitialRenderLoop rawJson (i + 1) n (acc + @str.len ssrHtml)
+
+fn sumDetailIds : Int -> Int -> Int -> Int
+fn sumDetailIds i n acc =
+  if i >= n then acc
+  else sumDetailIds (i + 1) n (acc + ((i % 151) + 1))
+
+pub fn runBenchWithJson : String -> String ! Never with { Clock, Mut }
+pub fn runBenchWithJson rawJson =
+  let initIters = 20
+  let tInit0 = @clock.nowMs ()
+  let ssrTotal = runInitialRenderLoop rawJson 0 initIters 0 |> Effect.provide @ui.NoopRendererLayer
+  let tInit1 = @clock.nowMs ()
+  let initTotalMs = tInit1 - tInit0
+
+  let items = parseDataset rawJson
+  let queries = @array.fromList ["pika", "char", "bulba", "mew", ""]
+  let types = @array.fromList ["fire", "water", "grass", "electric", "all"]
+  let ops = 200
+
+  let webLayer = @ui_web.WebDomStateLayer |> Layer.provideMerge @ui_web.WebDomRendererLayer
+  let (searchTotalMs, typeTotalMs, detailTotalMs, liveHandles) =
+    (
+      let scope = @ui.createScope ()
+      let initM = BenchModel { items = items, query = "", activeType = "all", selectedId = 25 }
+      let modelSig = @ui.createSignal scope initM
+      let plan = buildPlan scope (@ui.readOnly modelSig)
+      let mh = @ui.mountTemplate scope plan
+      let _ = @ui_web.WebDomBridge.flushOpSlab ()
+
+      let ts0 = @clock.nowMs ()
+      let _ = runSearchLoop modelSig queries 0 ops 0
+      let ts1 = @clock.nowMs ()
+
+      let _ = @ui.update modelSig (\cur -> resetModel cur)
+      let _ = @ui_web.WebDomBridge.flushOpSlab ()
+
+      let tt0 = @clock.nowMs ()
+      let _ = runTypeLoop modelSig types 0 ops 0
+      let tt1 = @clock.nowMs ()
+
+      let _ = @ui.update modelSig (\cur -> resetModel cur)
+      let _ = @ui_web.WebDomBridge.flushOpSlab ()
+
+      let td0 = @clock.nowMs ()
+      let _ = runDetailLoop modelSig 0 ops 0
+      let td1 = @clock.nowMs ()
+
+      let _ = @ui.unmountHandle mh
+      let live = @ui_web.WebDomBridge.liveDomHandles ()
+      let _ = @ui.disposeScope scope
+      (ts1 - ts0, tt1 - tt0, td1 - td0, live)
+    )
+      |> Effect.provide webLayer
+
+  let searchSum = sumFilterLoop items queries true 0 ops 0
+  let typeSum = sumFilterLoop items types false 0 ops 0
+  let detailSum = sumDetailIds 0 ops 0
+  let checksum = searchSum * 1000003 + typeSum * 1009 + detailSum
+  "initial_render_total_ms=" ++ @int.toString initTotalMs
+    ++ "\ninitial_render_iters=" ++ @int.toString initIters
+    ++ "\nsearch_filter_total_ms=" ++ @int.toString searchTotalMs
+    ++ "\ntype_filter_total_ms=" ++ @int.toString typeTotalMs
+    ++ "\ndetail_switch_total_ms=" ++ @int.toString detailTotalMs
+    ++ "\nops=" ++ @int.toString ops
+    ++ "\nssr_bytes=" ++ @int.toString (ssrTotal / initIters)
+    ++ "\nlive_dom_handles=" ++ @int.toString liveHandles
+    ++ "\npokedex_checksum=" ++ @int.toString checksum
+
+pub fn main : Unit -> Unit ! Never with { Io, Fs, Env, Clock, Mut, Proc }
+pub fn main () =
+  let args = @env.args ()
+  let dataPath = @list.getOr args 1 "suites/suite-ui/pokedex/data/pokedex_151.json"
+  let mode = @list.getOr args 2 ""
+  (
+    let raw = @fs.readFile dataPath
+    if mode == "--filter-only" then
+      let items = parseDataset raw
+      let checksum = runFilterOnlyOps items 0 200 0 0 0
+      @io.println ("pokedex_checksum=" ++ @int.toString checksum)
+    else
+      @io.println (runBenchWithJson raw)
+  )
+    |> catch
+      | IoError _ ->
+        let _ = @io.eprintln ("cannot read " ++ dataPath)
+        @proc.setExitCode 1

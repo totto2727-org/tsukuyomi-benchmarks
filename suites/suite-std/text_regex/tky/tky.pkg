@@ -1,0 +1,8 @@
+is_main true
+import {
+  "std/regex"
+  "std/glob"
+  "std/unicode"
+  "std/varint"
+  "std/result"
+}

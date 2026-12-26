@@ -1,7 +1,7 @@
 {
   "name": "tsukuyomi-benchmarks",
   "private": true,
-  "description": "Multi-language runtime and compiler benchmarks and compatibility matrix for Tsukuyomi",
+  "description": "Release-only Native and Wasm benchmarks for Tsukuyomi vs Blood, Rust, and NSH",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -9,7 +9,6 @@
   },
   "type": "module",
   "imports": {
-    "#bench-exec": "./scripts/exec.ts",
     "#blood-cli": "./blood/cli.ts"
   },
   "dependencies": {

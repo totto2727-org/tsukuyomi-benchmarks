@@ -1,0 +1,8 @@
+is_main true
+import {
+  "std/deque"
+  "std/heap"
+  "std/graph"
+  "std/random"
+  "std/option"
+}

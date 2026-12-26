@@ -1,0 +1,11 @@
+is_main true
+import {
+  "std/json"
+  "std/encoding"
+  "std/csv"
+  "std/toml"
+  "std/xml"
+  "std/markdown"
+  "std/option"
+  "std/result"
+}

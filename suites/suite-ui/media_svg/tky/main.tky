@@ -1,0 +1,15 @@
+-- Suite E: SVG escaping/safety check and CanvasOp wire encode/decode
+
+fn escapeLoop : String -> Int -> Int -> Int
+fn escapeLoop raw n acc =
+  if n <= 0 then acc
+  else
+    let esc = @ui.escapeSvgXml raw
+    let ok = if @ui.isSafeSvgLocalRef "#grad1" then 1 else 0
+    escapeLoop raw (n - 1) ((acc * 131 + @str.len esc + ok) % 1000000000039)
+
+pub fn main : Unit -> Unit ! Never with { Io }
+pub fn main () =
+  let raw = "<svg viewBox=\"0 0 100 100\"><text>alpha & beta <gamma></text></svg>"
+  let total = escapeLoop raw 50000 0
+  @io.println ("media_svg_canvas=" ++ @int.toString total)

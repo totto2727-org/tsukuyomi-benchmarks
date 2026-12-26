@@ -1,0 +1,36 @@
+-- Suite D: Crypto (SHA-256) & Compress (gzip/zstd/brotli)
+
+fn makePayload : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn makePayload ma i n =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push ma ((i * 37 + 13) % 256)
+    makePayload ma (i + 1) n
+
+fn shaLoop : String -> Int -> Int -> Int
+fn shaLoop payload n acc =
+  if n <= 0 then acc
+  else
+    let h = @crypto.sha256StringHex payload
+    shaLoop payload (n - 1) ((acc * 131 + @str.len h) % 1000000000039)
+
+fn compressLoop : Array Int -> Int -> Int -> Int
+fn compressLoop payload n acc =
+  if n <= 0 then acc
+  else
+    let sz =
+      match @compress.compress @compress.Gzip payload with
+        | Ok out -> @array.len out
+        | Err _ -> 0
+    compressLoop payload (n - 1) ((acc * 131 + sz) % 1000000000039)
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
+pub fn main () =
+  let payloadStr = "tsukuyomi-crypto-compress-benchmark-payload-0123456789abcdefghijklmnopqrstuvwxyz"
+  let c1 = shaLoop payloadStr 2000 0
+  let ma = @mutableArray.withCapacity 4096
+  let _ = makePayload ma 0 4096
+  let buf = @mutableArray.toArray ma
+  let c2 = compressLoop buf 100 0
+  let total = (c1 + c2) % 1000000000039
+  @io.println ("crypto_compress=" ++ @int.toString total)

@@ -1,0 +1,106 @@
+import { Array, Effect, Predicate } from 'effect'
+
+import { runTimed, summarizeMs } from './exec.ts'
+
+export interface AbbaParticipant {
+  id: string
+  cmd: string
+  args: string[]
+  cwd: string
+  env?: Record<string, string | undefined> | undefined
+  checkLeak?: boolean | undefined
+}
+
+export interface AbbaSampleSummary {
+  id: string
+  min_ms: number
+  median_ms: number
+  p95_ms: number
+  samples_ms: number[]
+  peak_rss_bytes: number | undefined
+  live_allocations: number | undefined
+  abba_order: string[]
+}
+
+const MAX_LIVE_ALLOC_RE = /live_allocations\s*=\s*(?<cnt>\d+)/u
+const BASE_10 = 10
+const EVEN_DIVISOR = 2
+
+export const buildAbbaSchedule = (ids: string[], iterations: number): string[] => {
+  const reversed = [...ids].toReversed()
+  return Array.flatMap(
+    Array.makeBy(iterations, (round) => round),
+    (round) => (round % EVEN_DIVISOR === 0 ? ids : reversed),
+  )
+}
+
+const parseLiveAllocations = (stderr: string, stdout: string): number | undefined => {
+  const combined = `${stdout}\n${stderr}`
+  const match = MAX_LIVE_ALLOC_RE.exec(combined)
+  const raw = match?.groups?.['cnt']
+  return Predicate.isString(raw) ? Number.parseInt(raw, BASE_10) : undefined
+}
+
+export const runSerialAbba = Effect.fn('bench.abba.run')(function* (
+  participants: AbbaParticipant[],
+  iterations: number,
+  warmup: number,
+) {
+  const byId = new Map<string, AbbaParticipant>(Array.map(participants, (item) => [item.id, item]))
+  const ids = Array.map(participants, (item) => item.id)
+
+  yield* Effect.forEach(
+    Array.makeBy(warmup, (idx) => idx),
+    () =>
+      Effect.forEach(participants, (item) =>
+        runTimed(item.cmd, item.args, { cwd: item.cwd, env: item.env, untimed: true, checkLeak: item.checkLeak }),
+      ),
+  )
+
+  const schedule = buildAbbaSchedule(ids, iterations)
+  const samples = new Map<string, number[]>(Array.map(ids, (id) => [id, []]))
+  const maxRss = new Map<string, number>()
+  const liveAlloc = new Map<string, number>()
+
+  yield* Effect.forEach(schedule, (id) =>
+    Effect.gen(function* () {
+      const participant = byId.get(id)
+      if (Predicate.isNullish(participant)) {
+        return
+      }
+      const res = yield* runTimed(participant.cmd, participant.args, {
+        cwd: participant.cwd,
+        env: participant.env,
+        checkLeak: participant.checkLeak,
+      })
+      const bucket = samples.get(id)
+      if (Predicate.isNotNullish(bucket)) {
+        bucket.push(res.wallMs)
+      }
+      if (Predicate.isNumber(res.peakRssBytes)) {
+        const prev = maxRss.get(id) ?? 0
+        if (res.peakRssBytes > prev) {
+          maxRss.set(id, res.peakRssBytes)
+        }
+      }
+      const parsedLive = parseLiveAllocations(res.stderr, res.stdout)
+      if (Predicate.isNumber(parsedLive)) {
+        liveAlloc.set(id, parsedLive)
+      }
+    }),
+  )
+
+  return Array.map(ids, (id): AbbaSampleSummary => {
+    const stats = summarizeMs(samples.get(id) ?? [])
+    return {
+      id,
+      min_ms: stats.min_ms,
+      median_ms: stats.median_ms,
+      p95_ms: stats.p95_ms,
+      samples_ms: stats.samples_ms,
+      peak_rss_bytes: maxRss.get(id),
+      live_allocations: liveAlloc.get(id),
+      abba_order: schedule,
+    }
+  })
+})

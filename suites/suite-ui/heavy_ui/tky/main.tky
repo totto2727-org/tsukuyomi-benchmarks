@@ -1,0 +1,23 @@
+-- Suite E: Heavy UI (ui_editor diff, ui_term VT100/ANSI stream)
+
+fn termFeedLoop : @ui_term.VtParserState -> String -> Int -> Int -> Int
+fn termFeedLoop st chunk n acc =
+  if n <= 0 then acc
+  else
+    let (st1, actions) = @ui_term.vtParserFeed st chunk
+    termFeedLoop st1 chunk (n - 1) ((acc * 131 + @array.len actions) % 1000000000039)
+
+fn editorDiffLoop : String -> String -> Int -> Int -> Int
+fn editorDiffLoop a b n acc =
+  if n <= 0 then acc
+  else
+    let (leftSegs, rightSegs) = @ui_editor.computeInlineDiff a b
+    editorDiffLoop a b (n - 1) ((acc * 131 + @array.len leftSegs + @array.len rightSegs) % 1000000000039)
+
+pub fn main : Unit -> Unit ! Never with { Io }
+pub fn main () =
+  let ansi = "\u001b[32mPASS\u001b[0m benchmark line output 0123456789\r\n"
+  let c1 = termFeedLoop (@ui_term.vtParserNew ()) ansi 10000 0
+  let c2 = editorDiffLoop "let result = computeValue alpha beta gamma" "let result = computeValue alpha delta gamma" 5000 0
+  let total = (c1 + c2) % 1000000000039
+  @io.println ("heavy_ui_plot_editor_term=" ++ @int.toString total)

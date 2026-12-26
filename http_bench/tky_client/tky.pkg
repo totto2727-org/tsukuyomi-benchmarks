@@ -1,7 +1,0 @@
-is_main true
-import {
-  "std/option" as @option
-  "std/http_tls" as @http_tls
-  "std/platform" as @platform
-  "std/json" as @json
-}

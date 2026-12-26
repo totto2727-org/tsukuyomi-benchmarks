@@ -8,13 +8,5 @@
     "target": "ESNext",
     "types": ["node"]
   },
-  "include": [
-    "vite.config.ts",
-    "blood/**/*.ts",
-    "scripts/**/*.ts",
-    "compiler_bench/**/*.ts",
-    "moonbit/**/*.ts",
-    "tsukuyomi/**/*.ts",
-    "typescript/src/**/*.ts"
-  ]
+  "include": ["vite.config.ts", "blood/**/*.ts", "scripts/**/*.ts", "suites/**/*.ts"]
 }

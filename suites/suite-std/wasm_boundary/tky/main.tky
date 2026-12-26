@@ -1,0 +1,45 @@
+-- Suite D: Wasm boundary arena validation matching std/check_plugin 96-byte header layout
+
+fn writeU32Le : MutableBuffer -> Int -> Int -> Unit with { Mut }
+fn writeU32Le buf val offset =
+  let _ = offset
+  let _ = @mutableBuffer.pushByte buf (val % 256)
+  let _ = @mutableBuffer.pushByte buf ((val / 256) % 256)
+  let _ = @mutableBuffer.pushByte buf ((val / 65536) % 256)
+  let _ = @mutableBuffer.pushByte buf ((val / 16777216) % 256)
+  ()
+
+fn pushZeros : MutableBuffer -> Int -> Unit with { Mut }
+fn pushZeros buf n =
+  if n <= 0 then ()
+  else
+    let _ = @mutableBuffer.pushByte buf 0
+    pushZeros buf (n - 1)
+
+fn makeArena : Unit -> @bytes.Bytes with { Mut }
+fn makeArena () =
+  let buf = @mutableBuffer.withCapacity 96
+  -- magic "TKYP" = 0x50594B54
+  let _ = @mutableBuffer.pushByte buf 84
+  let _ = @mutableBuffer.pushByte buf 75
+  let _ = @mutableBuffer.pushByte buf 89
+  let _ = @mutableBuffer.pushByte buf 80
+  let _ = writeU32Le buf 1 4
+  let _ = writeU32Le buf 1 8
+  let _ = writeU32Le buf 42 12
+  let _ = pushZeros buf 80
+  @bytes.fromMutableBuffer buf
+
+fn loopValidate : @bytes.Bytes -> Int -> Int -> Int -> Int
+fn loopValidate arena i n acc =
+  if i >= n then acc
+  else
+    let ok = if @check_plugin.arenaValidBytes arena then 1 else 0
+    let decls = @check_plugin.arenaDeclCount arena
+    loopValidate arena (i + 1) n ((acc * 131 + ok + decls) % 1000000000039)
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
+pub fn main () =
+  let arena = makeArena ()
+  let total = loopValidate arena 0 200000 0
+  @io.println ("wasm_boundary_arena=" ++ @int.toString total)

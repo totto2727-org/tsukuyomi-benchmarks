@@ -1,0 +1,8 @@
+is_main true
+import {
+  "std/datetime"
+  "std/duration"
+  "std/uuid"
+  "std/url"
+  "std/result"
+}

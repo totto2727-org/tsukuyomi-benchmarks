@@ -1,0 +1,30 @@
+-- Suite D: Value parsers (datetime, duration, uuid, url)
+
+fn uuidLoop : String -> Int -> Int -> Int
+fn uuidLoop raw n acc =
+  if n <= 0 then acc
+  else
+    let ok = match @uuid.parse raw with | Ok u -> @str.len (@uuid.toString u) | Err _ -> 0
+    uuidLoop raw (n - 1) ((acc * 131 + ok) % 1000000000039)
+
+fn urlLoop : String -> Int -> Int -> Int
+fn urlLoop raw n acc =
+  if n <= 0 then acc
+  else
+    let enc = @url.percentEncode raw
+    urlLoop raw (n - 1) ((acc * 131 + @str.len enc) % 1000000000039)
+
+fn dtLoop : Int -> Int -> Int -> Int
+fn dtLoop base n acc =
+  if n <= 0 then acc
+  else
+    let dt = @datetime.addDuration (@datetime.fromEpochMillis (base + n)) (@duration.seconds 42)
+    dtLoop base (n - 1) ((acc * 131 + (@datetime.toEpochMillis dt % 1000003)) % 1000000000039)
+
+pub fn main : Unit -> Unit ! Never with { Io }
+pub fn main () =
+  let p1 = uuidLoop "550e8400-e29b-41d4-a716-446655440000" 50000 0
+  let p2 = urlLoop "https://example.com/api/v1/search?q=tsukuyomi lang&page=2" 50000 0
+  let p3 = dtLoop 1766707200000 50000 0
+  let total = (p1 + p2 + p3) % 1000000000039
+  @io.println ("value_parsers=" ++ @int.toString total)

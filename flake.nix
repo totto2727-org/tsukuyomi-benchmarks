@@ -1,5 +1,5 @@
 {
-  description = "Reproducible benchmark suite and compatibility matrix for Tsukuyomi, Rust, Go, Haskell, MoonBit, and TypeScript";
+  description = "Reproducible release-only Native and Wasm benchmark suite for Tsukuyomi vs Blood, Rust, and NSH";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -19,23 +19,19 @@
       devShells = forAllSystems (pkgs: rec {
         default = pkgs.mkShell {
           packages = [
-            pkgs.ghc
-            pkgs.go
-            pkgs.just
+            pkgs.brotli
             pkgs.git
+            pkgs.gzip
+            pkgs.jq
+            pkgs.just
             pkgs.nixfmt
+            pkgs.time
           ];
           shellHook = ''
             if [ -t 0 ] && [ -t 1 ] && command -v vp >/dev/null 2>&1; then
               vp config --hooks --no-agent
             fi
           '';
-        };
-        regex = pkgs.mkShell {
-          packages = [
-            pkgs.pkg-config
-            pkgs.re2
-          ];
         };
         ci = default.overrideAttrs (_: {
           shellHook = "";

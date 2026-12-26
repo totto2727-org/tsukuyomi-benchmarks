@@ -1,0 +1,56 @@
+// Suite B: Blood 0.0.22 core benchmark (w1_pure_cpu; algebraic effect peer checked on nixos)
+
+fn fib(n: i64) -> i64 {
+    if n <= 1 {
+        n
+    } else {
+        fib(n - 1) + fib(n - 2)
+    }
+}
+
+fn is_prime(n: i64) -> bool {
+    if n < 2 {
+        false
+    } else if n == 2 {
+        true
+    } else if n % 2 == 0 {
+        false
+    } else {
+        let mut d: i64 = 3;
+        let mut prime: bool = true;
+        while d * d <= n && prime {
+            if n % d == 0 {
+                prime = false;
+            }
+            d = d + 2;
+        }
+        prime
+    }
+}
+
+fn count_primes(limit: i64) -> i64 {
+    let mut count: i64 = 0;
+    let mut p: i64 = 2;
+    while p <= limit {
+        if is_prime(p) {
+            count = count + 1;
+        }
+        p = p + 1;
+    }
+    count
+}
+
+fn main() -> i32 {
+    let modv: i64 = 1000000000039;
+    let f38: i64 = fib(38);
+    let p_count: i64 = count_primes(500000);
+    let mut acc: i64 = (f38 * 131 + p_count) % modv;
+    let mut i: i64 = 0;
+    while i < 1000000 {
+        acc = (acc * 131 + i * 31 + 17) % modv;
+        i = i + 1;
+    }
+    print_str("w1_pure_cpu=");
+    println_i64(acc);
+    0
+}

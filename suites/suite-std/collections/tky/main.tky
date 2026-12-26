@@ -1,0 +1,71 @@
+-- Suite D: Collections (array, deque, heap, graph, MutableMap/MutableSet, random)
+
+fn buildMapLoop : MutableMap String Int -> Int -> Int -> Unit with { Mut }
+fn buildMapLoop m i n =
+  if i >= n then ()
+  else
+    let _ = @mutableMap.set m ("k" ++ @int.toString i) ((i * 37 + 13) % 1000003)
+    buildMapLoop m (i + 1) n
+
+fn sumMapLoop : MutableMap String Int -> Int -> Int -> Int -> Int with { Mut }
+fn sumMapLoop m i n acc =
+  if i >= n then acc
+  else
+    let v = @mutableMap.getOr m ("k" ++ @int.toString i) 0
+    sumMapLoop m (i + 1) n ((acc * 131 + v + 17) % 1000000000039)
+
+fn benchMaps : Int -> Int with { Mut }
+fn benchMaps n =
+  let m = @mutableMap.withCapacity n
+  let _ = buildMapLoop m 0 n
+  sumMapLoop m 0 n 0
+
+fn dequeLoop : @deque.Deque Int -> Int -> Int -> @deque.Deque Int
+fn dequeLoop d i n =
+  if i >= n then d
+  else
+    let d1 = @deque.pushBack d ((i * 31 + 7) % 1000003)
+    let d2 = if i % 3 == 0 then @deque.pushFront d1 i else d1
+    dequeLoop d2 (i + 1) n
+
+fn benchDeque : Int -> Int
+fn benchDeque n =
+  let d = dequeLoop (@deque.empty ()) 0 n
+  let f = @option.getOrElse 0 (@deque.peekFront d)
+  let b = @option.getOrElse 0 (@deque.peekBack d)
+  ((@deque.len d) * 1000003 + f * 31 + b) % 1000000000039
+
+fn heapLoop : @heap.Heap Int -> Int -> Int -> @heap.Heap Int
+fn heapLoop h i n =
+  if i >= n then h
+  else heapLoop (@heap.push h ((i * 2654435761 + 17) % 1000003)) (i + 1) n
+
+fn benchHeap : Int -> Int
+fn benchHeap n =
+  let h = heapLoop (@heap.emptyMin @heap.compareInt) 0 n
+  let top = @option.getOrElse 0 (@heap.peek h)
+  ((@heap.len h) * 1000003 + top) % 1000000000039
+
+fn buildGraph : @graph.Graph -> Int -> Int -> @graph.Graph
+fn buildGraph g i n =
+  if i >= n then g
+  else
+    let u = "n" ++ @int.toString i
+    let v = "n" ++ @int.toString ((i + 1) % n)
+    let g1 = @graph.addEdge g u v ((i % 17) + 1)
+    let w = "n" ++ @int.toString ((i + 7) % n)
+    buildGraph (@graph.addEdge g1 u w ((i % 13) + 1)) (i + 1) n
+
+fn benchGraph : Int -> Int
+fn benchGraph n =
+  let g = buildGraph (@graph.directed ()) 0 n
+  ((@graph.nodeCount g) * 1000003 + (@graph.edgeCount g) * 131) % 1000000000039
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
+pub fn main () =
+  let c1 = benchMaps 20000
+  let c2 = benchDeque 20000
+  let c3 = benchHeap 20000
+  let c4 = benchGraph 1000
+  let total = (c1 + c2 + c3 + c4) % 1000000000039
+  @io.println ("collections_core=" ++ @int.toString total)

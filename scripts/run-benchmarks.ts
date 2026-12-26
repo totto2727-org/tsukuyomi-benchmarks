@@ -1,125 +1,257 @@
 import { NodeRuntime, NodeServices } from '@effect/platform-node'
-import { Array, Console, DateTime, Effect, FileSystem, Option, Path } from 'effect'
+import { Array, Console, DateTime, Effect, FileSystem, Option, Path, Schema, String } from 'effect'
 import { Command, Flag } from 'effect/cli'
 
-import { BenchmarkError } from './benchmark-error.ts'
-import { writeCharts } from './chart-render.ts'
-import { runCompilerSuite } from './compiler-suite.ts'
-import { runRuntimeSuite } from './runtime-suite.ts'
-import { WORKLOADS } from './schema.ts'
-import type { BenchmarkOptions, BenchmarkReport } from './schema.ts'
+import { BenchmarkError, formatCause } from './benchmark-error.ts'
+import { buildSuiteManifest } from './manifest.ts'
+import { runSuiteCompile } from './runner-compile.ts'
+import type { RunnerContext } from './runner-context.ts'
+import { makeRunnerContext } from './runner-context.ts'
+import { runSuiteCore, runSuiteParallel } from './runner-core-parallel.ts'
+import { runSuiteStd, runSuiteUi } from './runner-std-ui.ts'
+import type { BenchmarkV2Report, CompileMetric, ScalingResult, SuiteId, WorkloadResult } from './schema.ts'
+import { BenchmarkV2ReportSchema } from './schema.ts'
 import { renderSummary } from './summary.ts'
-import { captureToolVersions, resolveTools } from './tools.ts'
+import { captureHostInfo, captureToolVersions, resolveTools } from './tools.ts'
+import { computeTriage } from './triage.ts'
 
-const JSON_INDENT_SPACES = 2
+const JSON_INDENT = 2
+const DEFAULT_ITERATIONS = 5
+const DEFAULT_WARMUP = 1
+const ALL_SUITES: SuiteId[] = ['suite-compile', 'suite-core', 'suite-parallel', 'suite-std', 'suite-ui']
+const decodeReport = Schema.decodeEffect(Schema.fromJsonString(BenchmarkV2ReportSchema))
+
+const dryRunFlag = Flag.Boolean('dry-run').pipe(
+  Flag.withDescription('Validate manifest and print suite counts without executing benchmarks'),
+  Flag.withDefault(false),
+)
+
+const runFlag = Flag.Boolean('run').pipe(
+  Flag.withDescription('Execute selected suites in strict serial ABBA order'),
+  Flag.withDefault(false),
+)
+
+const outFlag = Flag.String('out').pipe(
+  Flag.withDescription('Output report JSON path for --run mode'),
+  Flag.withDefault('results/latest-v2.json'),
+)
+
+const workDirFlag = Flag.String('work-dir').pipe(
+  Flag.withDescription('Scratch build directory for --run mode'),
+  Flag.withDefault('/tmp/tky-bench-work'),
+)
 
 const iterationsFlag = Flag.Int('iterations').pipe(
-  Flag.withDescription('Measured iterations per runtime workload'),
-  Flag.withDefault(1),
+  Flag.withDescription('ABBA rounds per workload'),
+  Flag.withDefault(DEFAULT_ITERATIONS),
 )
 
 const warmupFlag = Flag.Int('warmup').pipe(
-  Flag.withDescription('Warmup iterations per runtime workload'),
+  Flag.withDescription('Warmup rounds per workload'),
+  Flag.withDefault(DEFAULT_WARMUP),
+)
+
+const suitesFlag = Flag.String('suites').pipe(
+  Flag.withDescription('Comma-separated suite IDs to execute'),
+  Flag.withDefault(ALL_SUITES.join(',')),
+)
+
+const triageFileFlag = Flag.String('triage').pipe(
+  Flag.withDescription('Run bidirectional triage on an existing v2 report JSON file and write SUMMARY.md'),
   Flag.optional,
 )
 
-const rebuildFlag = Flag.Boolean('rebuild').pipe(
-  Flag.withDescription('Rebuild runtime targets even if artifacts exist'),
-  Flag.withDefault(false),
+const summaryOutFlag = Flag.String('summary-out').pipe(
+  Flag.withDescription('Optional path to write Markdown summary for --triage or --run mode'),
+  Flag.optional,
 )
 
-const skipRuntimeFlag = Flag.Boolean('skip-runtime').pipe(
-  Flag.withDescription('Skip runtime workload benchmarks'),
-  Flag.withDefault(false),
-)
+const parseSuites = (raw: string): SuiteId[] => {
+  const wanted = new Set(
+    Array.filter(raw.split(','), (item) => String.isNonEmpty(item.trim())).map((item) => item.trim()),
+  )
+  return Array.filter(ALL_SUITES, (suite) => wanted.has(suite))
+}
 
-const skipCompilerFlag = Flag.Boolean('skip-compiler').pipe(
-  Flag.withDescription('Skip 12-package compiler DAG benchmarks'),
-  Flag.withDefault(false),
-)
-
-const noWriteFlag = Flag.Boolean('no-write').pipe(
-  Flag.withDescription('Do not write results/latest.json or results/SUMMARY.md'),
-  Flag.withDefault(false),
-)
-
-const requireAllFlag = Flag.Boolean('require-all').pipe(
-  Flag.withDescription('Fail if any target toolchain is unavailable'),
-  Flag.withDefault(false),
-)
-
-const writeReports = Effect.fn('bench.writeReports')(function* (repoRoot: string, report: BenchmarkReport) {
+const runTriageMode = Effect.fn('bench.runTriageMode')(function* (
+  inputPath: string,
+  summaryOut: Option.Option<string>,
+) {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
-  const resultsDir = pathSvc.join(repoRoot, 'results')
-  yield* fs.makeDirectory(resultsDir, { recursive: true })
-  const latestPath = pathSvc.join(resultsDir, 'latest.json')
-  const summaryPath = pathSvc.join(resultsDir, 'SUMMARY.md')
-  yield* fs.writeFileString(latestPath, `${JSON.stringify(report, undefined, JSON_INDENT_SPACES)}\n`)
-  yield* fs.writeFileString(summaryPath, renderSummary(report))
-  yield* writeCharts(pathSvc.join(resultsDir, 'charts'), report)
-  yield* Console.log(`Wrote ${latestPath} and ${summaryPath}`)
+  const raw = yield* fs
+    .readFileString(inputPath)
+    .pipe(Effect.mapError(() => new BenchmarkError({ message: `Failed to read report: ${inputPath}` })))
+  const decoded = yield* decodeReport(raw).pipe(
+    Effect.mapError((cause) => new BenchmarkError({ message: `Invalid v2 report JSON: ${formatCause(cause)}` })),
+  )
+  const triage = computeTriage({
+    workloads: [...decoded.workloads],
+    scaling: [...decoded.scaling],
+    naEntries: [...decoded.na_entries],
+    audits: decoded.fairness_audits,
+  })
+  const updated = { ...decoded, triage }
+  yield* fs.writeFileString(inputPath, `${JSON.stringify(updated, undefined, JSON_INDENT)}\n`)
+  const summaryPath = Option.getOrElse(summaryOut, () => pathSvc.join(pathSvc.dirname(inputPath), 'SUMMARY.md'))
+  yield* fs.writeFileString(summaryPath, renderSummary(updated))
+  yield* Console.log(`Triaged ${triage.length} findings; wrote ${summaryPath}`)
 })
 
-const runBenchmarks = Command.make(
+const runSingleSuite = Effect.fn('bench.runSingleSuite')(function* (ctx: RunnerContext, suite: SuiteId) {
+  yield* Console.log(`=== Running ${suite} ===`)
+  if (suite === 'suite-compile') {
+    return {
+      compile: yield* runSuiteCompile(ctx),
+      workloads: Array.empty<WorkloadResult>(),
+      scaling: Array.empty<ScalingResult>(),
+    }
+  }
+  if (suite === 'suite-core') {
+    return {
+      compile: Array.empty<CompileMetric>(),
+      workloads: yield* runSuiteCore(ctx),
+      scaling: Array.empty<ScalingResult>(),
+    }
+  }
+  if (suite === 'suite-parallel') {
+    const res = yield* runSuiteParallel(ctx)
+    return { compile: Array.empty<CompileMetric>(), workloads: res.workloads, scaling: res.scaling }
+  }
+  if (suite === 'suite-std') {
+    return {
+      compile: Array.empty<CompileMetric>(),
+      workloads: yield* runSuiteStd(ctx),
+      scaling: Array.empty<ScalingResult>(),
+    }
+  }
+  return {
+    compile: Array.empty<CompileMetric>(),
+    workloads: yield* runSuiteUi(ctx),
+    scaling: Array.empty<ScalingResult>(),
+  }
+})
+
+const writeReportFiles = Effect.fn('bench.writeReportFiles')(function* (opts: {
+  outPath: string
+  summaryOut: Option.Option<string>
+  report: BenchmarkV2Report
+}) {
+  const fs = yield* FileSystem.FileSystem
+  const pathSvc = yield* Path.Path
+  const absOut = pathSvc.resolve(opts.outPath)
+  yield* fs
+    .makeDirectory(pathSvc.dirname(absOut), { recursive: true })
+    .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `mkdir results failed: ${formatCause(cause)}` })))
+  yield* fs
+    .writeFileString(absOut, `${JSON.stringify(opts.report, undefined, JSON_INDENT)}\n`)
+    .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `write report failed: ${formatCause(cause)}` })))
+  const summaryPath = Option.getOrElse(opts.summaryOut, () => pathSvc.join(pathSvc.dirname(absOut), 'SUMMARY.md'))
+  yield* fs
+    .writeFileString(summaryPath, renderSummary(opts.report))
+    .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `write summary failed: ${formatCause(cause)}` })))
+  return absOut
+})
+
+const runExecuteMode = Effect.fn('bench.runExecuteMode')(function* (opts: {
+  outPath: string
+  workDir: string
+  iterations: number
+  warmup: number
+  suitesCsv: string
+  summaryOut: Option.Option<string>
+}) {
+  const pathSvc = yield* Path.Path
+  const selected = parseSuites(opts.suitesCsv)
+  const tools = yield* resolveTools(pathSvc.resolve('.'))
+  const ctx = makeRunnerContext({
+    tools,
+    workDir: pathSvc.resolve(opts.workDir),
+    iterations: opts.iterations,
+    warmup: opts.warmup,
+  })
+  const batches = yield* Effect.forEach(selected, (suite) => runSingleSuite(ctx, suite))
+  const compile = Array.flatMap(batches, (batch) => batch.compile)
+  const workloads = Array.flatMap(batches, (batch) => batch.workloads)
+  const scaling = Array.flatMap(batches, (batch) => batch.scaling)
+  const naEntries = Array.flatMap(buildSuiteManifest().workloads, (entry) => entry.na)
+  const audits = Object.fromEntries([])
+  const triage = computeTriage({ workloads, scaling, naEntries, audits })
+  const report: BenchmarkV2Report = {
+    schema_version: '2.0.0',
+    timestamp: DateTime.formatIso(yield* DateTime.now),
+    host: captureHostInfo(),
+    tools: yield* captureToolVersions(tools),
+    iterations: opts.iterations,
+    warmup: opts.warmup,
+    compile,
+    workloads,
+    scaling,
+    na_entries: naEntries,
+    triage,
+    fairness_audits: audits,
+  }
+  const absOut = yield* writeReportFiles({ outPath: opts.outPath, summaryOut: opts.summaryOut, report })
+  yield* Console.log(
+    `Completed ${selected.join(', ')}: ${compile.length} compile, ${workloads.length} workloads, ${scaling.length} scaling, ${triage.length} triage -> ${absOut}`,
+  )
+})
+
+const runCli = Command.make(
   'run-benchmarks',
   {
+    dryRun: dryRunFlag,
+    run: runFlag,
+    out: outFlag,
+    workDir: workDirFlag,
     iterations: iterationsFlag,
     warmup: warmupFlag,
-    rebuild: rebuildFlag,
-    skipRuntime: skipRuntimeFlag,
-    skipCompiler: skipCompilerFlag,
-    noWrite: noWriteFlag,
-    requireAll: requireAllFlag,
+    suites: suitesFlag,
+    triage: triageFileFlag,
+    summaryOut: summaryOutFlag,
   },
   (parsed) =>
     Effect.gen(function* () {
-      if (parsed.iterations < 1) {
-        yield* Effect.fail(
-          new BenchmarkError({
-            message: `--iterations must be a positive integer, got ${parsed.iterations}`,
-          }),
+      const manifest = buildSuiteManifest()
+      const totalNa = manifest.workloads.reduce((acc, row) => acc + row.na.length, 0)
+      if (parsed.dryRun) {
+        yield* Console.log(
+          JSON.stringify(
+            {
+              schema_version: manifest.schema_version,
+              layout: manifest.cli_layout,
+              workloads: manifest.workloads.length,
+              na_entries: totalNa,
+              remaining_stubs: manifest.remaining_stubs,
+            },
+            undefined,
+            JSON_INDENT,
+          ),
         )
+        return
       }
-      const warmup = Option.getOrElse(parsed.warmup, () => (parsed.iterations === 1 ? 0 : 1))
-      if (warmup < 0) {
-        yield* Effect.fail(
-          new BenchmarkError({
-            message: `--warmup must be a non-negative integer, got ${warmup}`,
-          }),
-        )
+      if (Option.isSome(parsed.triage)) {
+        yield* runTriageMode(parsed.triage.value, parsed.summaryOut)
+        return
       }
-      const pathSvc = yield* Path.Path
-      const repoRoot = pathSvc.resolve(import.meta.dirname, '..')
-      const opts: BenchmarkOptions = {
-        iterations: parsed.iterations,
-        warmup,
-        rebuild: parsed.rebuild,
-        skipRuntime: parsed.skipRuntime,
-        skipCompiler: parsed.skipCompiler,
-        noWrite: parsed.noWrite,
-        requireAll: parsed.requireAll,
+      if (parsed.run) {
+        yield* runExecuteMode({
+          outPath: parsed.out,
+          workDir: parsed.workDir,
+          iterations: parsed.iterations,
+          warmup: parsed.warmup,
+          suitesCsv: parsed.suites,
+          summaryOut: parsed.summaryOut,
+        })
+        return
       }
-      const tools = yield* resolveTools(repoRoot)
-      const environment = yield* captureToolVersions(tools)
-      const now = yield* DateTime.now
-      const runtime = opts.skipRuntime ? [] : yield* runRuntimeSuite(tools, opts)
-      const compiler = opts.skipCompiler ? undefined : yield* runCompilerSuite(tools, opts)
-      const report: BenchmarkReport = {
-        timestamp: DateTime.formatIso(now),
-        config: opts,
-        environment,
-        expected_checksums: Object.fromEntries(Array.map(WORKLOADS, (wl) => [wl.key, wl.expected])),
-        runtime,
-        compiler,
-      }
-      if (!opts.noWrite) {
-        yield* writeReports(repoRoot, report)
-      }
+      yield* Console.log(
+        `Manifest valid (${manifest.workloads.length} workloads, ${totalNa} justified N/A). Pass --dry-run, --run, or --triage <report.json>.`,
+      )
     }),
 )
 
-const cli = Command.run(runBenchmarks, { version: '0.1.0' })
+const cli = Command.run(runCli, { version: '2.0.0' })
 
-// oxlint-disable-next-line rules/no-effect-provide, rules/no-effect-runtime-run -- Top-level CLI composition root supplies NodeServices and runs the Effect program.
+// oxlint-disable-next-line rules/no-effect-provide, rules/no-effect-runtime-run -- Top-level CLI composition root.
 NodeRuntime.runMain(cli.pipe(Effect.provide(NodeServices.layer)))

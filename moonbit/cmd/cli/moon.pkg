@@ -1,8 +1,0 @@
-import {
-  "totto2727/tsukuyomi_bench/bench",
-  "moonbitlang/core/env",
-}
-
-options(
-  "is-main": true,
-)
