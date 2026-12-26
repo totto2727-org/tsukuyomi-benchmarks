@@ -16,7 +16,8 @@ fn editorDiffLoop a b n acc =
 
 pub fn main : Unit -> Unit ! Never with { Io }
 pub fn main () =
-  let ansi = "\u001b[32mPASS\u001b[0m benchmark line output 0123456789\r\n"
+  let esc = @str.fromByte 27
+  let ansi = esc ++ "[32mPASS" ++ esc ++ "[0m benchmark line output 0123456789\r\n"
   let c1 = termFeedLoop (@ui_term.vtParserNew ()) ansi 10000 0
   let c2 = editorDiffLoop "let result = computeValue alpha beta gamma" "let result = computeValue alpha delta gamma" 5000 0
   let total = (c1 + c2) % 1000000000039

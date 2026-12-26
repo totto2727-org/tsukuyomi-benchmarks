@@ -8,12 +8,18 @@ import type { ArtifactSize } from './schema.ts'
 const GZIP_LEVEL = '-9'
 const BROTLI_QUALITY = '11'
 const BASE_10 = 10
+const WRITABLE_COPY_MODE = 0o755
 
 const countWasmImports = Effect.fn('bench.size.countWasmImports')(function* (wasmPath: string, wasmToolsBin: string) {
   const res = yield* runTimed(wasmToolsBin, ['dump', wasmPath], { untimed: true }).pipe(
     Effect.catch(() => Effect.succeed({ wallMs: 0, peakRssBytes: undefined, stdout: '', stderr: '' })),
   )
-  const importLines = Array.filter(res.stdout.split(/\r?\n/u), (line) => line.includes('import '))
+  const lines = res.stdout.split(/\r?\n/u)
+  const indexedImports = Array.filter(lines, (line) => /\bimport\s+\[/u.test(line)).length
+  if (indexedImports > 0) {
+    return indexedImports
+  }
+  const importLines = Array.filter(lines, (line) => line.includes('import '))
   const total = Array.reduce(importLines, 0, (acc, line) => {
     const match = /count\s+(?<cnt>\d+)/u.exec(line)
     const raw = match?.groups?.['cnt']
@@ -48,6 +54,9 @@ export const measureNativeSize = Effect.fn('bench.size.measureNative')(function*
   yield* fs
     .copyFile(opts.binPath, tmpCopy)
     .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `Failed to copy for strip: ${String(cause)}` })))
+  yield* fs
+    .chmod(tmpCopy, WRITABLE_COPY_MODE)
+    .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `Failed to chmod for strip: ${String(cause)}` })))
   yield* runTimed(opts.stripBin, [tmpCopy], { untimed: true }).pipe(
     Effect.mapError((cause) => new BenchmarkError({ message: `strip failed on ${opts.binPath}: ${String(cause)}` })),
   )

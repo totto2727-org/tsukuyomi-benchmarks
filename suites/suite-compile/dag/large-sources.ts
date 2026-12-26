@@ -320,8 +320,8 @@ export const genRustLibCrate = (idx: number): string => {
   const curLines =
     deps.length === TWO_DEPS
       ? [
-          `    let a = dag_${pkgName(deps[0] ?? 0)}::eval_pkg((seed + ${idx + 1}) % M);`,
-          `    let b = dag_${pkgName(deps[1] ?? 0)}::eval_pkg((seed + ${idx * THREE_MULT + FIVE_ADD}) % M);`,
+          `    let a = ${pkgName(deps[0] ?? 0)}::eval_pkg((seed + ${idx + 1}) % M);`,
+          `    let b = ${pkgName(deps[1] ?? 0)}::eval_pkg((seed + ${idx * THREE_MULT + FIVE_ADD}) % M);`,
           `    let cur = (a * 37 + b + ${idx + ADD_CONST}) % M;`,
         ]
       : ['    let cur = seed;']
@@ -347,7 +347,7 @@ export const genRustApp = (salt: number): string => {
   const foldLines = Array.flatMap(
     Array.makeBy(PER_LAYER, (pos) => pos),
     (pos) => [
-      `    let v${pos} = dag_${pkgName(lastBase + pos)}::eval_pkg((t${pos} + ${pos + 1 + salt}) % M);`,
+      `    let v${pos} = ${pkgName(lastBase + pos)}::eval_pkg((t${pos} + ${pos + 1 + salt}) % M);`,
       `    let t${pos + 1} = (t${pos} * 131 + v${pos} + ${pos + 1}) % M;`,
     ],
   )

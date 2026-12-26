@@ -2,5 +2,4 @@ is_main true
 import {
   "std/crypto"
   "std/compress"
-  "std/result"
 }

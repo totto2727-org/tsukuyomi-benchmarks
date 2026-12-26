@@ -4,7 +4,10 @@ fn uuidLoop : String -> Int -> Int -> Int
 fn uuidLoop raw n acc =
   if n <= 0 then acc
   else
-    let ok = match @uuid.parse raw with | Ok u -> @str.len (@uuid.toString u) | Err _ -> 0
+    let ok =
+      match @uuid.parse raw with
+        | Ok u -> @str.len (@uuid.toString u)
+        | Err _ -> 0
     uuidLoop raw (n - 1) ((acc * 131 + ok) % 1000000000039)
 
 fn urlLoop : String -> Int -> Int -> Int

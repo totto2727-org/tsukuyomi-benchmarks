@@ -1,9 +1,14 @@
-use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use std::hint::black_box;
 use std::str::FromStr;
 use uuid::Uuid;
 
 const MOD: i64 = 1_000_000_000_039;
+const RFC3986_UNRESERVED: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
 
 fn main() {
     let raw_uuid = black_box("550e8400-e29b-41d4-a716-446655440000");
@@ -19,7 +24,7 @@ fn main() {
     }
     let mut p2 = 0_i64;
     for _ in 0..50_000_usize {
-        let enc = utf8_percent_encode(raw_url, NON_ALPHANUMERIC).to_string();
+        let enc = utf8_percent_encode(raw_url, RFC3986_UNRESERVED).to_string();
         p2 = (p2 * 131 + (enc.len() as i64)) % MOD;
     }
     let mut p3 = 0_i64;

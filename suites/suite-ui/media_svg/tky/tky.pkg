@@ -1,5 +1,4 @@
 is_main true
 import {
   "std/ui"
-  "std/ui_media"
 }

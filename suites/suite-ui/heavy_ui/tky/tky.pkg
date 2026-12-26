@@ -2,6 +2,4 @@ is_main true
 import {
   "std/ui_editor"
   "std/ui_term"
-  "std/ui_plot"
-  "std/ui"
 }

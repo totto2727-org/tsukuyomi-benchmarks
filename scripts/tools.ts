@@ -139,7 +139,7 @@ export const captureToolVersions = Effect.fn('bench.captureToolVersions')(functi
     nsh: '0.6.0 (Cargo.lock)',
     tky,
     tky_commit: readEnvVar('TKY_COMMIT') ?? 'unknown',
-    bench_commit: benchCommit,
+    bench_commit: readEnvVar('BENCH_COMMIT') ?? benchCommit,
     wasm_opt: wasmOpt,
     wasm_tools: wasmTools,
     wasmtime,

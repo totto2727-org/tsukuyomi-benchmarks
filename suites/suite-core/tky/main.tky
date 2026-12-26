@@ -220,14 +220,14 @@ pub fn w4EffectHandlers () =
     |> Effect.provide TrackerLayer
     |> Effect.provide LiveComputeConfig
 
-fn w5SimdLoop : Int -> Int -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Int
+fn w5SimdLoop : Int -> Int -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Simd F32 4 -> Int -> Int
 fn w5SimdLoop i n x y bias0 bias1 y0 acc =
   if i >= n then acc
   else
     let b = if (acc + i) % 2 == 0 then bias0 else bias1
     let z = @simd.axpyF32 x b 0.5
     let d = @simd.dotF32 z y
-    let di = @float.toInt (d * 256.0)
+    let di = @float.toInt (@float.fromF32 d * 256.0)
     let nextAcc = (acc * 131 + di + 17) % 1000000000039
     let nextX = if i % 4 == 3 then bias0 else z
     let nextY = if i % 4 == 3 then y0 else x
@@ -240,18 +240,23 @@ pub fn w5SimdMath () =
   let y0 : Simd F32 4 = @simd.fromLanes4 0.5 0.25 0.125 0.0625
   w5SimdLoop 0 200000 bias0 y0 bias0 bias1 y0 0
 
-pub fn main : Unit -> Unit ! [ResourceMismatch] with { Io, Env, Mut }
+pub fn main : Unit -> Unit ! Never with { Io, Env, Mut }
 pub fn main () =
   let args = @env.args ()
-  let mode = @list.getOr args 1 "w1"
-  if mode == "w1" then @io.println ("w1_pure_cpu=" ++ @int.toString (w1PureCpu ()))
-  else if mode == "w2" then @io.println ("w2_adt_memory=" ++ @int.toString (w2AdtMemory ()))
-  else if mode == "w3" then @io.println ("w3_buffer_scan=" ++ @int.toString (w3BufferScan ()))
-  else if mode == "w4" then @io.println ("w4_effect_handlers=" ++ @int.toString (w4EffectHandlers ()))
-  else if mode == "w5" then @io.println ("w5_simd_math=" ++ @int.toString (w5SimdMath ()))
-  else
-    let _ = @io.println ("w1_pure_cpu=" ++ @int.toString (w1PureCpu ()))
-    let _ = @io.println ("w2_adt_memory=" ++ @int.toString (w2AdtMemory ()))
-    let _ = @io.println ("w3_buffer_scan=" ++ @int.toString (w3BufferScan ()))
-    let _ = @io.println ("w4_effect_handlers=" ++ @int.toString (w4EffectHandlers ()))
-    @io.println ("w5_simd_math=" ++ @int.toString (w5SimdMath ()))
+  let mode = @list.getOr args 0 "w1"
+  (
+    if mode == "w1" then @io.println ("w1_pure_cpu=" ++ @int.toString (w1PureCpu ()))
+    else if mode == "w2" then @io.println ("w2_adt_memory=" ++ @int.toString (w2AdtMemory ()))
+    else if mode == "w3" then @io.println ("w3_buffer_scan=" ++ @int.toString (w3BufferScan ()))
+    else if mode == "w4" then @io.println ("w4_effect_handlers=" ++ @int.toString (w4EffectHandlers ()))
+    else if mode == "w5" then @io.println ("w5_simd_math=" ++ @int.toString (w5SimdMath ()))
+    else
+      let _ = @io.println ("w1_pure_cpu=" ++ @int.toString (w1PureCpu ()))
+      let _ = @io.println ("w2_adt_memory=" ++ @int.toString (w2AdtMemory ()))
+      let _ = @io.println ("w3_buffer_scan=" ++ @int.toString (w3BufferScan ()))
+      let _ = @io.println ("w4_effect_handlers=" ++ @int.toString (w4EffectHandlers ()))
+      @io.println ("w5_simd_math=" ++ @int.toString (w5SimdMath ()))
+  )
+    |> catch
+      | ResourceMismatch { acquired, released } ->
+        @io.println ("ERR resource mismatch " ++ @int.toString acquired ++ "/" ++ @int.toString released)

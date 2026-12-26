@@ -98,7 +98,7 @@ const compileMinimalRust = Effect.fn('compile.minimalRust')(function* (opts: {
 
 const compileMinimalBlood = Effect.fn('compile.minimalBlood')(function* (opts: {
   ctx: RunnerContext
-  bloodSrc: string
+  bloodDir: string
   outRoot: string
 }) {
   const pathSvc = yield* Path.Path
@@ -106,8 +106,8 @@ const compileMinimalBlood = Effect.fn('compile.minimalBlood')(function* (opts: {
     return []
   }
   const bloodOut = pathSvc.join(opts.outRoot, 'blood_hello')
-  const build = yield* runTimed(opts.ctx.tools.blood, resolveBloodBuildArgs(opts.bloodSrc, bloodOut), {
-    cwd: opts.ctx.tools.repoRoot,
+  const build = yield* runTimed(opts.ctx.tools.blood, resolveBloodBuildArgs(bloodOut), {
+    cwd: opts.bloodDir,
   }).pipe(Effect.catch(() => Effect.succeed(undefined)))
   if (Predicate.isNullish(build)) {
     return []
@@ -128,13 +128,13 @@ const runMinimalHello = Effect.fn('compile.minimalHello')(function* (ctx: Runner
   const outRoot = pathSvc.join(ctx.workDir, 'compile', 'minimal')
   const tkyDir = pathSvc.join(ctx.tools.repoRoot, 'suites', 'suite-compile', 'minimal', 'tky_hello')
   const rustDir = pathSvc.join(ctx.tools.repoRoot, 'suites', 'suite-compile', 'minimal', 'rust_hello')
-  const bloodSrc = pathSvc.join(ctx.tools.repoRoot, 'suites', 'suite-compile', 'minimal', 'blood_hello', 'main.blood')
+  const bloodDir = pathSvc.join(ctx.tools.repoRoot, 'suites', 'suite-compile', 'minimal', 'blood_hello')
   const tkyNat = yield* compileMinimalTky({ ctx, tkyDir, outRoot, target: 'native' })
   const tkyJspi = yield* compileMinimalTky({ ctx, tkyDir, outRoot, target: 'wasm-jspi' })
   const tkyCm = yield* compileMinimalTky({ ctx, tkyDir, outRoot, target: 'wasm-cm' })
   const rustNat = yield* compileMinimalRust({ ctx, rustDir })
   const rustWasi = yield* compileMinimalRust({ ctx, rustDir, triple: 'wasm32-wasip2' })
-  const bloodNat = yield* compileMinimalBlood({ ctx, bloodSrc, outRoot })
+  const bloodNat = yield* compileMinimalBlood({ ctx, bloodDir, outRoot })
   return [...tkyNat, ...tkyJspi, ...tkyCm, ...rustNat, ...rustWasi, ...bloodNat]
 })
 

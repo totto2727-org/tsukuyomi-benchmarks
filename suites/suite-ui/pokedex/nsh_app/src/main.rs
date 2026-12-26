@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Instant, UNIX_EPOCH};
 
 use nsh_core::prelude::*;
@@ -26,15 +26,15 @@ struct Pokemon {
 }
 
 fn filter_pokemon(list: &[Pokemon], query: &str, active_type: &str) -> Vec<Pokemon> {
-    let q = query.trim().to_ascii_lowercase();
-    let ty = active_type.trim().to_ascii_lowercase();
+    let q = query.trim();
+    let ty = active_type.trim();
     list.iter()
         .filter(|p| {
-            let type_ok = ty.is_empty() || ty == "all" || p.types.iter().any(|t| t == &ty);
+            let type_ok = ty.is_empty() || ty == "all" || p.types.iter().any(|t| t == ty);
             let query_ok = q.is_empty()
-                || p.name.to_ascii_lowercase().contains(&q)
-                || p.id.to_string().contains(&q)
-                || p.types.iter().any(|t| t.contains(&q));
+                || p.name.contains(q)
+                || p.id.to_string().contains(q)
+                || p.types.iter().any(|t| t.contains(q));
             type_ok && query_ok
         })
         .cloned()
@@ -58,7 +58,8 @@ fn take_cmds() -> Vec<(&'static str, String)> {
 
 #[component]
 pub fn PokedexApp() -> impl IntoElement {
-    let list: Vec<Pokemon> = serde_json::from_str(DATASET_JSON).expect("valid pokedex JSON");
+    let list: Arc<Vec<Pokemon>> =
+        Arc::new(serde_json::from_str(DATASET_JSON).expect("valid pokedex JSON"));
     let pokemon = signal(list);
     let query = signal(String::new());
     let active_type = signal(String::from("all"));
@@ -68,12 +69,13 @@ pub fn PokedexApp() -> impl IntoElement {
         let all = pokemon.get();
         let q = query.get();
         let ty = active_type.get();
-        filter_pokemon(&all, &q, &ty)
+        Arc::new(filter_pokemon(&all, &q, &ty))
     });
 
     let selected = computed(move || {
         let id = selected_id.get();
-        pokemon.get().into_iter().find(|p| p.id == id)
+        let all = pokemon.get();
+        all.iter().find(|p| p.id == id).cloned()
     });
 
     let apply_cmds = move || {

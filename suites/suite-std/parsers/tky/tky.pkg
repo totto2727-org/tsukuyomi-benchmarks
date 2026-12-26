@@ -4,5 +4,4 @@ import {
   "std/duration"
   "std/uuid"
   "std/url"
-  "std/result"
 }

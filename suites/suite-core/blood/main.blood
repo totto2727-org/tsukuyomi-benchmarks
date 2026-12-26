@@ -1,0 +1,253 @@
+namespace suite_core_blood
+
+pub struct TaskRejected {
+    id: i64,
+    code: i64,
+}
+
+pub enum Tree {
+    Leaf,
+    Node { val: i64, left: Tree, right: Tree },
+}
+
+service ComputeConfig {
+    fn multiplier() -> i64
+    fn bias() -> i64
+}
+
+layer LiveComputeConfig: ComputeConfig {
+    fn multiplier() -> i64 { 37 }
+    fn bias() -> i64 { 13 }
+}
+
+service ResourceTracker {
+    fn acquire()
+    fn release()
+    fn acquired() -> i64
+    fn released() -> i64
+}
+
+layer MemTracker(): ResourceTracker {
+    let acq: std.sync.Atomic<i64> = std.sync.Atomic.new(0i64)
+    let rel: std.sync.Atomic<i64> = std.sync.Atomic.new(0i64)
+    fn acquire() { let _ = acq.fetch_add(1, std.sync.Ordering.AcqRel) }
+    fn release() { let _ = rel.fetch_add(1, std.sync.Ordering.AcqRel) }
+    fn acquired() -> i64 { acq.load(std.sync.Ordering.Acquire) }
+    fn released() -> i64 { rel.load(std.sync.Ordering.Acquire) }
+}
+
+fn fib(n: i64) -> i64 {
+    if n <= 1 {
+        n
+    } else {
+        fib(n - 1) + fib(n - 2)
+    }
+}
+
+fn is_prime(n: i64) -> bool {
+    if n < 2 {
+        return false
+    }
+    if n == 2 {
+        return true
+    }
+    if n % 2 == 0 {
+        return false
+    }
+    let d: i64 = 3
+    while d * d <= n {
+        if n % d == 0 {
+            return false
+        }
+        d = d + 2
+    }
+    true
+}
+
+fn count_primes(limit: i64) -> i64 {
+    let count: i64 = 0
+    let p: i64 = 2
+    while p <= limit {
+        if is_prime(p) {
+            count = count + 1
+        }
+        p = p + 1
+    }
+    count
+}
+
+fn w1_pure_cpu() -> i64 {
+    let modv: i64 = 1000000000039
+    let f38: i64 = fib(38)
+    let p_count: i64 = count_primes(500000)
+    let acc: i64 = (f38 * 131 + p_count) % modv
+    let i: i64 = 0
+    while i < 1000000 {
+        acc = (acc * 131 + i * 31 + 17) % modv
+        i = i + 1
+    }
+    acc
+}
+
+fn build_tree(n: i64, seed: i64) -> Tree {
+    let modv: i64 = 1000000000039
+    if n <= 0 {
+        Tree.Leaf
+    } else {
+        let left_n = (n - 1) / 2
+        let right_n = n - 1 - left_n
+        let val = (seed * 131 + n * 17 + 29) % modv
+        let left = build_tree(left_n, (seed * 31 + 7) % modv)
+        let right = build_tree(right_n, (seed * 37 + 13) % modv)
+        Tree.Node { val: val, left: move left, right: move right }
+    }
+}
+
+fn transform_tree(t: Tree, depth: i64) -> Tree {
+    let modv: i64 = 1000000000039
+    match t {
+        Tree.Leaf => Tree.Leaf,
+        Tree.Node { val, left, right } => {
+            let nv = if depth % 2 == 0 {
+                (val * 3 + depth * 11 + 5) % modv
+            } else {
+                (val * 5 + depth * 7 + 13) % modv
+            }
+            let nl = transform_tree(left, depth + 1)
+            let nr = transform_tree(right, depth + 1)
+            Tree.Node { val: nv, left: move nl, right: move nr }
+        }
+    }
+}
+
+fn fold_tree(t: Tree, acc: i64) -> i64 {
+    let modv: i64 = 1000000000039
+    match t {
+        Tree.Leaf => (acc * 131 + 1) % modv,
+        Tree.Node { val, left, right } => {
+            let a1 = (acc * 131 + val + 17) % modv
+            let a2 = fold_tree(left, a1)
+            fold_tree(right, a2)
+        }
+    }
+}
+
+fn w2_adt_memory() -> i64 {
+    let t0 = build_tree(200000, 42)
+    let t1 = transform_tree(t0, 0)
+    fold_tree(t1, 0)
+}
+
+fn w3_buffer_scan() -> i64 {
+    let modv: i64 = 1000000000039
+    let n: u64 = 1000000
+    let buf: Vec<i64> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        let iv = i.to_i64()
+        buf.push((iv * 2654435761 + 1013904223) % 1000000007)
+        i = i + 1
+    }
+    let j: u64 = 0
+    while j < n {
+        let iv = j.to_i64()
+        let v = buf[j]
+        buf[j] = (v * 7 + (iv % 97) * 13 + 3) % 1000000007
+        j = j + 1
+    }
+    let acc: i64 = 0
+    let k: u64 = 0
+    while k < n {
+        let w = (k.to_i64() % 251) + 1
+        acc = (acc * 131 + buf[k] * w + 17) % modv
+        k = k + 1
+    }
+    acc
+}
+
+fn w4_inner(id: i64) -> i64 needs { ComputeConfig, ResourceTracker } fails { TaskRejected } {
+    let modv: i64 = 1000000000039
+    ResourceTracker.acquire()
+    defer ResourceTracker.release()
+    let x: i64 = (id + 1) * ComputeConfig.multiplier() + ComputeConfig.bias()
+    let k: i64 = 0
+    while k < 500 {
+        x = (x * 131 + k * 7 + id + 17) % modv
+        k = k + 1
+    }
+    if id % 5 == 0 {
+        fail TaskRejected { id: id, code: (x % 997) + 1 }
+    }
+    x
+}
+
+fn w4_effect_handlers() -> i64 {
+    let modv: i64 = 1000000000039
+    provide { LiveComputeConfig, MemTracker() } {
+        let acc: i64 = 0
+        let i: i64 = 0
+        while i < 64 {
+            let v = try {
+                w4_inner(i)?
+            } catch {
+                TaskRejected { id, code } => (code * 1009 + id * 29 + 7) % modv
+            }
+            acc = (acc * 131 + v + 17) % modv
+            i = i + 1
+        }
+        let acq = ResourceTracker.acquired()
+        let rel = ResourceTracker.released()
+        assert acq == 64
+        assert rel == 64
+        (acc + acq * 1000003 + rel * 131) % modv
+    }
+}
+
+fn w5_simd_math() -> i64 {
+    let modv: i64 = 1000000000039
+    let bias0 = std.simd.f32x4.from_array([1.0, 2.0, 3.0, 4.0])
+    let bias1 = std.simd.f32x4.from_array([0.5, 0.75, 1.25, 1.5])
+    let y0 = std.simd.f32x4.from_array([0.5, 0.25, 0.125, 0.0625])
+    let alpha = std.simd.f32x4.splat(0.5)
+    let x = bias0
+    let y = y0
+    let acc: i64 = 0
+    let i: i64 = 0
+    while i < 200000 {
+        let b = if (acc + i) % 2 == 0 { bias0 } else { bias1 }
+        let z = std.simd.f32x4.fma(x, alpha, b)
+        let d = std.simd.f32x4.reduce_add(std.simd.f32x4.mul(z, y))
+        let di = (d * 256.0).to_i64()
+        acc = (acc * 131 + di + 17) % modv
+        if i % 4 == 3 {
+            x = bias0
+            y = y0
+        } else {
+            y = x
+            x = z
+        }
+        i = i + 1
+    }
+    acc
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let mode = std.sys.Env.arg(0) ?? "all"
+    if mode == "w1" {
+        std.sys.Stdio.write_out("w1_pure_cpu=${w1_pure_cpu()}\n")?
+    } else if mode == "w2" {
+        std.sys.Stdio.write_out("w2_adt_memory=${w2_adt_memory()}\n")?
+    } else if mode == "w3" {
+        std.sys.Stdio.write_out("w3_buffer_scan=${w3_buffer_scan()}\n")?
+    } else if mode == "w4" {
+        std.sys.Stdio.write_out("w4_effect_handlers=${w4_effect_handlers()}\n")?
+    } else if mode == "w5" {
+        std.sys.Stdio.write_out("w5_simd_math=${w5_simd_math()}\n")?
+    } else {
+        std.sys.Stdio.write_out("w1_pure_cpu=${w1_pure_cpu()}\n")?
+        std.sys.Stdio.write_out("w2_adt_memory=${w2_adt_memory()}\n")?
+        std.sys.Stdio.write_out("w3_buffer_scan=${w3_buffer_scan()}\n")?
+        std.sys.Stdio.write_out("w4_effect_handlers=${w4_effect_handlers()}\n")?
+        std.sys.Stdio.write_out("w5_simd_math=${w5_simd_math()}\n")?
+    }
+}

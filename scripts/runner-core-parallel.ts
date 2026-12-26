@@ -6,12 +6,10 @@ import {
   buildOptionalRustWasi,
   buildOptionalTkyWasm,
   buildRustTarget,
-  buildTkyLeakCheckBin,
   buildTkyTarget,
   makeWasmJspiArgs,
   measureArtifact,
   resolveBloodBuildArgs,
-  runLeakCheck,
   runWorkloadAbba,
 } from './runner-context.ts'
 import type { ArtifactSize, ScalingResult } from './schema.ts'
@@ -37,52 +35,45 @@ interface BloodBinary {
   compileMs: number
 }
 
-const buildBloodCoreBins = Effect.fn('suite.core.buildBlood')(function* (ctx: RunnerContext, outDir: string) {
+const buildBloodCoreBin = Effect.fn('suite.core.buildBlood')(function* (ctx: RunnerContext, outDir: string) {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
-  const bloodBins = new Map<string, BloodBinary>()
   const bloodTool = ctx.tools.blood
-  if (!Predicate.isString(bloodTool)) {
-    return bloodBins
-  }
   const bloodDir = pathSvc.join(ctx.tools.repoRoot, 'suites', 'suite-core', 'blood')
-  yield* Effect.forEach(CORE_WORKLOADS, (workload) =>
-    Effect.gen(function* () {
-      const src = pathSvc.join(bloodDir, `${workload.id}.blood`)
-      if (!(yield* fs.exists(src).pipe(Effect.orElseSucceed(() => false)))) {
-        return
-      }
-      const out = pathSvc.join(outDir, `${workload.id}_blood`)
-      const res = yield* runTimed(bloodTool, resolveBloodBuildArgs(src, out), { cwd: ctx.tools.repoRoot }).pipe(
-        Effect.catch(() => Effect.succeed(undefined)),
-      )
-      if (Predicate.isNotNullish(res)) {
-        const size = yield* measureArtifact({ ctx, path: out, isWasm: false })
-        bloodBins.set(workload.id, { path: out, size, compileMs: res.wallMs })
-      }
-    }),
+  const hasPkg = yield* fs.exists(pathSvc.join(bloodDir, 'package.blood')).pipe(Effect.orElseSucceed(() => false))
+  if (!Predicate.isString(bloodTool) || !hasPkg) {
+    const missing: BloodBinary | undefined = undefined
+    return missing
+  }
+  const out = pathSvc.join(outDir, 'core_blood')
+  const res = yield* runTimed(bloodTool, resolveBloodBuildArgs(out), { cwd: bloodDir }).pipe(
+    Effect.catch(() => Effect.succeed(undefined)),
   )
-  return bloodBins
+  if (Predicate.isNullish(res)) {
+    const missing: BloodBinary | undefined = undefined
+    return missing
+  }
+  const size = yield* measureArtifact({ ctx, path: out, isWasm: false })
+  const bin: BloodBinary | undefined = { path: out, size, compileMs: res.wallMs }
+  return bin
 })
 
 interface CoreArtifacts {
   tkyBin: string
   tkyNatSize: ArtifactSize
   tkyNatCompileMs: number
-  leakBin: string | undefined
   rustBin: string
   rustSize: ArtifactSize
   rustCompileMs: number
   tkyWasm: TkyWasmArtifacts
   rustWasi: RustWasiArtifact | undefined
-  bloodBins: Map<string, BloodBinary>
+  bloodBin: BloodBinary | undefined
 }
 
 const buildCoreSpecs = (opts: {
   ctx: RunnerContext
   art: CoreArtifacts
   workload: { id: string; arg: string }
-  live: number | undefined
 }): ParticipantSpec[] => {
   const specs: ParticipantSpec[] = [
     {
@@ -92,7 +83,6 @@ const buildCoreSpecs = (opts: {
       cwd: opts.ctx.tools.repoRoot,
       size: opts.art.tkyNatSize,
       compileMs: opts.art.tkyNatCompileMs,
-      liveAllocations: opts.live,
       checksumKey: opts.workload.id,
       checkLeak: true,
     },
@@ -139,15 +129,14 @@ const buildCoreSpecs = (opts: {
       checksumKey: opts.workload.id,
     })
   }
-  const bloodEntry = opts.art.bloodBins.get(opts.workload.id)
-  if (Predicate.isNotNullish(bloodEntry)) {
+  if (Predicate.isNotNullish(opts.art.bloodBin)) {
     specs.push({
       target: 'blood-native',
-      cmd: bloodEntry.path,
-      args: [],
+      cmd: opts.art.bloodBin.path,
+      args: [opts.workload.arg],
       cwd: opts.ctx.tools.repoRoot,
-      size: bloodEntry.size,
-      compileMs: bloodEntry.compileMs,
+      size: opts.art.bloodBin.size,
+      compileMs: opts.art.bloodBin.compileMs,
       checksumKey: opts.workload.id,
     })
   }
@@ -163,38 +152,29 @@ export const runSuiteCore = Effect.fn('suite.core')(function* (ctx: RunnerContex
   const tkyBin = pathSvc.join(outDir, 'core_tky')
   const tkyNatBuild = yield* buildTkyTarget({ ctx, projectDir: tkyDir, target: 'native', outputPath: tkyBin })
   const tkyNatSize = yield* measureArtifact({ ctx, path: tkyBin, isWasm: false })
-  const leakBin = yield* buildTkyLeakCheckBin({
-    ctx,
-    projectDir: tkyDir,
-    outputPath: pathSvc.join(outDir, 'core_tky_leak'),
-  })
   const tkyWasm = yield* buildOptionalTkyWasm({ ctx, projectDir: tkyDir, stem: 'core_tky', outDir })
 
   const rustBuild = yield* buildRustTarget({ ctx, crateDir: rustDir })
   const rustBin = pathSvc.join(rustDir, 'target', 'release', 'suite-core-rust')
   const rustSize = yield* measureArtifact({ ctx, path: rustBin, isWasm: false })
   const rustWasi = yield* buildOptionalRustWasi({ ctx, crateDir: rustDir, binName: 'suite-core-rust', outDir })
-  const bloodBins = yield* buildBloodCoreBins(ctx, outDir)
+  const bloodBin = yield* buildBloodCoreBin(ctx, outDir)
 
   const art: CoreArtifacts = {
     tkyBin,
     tkyNatSize,
     tkyNatCompileMs: tkyNatBuild.wallMs,
-    leakBin,
     rustBin,
     rustSize,
     rustCompileMs: rustBuild.wallMs,
     tkyWasm,
     rustWasi,
-    bloodBins,
+    bloodBin,
   }
-  const rows = yield* Effect.forEach(CORE_WORKLOADS, (workload) =>
-    Effect.gen(function* () {
-      const live = yield* runLeakCheck({ binPath: leakBin, args: [workload.arg], cwd: ctx.tools.repoRoot })
-      const specs = buildCoreSpecs({ ctx, art, workload, live })
-      return yield* runWorkloadAbba({ ctx, suite: 'suite-core', workload: workload.id, specs })
-    }),
-  )
+  const rows = yield* Effect.forEach(CORE_WORKLOADS, (workload) => {
+    const specs = buildCoreSpecs({ ctx, art, workload })
+    return runWorkloadAbba({ ctx, suite: 'suite-core', workload: workload.id, specs })
+  })
   return Array.flatten(rows)
 })
 
@@ -253,11 +233,6 @@ export const runSuiteParallel = Effect.fn('suite.parallel')(function* (ctx: Runn
   const tkyBin = pathSvc.join(outDir, 'fibers_tky')
   const tkyBuild = yield* buildTkyTarget({ ctx, projectDir: tkyDir, target: 'native', outputPath: tkyBin })
   const tkySize = yield* measureArtifact({ ctx, path: tkyBin, isWasm: false })
-  const leakBin = yield* buildTkyLeakCheckBin({
-    ctx,
-    projectDir: tkyDir,
-    outputPath: pathSvc.join(outDir, 'fibers_tky_leak'),
-  })
 
   const rustBuild = yield* buildRustTarget({ ctx, crateDir: rustDir })
   const rustBin = pathSvc.join(rustDir, 'target', 'release', 'suite-parallel-rust')
@@ -269,40 +244,36 @@ export const runSuiteParallel = Effect.fn('suite.parallel')(function* (ctx: Runn
     { id: 'work_stealing_scale', arg: 'scale', threads: true },
     { id: 'rpc_pubsub', arg: 'pubsub' },
   ]
-  const rows = yield* Effect.forEach(modes, (mode) =>
-    Effect.gen(function* () {
-      const envTky = mode.threads === true ? { TKY_WORKERS: `${THREAD_EIGHT}` } : undefined
-      const live = yield* runLeakCheck({ binPath: leakBin, args: [mode.arg], cwd: ctx.tools.repoRoot, env: envTky })
-      return yield* runWorkloadAbba({
-        ctx,
-        suite: 'suite-parallel',
-        workload: mode.id,
-        specs: [
-          {
-            target: 'tky-native',
-            cmd: tkyBin,
-            args: [mode.arg],
-            cwd: ctx.tools.repoRoot,
-            env: envTky,
-            size: tkySize,
-            compileMs: tkyBuild.wallMs,
-            liveAllocations: live,
-            checksumKey: mode.id,
-            checkLeak: true,
-          },
-          {
-            target: 'rust-native',
-            cmd: rustBin,
-            args: mode.threads === true ? [mode.arg, `${THREAD_EIGHT}`] : [mode.arg],
-            cwd: ctx.tools.repoRoot,
-            size: rustSize,
-            compileMs: rustBuild.wallMs,
-            checksumKey: mode.id,
-          },
-        ],
-      })
-    }),
-  )
+  const rows = yield* Effect.forEach(modes, (mode) => {
+    const envTky = mode.threads === true ? { TKY_WORKERS: `${THREAD_EIGHT}` } : undefined
+    return runWorkloadAbba({
+      ctx,
+      suite: 'suite-parallel',
+      workload: mode.id,
+      specs: [
+        {
+          target: 'tky-native',
+          cmd: tkyBin,
+          args: [mode.arg],
+          cwd: ctx.tools.repoRoot,
+          env: envTky,
+          size: tkySize,
+          compileMs: tkyBuild.wallMs,
+          checksumKey: mode.id,
+          checkLeak: true,
+        },
+        {
+          target: 'rust-native',
+          cmd: rustBin,
+          args: mode.threads === true ? [mode.arg, `${THREAD_EIGHT}`] : [mode.arg],
+          cwd: ctx.tools.repoRoot,
+          size: rustSize,
+          compileMs: rustBuild.wallMs,
+          checksumKey: mode.id,
+        },
+      ],
+    })
+  })
   const tkyScale = yield* measureScalingForTarget({
     ctx,
     target: 'tky-native',

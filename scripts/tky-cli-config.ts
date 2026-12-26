@@ -5,6 +5,7 @@ export interface TkyBuildArgsOptions {
   noCache?: boolean | undefined
   singleC?: boolean | undefined
   buildStats?: boolean | undefined
+  noWasmOpt?: boolean | undefined
 }
 
 // Centralized Tsukuyomi 24-command CLI hierarchy (Item 460) and release build flags (Item 464).
@@ -37,8 +38,11 @@ export const buildTkyCommandArgs = (opts: TkyBuildArgsOptions): string[] => {
     }
   } else if (opts.target === 'wasm-jspi') {
     args.push('--target', 'wasm-jspi', '--emit-js')
+    if (opts.noWasmOpt === true) {
+      args.push('--no-wasm-opt')
+    }
   } else {
-    args.push('--target', 'wasm-cm', '--wasm-opt')
+    args.push('--target', 'wasm-cm', opts.noWasmOpt === true ? '--no-wasm-opt' : '--wasm-opt')
   }
   if (opts.buildStats === true) {
     args.push('--build-stats')

@@ -29,17 +29,24 @@ fn tomlLoop : String -> Int -> Int -> Int
 fn tomlLoop raw n acc =
   if n <= 0 then acc
   else
-    let ok = match @toml.parse raw with | Ok _ -> 1 | Err _ -> 0
+    let ok =
+      match @toml.parse raw with
+        | Ok _ -> 1
+        | Err _ -> 0
     tomlLoop raw (n - 1) ((acc * 131 + ok) % 1000000000039)
 
-pub fn main : Unit -> Unit ! [@xml.XmlError] with { Io }
+pub fn main : Unit -> Unit ! Never with { Io }
 pub fn main () =
-  let j = "{\"id\":25,\"name\":\"pikachu\",\"types\":[\"electric\"],\"stats\":{\"hp\":35,\"atk\":55,\"def\":40,\"spd\":90}}"
-  let x = "<root><item id=\"1\"><name>alpha</name><val>42</val></item><item id=\"2\"><name>beta</name><val>99</val></item></root>"
-  let t = "[package]\nname = \"demo\"\nversion = \"1.0.0\"\nedition = 2026\n"
-  let s1 = jsonRoundtrip j 10000 0
-  let s2 = encodingLoop "tsukuyomi-benchmark-payload-0123456789abcdef" 20000 0
-  let s3 = xmlLoop x 5000 0
-  let s4 = tomlLoop t 5000 0
-  let total = (s1 + s2 + s3 + s4) % 1000000000039
-  @io.println ("serde_schema_formats=" ++ @int.toString total)
+  (
+    let j = "{\"id\":25,\"name\":\"pikachu\",\"types\":[\"electric\"],\"stats\":{\"hp\":35,\"atk\":55,\"def\":40,\"spd\":90}}"
+    let x = "<root><item id=\"1\"><name>alpha</name><val>42</val></item><item id=\"2\"><name>beta</name><val>99</val></item></root>"
+    let t = "[package]\nname = \"demo\"\nversion = \"1.0.0\"\nedition = 2026\n"
+    let s1 = jsonRoundtrip j 10000 0
+    let s2 = encodingLoop "tsukuyomi-benchmark-payload-0123456789abcdef" 20000 0
+    let s3 = xmlLoop x 5000 0
+    let s4 = tomlLoop t 5000 0
+    let total = (s1 + s2 + s3 + s4) % 1000000000039
+    @io.println ("serde_schema_formats=" ++ @int.toString total)
+  )
+    |> catch
+      | @xml.XmlError _ -> @io.println "ERR xml"

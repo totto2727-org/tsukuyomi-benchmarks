@@ -1,4 +1,5 @@
-fn main() -> i32 {
-    println_str("hello");
-    0
+namespace blood_hello
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("hello\n")?
 }

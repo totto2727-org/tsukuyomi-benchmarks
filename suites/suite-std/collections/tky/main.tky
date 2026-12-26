@@ -47,6 +47,7 @@ fn benchHeap n =
   ((@heap.len h) * 1000003 + top) % 1000000000039
 
 fn buildGraph : @graph.Graph -> Int -> Int -> @graph.Graph
+  requires n > 0
 fn buildGraph g i n =
   if i >= n then g
   else
@@ -58,8 +59,10 @@ fn buildGraph g i n =
 
 fn benchGraph : Int -> Int
 fn benchGraph n =
-  let g = buildGraph (@graph.directed ()) 0 n
-  ((@graph.nodeCount g) * 1000003 + (@graph.edgeCount g) * 131) % 1000000000039
+  if n <= 0 then 0
+  else
+    let g = buildGraph (@graph.directed ()) 0 n
+    ((@graph.nodeCount g) * 1000003 + (@graph.edgeCount g) * 131) % 1000000000039
 
 pub fn main : Unit -> Unit ! Never with { Io, Mut }
 pub fn main () =

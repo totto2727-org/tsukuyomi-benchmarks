@@ -9,16 +9,14 @@ import {
   buildOptionalRustWasi,
   buildOptionalTkyWasm,
   buildRustTarget,
-  buildTkyLeakCheckBin,
   buildTkyTarget,
   makeWasmJspiArgs,
   measureArtifact,
-  runLeakCheck,
   runWorkloadAbba,
 } from './runner-context.ts'
 import type { SuiteId, WorkloadResult } from './schema.ts'
 
-const BASE_10 = 10
+const SIZE_UNIT_RE = /(?<num>\d+(?:\.\d+)?)\s*(?<unit>KiB|MiB|GiB|B)\b/u
 
 interface StdPairSpec {
   suite: SuiteId
@@ -37,7 +35,7 @@ const STD_SPECS: StdPairSpec[] = [
     suite: 'suite-std',
     workload: 'collections_core',
     subdir: 'suite-std/collections',
-    rustBinName: 'collections-rust',
+    rustBinName: 'suite-std-collections',
     checksumKey: 'collections_core',
     withJspi: true,
     withCm: true,
@@ -46,7 +44,7 @@ const STD_SPECS: StdPairSpec[] = [
     suite: 'suite-std',
     workload: 'text_unicode_glob_regex',
     subdir: 'suite-std/text_regex',
-    rustBinName: 'text-regex-rust',
+    rustBinName: 'suite-std-text-regex',
     checksumKey: 'text_unicode_glob_regex',
     withJspi: true,
   },
@@ -54,7 +52,7 @@ const STD_SPECS: StdPairSpec[] = [
     suite: 'suite-std',
     workload: 'serde_schema_formats',
     subdir: 'suite-std/serde_schema',
-    rustBinName: 'serde-schema-rust',
+    rustBinName: 'suite-std-serde-schema',
     checksumKey: 'serde_schema_formats',
     withJspi: true,
   },
@@ -62,7 +60,7 @@ const STD_SPECS: StdPairSpec[] = [
     suite: 'suite-std',
     workload: 'value_parsers',
     subdir: 'suite-std/parsers',
-    rustBinName: 'parsers-rust',
+    rustBinName: 'suite-std-parsers',
     checksumKey: 'value_parsers',
     withJspi: true,
   },
@@ -70,14 +68,14 @@ const STD_SPECS: StdPairSpec[] = [
     suite: 'suite-std',
     workload: 'crypto_compress',
     subdir: 'suite-std/bridges_cli',
-    rustBinName: 'bridges-cli-rust',
+    rustBinName: 'suite-std-bridges',
     checksumKey: 'crypto_compress',
   },
   {
     suite: 'suite-std',
     workload: 'wasm_boundary_arena',
     subdir: 'suite-std/wasm_boundary',
-    rustBinName: 'wasm-boundary-rust',
+    rustBinName: 'suite-std-wasm-boundary',
     checksumKey: 'wasm_boundary_arena',
     withCm: true,
   },
@@ -91,7 +89,13 @@ const computeCliFallbackChecksum = (workload: string, stdout: string): string =>
     return stdout.trim()
   }
   if (workload === 'cli_tdu') {
-    return `${Number.parseInt(stdout.trim(), BASE_10) || 0}`
+    const match = SIZE_UNIT_RE.exec(stdout)
+    const rawNum = match?.groups?.['num']
+    const unit = match?.groups?.['unit']
+    if (Predicate.isString(rawNum) && Predicate.isString(unit)) {
+      return `${Math.round(Number(rawNum))}${unit}`
+    }
+    return stdout.trim()
   }
   return `${countNonEmptyLines(stdout)}`
 }
@@ -167,13 +171,7 @@ const runStdOrUiPair = Effect.fn('suite.runStdOrUiPair')(function* (opts: { ctx:
   const tkyBin = pathSvc.join(outDir, `${opts.spec.workload}_tky`)
   const tkyBuild = yield* buildTkyTarget({ ctx: opts.ctx, projectDir: tkyDir, target: 'native', outputPath: tkyBin })
   const tkySize = yield* measureArtifact({ ctx: opts.ctx, path: tkyBin, isWasm: false })
-  const leakBin = yield* buildTkyLeakCheckBin({
-    ctx: opts.ctx,
-    projectDir: tkyDir,
-    outputPath: pathSvc.join(outDir, `${opts.spec.workload}_leak`),
-  })
   const tkyRunArgs = opts.spec.tkyArgs ?? opts.spec.extraArgs ?? []
-  const live = yield* runLeakCheck({ binPath: leakBin, args: tkyRunArgs, cwd: opts.ctx.tools.repoRoot })
   const rustBuild = yield* buildRustTarget({ ctx: opts.ctx, crateDir: rustDir })
   const rustBin = pathSvc.join(rustDir, 'target', 'release', opts.spec.rustBinName)
   const rustSize = yield* measureArtifact({ ctx: opts.ctx, path: rustBin, isWasm: false })
@@ -187,7 +185,6 @@ const runStdOrUiPair = Effect.fn('suite.runStdOrUiPair')(function* (opts: { ctx:
       cwd: opts.ctx.tools.repoRoot,
       size: tkySize,
       compileMs: tkyBuild.wallMs,
-      liveAllocations: live,
       checksumKey: opts.spec.checksumKey,
       checkLeak: true,
     },
@@ -210,6 +207,7 @@ interface CliSpec {
   tky: string
   blood: string
   args: string[]
+  bloodArgs?: string[] | undefined
   expected: string
 }
 
@@ -228,7 +226,14 @@ const buildCliSpecs = (corpus: CliCorpus): CliSpec[] => [
     args: ['-e', 'tky', '.', corpus.textDir],
     expected: `${corpus.expectedFdCount}`,
   },
-  { workload: 'cli_tdu', tky: 'tdu', blood: 'bdu', args: ['-s', corpus.textDir], expected: '' },
+  {
+    workload: 'cli_tdu',
+    tky: 'tdu',
+    blood: 'bdu',
+    args: ['-s', corpus.textDir],
+    bloodArgs: ['-d', '0', corpus.textDir],
+    expected: '',
+  },
   {
     workload: 'cli_tjq',
     tky: 'tjq',
@@ -262,10 +267,11 @@ const runOneCliPair = Effect.fn('suite.std.cliOne')(function* (opts: {
   }
   const tkySize = yield* measureArtifact({ ctx: opts.ctx, path: tkyBin, isWasm: false })
   const bloodSize = yield* measureArtifact({ ctx: opts.ctx, path: bloodBin, isWasm: false })
+  const bloodArgs = opts.spec.bloodArgs ?? opts.spec.args
   const tkyCheck = yield* runTimed(tkyBin, opts.spec.args, { cwd: opts.ctx.workDir, untimed: true }).pipe(
     Effect.catch(() => Effect.succeed(undefined)),
   )
-  const bloodCheck = yield* runTimed(bloodBin, opts.spec.args, { cwd: opts.ctx.workDir, untimed: true }).pipe(
+  const bloodCheck = yield* runTimed(bloodBin, bloodArgs, { cwd: opts.ctx.workDir, untimed: true }).pipe(
     Effect.catch(() => Effect.succeed(undefined)),
   )
   if (Predicate.isNullish(tkyCheck) || Predicate.isNullish(bloodCheck)) {
@@ -284,9 +290,17 @@ const runOneCliPair = Effect.fn('suite.std.cliOne')(function* (opts: {
         args: opts.spec.args,
         cwd: opts.ctx.workDir,
         size: tkySize,
+        extractChecksum: (stdout) => computeCliFallbackChecksum(opts.spec.workload, stdout),
         checkLeak: true,
       },
-      { target: 'blood-native', cmd: bloodBin, args: opts.spec.args, cwd: opts.ctx.workDir, size: bloodSize },
+      {
+        target: 'blood-native',
+        cmd: bloodBin,
+        args: bloodArgs,
+        cwd: opts.ctx.workDir,
+        size: bloodSize,
+        extractChecksum: (stdout) => computeCliFallbackChecksum(opts.spec.workload, stdout),
+      },
     ],
   }).pipe(Effect.catch(() => Effect.succeed(Array.empty<WorkloadResult>())))
 })
@@ -319,12 +333,6 @@ export const runSuiteUi = Effect.fn('suite.ui')(function* (ctx: RunnerContext) {
   const tkyUiBin = pathSvc.join(outDir, 'pokedex_tky')
   const tkyUiBuild = yield* buildTkyTarget({ ctx, projectDir: tkyAppDir, target: 'native', outputPath: tkyUiBin })
   const tkyUiSize = yield* measureArtifact({ ctx, path: tkyUiBin, isWasm: false })
-  const leakBin = yield* buildTkyLeakCheckBin({
-    ctx,
-    projectDir: tkyAppDir,
-    outputPath: pathSvc.join(outDir, 'pokedex_tky_leak'),
-  })
-  const live = yield* runLeakCheck({ binPath: leakBin, args: [dataPath], cwd: ctx.tools.repoRoot })
   const nshBuild = yield* buildRustTarget({ ctx, crateDir: nshAppDir }).pipe(
     Effect.catch(() => Effect.succeed(undefined)),
   )
@@ -337,7 +345,6 @@ export const runSuiteUi = Effect.fn('suite.ui')(function* (ctx: RunnerContext) {
       cwd: ctx.tools.repoRoot,
       size: tkyUiSize,
       compileMs: tkyUiBuild.wallMs,
-      liveAllocations: live,
       checksumKey: 'pokedex_checksum',
       checkLeak: true,
     },
@@ -360,7 +367,7 @@ export const runSuiteUi = Effect.fn('suite.ui')(function* (ctx: RunnerContext) {
       suite: 'suite-ui',
       workload: 'pokedex_filter',
       subdir: 'suite-ui/pokedex',
-      rustBinName: 'rust-pokedex-filter',
+      rustBinName: 'suite-ui-pokedex-rust',
       checksumKey: 'pokedex_checksum',
       extraArgs: [dataPath],
       tkyArgs: [dataPath, '--filter-only'],
@@ -369,14 +376,14 @@ export const runSuiteUi = Effect.fn('suite.ui')(function* (ctx: RunnerContext) {
       suite: 'suite-ui',
       workload: 'heavy_ui_plot_editor_term',
       subdir: 'suite-ui/heavy_ui',
-      rustBinName: 'heavy-ui-rust',
+      rustBinName: 'suite-ui-heavy-rust',
       checksumKey: 'heavy_ui_plot_editor_term',
     },
     {
       suite: 'suite-ui',
       workload: 'media_svg_canvas',
       subdir: 'suite-ui/media_svg',
-      rustBinName: 'media-svg-rust',
+      rustBinName: 'suite-ui-media-svg-rust',
       checksumKey: 'media_svg_canvas',
       withCm: true,
     },

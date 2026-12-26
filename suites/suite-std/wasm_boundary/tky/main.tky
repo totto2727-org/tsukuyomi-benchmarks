@@ -19,15 +19,18 @@ fn pushZeros buf n =
 fn makeArena : Unit -> @bytes.Bytes with { Mut }
 fn makeArena () =
   let buf = @mutableBuffer.withCapacity 96
-  -- magic "TKYP" = 0x50594B54
+  -- magic "TKAR" = 0x52414B54
   let _ = @mutableBuffer.pushByte buf 84
   let _ = @mutableBuffer.pushByte buf 75
-  let _ = @mutableBuffer.pushByte buf 89
-  let _ = @mutableBuffer.pushByte buf 80
+  let _ = @mutableBuffer.pushByte buf 65
+  let _ = @mutableBuffer.pushByte buf 82
   let _ = writeU32Le buf 1 4
   let _ = writeU32Le buf 1 8
   let _ = writeU32Le buf 42 12
-  let _ = pushZeros buf 80
+  let _ = writeU32Le buf 96 16
+  let _ = writeU32Le buf 0 20
+  let _ = writeU32Le buf 96 24
+  let _ = pushZeros buf 68
   @bytes.fromMutableBuffer buf
 
 fn loopValidate : @bytes.Bytes -> Int -> Int -> Int -> Int

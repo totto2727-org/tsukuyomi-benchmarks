@@ -3,6 +3,5 @@ import {
   "std/deque"
   "std/heap"
   "std/graph"
-  "std/random"
   "std/option"
 }

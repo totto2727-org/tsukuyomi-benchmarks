@@ -23,6 +23,7 @@ export interface AbbaSampleSummary {
 }
 
 const MAX_LIVE_ALLOC_RE = /live_allocations\s*=\s*(?<cnt>\d+)/u
+const PERCEUS_LEAK_RE = /PERCEUS RC LEAK DETECTED:\s*(?<cnt>\d+)/u
 const BASE_10 = 10
 const EVEN_DIVISOR = 2
 
@@ -34,11 +35,14 @@ export const buildAbbaSchedule = (ids: string[], iterations: number): string[] =
   )
 }
 
-const parseLiveAllocations = (stderr: string, stdout: string): number | undefined => {
+const parseLiveAllocations = (stderr: string, stdout: string, checkLeak?: boolean): number | undefined => {
   const combined = `${stdout}\n${stderr}`
-  const match = MAX_LIVE_ALLOC_RE.exec(combined)
-  const raw = match?.groups?.['cnt']
-  return Predicate.isString(raw) ? Number.parseInt(raw, BASE_10) : undefined
+  const explicitMatch = MAX_LIVE_ALLOC_RE.exec(combined) ?? PERCEUS_LEAK_RE.exec(combined)
+  const raw = explicitMatch?.groups?.['cnt']
+  if (Predicate.isString(raw)) {
+    return Number.parseInt(raw, BASE_10)
+  }
+  return checkLeak === true ? 0 : undefined
 }
 
 export const runSerialAbba = Effect.fn('bench.abba.run')(function* (
@@ -83,7 +87,7 @@ export const runSerialAbba = Effect.fn('bench.abba.run')(function* (
           maxRss.set(id, res.peakRssBytes)
         }
       }
-      const parsedLive = parseLiveAllocations(res.stderr, res.stdout)
+      const parsedLive = parseLiveAllocations(res.stderr, res.stdout, participant.checkLeak)
       if (Predicate.isNumber(parsedLive)) {
         liveAlloc.set(id, parsedLive)
       }

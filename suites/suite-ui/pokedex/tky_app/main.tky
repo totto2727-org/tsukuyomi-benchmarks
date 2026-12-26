@@ -190,10 +190,10 @@ fn buildPlan scope modelSig =
   let vlState = @ui.createVirtualListState 32 420 2
   let scrollSig = @ui.createSignal scope 0
   let root =
-    @ui.uiColumn (@array.fromList [
-      @ui.uiText "COUNT=0|SEL=none" |> @ui.nodeWithTestId "summary-text",
-      @ui.uiColumn (@array.empty ()) |> @ui.nodeWithTestId "pokemon-list",
-      @ui.uiText "DETAIL NONE" |> @ui.nodeWithTestId "detail-text"
+    @ui.column (@array.fromList [
+      @ui.text "COUNT=0|SEL=none" |> @ui.nodeWithTestId "summary-text",
+      @ui.column (@array.empty ()) |> @ui.nodeWithTestId "pokemon-list",
+      @ui.text "DETAIL NONE" |> @ui.nodeWithTestId "detail-text"
     ]) |> @ui.nodeWithTestId "pokedex-root"
   let bindings = @array.fromList [
     @ui.BindText (@array.fromList [0]) (\() -> @ui.computedGet summaryComp),
@@ -203,8 +203,8 @@ fn buildPlan scope modelSig =
       (\() -> @ui.computedGet keyedComp)
       (@ui.readOnly scrollSig)
       (\it ->
-        let @ui.KeyedItem { kiKey = _, kiLabel, kiPayload } = it
-        @ui.staticTemplate (@ui.uiText kiLabel |> @ui.nodeWithTestId ("row-" ++ kiPayload))),
+        let @ui.KeyedItem { key = _, label, payload } = it
+        @ui.staticTemplate (@ui.text label |> @ui.nodeWithTestId ("row-" ++ payload))),
     @ui.BindText (@array.fromList [2]) (\() -> @ui.computedGet detailComp)
   ]
   @ui.templateWithBindings root bindings
@@ -351,8 +351,8 @@ pub fn runBenchWithJson rawJson =
 pub fn main : Unit -> Unit ! Never with { Io, Fs, Env, Clock, Mut, Proc }
 pub fn main () =
   let args = @env.args ()
-  let dataPath = @list.getOr args 1 "suites/suite-ui/pokedex/data/pokedex_151.json"
-  let mode = @list.getOr args 2 ""
+  let dataPath = @list.getOr args 0 "suites/suite-ui/pokedex/data/pokedex_151.json"
+  let mode = @list.getOr args 1 ""
   (
     let raw = @fs.readFile dataPath
     if mode == "--filter-only" then

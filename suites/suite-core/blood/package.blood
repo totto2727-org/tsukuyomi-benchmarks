@@ -1,0 +1,5 @@
+Package {
+    name: "suite_core_blood"
+    version: "0.1.0"
+    entry: "suite_core_blood.main"
+}

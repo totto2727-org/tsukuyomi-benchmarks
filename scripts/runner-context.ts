@@ -1,4 +1,4 @@
-import { Array, Effect, FileSystem, Option, Path, Predicate, String } from 'effect'
+import { Array, Console, Effect, FileSystem, Option, Path, Predicate, String } from 'effect'
 
 import type { AbbaParticipant, AbbaSampleSummary } from './abba.ts'
 import { runSerialAbba } from './abba.ts'
@@ -11,11 +11,20 @@ import { measureNativeSize, measureWasmSize } from './size-metrics.ts'
 import { buildTkyCommandArgs } from './tky-cli-config.ts'
 import type { V2ToolPaths } from './tools.ts'
 
-const MAX_LIVE_ALLOC_RE = /live_allocations\s*=\s*(?<cnt>\d+)/u
-const BASE_10 = 10
 const WASM_OPT_LEVEL = '-O3'
+const WASM_OPT_FEATURE_FLAGS = [
+  '--enable-simd',
+  '--enable-multivalue',
+  '--enable-tail-call',
+  '--enable-nontrapping-float-to-int',
+  '--enable-bulk-memory',
+  '--enable-sign-ext',
+  '--enable-mutable-globals',
+]
+const NODE_JSPI_UNFLAGGED_MAJOR = 25
+const BASE_10 = 10
 const LAST_ITEM_SLICE = -1
-const BLOOD_DEFAULT_FLAGS = ['build', '--release']
+const BLOOD_DEFAULT_FLAGS = ['build', '--release', '--opt', '3', '--lto', 'thin']
 
 export interface RunnerContext {
   tools: V2ToolPaths
@@ -57,13 +66,13 @@ export const makeRunnerContext = (opts: {
   wasmOptFlag: WASM_OPT_LEVEL,
 })
 
-export const resolveBloodBuildArgs = (srcPath: string, outPath: string): string[] => {
+export const resolveBloodBuildArgs = (outPath: string): string[] => {
   const override = readEnvVar('BLOOD_BUILD_ARGS')
   const flags =
     Predicate.isString(override) && String.isNonEmpty(override)
       ? Array.filter(override.split(/\s+/u), String.isNonEmpty)
       : BLOOD_DEFAULT_FLAGS
-  return [...flags, srcPath, '-o', outPath]
+  return [...flags, '-o', outPath]
 }
 
 export const isTightComputeWorkload = (suite: SuiteId, workload: string): boolean => {
@@ -98,6 +107,7 @@ export const buildTkyTarget = Effect.fn('runner.buildTkyTarget')(function* (opts
   target: 'native' | 'wasm-jspi' | 'wasm-cm'
   outputPath: string
   noCache?: boolean | undefined
+  noWasmOpt?: boolean | undefined
 }) {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
@@ -112,61 +122,10 @@ export const buildTkyTarget = Effect.fn('runner.buildTkyTarget')(function* (opts
     outputPath: opts.outputPath,
     projectDir: opts.projectDir,
     noCache: opts.noCache,
+    noWasmOpt: opts.noWasmOpt,
   })
   const res = yield* runTimed(opts.ctx.tools.tky, args, { cwd: opts.ctx.tools.repoRoot })
   return { wallMs: res.wallMs, stdout: res.stdout, stderr: res.stderr }
-})
-
-export const buildTkyLeakCheckBin = Effect.fn('runner.buildTkyLeakCheckBin')(function* (opts: {
-  ctx: RunnerContext
-  projectDir: string
-  outputPath: string
-}) {
-  const fs = yield* FileSystem.FileSystem
-  const pathSvc = yield* Path.Path
-  if (Predicate.isNullish(opts.ctx.tools.tky)) {
-    const missing: string | undefined = undefined
-    return missing
-  }
-  yield* fs
-    .makeDirectory(pathSvc.dirname(opts.outputPath), { recursive: true })
-    .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `mkdir failed: ${formatCause(cause)}` })))
-  const ok = yield* runTimed(opts.ctx.tools.tky, ['build', '--backend', 'c', '-o', opts.outputPath, opts.projectDir], {
-    cwd: opts.ctx.tools.repoRoot,
-    untimed: true,
-  }).pipe(
-    Effect.as(true),
-    Effect.catch(() => Effect.succeed(false)),
-  )
-  const out: string | undefined = ok ? opts.outputPath : undefined
-  return out
-})
-
-export const runLeakCheck = Effect.fn('runner.runLeakCheck')(function* (opts: {
-  binPath: string | undefined
-  args: string[]
-  cwd: string
-  env?: Record<string, string | undefined> | undefined
-}) {
-  if (Predicate.isNullish(opts.binPath)) {
-    const missing: number | undefined = undefined
-    return missing
-  }
-  const mergedEnv: Record<string, string | undefined> = { ...opts.env, TKY_RT_STATS: '1' }
-  const res = yield* runTimed(opts.binPath, opts.args, {
-    cwd: opts.cwd,
-    env: mergedEnv,
-    untimed: true,
-    checkLeak: true,
-  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
-  if (Predicate.isNullish(res)) {
-    const missing: number | undefined = undefined
-    return missing
-  }
-  const match = MAX_LIVE_ALLOC_RE.exec(`${res.stdout}\n${res.stderr}`)
-  const raw = match?.groups?.['cnt']
-  const parsed: number | undefined = Predicate.isString(raw) ? Number.parseInt(raw, BASE_10) : undefined
-  return parsed
 })
 
 export const buildRustTarget = Effect.fn('runner.buildRustTarget')(function* (opts: {
@@ -196,15 +155,56 @@ export const optimizeWasm = Effect.fn('runner.optimizeWasm')(function* (opts: {
 }) {
   const fs = yield* FileSystem.FileSystem
   if (Predicate.isString(opts.ctx.tools.wasmOpt)) {
-    yield* runTimed(opts.ctx.tools.wasmOpt, [opts.ctx.wasmOptFlag, opts.inputPath, '-o', opts.outputPath], {
-      untimed: true,
-    })
-    return opts.outputPath
+    const args = [opts.ctx.wasmOptFlag, ...WASM_OPT_FEATURE_FLAGS, opts.inputPath, '-o', opts.outputPath]
+    const optimized = yield* runTimed(opts.ctx.tools.wasmOpt, args, { untimed: true }).pipe(
+      Effect.as(true),
+      Effect.catch(() => Effect.succeed(false)),
+    )
+    if (optimized) {
+      return opts.outputPath
+    }
   }
   yield* fs
     .copyFile(opts.inputPath, opts.outputPath)
     .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `copy wasm failed: ${formatCause(cause)}` })))
   return opts.outputPath
+})
+
+const buildTkyWasmWithFallback = Effect.fn('runner.buildTkyWasmFallback')(function* (opts: {
+  ctx: RunnerContext
+  projectDir: string
+  target: 'wasm-jspi' | 'wasm-cm'
+  outputPath: string
+}) {
+  const first = yield* buildTkyTarget({
+    ctx: opts.ctx,
+    projectDir: opts.projectDir,
+    target: opts.target,
+    outputPath: opts.outputPath,
+  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
+  if (Predicate.isNotNullish(first)) {
+    return { build: first, usedFallback: false }
+  }
+  const second = yield* buildTkyTarget({
+    ctx: opts.ctx,
+    projectDir: opts.projectDir,
+    target: opts.target,
+    outputPath: opts.outputPath,
+    noWasmOpt: true,
+  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
+  if (Predicate.isNullish(second)) {
+    const missing: { build: { wallMs: number; stdout: string; stderr: string }; usedFallback: boolean } | undefined =
+      undefined
+    return missing
+  }
+  yield* Console.warn(
+    `[wasm-opt fallback] ${opts.target} built with --no-wasm-opt for ${opts.projectDir} (f403e071 wasm_release.tky missing --enable-nontrapping-float-to-int)`,
+  )
+  const fallback: { build: { wallMs: number; stdout: string; stderr: string }; usedFallback: boolean } | undefined = {
+    build: second,
+    usedFallback: true,
+  }
+  return fallback
 })
 
 export const buildOptionalTkyWasm = Effect.fn('runner.buildOptionalTkyWasm')(function* (opts: {
@@ -213,38 +213,45 @@ export const buildOptionalTkyWasm = Effect.fn('runner.buildOptionalTkyWasm')(fun
   stem: string
   outDir: string
 }) {
+  const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
   const jspiOut = pathSvc.join(opts.outDir, `${opts.stem}_jspi.wasm`)
+  const jspiTmp = pathSvc.join(opts.outDir, `${opts.stem}_jspi_opt_tmp.wasm`)
   const cmRawOut = pathSvc.join(opts.outDir, `${opts.stem}_cm_raw.wasm`)
   const cmOptOut = pathSvc.join(opts.outDir, `${opts.stem}_cm.wasm`)
-  const jspiBuild = yield* buildTkyTarget({
+  const jspiRes = yield* buildTkyWasmWithFallback({
     ctx: opts.ctx,
     projectDir: opts.projectDir,
     target: 'wasm-jspi',
     outputPath: jspiOut,
-  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
-  const jspiSize = Predicate.isNotNullish(jspiBuild)
+  })
+  if (Predicate.isNotNullish(jspiRes) && jspiRes.usedFallback) {
+    yield* optimizeWasm({ ctx: opts.ctx, inputPath: jspiOut, outputPath: jspiTmp })
+    yield* fs.copyFile(jspiTmp, jspiOut).pipe(Effect.catch(() => Effect.void))
+    yield* fs.remove(jspiTmp, { force: true }).pipe(Effect.orElseSucceed(() => false))
+  }
+  const jspiSize = Predicate.isNotNullish(jspiRes)
     ? yield* measureArtifact({ ctx: opts.ctx, path: jspiOut, isWasm: true })
     : undefined
-  const cmBuild = yield* buildTkyTarget({
+  const cmRes = yield* buildTkyWasmWithFallback({
     ctx: opts.ctx,
     projectDir: opts.projectDir,
     target: 'wasm-cm',
     outputPath: cmRawOut,
-  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
-  const cmFinal = Predicate.isNotNullish(cmBuild)
+  })
+  const cmFinal = Predicate.isNotNullish(cmRes)
     ? yield* optimizeWasm({ ctx: opts.ctx, inputPath: cmRawOut, outputPath: cmOptOut })
     : undefined
   const cmSize = Predicate.isString(cmFinal)
     ? yield* measureArtifact({ ctx: opts.ctx, path: cmFinal, isWasm: true })
     : undefined
   const result: TkyWasmArtifacts = {
-    jspiPath: Predicate.isNotNullish(jspiBuild) ? jspiOut : undefined,
+    jspiPath: Predicate.isNotNullish(jspiRes) ? jspiOut : undefined,
     jspiSize,
-    jspiCompileMs: jspiBuild?.wallMs,
+    jspiCompileMs: jspiRes?.build.wallMs,
     cmPath: cmFinal,
     cmSize,
-    cmCompileMs: cmBuild?.wallMs,
+    cmCompileMs: cmRes?.build.wallMs,
   }
   return result
 })
@@ -275,7 +282,10 @@ export const buildOptionalRustWasi = Effect.fn('runner.buildOptionalRustWasi')(f
 
 export const makeWasmJspiArgs = (wasmPath: string, extraArgs: string[]): string[] => {
   const jsPath = wasmPath.replace(/\.wasm$/u, '.mjs')
-  return ['--experimental-wasm-jspi', jsPath, ...extraArgs]
+  const nodeMajor = Number.parseInt(process.versions.node.split('.')[0] ?? '0', BASE_10)
+  return nodeMajor < NODE_JSPI_UNFLAGGED_MAJOR
+    ? ['--experimental-wasm-jspi', jsPath, ...extraArgs]
+    : [jsPath, ...extraArgs]
 }
 
 export const extractRunChecksum = (stdout: string, key: string): string =>
@@ -291,6 +301,7 @@ export interface ParticipantSpec {
   compileMs?: number | undefined
   liveAllocations?: number | undefined
   checksumKey?: string | undefined
+  extractChecksum?: ((stdout: string) => string) | undefined
   checkLeak?: boolean | undefined
   sizeJustification?: string | undefined
 }
@@ -329,6 +340,44 @@ const toWorkloadResult = (opts: {
   }
 }
 
+const resolveSpecChecksum = (spec: ParticipantSpec, stdout: string): string => {
+  if (Predicate.isFunction(spec.extractChecksum)) {
+    return spec.extractChecksum(stdout)
+  }
+  if (Predicate.isString(spec.checksumKey)) {
+    return extractRunChecksum(stdout, spec.checksumKey)
+  }
+  return stdout.trim()
+}
+
+const preflightSpecs = Effect.fn('runner.preflightSpecs')(function* (workload: string, specs: ParticipantSpec[]) {
+  const activeSpecs: ParticipantSpec[] = []
+  const checksumMap = new Map<string, string>()
+  yield* Effect.forEach(specs, (spec) =>
+    Effect.gen(function* () {
+      const checkRes = yield* runTimed(spec.cmd, spec.args, {
+        cwd: spec.cwd,
+        env: spec.env,
+        untimed: true,
+        checkLeak: spec.checkLeak,
+      }).pipe(
+        Effect.catch((error) =>
+          spec.target.includes('wasm')
+            ? Console.warn(
+                `[wasm runtime skip] ${workload} target=${spec.target} failed preflight: ${formatCause(error).split('\n')[0] ?? 'error'}`,
+              ).pipe(Effect.as(undefined))
+            : Effect.fail(error),
+        ),
+      )
+      if (Predicate.isNotNullish(checkRes)) {
+        activeSpecs.push(spec)
+        checksumMap.set(spec.target, resolveSpecChecksum(spec, checkRes.stdout))
+      }
+    }),
+  )
+  return { activeSpecs, checksumMap }
+})
+
 export const runWorkloadAbba = Effect.fn('runner.runWorkloadAbba')(function* (opts: {
   ctx: RunnerContext
   suite: SuiteId
@@ -336,7 +385,8 @@ export const runWorkloadAbba = Effect.fn('runner.runWorkloadAbba')(function* (op
   specs: ParticipantSpec[]
   expectedChecksum?: string | undefined
 }) {
-  const participants: AbbaParticipant[] = Array.map(opts.specs, (spec) => ({
+  const { activeSpecs, checksumMap } = yield* preflightSpecs(opts.workload, opts.specs)
+  const participants: AbbaParticipant[] = Array.map(activeSpecs, (spec) => ({
     id: spec.target,
     cmd: spec.cmd,
     args: spec.args,
@@ -344,25 +394,10 @@ export const runWorkloadAbba = Effect.fn('runner.runWorkloadAbba')(function* (op
     env: spec.env,
     checkLeak: spec.checkLeak,
   }))
-  const byTarget = new Map<string, ParticipantSpec>(Array.map(opts.specs, (spec) => [spec.target, spec]))
-  const checksumMap = new Map<string, string>()
-  yield* Effect.forEach(opts.specs, (spec) =>
-    Effect.gen(function* () {
-      const checkRes = yield* runTimed(spec.cmd, spec.args, {
-        cwd: spec.cwd,
-        env: spec.env,
-        untimed: true,
-        checkLeak: spec.checkLeak,
-      })
-      const val = Predicate.isString(spec.checksumKey)
-        ? extractRunChecksum(checkRes.stdout, spec.checksumKey)
-        : checkRes.stdout.trim()
-      checksumMap.set(spec.target, val)
-    }),
-  )
+  const byTarget = new Map<string, ParticipantSpec>(Array.map(activeSpecs, (spec) => [spec.target, spec]))
   const summaries = yield* runSerialAbba(participants, opts.ctx.iterations, opts.ctx.warmup)
   const tight = isTightComputeWorkload(opts.suite, opts.workload)
-  const reference = opts.expectedChecksum ?? checksumMap.get(opts.specs[0]?.target ?? '') ?? ''
+  const reference = opts.expectedChecksum ?? checksumMap.get(activeSpecs[0]?.target ?? '') ?? ''
   return Array.map(summaries, (summary) =>
     toWorkloadResult({
       suite: opts.suite,

@@ -1,7 +1,5 @@
 is_main true
 import {
   "std/parallelism"
-  "std/stream"
-  "std/rpc"
   "std/pubsub"
 }
