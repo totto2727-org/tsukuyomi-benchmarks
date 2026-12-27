@@ -1,0 +1,802 @@
+{
+  "collections_core:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "collections_core:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "collections_core:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "collections_core:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "collections_core:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "collections_core:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "collections_core:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "fiber_spawn_join:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "fiber_spawn_join:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "heavy_ui_plot_editor_term:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "heavy_ui_plot_editor_term:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "media_svg_canvas:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "media_svg_canvas:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "media_svg_canvas:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "media_svg_canvas:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "media_svg_canvas:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "mono_aos_struct_scan:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
+    "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
+    "algorithm_equivalence": "Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132.",
+    "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin; Rust links std panic/formatting runtime (~448 KB raw), Tky links slim Zig tky_rt (~170 KB raw).",
+    "audit_status": "verified_fair",
+    "audit_note": "Tky smaller binary reflects slimmer C/Zig runtime vs Rust stdlib; algorithm and release flags are equivalent."
+  },
+  "mono_aos_struct_scan:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
+    "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
+    "algorithm_equivalence": "Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132.",
+    "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical strip flags."
+  },
+  "mono_generic_container_sort:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
+    "api_buffering": "No stdlib sort; explicit user-supplied comparator and generic binary search.",
+    "algorithm_equivalence": "Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299.",
+    "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+    "audit_status": "verified_fair",
+    "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+  },
+  "mono_generic_container_sort:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
+    "api_buffering": "No stdlib sort; explicit user-supplied comparator and generic binary search.",
+    "algorithm_equivalence": "Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299.",
+    "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical strip flags."
+  },
+  "mono_generic_hof_pipeline:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
+    "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
+    "algorithm_equivalence": "Exact same transformation pipeline, checksum=960118124459.",
+    "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+    "audit_status": "verified_fair",
+    "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+  },
+  "mono_generic_hof_pipeline:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
+    "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
+    "algorithm_equivalence": "Exact same transformation pipeline, checksum=960118124459.",
+    "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical strip flags."
+  },
+  "mono_narrow_array_i8_f32:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
+    "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
+    "algorithm_equivalence": "Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608.",
+    "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+    "audit_status": "verified_fair",
+    "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+  },
+  "mono_narrow_array_i8_f32:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
+    "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
+    "algorithm_equivalence": "Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608.",
+    "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical strip flags."
+  },
+  "parallel_map_chunked:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "parallel_map_chunked:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "pokedex_ui:tky-native:nsh-native:size_raw": {
+    "impl_alloc_copy": "verified_fixed (Arc<Vec<Pokemon>>)",
+    "api_buffering": "verified_clean",
+    "algorithm_equivalence": "verified_parity_with_engine_diff (nsh-core+nsh-engine+nsh-testing Taffy/font/a11y stack vs tky std/ui+ui_web)",
+    "build_opt_strip_flags": "verified_fixed ([profile.release] opt-level=3, lto=thin; stripped comparison 2.30 MB vs 18.22 MB)",
+    "audit_status": "verified_fair",
+    "audit_note": "361bed60 shrunk tky pokedex_ui 3.25->2.30 MB raw (-29.3%); NSH 0.6.0 carries full headless engine (18.22 MB stripped)."
+  },
+  "pokedex_ui:tky-native:nsh-native:size_stripped": {
+    "impl_alloc_copy": "verified_fixed (Arc<Vec<Pokemon>>)",
+    "api_buffering": "verified_clean",
+    "algorithm_equivalence": "verified_parity_with_engine_diff (nsh-core+nsh-engine+nsh-testing Taffy/font/a11y stack vs tky std/ui+ui_web)",
+    "build_opt_strip_flags": "verified_fixed ([profile.release] opt-level=3, lto=thin; stripped comparison 2.30 MB vs 18.22 MB)",
+    "audit_status": "verified_fair",
+    "audit_note": "361bed60 shrunk tky pokedex_ui 3.25->2.30 MB raw (-29.3%); NSH 0.6.0 carries full headless engine (18.22 MB stripped)."
+  },
+  "pokedex_ui:tky-native:nsh-native:speed": {
+    "impl_alloc_copy": "verified_fixed (Arc<Vec<Pokemon>>, no redundant to_ascii_lowercase, no 151-item clone on detail_switch)",
+    "api_buffering": "verified_clean (single stdout summary block)",
+    "algorithm_equivalence": "verified_parity_with_engine_diff (same 151-item dataset, 20 init renders, 200 search/type/detail ops, checksum 6328830141; NSH runs full Taffy headless layout + button press dispatch vs tky std/ui + WebDomStateLayer)",
+    "build_opt_strip_flags": "verified_fixed ([profile.release] opt-level=3, lto=thin)",
+    "audit_status": "verified_fair",
+    "audit_note": "361bed60 cut tky pokedex_ui 68.26->57.79ms (init 19->5ms); NSH remains 169.28ms after prior Arc+LTO fix (0.341x)."
+  },
+  "rpc_pubsub:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "rpc_pubsub:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "serde_schema_formats:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "serde_schema_formats:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "serde_schema_formats:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "serde_schema_formats:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "text_unicode_glob_regex:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "text_unicode_glob_regex:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "text_unicode_glob_regex:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "text_unicode_glob_regex:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "text_unicode_glob_regex:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "value_parsers:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "value_parsers:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "value_parsers:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "value_parsers:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "value_parsers:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w1_pure_cpu:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w1_pure_cpu:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w1_pure_cpu:tky-native:blood-native:speed": {
+    "impl_alloc_copy": "verified_clean (zero heap allocs; tight while loops)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (fib 38 + trial-div primes 500k + 1M mod LCG)",
+    "build_opt_strip_flags": "verified_max (--release --opt 3 --lto thin; no extra march/unchecked flag in Blood 0.0.22)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 beats tky on w2/w3/w4/w5; w1 0.795x is genuine codegen delta (Rust 82.47ms < tky 100.13ms < Blood 125.93ms)."
+  },
+  "w1_pure_cpu:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w1_pure_cpu:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w1_pure_cpu:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w1_pure_cpu:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w1_pure_cpu:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w1_pure_cpu:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w1_pure_cpu:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w1_pure_cpu:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w2_adt_memory:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w2_adt_memory:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w2_adt_memory:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w2_adt_memory:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w2_adt_memory:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w2_adt_memory:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w2_adt_memory:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w2_adt_memory:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w2_adt_memory:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w2_adt_memory:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w3_buffer_scan:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w3_buffer_scan:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w3_buffer_scan:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w3_buffer_scan:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w3_buffer_scan:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w3_buffer_scan:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w3_buffer_scan:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w3_buffer_scan:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w3_buffer_scan:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w3_buffer_scan:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w4_effect_handlers:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w4_effect_handlers:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w4_effect_handlers:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w4_effect_handlers:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w4_effect_handlers:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w4_effect_handlers:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w4_effect_handlers:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w5_simd_math:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w5_simd_math:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w5_simd_math:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w5_simd_math:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w5_simd_math:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w5_simd_math:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w5_simd_math:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "w5_simd_math:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w5_simd_math:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "w5_simd_math:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "wasm_boundary_arena:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "wasm_boundary_arena:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "wasm_boundary_arena:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "wasm_boundary_arena:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "wasm_boundary_arena:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",
+    "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "work_stealing_scale:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "work_stealing_scale:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
+    "audit_status": "verified_fair",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  }
+}

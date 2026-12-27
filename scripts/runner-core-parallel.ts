@@ -7,6 +7,7 @@ import {
   buildOptionalTkyWasm,
   buildRustTarget,
   buildTkyTarget,
+  makeBloodEnv,
   makeWasmJspiArgs,
   measureArtifact,
   resolveBloodBuildArgs,
@@ -46,7 +47,7 @@ const buildBloodCoreBin = Effect.fn('suite.core.buildBlood')(function* (ctx: Run
     return missing
   }
   const out = pathSvc.join(outDir, 'core_blood')
-  const res = yield* runTimed(bloodTool, resolveBloodBuildArgs(out), { cwd: bloodDir }).pipe(
+  const res = yield* runTimed(bloodTool, resolveBloodBuildArgs(out), { cwd: bloodDir, env: makeBloodEnv(ctx) }).pipe(
     Effect.catch(() => Effect.succeed(undefined)),
   )
   if (Predicate.isNullish(res)) {

@@ -15,6 +15,7 @@ export interface V2ToolPaths {
   cargo: string | undefined
   rustc: string | undefined
   blood: string | undefined
+  bloodCc: string | undefined
   tky: string | undefined
   tkyRoot: string | undefined
   wasmOpt: string | undefined
@@ -27,22 +28,84 @@ export interface V2ToolPaths {
   git: string | undefined
 }
 
+const LAST_ITEM_INDEX = -1
+
+const resolveUsername = (): string | undefined => {
+  const envUser = readEnvVar('USER')
+  if (Predicate.isString(envUser) && String.isNonEmpty(envUser)) {
+    return envUser
+  }
+  const home = getHomeDir()
+  const parts = Array.filter(home.split('/'), String.isNonEmpty)
+  return Array.isReadonlyArrayNonEmpty(parts) ? parts.at(LAST_ITEM_INDEX) : undefined
+}
+
+const discoverRustupBinDirs = Effect.fn('bench.discoverRustupBinDirs')(function* (pathSvc: Path.Path, home: string) {
+  const fs = yield* FileSystem.FileSystem
+  const toolchainsDir = pathSvc.join(home, '.rustup', 'toolchains')
+  const exists = yield* fs.exists(toolchainsDir).pipe(Effect.orElseSucceed(() => false))
+  if (!exists) {
+    return Array.empty<string>()
+  }
+  const entries = yield* fs.readDirectory(toolchainsDir).pipe(Effect.orElseSucceed(() => Array.empty<string>()))
+  const sorted = [...entries].toSorted((left, right) => {
+    const leftStable = left.startsWith('stable-') ? 0 : 1
+    const rightStable = right.startsWith('stable-') ? 0 : 1
+    if (leftStable !== rightStable) {
+      return leftStable - rightStable
+    }
+    return left.localeCompare(right)
+  })
+  return Array.map(sorted, (name) => pathSvc.join(toolchainsDir, name, 'bin'))
+})
+
 const fallbackBinDirs = (pathSvc: Path.Path): string[] => {
   const home = getHomeDir()
-  return [
+  const user = resolveUsername()
+  const dirs = [
     pathSvc.join(home, '.cargo', 'bin'),
     pathSvc.join(home, '.local', 'bin'),
     pathSvc.join(home, '.nix-profile', 'bin'),
     '/nix/var/nix/profiles/default/bin',
+    '/run/current-system/sw/bin',
   ]
+  if (Predicate.isString(user) && String.isNonEmpty(user)) {
+    dirs.push(`/etc/profiles/per-user/${user}/bin`)
+  }
+  return dirs
 }
+
+const discoverBloodCc = Effect.fn('bench.discoverBloodCc')(function* (clangFound: string | undefined) {
+  const envCc = readEnvVar('BLOOD_CC')
+  if (Predicate.isString(envCc) && String.isNonEmpty(envCc)) {
+    return envCc
+  }
+  if (Predicate.isString(clangFound) && String.isNonEmpty(clangFound)) {
+    return clangFound
+  }
+  if (process.platform !== 'linux') {
+    return Option.getOrUndefined(Option.none<string>())
+  }
+  const fs = yield* FileSystem.FileSystem
+  const pathSvc = yield* Path.Path
+  const storeEntries = yield* fs.readDirectory('/nix/store').pipe(Effect.orElseSucceed(() => Array.empty<string>()))
+  const candidates = Array.filter(
+    storeEntries,
+    (entry) => entry.includes('-clang-wrapper-') && !entry.endsWith('.drv'),
+  ).toSorted()
+  const matched = yield* Effect.findFirst(candidates, (entry) =>
+    fs.exists(pathSvc.join('/nix/store', entry, 'bin', 'clang')).pipe(Effect.orElseSucceed(() => false)),
+  )
+  return Option.getOrUndefined(Option.map(matched, (entry) => pathSvc.join('/nix/store', entry, 'bin', 'clang')))
+})
 
 const findExecutable = Effect.fn('bench.findExecutable')(function* (name: string) {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
   const pathEnv = readEnvVar('PATH') ?? ''
   const pathDirs = Array.filter(pathEnv.split(pathSvc.sep === '\\' ? ';' : ':'), String.isNonEmpty)
-  const searchDirs = Array.appendAll(pathDirs, fallbackBinDirs(pathSvc))
+  const rustupDirs = name === 'cargo' || name === 'rustc' ? yield* discoverRustupBinDirs(pathSvc, getHomeDir()) : []
+  const searchDirs = Array.appendAll(pathDirs, Array.appendAll(fallbackBinDirs(pathSvc), rustupDirs))
   const found = yield* Effect.findFirst(searchDirs, (dir) =>
     fs.exists(pathSvc.join(dir, name)).pipe(Effect.orElseSucceed(() => false)),
   )
@@ -52,28 +115,46 @@ const findExecutable = Effect.fn('bench.findExecutable')(function* (name: string
 export const resolveTools = Effect.fn('bench.resolveTools')(function* (repoRoot: string) {
   const tkyEnv = readEnvVar('TKY_BIN')
   const tkyRootEnv = readEnvVar('TKY_ROOT')
-  const [node, cargo, rustc, blood, tkyFound, wasmOpt, wasmTools, wasmtime, strip, gzip, brotli, timeBin, git] =
-    yield* Effect.all([
-      findExecutable('node'),
-      findExecutable('cargo'),
-      findExecutable('rustc'),
-      findExecutable('blood'),
-      findExecutable('tky'),
-      findExecutable('wasm-opt'),
-      findExecutable('wasm-tools'),
-      findExecutable('wasmtime'),
-      findExecutable('strip'),
-      findExecutable('gzip'),
-      findExecutable('brotli'),
-      findExecutable('time'),
-      findExecutable('git'),
-    ])
+  const bloodEnv = readEnvVar('BLOOD_BIN')
+  const [
+    node,
+    cargo,
+    rustc,
+    bloodFound,
+    clangFound,
+    tkyFound,
+    wasmOpt,
+    wasmTools,
+    wasmtime,
+    strip,
+    gzip,
+    brotli,
+    timeBin,
+    git,
+  ] = yield* Effect.all([
+    findExecutable('node'),
+    findExecutable('cargo'),
+    findExecutable('rustc'),
+    findExecutable('blood'),
+    findExecutable('clang'),
+    findExecutable('tky'),
+    findExecutable('wasm-opt'),
+    findExecutable('wasm-tools'),
+    findExecutable('wasmtime'),
+    findExecutable('strip'),
+    findExecutable('gzip'),
+    findExecutable('brotli'),
+    findExecutable('time'),
+    findExecutable('git'),
+  ])
+  const bloodCc = yield* discoverBloodCc(clangFound)
   const result: V2ToolPaths = {
     repoRoot,
     node: node ?? process.execPath,
     cargo,
     rustc,
-    blood,
+    blood: Predicate.isString(bloodEnv) && String.isNonEmpty(bloodEnv) ? bloodEnv : bloodFound,
+    bloodCc,
     tky: Predicate.isString(tkyEnv) && String.isNonEmpty(tkyEnv) ? tkyEnv : tkyFound,
     tkyRoot: Predicate.isString(tkyRootEnv) && String.isNonEmpty(tkyRootEnv) ? tkyRootEnv : undefined,
     wasmOpt: readEnvVar('TKY_WASM_OPT') ?? wasmOpt,

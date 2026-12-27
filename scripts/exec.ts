@@ -1,4 +1,4 @@
-import { Array, Effect, FileSystem, Path, Predicate, Schema, Stream, String } from 'effect'
+import { Array, Effect, FileSystem, Option, Path, Predicate, Schema, Stream, String } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
 import { BenchmarkCommandError } from './benchmark-command-error.ts'
@@ -11,6 +11,9 @@ const EVEN_DIVISOR = 2
 const DECIMAL_PLACES = 2
 const P95_RATIO = 0.95
 const BASE_10 = 10
+const LIVE_ALLOC_RE = /live_allocations\s*=\s*(?<cnt>\d+)/u
+const PERCEUS_LEAK_TOKEN = 'PERCEUS RC LEAK'
+const DEFAULT_TIME_CANDIDATES = ['/usr/bin/time', '/run/current-system/sw/bin/time']
 
 export const RunTimedResultSchema = Schema.Struct({
   wallMs: Schema.Number,
@@ -44,19 +47,46 @@ const parsePeakRss = (stderr: string, isDarwin: boolean): number | undefined => 
   return isDarwin ? parsed : parsed * BYTES_PER_KIB
 }
 
-export const runTimed = Effect.fn('bench.runTimed')(function* (cmd: string, args: string[], options?: RunOptions) {
+const resolveTimeBinary = Effect.fn('bench.resolveTimeBinary')(function* () {
   const fs = yield* FileSystem.FileSystem
+  const envTimeBin = readEnvVar('BENCH_TIME_BIN')
+  const candidates =
+    Predicate.isString(envTimeBin) && String.isNonEmpty(envTimeBin)
+      ? [envTimeBin, ...DEFAULT_TIME_CANDIDATES]
+      : DEFAULT_TIME_CANDIDATES
+  const found = yield* Effect.findFirst(candidates, (candidate) =>
+    fs.exists(candidate).pipe(Effect.orElseSucceed(() => false)),
+  )
+  return Option.getOrUndefined(found)
+})
+
+const checkPerceusLeak = (stdout: string, stderr: string): string | undefined => {
+  if (stderr.includes(PERCEUS_LEAK_TOKEN)) {
+    return `${PERCEUS_LEAK_TOKEN} detected in stderr`
+  }
+  const match = LIVE_ALLOC_RE.exec(`${stdout}\n${stderr}`)
+  const raw = match?.groups?.['cnt']
+  if (Predicate.isString(raw)) {
+    const parsed = Number.parseInt(raw, BASE_10)
+    if (parsed > 0) {
+      return `PERCEUS RC LEAK: live_allocations=${parsed}`
+    }
+  }
+  return undefined
+}
+
+export const runTimed = Effect.fn('bench.runTimed')(function* (cmd: string, args: string[], options?: RunOptions) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const isDarwin = process.platform === 'darwin'
-  const envTimeBin = readEnvVar('BENCH_TIME_BIN')
-  const timeCandidate = Predicate.isString(envTimeBin) && String.isNonEmpty(envTimeBin) ? envTimeBin : '/usr/bin/time'
-  const hasTime = options?.untimed !== true && (yield* fs.exists(timeCandidate).pipe(Effect.orElseSucceed(() => false)))
-  const execCmd = hasTime ? timeCandidate : cmd
+  const timeBin = options?.untimed === true ? undefined : yield* resolveTimeBinary()
+  const hasTime = Predicate.isString(timeBin)
+  const execCmd = hasTime ? timeBin : cmd
   const execArgs = hasTime ? [isDarwin ? '-l' : '-v', cmd, ...args] : args
+  const env = options?.checkLeak === true ? { ...options.env, TKY_RT_STATS: '1' } : options?.env
   const startMs = options?.untimed === true ? undefined : performance.now()
   const command = ChildProcess.make(execCmd, execArgs, {
     cwd: options?.cwd,
-    env: options?.env,
+    env,
     extendEnv: true,
   })
   const outcome = yield* Effect.scoped(
@@ -77,10 +107,13 @@ export const runTimed = Effect.fn('bench.runTimed')(function* (cmd: string, args
       message: `Command failed (exit ${outcome.exitCode}): ${cmd} ${args.join(' ')}\nSTDOUT:\n${outcome.stdout}\nSTDERR:\n${outcome.stderr}`,
     })
   }
-  if (options?.checkLeak === true && outcome.stderr.includes('PERCEUS RC LEAK')) {
-    return yield* new BenchmarkError({
-      message: `PERCEUS RC LEAK detected in: ${cmd} ${args.join(' ')}\nSTDERR:\n${outcome.stderr}`,
-    })
+  if (options?.checkLeak === true) {
+    const leakReason = checkPerceusLeak(outcome.stdout, outcome.stderr)
+    if (Predicate.isString(leakReason)) {
+      return yield* new BenchmarkError({
+        message: `${leakReason} in: ${cmd} ${args.join(' ')}\nSTDERR:\n${outcome.stderr}`,
+      })
+    }
   }
   const peakRssBytes = hasTime ? parsePeakRss(outcome.stderr, isDarwin) : undefined
   return { wallMs, peakRssBytes, stdout: outcome.stdout, stderr: outcome.stderr }
@@ -137,7 +170,7 @@ export const toMib = (bytes: number | undefined): number | undefined =>
 
 export const summarizeMs = (
   samples: number[],
-): { min_ms: number; median_ms: number; p95_ms: number; samples_ms: number[] } => {
+): { min_ms: number; median_ms: number; p95_ms: number; max_ms: number; samples_ms: number[] } => {
   const sorted = [...samples].toSorted((left, right) => left - right)
   const count = sorted.length
   const mid = Math.floor(count / EVEN_DIVISOR)
@@ -149,6 +182,7 @@ export const summarizeMs = (
     min_ms: round2(sorted[0] ?? 0),
     median_ms: round2(median),
     p95_ms: round2(sorted[p95Idx] ?? 0),
+    max_ms: round2(sorted[count - 1] ?? 0),
     samples_ms: Array.map(samples, round2),
   }
 }

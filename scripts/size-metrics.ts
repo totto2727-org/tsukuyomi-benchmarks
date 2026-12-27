@@ -1,12 +1,17 @@
+// oxlint-disable-next-line rules/no-node-imports -- Built-in node:zlib provides zstdCompressSync and gzip/brotli fallback without external helpers.
+import { brotliCompressSync, constants as zlibConstants, gzipSync, zstdCompressSync } from 'node:zlib'
+
 import { Array, DateTime, Effect, FileSystem, Path, Predicate, Stream } from 'effect'
 import { ChildProcess, ChildProcessSpawner } from 'effect/process'
 
-import { BenchmarkError } from './benchmark-error.ts'
+import { BenchmarkError, formatCause } from './benchmark-error.ts'
 import { fileSize, runTimed } from './exec.ts'
 import type { ArtifactSize } from './schema.ts'
 
 const GZIP_LEVEL = '-9'
+const GZIP_NUM_LEVEL = 9
 const BROTLI_QUALITY = '11'
+const BROTLI_NUM_QUALITY = 11
 const BASE_10 = 10
 const WRITABLE_COPY_MODE = 0o755
 
@@ -96,20 +101,33 @@ const runCompressedSize = Effect.fn('bench.size.runCompressed')(function* (bin: 
 })
 
 export const measureWasmSize = Effect.fn('bench.size.measureWasm')(function* (opts: WasmSizeOptions) {
-  const raw = yield* fileSize(opts.wasmPath).pipe(
-    Effect.mapError((cause) => new BenchmarkError({ message: `Failed to stat ${opts.wasmPath}: ${cause.message}` })),
-  )
+  const fs = yield* FileSystem.FileSystem
+  const wasmBytes = yield* fs
+    .readFile(opts.wasmPath)
+    .pipe(
+      Effect.mapError(
+        (cause) => new BenchmarkError({ message: `Failed to read ${opts.wasmPath}: ${formatCause(cause)}` }),
+      ),
+    )
+  const raw = wasmBytes.byteLength
+  // oxlint-disable-next-line node/no-sync -- Task specifies node:zlib zstdCompressSync once per built Wasm artifact.
+  const zstdBytes = zstdCompressSync(wasmBytes).byteLength
   const gzipBytes = Predicate.isString(opts.gzipBin)
     ? yield* runCompressedSize(opts.gzipBin, [GZIP_LEVEL, '-c', opts.wasmPath])
-    : undefined
+    : // oxlint-disable-next-line node/no-sync -- Fallback gzip compression runs once per built Wasm artifact.
+      gzipSync(wasmBytes, { level: GZIP_NUM_LEVEL }).byteLength
   const brotliBytes = Predicate.isString(opts.brotliBin)
     ? yield* runCompressedSize(opts.brotliBin, ['-q', BROTLI_QUALITY, '-c', opts.wasmPath])
-    : undefined
+    : // oxlint-disable-next-line node/no-sync -- Fallback brotli compression runs once per built Wasm artifact.
+      brotliCompressSync(wasmBytes, {
+        params: { [zlibConstants.BROTLI_PARAM_QUALITY]: BROTLI_NUM_QUALITY },
+      }).byteLength
   const importsCount = Predicate.isString(opts.wasmToolsBin)
     ? yield* countWasmImports(opts.wasmPath, opts.wasmToolsBin)
     : undefined
   const size: ArtifactSize = {
     size_bytes_raw: raw,
+    size_bytes_zstd: zstdBytes,
     size_bytes_gzip: gzipBytes,
     size_bytes_brotli: brotliBytes,
     wasm_imports_count: importsCount,

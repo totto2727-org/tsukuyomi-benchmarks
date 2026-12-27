@@ -36,6 +36,7 @@ export type HostInfo = typeof HostInfoSchema.Type
 export const ArtifactSizeSchema = Schema.Struct({
   size_bytes_raw: Schema.Number,
   size_bytes_stripped: Schema.optional(Schema.Number),
+  size_bytes_zstd: Schema.optional(Schema.Number),
   size_bytes_gzip: Schema.optional(Schema.Number),
   size_bytes_brotli: Schema.optional(Schema.Number),
   wasm_imports_count: Schema.optional(Schema.Number),
@@ -69,8 +70,10 @@ export const WorkloadResultSchema = Schema.Struct({
   min_ms: Schema.Number,
   median_ms: Schema.Number,
   p95_ms: Schema.Number,
+  max_ms: Schema.optional(Schema.Number),
   samples_ms: Schema.Array(Schema.Number),
   peak_rss_bytes: Schema.optional(Schema.Number),
+  peak_rss_kib: Schema.optional(Schema.Number),
   peak_rss_mib: Schema.optional(Schema.Number),
   compile_ms: Schema.optional(Schema.Number),
   size: Schema.optional(ArtifactSizeSchema),
@@ -78,6 +81,7 @@ export const WorkloadResultSchema = Schema.Struct({
   checksum: Schema.String,
   verified: Schema.Boolean,
   live_allocations: Schema.optional(Schema.Number),
+  rc_leak_stderr_hits: Schema.optional(Schema.Number),
   abba_order: Schema.Array(Schema.String),
 })
 export type WorkloadResult = typeof WorkloadResultSchema.Type
@@ -158,8 +162,60 @@ export const CompileMetricSchema = Schema.Struct({
 })
 export type CompileMetric = typeof CompileMetricSchema.Type
 
+export const CleanupVerificationSchema = Schema.Struct({
+  staging_dir: Schema.String,
+  lock_path: Schema.String,
+  staging_removed: Schema.Boolean,
+  tmp_tky_bench_entries: Schema.Array(Schema.String),
+  residual_processes: Schema.Number,
+  lock_released: Schema.Boolean,
+  cleanup_verified: Schema.Boolean,
+})
+export type CleanupVerification = typeof CleanupVerificationSchema.Type
+
+export const ChecksumCheckRowSchema = Schema.Struct({
+  suite: SuiteIdSchema,
+  workload: Schema.String,
+  expected: Schema.String,
+  targets: Schema.Record(Schema.String, Schema.String),
+  matched: Schema.Boolean,
+})
+export type ChecksumCheckRow = typeof ChecksumCheckRowSchema.Type
+
+export const PipelineGateResultSchema = Schema.Struct({
+  checksum_passed: Schema.Boolean,
+  checksum_failures: Schema.Array(Schema.String),
+  rc_leak_passed: Schema.Boolean,
+  rc_leak_failures: Schema.Array(Schema.String),
+  cleanup_passed: Schema.Boolean,
+  fairness_pending_count: Schema.Number,
+  fairness_verified_count: Schema.Number,
+  p0_count: Schema.Number,
+  p0_critical_10x_count: Schema.Number,
+  p1_count: Schema.Number,
+  submit_allowed: Schema.Boolean,
+  rejection_reasons: Schema.Array(Schema.String),
+})
+export type PipelineGateResult = typeof PipelineGateResultSchema.Type
+
+export const PipelineMetadataSchema = Schema.Struct({
+  run_id: Schema.String,
+  mode: Schema.Literals(['local', 'ssh']),
+  ssh_host: Schema.optional(Schema.String),
+  suites: Schema.Array(SuiteIdSchema),
+  prev_report_path: Schema.optional(Schema.String),
+  single_report_path: Schema.optional(Schema.String),
+  comparison_report_path: Schema.optional(Schema.String),
+  submitted: Schema.Boolean,
+})
+export type PipelineMetadata = typeof PipelineMetadataSchema.Type
+
+export const FairnessAuditManifestSchema = Schema.Record(Schema.String, FairnessAuditSchema)
+export type FairnessAuditManifest = typeof FairnessAuditManifestSchema.Type
+
 export const BenchmarkV2ReportSchema = Schema.Struct({
   schema_version: Schema.Literal('2.0.0'),
+  run_id: Schema.optional(Schema.String),
   timestamp: Schema.String,
   host: HostInfoSchema,
   tools: ToolVersionsSchema,
@@ -171,6 +227,10 @@ export const BenchmarkV2ReportSchema = Schema.Struct({
   na_entries: Schema.Array(NaEntrySchema),
   triage: Schema.Array(TriageItemSchema),
   fairness_audits: Schema.Record(Schema.String, FairnessAuditSchema),
+  cleanupVerified: Schema.optional(Schema.Boolean),
+  cleanup: Schema.optional(CleanupVerificationSchema),
+  gates: Schema.optional(PipelineGateResultSchema),
+  pipeline: Schema.optional(PipelineMetadataSchema),
 })
 export type BenchmarkV2Report = typeof BenchmarkV2ReportSchema.Type
 

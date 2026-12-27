@@ -45,9 +45,17 @@ export default defineConfig({
         cache: false,
         command: 'node scripts/run-benchmarks.ts --iterations 5 --warmup 1',
       },
+      'bench:compare': {
+        cache: false,
+        command: 'node scripts/compare-runs.ts',
+      },
       'bench:dry': {
         cache: false,
         command: 'node scripts/run-benchmarks.ts --dry-run',
+      },
+      'bench:run': {
+        cache: false,
+        command: 'node scripts/run-pipeline.ts',
       },
       check: {
         command: '',
@@ -68,7 +76,8 @@ export default defineConfig({
       },
       'test:unit': {
         cache: false,
-        command: 'node --test scripts/test-triage.ts scripts/test-manifest.ts',
+        command:
+          'node --test scripts/test-triage.ts scripts/test-manifest.ts scripts/test-pipeline.ts scripts/test-compare.ts',
       },
     },
   },

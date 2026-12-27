@@ -1,5 +1,6 @@
 import { Array, Effect, Predicate } from 'effect'
 
+import { BenchmarkError } from './benchmark-error.ts'
 import { runTimed, summarizeMs } from './exec.ts'
 
 export interface AbbaParticipant {
@@ -16,14 +17,17 @@ export interface AbbaSampleSummary {
   min_ms: number
   median_ms: number
   p95_ms: number
+  max_ms: number
   samples_ms: number[]
   peak_rss_bytes: number | undefined
   live_allocations: number | undefined
+  rc_leak_stderr_hits: number | undefined
   abba_order: string[]
 }
 
 const MAX_LIVE_ALLOC_RE = /live_allocations\s*=\s*(?<cnt>\d+)/u
-const PERCEUS_LEAK_RE = /PERCEUS RC LEAK DETECTED:\s*(?<cnt>\d+)/u
+const PERCEUS_LEAK_RE = /PERCEUS RC LEAK DETECTED:\s*(?<cnt>\d+)/gu
+const PERCEUS_LEAK_COUNT_RE = /PERCEUS RC LEAK DETECTED:\s*(?<cnt>\d+)/u
 const BASE_10 = 10
 const EVEN_DIVISOR = 2
 
@@ -37,13 +41,15 @@ export const buildAbbaSchedule = (ids: string[], iterations: number): string[] =
 
 const parseLiveAllocations = (stderr: string, stdout: string, checkLeak?: boolean): number | undefined => {
   const combined = `${stdout}\n${stderr}`
-  const explicitMatch = MAX_LIVE_ALLOC_RE.exec(combined) ?? PERCEUS_LEAK_RE.exec(combined)
+  const explicitMatch = MAX_LIVE_ALLOC_RE.exec(combined) ?? PERCEUS_LEAK_COUNT_RE.exec(combined)
   const raw = explicitMatch?.groups?.['cnt']
   if (Predicate.isString(raw)) {
     return Number.parseInt(raw, BASE_10)
   }
   return checkLeak === true ? 0 : undefined
 }
+
+const countLeakStderrHits = (stderr: string): number => [...stderr.matchAll(PERCEUS_LEAK_RE)].length
 
 export const runSerialAbba = Effect.fn('bench.abba.run')(function* (
   participants: AbbaParticipant[],
@@ -65,6 +71,7 @@ export const runSerialAbba = Effect.fn('bench.abba.run')(function* (
   const samples = new Map<string, number[]>(Array.map(ids, (id) => [id, []]))
   const maxRss = new Map<string, number>()
   const liveAlloc = new Map<string, number>()
+  const leakHits = new Map<string, number>()
 
   yield* Effect.forEach(schedule, (id) =>
     Effect.gen(function* () {
@@ -88,6 +95,17 @@ export const runSerialAbba = Effect.fn('bench.abba.run')(function* (
         }
       }
       const parsedLive = parseLiveAllocations(res.stderr, res.stdout, participant.checkLeak)
+      if (participant.checkLeak === true) {
+        const hits = countLeakStderrHits(res.stderr)
+        leakHits.set(id, (leakHits.get(id) ?? 0) + hits)
+        if (hits > 0 || (Predicate.isNumber(parsedLive) && parsedLive !== 0)) {
+          yield* Effect.fail(
+            new BenchmarkError({
+              message: `PERCEUS RC LEAK detected for ${id}: live_allocations=${String(parsedLive)}, stderr_hits=${hits}`,
+            }),
+          )
+        }
+      }
       if (Predicate.isNumber(parsedLive)) {
         liveAlloc.set(id, parsedLive)
       }
@@ -101,9 +119,11 @@ export const runSerialAbba = Effect.fn('bench.abba.run')(function* (
       min_ms: stats.min_ms,
       median_ms: stats.median_ms,
       p95_ms: stats.p95_ms,
+      max_ms: stats.max_ms,
       samples_ms: stats.samples_ms,
       peak_rss_bytes: maxRss.get(id),
       live_allocations: liveAlloc.get(id),
+      rc_leak_stderr_hits: leakHits.get(id),
       abba_order: schedule,
     }
   })

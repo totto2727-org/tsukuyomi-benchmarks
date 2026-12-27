@@ -4,7 +4,7 @@ import type { AbbaParticipant, AbbaSampleSummary } from './abba.ts'
 import { runSerialAbba } from './abba.ts'
 import { BenchmarkError, formatCause } from './benchmark-error.ts'
 import { readEnvVar } from './env.ts'
-import { parseChecksumLine, round2, runTimed, toMib } from './exec.ts'
+import { parseChecksumLine, round2, runTimed, toKib, toMib } from './exec.ts'
 import { buildSuiteManifest } from './manifest.ts'
 import type { ArtifactSize, SuiteId, TargetKind, WorkloadResult } from './schema.ts'
 import { measureNativeSize, measureWasmSize } from './size-metrics.ts'
@@ -75,6 +75,11 @@ export const resolveBloodBuildArgs = (outPath: string): string[] => {
   return [...flags, '-o', outPath]
 }
 
+export const makeBloodEnv = (ctx: RunnerContext): Record<string, string | undefined> | undefined =>
+  Predicate.isString(ctx.tools.bloodCc) && String.isNonEmpty(ctx.tools.bloodCc)
+    ? { BLOOD_CC: ctx.tools.bloodCc }
+    : undefined
+
 export const isTightComputeWorkload = (suite: SuiteId, workload: string): boolean => {
   const manifest = buildSuiteManifest()
   const found = Array.findFirst(manifest.workloads, (item) => item.suite === suite && item.workload === workload)
@@ -144,7 +149,8 @@ export const buildRustTarget = Effect.fn('runner.buildRustTarget')(function* (op
   if (Predicate.isString(opts.targetTriple) && String.isNonEmpty(opts.targetTriple)) {
     args.push('--target', opts.targetTriple)
   }
-  const res = yield* runTimed(opts.ctx.tools.cargo, args, { cwd: opts.crateDir })
+  const rustEnv = Predicate.isString(opts.ctx.tools.rustc) ? { RUSTC: opts.ctx.tools.rustc } : undefined
+  const res = yield* runTimed(opts.ctx.tools.cargo, args, { cwd: opts.crateDir, env: rustEnv })
   return { wallMs: res.wallMs, stdout: res.stdout, stderr: res.stderr }
 })
 
@@ -327,8 +333,10 @@ const toWorkloadResult = (opts: {
     min_ms: opts.summary.min_ms,
     median_ms: opts.summary.median_ms,
     p95_ms: opts.summary.p95_ms,
+    max_ms: opts.summary.max_ms,
     samples_ms: opts.summary.samples_ms,
     peak_rss_bytes: opts.summary.peak_rss_bytes,
+    peak_rss_kib: toKib(opts.summary.peak_rss_bytes),
     peak_rss_mib: toMib(opts.summary.peak_rss_bytes),
     compile_ms: Predicate.isNumber(opts.spec?.compileMs) ? round2(opts.spec.compileMs) : undefined,
     size: opts.spec?.size,
@@ -336,6 +344,7 @@ const toWorkloadResult = (opts: {
     checksum: opts.gotChecksum,
     verified: checksumOk && leakOk,
     live_allocations: live,
+    rc_leak_stderr_hits: opts.summary.rc_leak_stderr_hits,
     abba_order: opts.summary.abba_order,
   }
 }

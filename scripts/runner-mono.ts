@@ -8,6 +8,7 @@ import {
   buildOptionalTkyWasm,
   buildRustTarget,
   buildTkyTarget,
+  makeBloodEnv,
   makeWasmJspiArgs,
   measureArtifact,
   resolveBloodBuildArgs,
@@ -44,7 +45,7 @@ const buildBloodMonoBin = Effect.fn('suite.mono.buildBlood')(function* (ctx: Run
     Predicate.isString(bloodBuildArgsEnv) && String.isNonEmpty(bloodBuildArgsEnv)
       ? resolveBloodBuildArgs(out)
       : ['build', 'main', '--release', '--opt', '3', '--lto', 'thin', '-o', out]
-  const res = yield* runTimed(bloodTool, buildArgs, { cwd: bloodDir }).pipe(
+  const res = yield* runTimed(bloodTool, buildArgs, { cwd: bloodDir, env: makeBloodEnv(ctx) }).pipe(
     Effect.catch(() => Effect.succeed(undefined)),
   )
   if (Predicate.isNullish(res)) {

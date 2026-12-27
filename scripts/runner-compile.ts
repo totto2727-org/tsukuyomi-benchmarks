@@ -8,6 +8,7 @@ import {
   buildRustTarget,
   buildTkyTarget,
   extractRunChecksum,
+  makeBloodEnv,
   measureArtifact,
   resolveBloodBuildArgs,
 } from './runner-context.ts'
@@ -108,6 +109,7 @@ const compileMinimalBlood = Effect.fn('compile.minimalBlood')(function* (opts: {
   const bloodOut = pathSvc.join(opts.outRoot, 'blood_hello')
   const build = yield* runTimed(opts.ctx.tools.blood, resolveBloodBuildArgs(bloodOut), {
     cwd: opts.bloodDir,
+    env: makeBloodEnv(opts.ctx),
   }).pipe(Effect.catch(() => Effect.succeed(undefined)))
   if (Predicate.isNullish(build)) {
     return []
