@@ -17,6 +17,7 @@ const FAIRNESS_WIN_RATIO = 0.5
 const TIGHT_COMPUTE_WIN_RATIO = 0.85
 const MIN_8T_SPEEDUP_OK = 1.5
 const RATIO_PRECISION = 3
+const CRASH_RATIO_SENTINEL = 999
 
 export const roundRatio = (value: number): number => Number(value.toFixed(RATIO_PRECISION))
 
@@ -248,7 +249,25 @@ export const computeTriage = (input: TriageInput): TriageItem[] => {
     ),
   )
 
-  return [...leakItems, ...pairItems, ...scalingItems]
+  const crashItems = Array.getSomes(
+    Array.map(active, (row) =>
+      isTkyTarget(row.target) && !row.verified && row.checksum.startsWith('CRASH:')
+        ? Option.some<TriageItem>({
+            severity: 'P0',
+            critical_10x: true,
+            category: 'speed',
+            suite: row.suite,
+            workload: row.workload,
+            target: row.target,
+            competitor: 'runtime-crash',
+            ratio: CRASH_RATIO_SENTINEL,
+            reason: `CRITICAL RUNTIME CRASH: ${row.checksum}`,
+          })
+        : Option.none<TriageItem>(),
+    ),
+  )
+
+  return [...crashItems, ...leakItems, ...pairItems, ...scalingItems]
 }
 
 export const isUnresolvedTriageItem = (item: TriageItem): boolean =>

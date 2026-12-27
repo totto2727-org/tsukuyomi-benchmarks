@@ -350,8 +350,32 @@ const resolveSpecChecksum = (spec: ParticipantSpec, stdout: string): string => {
   return stdout.trim()
 }
 
+const MAX_CAUSE_DEPTH = 4
+
+const describeCrash = (error: unknown): string => {
+  const leaf = (cur: unknown, depth: number): string => {
+    if (depth > 0 && Predicate.isObject(cur) && 'cause' in cur) {
+      const next = leaf(cur['cause'], depth - 1)
+      if (String.isNonEmpty(next)) {
+        return next
+      }
+    }
+    return formatCause(cur).split('\n')[0] ?? 'error'
+  }
+  return leaf(error, MAX_CAUSE_DEPTH)
+}
+
+interface FailedSpecRecord {
+  spec: ParticipantSpec
+  reason: string
+}
+
+const isCrashAllowedSkip = (spec: ParticipantSpec, msg: string): boolean =>
+  spec.target.startsWith('tky-') && !msg.includes('PERCEUS RC LEAK')
+
 const preflightSpecs = Effect.fn('runner.preflightSpecs')(function* (workload: string, specs: ParticipantSpec[]) {
   const activeSpecs: ParticipantSpec[] = []
+  const failedSpecs: FailedSpecRecord[] = []
   const checksumMap = new Map<string, string>()
   yield* Effect.forEach(specs, (spec) =>
     Effect.gen(function* () {
@@ -361,13 +385,19 @@ const preflightSpecs = Effect.fn('runner.preflightSpecs')(function* (workload: s
         untimed: true,
         checkLeak: spec.checkLeak,
       }).pipe(
-        Effect.catch((error) =>
-          spec.target.includes('wasm')
-            ? Console.warn(
-                `[wasm runtime skip] ${workload} target=${spec.target} failed preflight: ${formatCause(error).split('\n')[0] ?? 'error'}`,
-              ).pipe(Effect.as(undefined))
-            : Effect.fail(error),
-        ),
+        Effect.catch((error) => {
+          const reason = describeCrash(error)
+          if (!isCrashAllowedSkip(spec, reason)) {
+            return Effect.fail(error)
+          }
+          if (!spec.target.includes('wasm')) {
+            failedSpecs.push({ spec, reason })
+          }
+          const tag = spec.target.includes('wasm') ? '[wasm runtime skip]' : '[runtime crash]'
+          return Console.warn(`${tag} ${workload} target=${spec.target} failed preflight: ${reason}`).pipe(
+            Effect.as(undefined),
+          )
+        }),
       )
       if (Predicate.isNotNullish(checkRes)) {
         activeSpecs.push(spec)
@@ -375,7 +405,29 @@ const preflightSpecs = Effect.fn('runner.preflightSpecs')(function* (workload: s
       }
     }),
   )
-  return { activeSpecs, checksumMap }
+  return { activeSpecs, failedSpecs, checksumMap }
+})
+
+const toCrashResult = (opts: {
+  suite: SuiteId
+  workload: string
+  tight: boolean
+  item: FailedSpecRecord
+}): WorkloadResult => ({
+  suite: opts.suite,
+  workload: opts.workload,
+  target: opts.item.spec.target,
+  tight_compute: opts.tight,
+  min_ms: 0,
+  median_ms: 0,
+  p95_ms: 0,
+  samples_ms: [],
+  compile_ms: Predicate.isNumber(opts.item.spec.compileMs) ? round2(opts.item.spec.compileMs) : undefined,
+  size: opts.item.spec.size,
+  size_justification: opts.item.spec.sizeJustification,
+  checksum: `CRASH: ${opts.item.reason}`,
+  verified: false,
+  abba_order: [],
 })
 
 export const runWorkloadAbba = Effect.fn('runner.runWorkloadAbba')(function* (opts: {
@@ -385,7 +437,7 @@ export const runWorkloadAbba = Effect.fn('runner.runWorkloadAbba')(function* (op
   specs: ParticipantSpec[]
   expectedChecksum?: string | undefined
 }) {
-  const { activeSpecs, checksumMap } = yield* preflightSpecs(opts.workload, opts.specs)
+  const { activeSpecs, failedSpecs, checksumMap } = yield* preflightSpecs(opts.workload, opts.specs)
   const participants: AbbaParticipant[] = Array.map(activeSpecs, (spec) => ({
     id: spec.target,
     cmd: spec.cmd,
@@ -398,7 +450,7 @@ export const runWorkloadAbba = Effect.fn('runner.runWorkloadAbba')(function* (op
   const summaries = yield* runSerialAbba(participants, opts.ctx.iterations, opts.ctx.warmup)
   const tight = isTightComputeWorkload(opts.suite, opts.workload)
   const reference = opts.expectedChecksum ?? checksumMap.get(activeSpecs[0]?.target ?? '') ?? ''
-  return Array.map(summaries, (summary) =>
+  const passed = Array.map(summaries, (summary) =>
     toWorkloadResult({
       suite: opts.suite,
       workload: opts.workload,
@@ -409,4 +461,8 @@ export const runWorkloadAbba = Effect.fn('runner.runWorkloadAbba')(function* (op
       gotChecksum: checksumMap.get(summary.id) ?? '',
     }),
   )
+  const crashed = Array.map(failedSpecs, (item) =>
+    toCrashResult({ suite: opts.suite, workload: opts.workload, tight, item }),
+  )
+  return [...passed, ...crashed]
 })
