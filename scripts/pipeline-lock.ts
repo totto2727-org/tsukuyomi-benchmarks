@@ -388,7 +388,7 @@ export const buildRemoteShellCommand = (opts: RemoteShellOptions): string => {
   const workerArgs = buildWorkerArgs(opts)
   return [
     'set -eu',
-    'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin:$PATH"',
+    'export PATH="$HOME/.moon/bin:$HOME/.local/bin:$HOME/.cargo/bin:/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin:$PATH"',
     `RUN_ID=${shQuote(opts.runId)}`,
     `STAGE_DIR=${shQuote(opts.stageDir)}`,
     `LOCK_PATH=${shQuote(opts.lockPath)}`,

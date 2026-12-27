@@ -16,7 +16,7 @@ export const TKY_CLI_CONFIG = {
     build: ['build'],
     run: ['run'],
     check: ['check'],
-    prove: ['check', '--prove'],
+    prove: ['prove'],
     test: ['test'],
     fmtCheck: ['fmt', '--check'],
     emitC: ['lang', 'c', 'emit'],
@@ -51,6 +51,30 @@ export const buildTkyCommandArgs = (opts: TkyBuildArgsOptions): string[] => {
   return args
 }
 
+export const buildTkyDevCommandArgs = (opts: Omit<TkyBuildArgsOptions, 'target'>): string[] => {
+  const args = [...TKY_CLI_CONFIG.commands.build]
+  if (opts.noCache === true) {
+    args.push('--no-cache')
+  }
+  args.push('--backend', 'c')
+  if (opts.singleC === true) {
+    args.push('--single-c')
+  }
+  if (opts.buildStats === true) {
+    args.push('--build-stats')
+  }
+  args.push('-o', opts.outputPath, opts.projectDir)
+  return args
+}
+
+export const buildTkyFmtCheckArgs = (projectDir: string): string[] => [...TKY_CLI_CONFIG.commands.fmtCheck, projectDir]
+
 export const buildTkyCheckArgs = (projectDir: string): string[] => [...TKY_CLI_CONFIG.commands.check, projectDir]
 
-export const buildTkyProveArgs = (projectDir: string): string[] => [...TKY_CLI_CONFIG.commands.prove, projectDir]
+export const buildTkyTestArgs = (projectDir: string): string[] => [...TKY_CLI_CONFIG.commands.test, projectDir]
+
+export const buildTkyProveArgs = (projectDir: string): string[] => [
+  ...TKY_CLI_CONFIG.commands.prove,
+  '--check-sync',
+  projectDir,
+]

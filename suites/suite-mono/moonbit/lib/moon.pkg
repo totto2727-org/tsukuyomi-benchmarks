@@ -1,0 +1,5 @@
+options(
+  link: {
+    "wasm-gc": { "exports": [ "run_aos", "run_narrow", "run_hof", "run_sort" ] },
+  },
+)

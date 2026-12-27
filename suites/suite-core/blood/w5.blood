@@ -1,0 +1,5 @@
+namespace suite_core_blood.w5
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("w5_simd_math=${suite_core_blood.w5_simd_math()}\n")?
+}

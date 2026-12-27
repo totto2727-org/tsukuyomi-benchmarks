@@ -21,10 +21,18 @@ import {
 import { runSuiteCompile } from './runner-compile.ts'
 import type { RunnerContext } from './runner-context.ts'
 import { makeRunnerContext } from './runner-context.ts'
-import { runSuiteCore, runSuiteParallel } from './runner-core-parallel.ts'
+import { runSuiteCore } from './runner-core.ts'
 import { runSuiteMono } from './runner-mono.ts'
+import { runSuiteParallel } from './runner-parallel.ts'
 import { runSuiteStd, runSuiteUi } from './runner-std-ui.ts'
-import type { BenchmarkV2Report, CompileMetric, ScalingResult, SuiteId, WorkloadResult } from './schema.ts'
+import type {
+  BenchmarkV2Report,
+  CliCommandMetric,
+  CompileMetric,
+  ScalingResult,
+  SuiteId,
+  WorkloadResult,
+} from './schema.ts'
 import { captureHostInfo, captureToolVersions, resolveTools } from './tools.ts'
 import { computeTriage } from './triage.ts'
 
@@ -77,6 +85,18 @@ const allowCpuMismatchFlag = Flag.Boolean('allow-cpu-mismatch').pipe(
   Flag.withDescription('Allow comparing against a previous run with a different CPU model'),
   Flag.withDefault(false),
 )
+const allowTkyCrashFlag = Flag.String('allow-tky-crash').pipe(
+  Flag.withDescription(
+    'Comma-separated suite/workload entries with known frozen-compiler tky-native crashes (still reported as P0)',
+  ),
+  Flag.withDefault(''),
+)
+const allowTkyBugFlag = Flag.String('allow-tky-bug').pipe(
+  Flag.withDescription(
+    'Comma-separated suite/workload/target entries with known frozen-compiler tky-* checksum bugs (still reported as P0 CRITICAL)',
+  ),
+  Flag.withDefault(''),
+)
 const noWaitLockFlag = Flag.Boolean('no-wait-lock').pipe(
   Flag.withDescription('Fail immediately instead of waiting when the exclusive lock is held'),
   Flag.withDefault(false),
@@ -119,8 +139,10 @@ const parseSuites = (raw: string): Effect.Effect<SuiteId[], BenchmarkError> => {
 const runSingleSuite = Effect.fn('pipeline.runSingleSuite')(function* (ctx: RunnerContext, suite: SuiteId) {
   yield* Console.error(`=== Running ${suite} ===`)
   if (suite === 'suite-compile') {
+    const res = yield* runSuiteCompile(ctx)
     return {
-      compile: yield* runSuiteCompile(ctx),
+      compile: res.compile,
+      cliCommands: res.cliCommands,
       workloads: Array.empty<WorkloadResult>(),
       scaling: Array.empty<ScalingResult>(),
     }
@@ -128,6 +150,7 @@ const runSingleSuite = Effect.fn('pipeline.runSingleSuite')(function* (ctx: Runn
   if (suite === 'suite-core') {
     return {
       compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
       workloads: yield* runSuiteCore(ctx),
       scaling: Array.empty<ScalingResult>(),
     }
@@ -135,23 +158,31 @@ const runSingleSuite = Effect.fn('pipeline.runSingleSuite')(function* (ctx: Runn
   if (suite === 'suite-mono') {
     return {
       compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
       workloads: yield* runSuiteMono(ctx),
       scaling: Array.empty<ScalingResult>(),
     }
   }
   if (suite === 'suite-parallel') {
     const res = yield* runSuiteParallel(ctx)
-    return { compile: Array.empty<CompileMetric>(), workloads: res.workloads, scaling: res.scaling }
+    return {
+      compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
+      workloads: res.workloads,
+      scaling: res.scaling,
+    }
   }
   if (suite === 'suite-std') {
     return {
       compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
       workloads: yield* runSuiteStd(ctx),
       scaling: Array.empty<ScalingResult>(),
     }
   }
   return {
     compile: Array.empty<CompileMetric>(),
+    cliCommands: Array.empty<CliCommandMetric>(),
     workloads: yield* runSuiteUi(ctx),
     scaling: Array.empty<ScalingResult>(),
   }
@@ -200,6 +231,7 @@ const runLocalWorker = Effect.fn('pipeline.localWorker')(function* (opts: {
   const ctx = makeRunnerContext({ tools, workDir: opts.workDir, iterations: opts.rounds, warmup: opts.warmup })
   const batches = yield* Effect.forEach(opts.suites, (suite) => runSingleSuite(ctx, suite))
   const compile = Array.flatMap(batches, (batch) => batch.compile)
+  const cliCommands = Array.flatMap(batches, (batch) => batch.cliCommands)
   const workloads = Array.flatMap(batches, (batch) => batch.workloads)
   const scaling = Array.flatMap(batches, (batch) => batch.scaling)
   const naEntries = Array.flatMap(buildSuiteManifest().workloads, (entry) => entry.na)
@@ -217,6 +249,7 @@ const runLocalWorker = Effect.fn('pipeline.localWorker')(function* (opts: {
     iterations: opts.rounds,
     warmup: opts.warmup,
     compile,
+    cli_commands: cliCommands,
     workloads,
     scaling,
     na_entries: naEntries,
@@ -225,7 +258,7 @@ const runLocalWorker = Effect.fn('pipeline.localWorker')(function* (opts: {
   }
   yield* writeTextFile(opts.rawOut, `${JSON.stringify(rawReport, undefined, JSON_INDENT)}\n`)
   yield* Console.error(
-    `Worker completed ${opts.suites.join(', ')}: ${compile.length} compile, ${workloads.length} workloads, ${scaling.length} scaling`,
+    `Worker completed ${opts.suites.join(', ')}: ${compile.length} compile, ${cliCommands.length} cli, ${workloads.length} workloads, ${scaling.length} scaling`,
   )
 })
 
@@ -245,6 +278,8 @@ interface PersistAndGateInput {
   fairnessManifest: string
   submit: boolean
   allowCpuMismatch: boolean
+  allowedTkyCrashes: string[]
+  allowedTkyBugs: string[]
 }
 
 const enforceSubmitAndPersist = Effect.fn('pipeline.enforceSubmitAndPersist')(function* (opts: {
@@ -340,6 +375,8 @@ const persistAndGateReport = Effect.fn('pipeline.persistAndGate')(function* (inp
     naEntries: [...input.rawReport.na_entries],
     audits: mergedAudits,
     cleanupVerified: input.cleanup.cleanup_verified,
+    allowedTkyCrashes: input.allowedTkyCrashes,
+    allowedTkyBugs: input.allowedTkyBugs,
   })
   const runJsonRel = `results/runs/${input.runId}.json`
   const singleReportRel = `results/reports/${input.runId}.md`
@@ -410,6 +447,8 @@ const pipelineCli = Command.make(
     fairnessManifest: fairnessManifestFlag,
     submit: submitFlag,
     allowCpuMismatch: allowCpuMismatchFlag,
+    allowTkyCrash: allowTkyCrashFlag,
+    allowTkyBug: allowTkyBugFlag,
     noWaitLock: noWaitLockFlag,
     lockPath: lockPathFlag,
     lockPollMs: lockPollMsFlag,
@@ -455,6 +494,14 @@ const pipelineCli = Command.make(
       const { rawReport, cleanup } = Option.isSome(parsed.host)
         ? yield* runRemoteSshPipeline({ ...execOpts, sshHost: parsed.host.value })
         : yield* runLocalPipeline(execOpts)
+      const allowedTkyCrashes = Array.filter(
+        parsed.allowTkyCrash.split(',').map((item) => item.trim()),
+        String.isNonEmpty,
+      )
+      const allowedTkyBugs = Array.filter(
+        parsed.allowTkyBug.split(',').map((item) => item.trim()),
+        String.isNonEmpty,
+      )
       return yield* persistAndGateReport({
         repoRoot,
         runId,
@@ -466,6 +513,8 @@ const pipelineCli = Command.make(
         fairnessManifest: parsed.fairnessManifest,
         submit: parsed.submit,
         allowCpuMismatch: parsed.allowCpuMismatch,
+        allowedTkyCrashes,
+        allowedTkyBugs,
       })
     }),
 )

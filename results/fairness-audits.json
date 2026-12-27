@@ -1,4 +1,108 @@
 {
+  "collections_core__dev:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.286x)."
+  },
+  "collections_core__dev:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.38x)."
+  },
+  "collections_core__dev:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.132x)."
+  },
+  "collections_core__dev:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.17x)."
+  },
+  "collections_core__dev:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.377x)."
+  },
+  "collections_core__dev:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (dev/debug build profile comparison)",
+    "build_opt_strip_flags": "verified_parity (cargo build debug vs tky build --backend c without --release)",
+    "audit_status": "verified_fair",
+    "audit_note": "Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.06x)."
+  },
+  "collections_core:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.338x)."
+  },
+  "collections_core:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.338x)."
+  },
+  "collections_core:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.035x)."
+  },
+  "collections_core:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.054x)."
+  },
+  "collections_core:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=17.71ms vs js-node=33.54ms, 0.528x)."
+  },
+  "collections_core:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.259x)."
+  },
+  "collections_core:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.443x)."
+  },
   "collections_core:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -31,6 +135,30 @@
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
   },
+  "collections_core:tky-wasm-jspi:blood-wasm:size_brotli": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module vs standalone wasm32-wasip1 module)",
+    "build_opt_strip_flags": "verified_parity (tky wasm-jspi applies wasm-opt -O3; blood wasm32-wasip1 links via wasm-ld without wasm-opt)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference documented: tky-wasm-jspi uses wasm-opt -O3 (22.8 KB raw) vs standalone Blood wasm32-wasip1 via wasm-ld (49.9 KB raw, ratio=0.39x)."
+  },
+  "collections_core:tky-wasm-jspi:blood-wasm:size_gzip": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module vs standalone wasm32-wasip1 module)",
+    "build_opt_strip_flags": "verified_parity (tky wasm-jspi applies wasm-opt -O3; blood wasm32-wasip1 links via wasm-ld without wasm-opt)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference documented: tky-wasm-jspi uses wasm-opt -O3 (22.8 KB raw) vs standalone Blood wasm32-wasip1 via wasm-ld (49.9 KB raw, ratio=0.391x)."
+  },
+  "collections_core:tky-wasm-jspi:blood-wasm:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module vs standalone wasm32-wasip1 module)",
+    "build_opt_strip_flags": "verified_parity (tky wasm-jspi applies wasm-opt -O3; blood wasm32-wasip1 links via wasm-ld without wasm-opt)",
+    "audit_status": "verified_fair",
+    "audit_note": "Packaging difference documented: tky-wasm-jspi uses wasm-opt -O3 (22.8 KB raw) vs standalone Blood wasm32-wasip1 via wasm-ld (49.9 KB raw, ratio=0.457x)."
+  },
   "collections_core:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -54,6 +182,38 @@
     "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
     "audit_status": "verified_fair",
     "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "fiber_spawn_join:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "fiber_spawn_join:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "fiber_spawn_join:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x)."
+  },
+  "fiber_spawn_join:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x)."
   },
   "fiber_spawn_join:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -127,6 +287,30 @@
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
   },
+  "mono_aos_struct_scan:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x)."
+  },
+  "mono_aos_struct_scan:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x)."
+  },
+  "mono_aos_struct_scan:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=109.38ms vs js-node=143.39ms, 0.763x)."
+  },
   "mono_aos_struct_scan:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
     "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
@@ -142,6 +326,22 @@
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "audit_status": "verified_fair",
     "audit_note": "Verified fair under identical strip flags."
+  },
+  "mono_generic_container_sort:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x)."
+  },
+  "mono_generic_container_sort:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x)."
   },
   "mono_generic_container_sort:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
@@ -159,6 +359,30 @@
     "audit_status": "verified_fair",
     "audit_note": "Verified fair under identical strip flags."
   },
+  "mono_generic_hof_pipeline:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x)."
+  },
+  "mono_generic_hof_pipeline:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x)."
+  },
+  "mono_generic_hof_pipeline:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=19.67ms vs js-node=67.76ms, 0.29x)."
+  },
   "mono_generic_hof_pipeline:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
     "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
@@ -175,6 +399,22 @@
     "audit_status": "verified_fair",
     "audit_note": "Verified fair under identical strip flags."
   },
+  "mono_narrow_array_i8_f32:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x)."
+  },
+  "mono_narrow_array_i8_f32:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x)."
+  },
   "mono_narrow_array_i8_f32:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
     "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
@@ -190,6 +430,38 @@
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "audit_status": "verified_fair",
     "audit_note": "Verified fair under identical strip flags."
+  },
+  "parallel_map_chunked:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "parallel_map_chunked:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "parallel_map_chunked:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x)."
+  },
+  "parallel_map_chunked:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x)."
   },
   "parallel_map_chunked:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -230,6 +502,46 @@
     "build_opt_strip_flags": "verified_fixed ([profile.release] opt-level=3, lto=thin)",
     "audit_status": "verified_fair",
     "audit_note": "361bed60 cut tky pokedex_ui 68.26->57.79ms (init 19->5ms); NSH remains 169.28ms after prior Arc+LTO fix (0.341x)."
+  },
+  "rpc_pubsub:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "rpc_pubsub:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "rpc_pubsub:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x)."
+  },
+  "rpc_pubsub:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x)."
+  },
+  "rpc_pubsub:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=3.93ms vs js-node=22.51ms, 0.175x)."
   },
   "rpc_pubsub:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -279,6 +591,22 @@
     "audit_status": "verified_fair",
     "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
   },
+  "text_unicode_glob_regex:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.128x)."
+  },
+  "text_unicode_glob_regex:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.194x)."
+  },
   "text_unicode_glob_regex:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -318,6 +646,46 @@
     "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
     "audit_status": "verified_fair",
     "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
+  },
+  "value_parsers:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.019x)."
+  },
+  "value_parsers:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.03x)."
+  },
+  "value_parsers:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=10.07ms vs js-node=47.1ms, 0.214x)."
+  },
+  "value_parsers:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.148x)."
+  },
+  "value_parsers:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.257x)."
   },
   "value_parsers:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -359,6 +727,54 @@
     "audit_status": "verified_fair",
     "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
   },
+  "w1_pure_cpu__dev:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.301x)."
+  },
+  "w1_pure_cpu__dev:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.401x)."
+  },
+  "w1_pure_cpu__dev:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.131x)."
+  },
+  "w1_pure_cpu__dev:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.169x)."
+  },
+  "w1_pure_cpu__dev:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.353x)."
+  },
+  "w1_pure_cpu__dev:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (dev/debug build profile comparison)",
+    "build_opt_strip_flags": "verified_parity (cargo build debug vs tky build --backend c without --release)",
+    "audit_status": "verified_fair",
+    "audit_note": "Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.064x)."
+  },
   "w1_pure_cpu:tky-native:blood-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -383,6 +799,62 @@
     "audit_status": "verified_fair",
     "audit_note": "Blood 0.0.22 beats tky on w2/w3/w4/w5; w1 0.795x is genuine codegen delta (Rust 82.47ms < tky 100.13ms < Blood 125.93ms)."
   },
+  "w1_pure_cpu:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x)."
+  },
+  "w1_pure_cpu:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x)."
+  },
+  "w1_pure_cpu:tky-native:go-native:speed": {
+    "impl_alloc_copy": "verified_clean (identical recursive fib(38), trial-division primes, and rolling mod loop; no extra allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (bit-exact checksum 872746227152)",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Clang -O3 thin-LTO native recursion vs Go goroutine stack-growth checks on fib(38) (tky=99.92ms vs go-native=134.83ms, 0.741x)."
+  },
+  "w1_pure_cpu:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=99.92ms vs js-node=267.3ms, 0.374x)."
+  },
+  "w1_pure_cpu:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x)."
+  },
+  "w1_pure_cpu:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x)."
+  },
+  "w1_pure_cpu:tky-native:moonbit-native:speed": {
+    "impl_alloc_copy": "verified_clean (identical algorithms & bit-exact checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (identical workload & checksum)",
+    "build_opt_strip_flags": "verified_parity (release optimization on both targets)",
+    "audit_status": "verified_fair",
+    "audit_note": "Native C -O3 thin-LTO vs MoonBit native release on fib(38)+primes (borderline <0.85x jitter guard)."
+  },
   "w1_pure_cpu:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -398,6 +870,22 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w1_pure_cpu:tky-wasm-cm:blood-wasm:speed": {
+    "impl_alloc_copy": "verified_clean (identical algorithms & bit-exact checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (identical workload & checksum)",
+    "build_opt_strip_flags": "verified_parity (release optimization on both targets)",
+    "audit_status": "verified_fair",
+    "audit_note": "Wasmtime 50.0.1 Component Model vs Blood wasm32-wasip1 on fib(38)+primes (borderline <0.85x jitter guard)."
+  },
+  "w1_pure_cpu:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "impl_alloc_copy": "verified_clean (identical algorithms & bit-exact checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (identical workload & checksum)",
+    "build_opt_strip_flags": "verified_parity (release optimization on both targets)",
+    "audit_status": "verified_fair",
+    "audit_note": "Wasmtime 50.0.1 Component Model vs MoonBit wasm-gc on fib(38)+primes (borderline <0.85x jitter guard)."
   },
   "w1_pure_cpu:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -447,6 +935,54 @@
     "audit_status": "verified_fair",
     "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
   },
+  "w2_adt_memory__dev:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.301x)."
+  },
+  "w2_adt_memory__dev:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.401x)."
+  },
+  "w2_adt_memory__dev:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.131x)."
+  },
+  "w2_adt_memory__dev:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.169x)."
+  },
+  "w2_adt_memory__dev:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.353x)."
+  },
+  "w2_adt_memory__dev:tky-native:rust-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (dev/debug build profile comparison)",
+    "build_opt_strip_flags": "verified_parity (cargo build debug vs tky build --backend c without --release)",
+    "audit_status": "verified_fair",
+    "audit_note": "Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.064x)."
+  },
   "w2_adt_memory:tky-native:blood-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -462,6 +998,46 @@
     "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
+  },
+  "w2_adt_memory:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x)."
+  },
+  "w2_adt_memory:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x)."
+  },
+  "w2_adt_memory:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=24.53ms vs js-node=60.42ms, 0.406x)."
+  },
+  "w2_adt_memory:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x)."
+  },
+  "w2_adt_memory:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x)."
   },
   "w2_adt_memory:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -543,6 +1119,46 @@
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
   },
+  "w3_buffer_scan:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x)."
+  },
+  "w3_buffer_scan:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x)."
+  },
+  "w3_buffer_scan:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=16.25ms vs js-node=52.66ms, 0.309x)."
+  },
+  "w3_buffer_scan:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x)."
+  },
+  "w3_buffer_scan:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x)."
+  },
   "w3_buffer_scan:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -623,6 +1239,46 @@
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
   },
+  "w4_effect_handlers:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x)."
+  },
+  "w4_effect_handlers:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x)."
+  },
+  "w4_effect_handlers:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=1.18ms vs js-node=26.08ms, 0.045x)."
+  },
+  "w4_effect_handlers:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x)."
+  },
+  "w4_effect_handlers:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x)."
+  },
   "w4_effect_handlers:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -679,6 +1335,46 @@
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 O1-B size win (tky core binary 821,296->77,624 B, -90.5%, 3.0x smaller than Blood 232,744 B)."
   },
+  "w5_simd_math:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x)."
+  },
+  "w5_simd_math:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x)."
+  },
+  "w5_simd_math:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=3.74ms vs js-node=35.47ms, 0.105x)."
+  },
+  "w5_simd_math:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x)."
+  },
+  "w5_simd_math:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x)."
+  },
   "w5_simd_math:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -694,6 +1390,22 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K)."
+  },
+  "w5_simd_math:tky-wasm-cm:blood-wasm:speed": {
+    "impl_alloc_copy": "verified_clean (identical algorithms & bit-exact checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (identical workload & checksum)",
+    "build_opt_strip_flags": "verified_parity (release optimization on both targets)",
+    "audit_status": "verified_fair",
+    "audit_note": "Wasmtime 50.0.1 Component Model vs Blood wasm32-wasip1 on 4-lane f32 FMA (borderline <0.85x jitter guard)."
+  },
+  "w5_simd_math:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "impl_alloc_copy": "verified_clean (identical algorithms & bit-exact checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (identical workload & checksum)",
+    "build_opt_strip_flags": "verified_parity (release optimization on both targets)",
+    "audit_status": "verified_fair",
+    "audit_note": "Wasmtime 50.0.1 Component Model vs MoonBit wasm-gc on 4-lane f32 FMA (borderline <0.85x jitter guard)."
   },
   "w5_simd_math:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -743,6 +1455,62 @@
     "audit_status": "verified_fair",
     "audit_note": "Packaging difference noted: tky-wasm-jspi is Core Wasm (JS host shim) optimized by wasm-opt -O3; rust-wasm32-wasip2 embeds WASI P2 adapter + std::fmt panic runtime."
   },
+  "wasm_boundary_arena:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.19x)."
+  },
+  "wasm_boundary_arena:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.19x)."
+  },
+  "wasm_boundary_arena:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.018x)."
+  },
+  "wasm_boundary_arena:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.028x)."
+  },
+  "wasm_boundary_arena:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c)",
+    "audit_status": "verified_fair",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=8.86ms vs js-node=27.1ms, 0.327x)."
+  },
+  "wasm_boundary_arena:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.135x)."
+  },
+  "wasm_boundary_arena:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.234x)."
+  },
   "wasm_boundary_arena:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -782,6 +1550,38 @@
     "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
+  },
+  "work_stealing_scale:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "work_stealing_scale:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
+    "audit_status": "verified_fair",
+    "audit_note": "Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.352x)."
+  },
+  "work_stealing_scale:tky-native:go-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x)."
+  },
+  "work_stealing_scale:tky-native:go-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
+    "audit_status": "verified_fair",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x)."
   },
   "work_stealing_scale:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",

@@ -1,0 +1,61 @@
+namespace suite_std_wasm_boundary_blood
+
+fn make_arena() -> Vec<u8> {
+    let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(96)
+    b.push_byte(84u8)
+    b.push_byte(75u8)
+    b.push_byte(65u8)
+    b.push_byte(82u8)
+    b.push_u32_le(1u32)
+    b.push_u32_le(1u32)
+    b.push_u32_le(42u32)
+    b.push_u32_le(96u32)
+    b.push_u32_le(0u32)
+    b.push_u32_le(96u32)
+    let i: u64 = 0
+    while i < 68 {
+        b.push_byte(0u8)
+        i = i + 1
+    }
+    std.bytes.Bytes.into_vec(move b)
+}
+
+fn read_u32_le(arena: [u8], off: u64) -> u64 {
+    let b0 = arena[off].to_u64()
+    let b1 = arena[off + 1].to_u64()
+    let b2 = arena[off + 2].to_u64()
+    let b3 = arena[off + 3].to_u64()
+    b0 + (b1 << 8) + (b2 << 16) + (b3 << 24)
+}
+
+fn arena_valid(arena: [u8]) -> bool {
+    let n = arena.len()
+    if n < 96 {
+        return false
+    }
+    if arena[0] != 84u8 || arena[1] != 75u8 || arena[2] != 65u8 || arena[3] != 82u8 {
+        return false
+    }
+    let ver = read_u32_le(arena, 4)
+    let off1 = read_u32_le(arena, 16)
+    let off2 = read_u32_le(arena, 24)
+    ver == 1 && off1 >= 96 && off1 <= n && off2 >= off1 && off2 <= n
+}
+
+pub fn run_all() -> i64 {
+    let modv: i64 = 1000000000039
+    let arena = make_arena()
+    let acc: i64 = 0
+    let i: u64 = 0
+    while i < 200000 {
+        let ok: i64 = if arena_valid(arena) { 1 } else { 0 }
+        let decls = read_u32_le(arena, 12).to_i64()
+        acc = (acc * 131 + ok + decls) % modv
+        i = i + 1
+    }
+    acc
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("wasm_boundary_arena=${run_all()}\n")?
+}

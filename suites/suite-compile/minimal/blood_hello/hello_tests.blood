@@ -1,0 +1,5 @@
+namespace blood_hello
+
+test "basic" {
+    assert 1i64 + 1i64 == 2i64
+}

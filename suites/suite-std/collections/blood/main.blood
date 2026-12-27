@@ -1,0 +1,114 @@
+namespace suite_std_collections_blood
+
+struct Edge {
+    to: str,
+    weight: i64,
+}
+
+fn bench_maps(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let m: std.Map<str, i64> = std.Map.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        let ii = i.to_i64()
+        let key = "k${ii}"
+        m.insert(move key, (ii * 37 + 13) % 1000003)
+        i = i + 1
+    }
+    let acc: i64 = 0
+    let j: u64 = 0
+    while j < n {
+        let jj = j.to_i64()
+        let key = "k${jj}"
+        let v = m.lookup_str(key) ?? 0
+        acc = (acc * 131 + v + 17) % modv
+        j = j + 1
+    }
+    acc
+}
+
+fn bench_deque(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let d: std.VecDeque<i64> = std.VecDeque.with_capacity(n + n / 3 + 1)
+    let i: u64 = 0
+    while i < n {
+        let ii = i.to_i64()
+        d.push_back((ii * 31 + 7) % 1000003)
+        if ii % 3 == 0 {
+            d.push_front(ii)
+        }
+        i = i + 1
+    }
+    let f: i64 = match d.pop_front() {
+        .Some(v) => v,
+        .None => 0,
+    }
+    let b: i64 = match d.pop_back() {
+        .Some(v) => v,
+        .None => 0,
+    }
+    ((d.len() + 2).to_i64() * 1000003 + f * 31 + b) % modv
+}
+
+fn heap_push(mut h: Vec<i64>, value: i64) {
+    h.push(value)
+    let idx = h.len() - 1
+    while idx > 0 {
+        let parent = (idx - 1) / 2
+        if h[parent] <= h[idx] {
+            break
+        }
+        let tmp = h[parent]
+        h[parent] = h[idx]
+        h[idx] = tmp
+        idx = parent
+    }
+}
+
+fn bench_heap(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let h: Vec<i64> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        let ii = i.to_i64()
+        heap_push(mut h, (ii * 2654435761 + 17) % 1000003)
+        i = i + 1
+    }
+    let top = if h.len() > 0 { h[0] } else { 0 }
+    (h.len().to_i64() * 1000003 + top) % modv
+}
+
+fn bench_graph(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let ni = n.to_i64()
+    let adj: std.Map<str, Vec<Edge>> = std.Map.with_capacity(n)
+    let edges: i64 = 0
+    let i: u64 = 0
+    while i < n {
+        let ii = i.to_i64()
+        let u = "n${ii}"
+        let v = "n${(ii + 1) % ni}"
+        let w = "n${(ii + 7) % ni}"
+        let e1 = Edge { to: move v, weight: (ii % 17) + 1 }
+        let e2 = Edge { to: move w, weight: (ii % 13) + 1 }
+        let idx = adj.ensure(move u, Vec.with_capacity(2))
+        adj.push_at(idx, move e1)
+        adj.push_at(idx, move e2)
+        edges = edges + 2
+        i = i + 1
+    }
+    (adj.len().to_i64() * 1000003 + edges * 131) % modv
+}
+
+pub fn run_all() -> i64 {
+    let modv: i64 = 1000000000039
+    let c1 = bench_maps(20000)
+    let c2 = bench_deque(20000)
+    let c3 = bench_heap(20000)
+    let c4 = bench_graph(1000)
+    (c1 + c2 + c3 + c4) % modv
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("collections_core=${run_all()}\n")?
+}

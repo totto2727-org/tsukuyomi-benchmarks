@@ -267,7 +267,25 @@ export const computeTriage = (input: TriageInput): TriageItem[] => {
     ),
   )
 
-  return [...crashItems, ...leakItems, ...pairItems, ...scalingItems]
+  const mismatchItems = Array.getSomes(
+    Array.map(active, (row) =>
+      isTkyTarget(row.target) && !row.verified && !row.checksum.startsWith('CRASH:')
+        ? Option.some<TriageItem>({
+            severity: 'P0',
+            critical_10x: true,
+            category: 'speed',
+            suite: row.suite,
+            workload: row.workload,
+            target: row.target,
+            competitor: 'checksum-mismatch',
+            ratio: CRASH_RATIO_SENTINEL,
+            reason: `CRITICAL CHECKSUM MISMATCH: got ${row.checksum}`,
+          })
+        : Option.none<TriageItem>(),
+    ),
+  )
+
+  return [...crashItems, ...mismatchItems, ...leakItems, ...pairItems, ...scalingItems]
 }
 
 export const isUnresolvedTriageItem = (item: TriageItem): boolean =>

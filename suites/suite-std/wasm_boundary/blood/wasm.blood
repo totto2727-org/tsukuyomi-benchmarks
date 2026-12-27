@@ -1,0 +1,5 @@
+namespace suite_std_wasm_boundary_blood.wasm
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("wasm_boundary_arena=${suite_std_wasm_boundary_blood.run_all()}\n")?
+}

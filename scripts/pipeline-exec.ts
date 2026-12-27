@@ -34,6 +34,7 @@ const TAR_EXCLUDES = [
   '--exclude=_build',
   '--exclude=dist',
   '--exclude=.git',
+  '--exclude=.blood',
   '--exclude=workspaces',
   '--exclude=workspaces_large',
   '--exclude=_generated',

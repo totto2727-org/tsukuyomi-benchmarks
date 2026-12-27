@@ -28,6 +28,8 @@ export interface EvaluatePipelineGatesInput {
   naEntries: NaEntry[]
   audits: Record<string, FairnessAudit>
   cleanupVerified: boolean
+  allowedTkyCrashes?: string[] | undefined
+  allowedTkyBugs?: string[] | undefined
 }
 
 export interface EvaluatePipelineGatesOutcome {
@@ -48,7 +50,24 @@ export const mergeFairnessAudits = (
   return Object.fromEntries([...merged.entries()].toSorted(([left], [right]) => left.localeCompare(right)))
 }
 
-const evaluateChecksumRowProblem = (row: WorkloadResult, expected: string): Option.Option<string> => {
+const isAllowedTkyCrash = (row: WorkloadResult, allowed: Set<string>): boolean =>
+  row.target === 'tky-native' && row.checksum.startsWith('CRASH:') && allowed.has(`${row.suite}/${row.workload}`)
+
+const isAllowedTkyBug = (row: WorkloadResult, allowed: Set<string>): boolean =>
+  row.target.startsWith('tky-') && allowed.has(`${row.suite}/${row.workload}/${row.target}`)
+
+interface RowProblemInput {
+  row: WorkloadResult
+  expected: string
+  allowedCrashes: Set<string>
+  allowedBugs: Set<string>
+}
+
+const evaluateChecksumRowProblem = (input: RowProblemInput): Option.Option<string> => {
+  const { row, expected, allowedCrashes, allowedBugs } = input
+  if (isAllowedTkyCrash(row, allowedCrashes) || isAllowedTkyBug(row, allowedBugs)) {
+    return Option.none<string>()
+  }
   if (row.checksum.startsWith('CRASH:')) {
     return Option.some(`${row.suite}/${row.workload}/${row.target}: runtime crash (${row.checksum})`)
   }
@@ -68,6 +87,8 @@ const evaluateChecksumRowProblem = (row: WorkloadResult, expected: string): Opti
 
 const evaluateChecksumGroup = (
   group: WorkloadResult[],
+  allowedCrashes: Set<string>,
+  allowedBugs: Set<string>,
 ): Option.Option<{ row: ChecksumCheckRow; failures: string[] }> => {
   const [first] = group
   if (Predicate.isNullish(first)) {
@@ -75,12 +96,19 @@ const evaluateChecksumGroup = (
   }
   const targets = Object.fromEntries(Array.map(group, (row): [string, string] => [row.target, row.checksum]))
   const distinctValid = new Set(
-    Array.filter(group, (row) => String.isNonEmpty(row.checksum.trim()) && !row.checksum.startsWith('CRASH:')).map(
-      (row) => row.checksum.trim(),
-    ),
+    Array.filter(
+      group,
+      (row) =>
+        !isAllowedTkyCrash(row, allowedCrashes) &&
+        !isAllowedTkyBug(row, allowedBugs) &&
+        String.isNonEmpty(row.checksum.trim()) &&
+        !row.checksum.startsWith('CRASH:'),
+    ).map((row) => row.checksum.trim()),
   )
   const expected = [...distinctValid][0] ?? ''
-  const rowProblems = Array.getSomes(Array.map(group, (row) => evaluateChecksumRowProblem(row, expected)))
+  const rowProblems = Array.getSomes(
+    Array.map(group, (row) => evaluateChecksumRowProblem({ row, expected, allowedCrashes, allowedBugs })),
+  )
   const matched = Array.isReadonlyArrayEmpty(rowProblems) && distinctValid.size === 1
   const failures =
     !matched && Array.isReadonlyArrayEmpty(rowProblems)
@@ -98,14 +126,22 @@ const evaluateChecksumGroup = (
   })
 }
 
-export const evaluateChecksumGate = (workloads: WorkloadResult[]): ChecksumGateOutcome => {
+export const evaluateChecksumGate = (
+  workloads: WorkloadResult[],
+  allowedTkyCrashes?: string[],
+  allowedTkyBugs?: string[],
+): ChecksumGateOutcome => {
+  const allowedSet = new Set(allowedTkyCrashes)
+  const allowedBugSet = new Set(allowedTkyBugs)
   const groups = Array.reduce(workloads, new Map<string, WorkloadResult[]>(), (acc, row) => {
     const key = `${row.suite}::${row.workload}`
     const prev = acc.get(key) ?? Array.empty<WorkloadResult>()
     acc.set(key, [...prev, row])
     return acc
   })
-  const evaluated = Array.getSomes(Array.map([...groups.values()], evaluateChecksumGroup))
+  const evaluated = Array.getSomes(
+    Array.map([...groups.values()], (group) => evaluateChecksumGroup(group, allowedSet, allowedBugSet)),
+  )
   const rows = Array.map(evaluated, (item) => item.row)
   const failures = Array.flatMap(evaluated, (item) => item.failures)
   return {
@@ -115,8 +151,8 @@ export const evaluateChecksumGate = (workloads: WorkloadResult[]): ChecksumGateO
   }
 }
 
-const evaluateRcLeakRow = (row: WorkloadResult): string[] => {
-  if (!row.target.startsWith('tky-native')) {
+const evaluateRcLeakRow = (row: WorkloadResult, allowedCrashes: Set<string>): string[] => {
+  if (!row.target.startsWith('tky-native') || isAllowedTkyCrash(row, allowedCrashes)) {
     return Array.empty<string>()
   }
   if (!Predicate.isNumber(row.live_allocations)) {
@@ -134,8 +170,13 @@ const evaluateRcLeakRow = (row: WorkloadResult): string[] => {
   return [...allocIssue, ...stderrIssue]
 }
 
-export const evaluateRcLeakGate = (workloads: WorkloadResult[], triage: TriageItem[]): RcLeakGateOutcome => {
-  const rowFailures = Array.flatMap(workloads, evaluateRcLeakRow)
+export const evaluateRcLeakGate = (
+  workloads: WorkloadResult[],
+  triage: TriageItem[],
+  allowedTkyCrashes?: string[],
+): RcLeakGateOutcome => {
+  const allowedSet = new Set(allowedTkyCrashes)
+  const rowFailures = Array.flatMap(workloads, (row) => evaluateRcLeakRow(row, allowedSet))
   const seen = new Set(rowFailures)
   const triageFailures = Array.filter(
     Array.map(
@@ -158,8 +199,8 @@ export const evaluatePipelineGates = (input: EvaluatePipelineGatesInput): Evalua
     naEntries: input.naEntries,
     audits: input.audits,
   })
-  const checksum = evaluateChecksumGate(input.workloads)
-  const rcLeak = evaluateRcLeakGate(input.workloads, triage)
+  const checksum = evaluateChecksumGate(input.workloads, input.allowedTkyCrashes, input.allowedTkyBugs)
+  const rcLeak = evaluateRcLeakGate(input.workloads, triage, input.allowedTkyCrashes)
   const fairnessItems = Array.filter(triage, (item) => item.severity === 'FAIRNESS_AUDIT_NEEDED')
   const fairnessVerifiedCount = Array.filter(
     fairnessItems,

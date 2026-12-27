@@ -1,0 +1,5 @@
+namespace suite_mono_blood.hof
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("mono_generic_hof_pipeline=${suite_mono_blood.mono_generic_hof_pipeline()}\n")?
+}

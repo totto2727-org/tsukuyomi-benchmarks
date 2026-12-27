@@ -1,0 +1,5 @@
+namespace suite_core_blood.w3
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("w3_buffer_scan=${suite_core_blood.w3_buffer_scan()}\n")?
+}

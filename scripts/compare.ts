@@ -1,16 +1,23 @@
 import { Array, Effect, Option, Predicate } from 'effect'
 
 import { BenchmarkError } from './benchmark-error.ts'
-import type { BenchmarkV2Report, CompileMetric, ScalingResult, SuiteId, TargetKind, WorkloadResult } from './schema.ts'
+import { buildHighlights } from './compare-highlights.ts'
+import type {
+  BenchmarkV2Report,
+  CliCommandKind,
+  CliCommandMetric,
+  CompileMetric,
+  ScalingResult,
+  SuiteId,
+  TargetKind,
+  WorkloadResult,
+} from './schema.ts'
 
 const PERCENT_SCALE = 100
 const DECIMALS = 2
 const EVEN_DIVISOR = 2
 const BYTES_PER_KIB = 1024
 const KIB_PER_MIB = 1024
-const SIGNIFICANT_CHANGE_PCT = 5
-const MAX_HIGHLIGHTS = 15
-const CRASH_SCORE = PERCENT_SCALE * PERCENT_SCALE
 
 export interface NumericDelta {
   prev: number
@@ -32,7 +39,10 @@ export interface WorkloadDiffRow {
   speedup: number | undefined
   delta_pct: number | undefined
   tky_rust_ratio: RatioShift
+  tky_go_ratio: RatioShift
+  tky_moonbit_ratio: RatioShift
   tky_blood_ratio: RatioShift
+  tky_js_ratio: RatioShift
   tky_nsh_ratio: RatioShift
   rss_kib: NumericDelta | undefined
   size_raw: NumericDelta | undefined
@@ -48,12 +58,22 @@ export interface CompileDiffRow {
   cold_release_ms: NumericDelta | undefined
   warm_leaf_ms: NumericDelta | undefined
   warm_root_ms: NumericDelta | undefined
+  cold_dev_ms: NumericDelta | undefined
+  warm_leaf_dev_ms: NumericDelta | undefined
   check_ms: NumericDelta | undefined
   size_raw: NumericDelta | undefined
   size_stripped: NumericDelta | undefined
   size_zstd: NumericDelta | undefined
   size_gzip: NumericDelta | undefined
   size_brotli: NumericDelta | undefined
+}
+export interface CliCommandDiffRow {
+  workload: string
+  command: CliCommandKind
+  target: TargetKind
+  invocation: string
+  cold_ms: NumericDelta | undefined
+  warm_ms: NumericDelta | undefined
 }
 export interface ScalingDiffRow {
   suite: SuiteId
@@ -122,6 +142,7 @@ export interface RunComparison {
   regressions: HighlightItem[]
   workload_diffs: WorkloadDiffRow[]
   compile_diffs: CompileDiffRow[]
+  cli_command_diffs: CliCommandDiffRow[]
   scaling_diffs: ScalingDiffRow[]
   added_workloads: WorkloadPresenceEntry[]
   removed_workloads: WorkloadPresenceEntry[]
@@ -137,9 +158,6 @@ export interface ComputeRunComparisonInput {
 }
 
 const round2 = (value: number): number => Number(value.toFixed(DECIMALS))
-const formatFixed = (value: number | undefined): string => (Predicate.isNullish(value) ? '-' : value.toFixed(DECIMALS))
-const formatBytes = (value: number | undefined): string =>
-  Predicate.isNullish(value) ? '-' : value.toLocaleString('en-US')
 
 const makeNumericDelta = (prev: number | undefined, curr: number | undefined): NumericDelta | undefined => {
   if (!Predicate.isNumber(prev) || !Predicate.isNumber(curr) || prev <= 0 || curr < 0) {
@@ -293,11 +311,25 @@ const buildWorkloadDiffRow = (opts: {
       prev: findRatioInGroup(prevRow, prevGroup, rustTarget),
       curr: findRatioInGroup(currRow, currGroup, rustTarget),
     },
-    tky_blood_ratio: isWasm
+    tky_go_ratio: isWasm
       ? { prev: undefined, curr: undefined }
       : {
-          prev: findRatioInGroup(prevRow, prevGroup, 'blood-native'),
-          curr: findRatioInGroup(currRow, currGroup, 'blood-native'),
+          prev: findRatioInGroup(prevRow, prevGroup, 'go-native'),
+          curr: findRatioInGroup(currRow, currGroup, 'go-native'),
+        },
+    tky_moonbit_ratio: {
+      prev: findRatioInGroup(prevRow, prevGroup, isWasm ? 'moonbit-wasm-gc' : 'moonbit-native'),
+      curr: findRatioInGroup(currRow, currGroup, isWasm ? 'moonbit-wasm-gc' : 'moonbit-native'),
+    },
+    tky_blood_ratio: {
+      prev: findRatioInGroup(prevRow, prevGroup, isWasm ? 'blood-wasm' : 'blood-native'),
+      curr: findRatioInGroup(currRow, currGroup, isWasm ? 'blood-wasm' : 'blood-native'),
+    },
+    tky_js_ratio: isWasm
+      ? { prev: undefined, curr: undefined }
+      : {
+          prev: findRatioInGroup(prevRow, prevGroup, 'js-node'),
+          curr: findRatioInGroup(currRow, currGroup, 'js-node'),
         },
     tky_nsh_ratio: isWasm
       ? { prev: undefined, curr: undefined }
@@ -324,12 +356,33 @@ const buildCompileDiffs = (prevCompile: CompileMetric[], currCompile: CompileMet
             cold_release_ms: makeNumericDelta(prev.cold_release_ms, curr.cold_release_ms),
             warm_leaf_ms: makeNumericDelta(prev.warm_leaf_ms, curr.warm_leaf_ms),
             warm_root_ms: makeNumericDelta(prev.warm_root_ms, curr.warm_root_ms),
+            cold_dev_ms: makeNumericDelta(prev.cold_dev_ms, curr.cold_dev_ms),
+            warm_leaf_dev_ms: makeNumericDelta(prev.warm_leaf_dev_ms, curr.warm_leaf_dev_ms),
             check_ms: makeNumericDelta(prev.check_ms, curr.check_ms),
             size_raw: makeByteDelta(prev.size?.size_bytes_raw, curr.size?.size_bytes_raw),
             size_stripped: makeByteDelta(prev.size?.size_bytes_stripped, curr.size?.size_bytes_stripped),
             size_zstd: makeByteDelta(prev.size?.size_bytes_zstd, curr.size?.size_bytes_zstd),
             size_gzip: makeByteDelta(prev.size?.size_bytes_gzip, curr.size?.size_bytes_gzip),
             size_brotli: makeByteDelta(prev.size?.size_bytes_brotli, curr.size?.size_bytes_brotli),
+          })
+    }),
+  )
+}
+
+const buildCliCommandDiffs = (prevCli: CliCommandMetric[], currCli: CliCommandMetric[]): CliCommandDiffRow[] => {
+  const prevByKey = new Map(Array.map(prevCli, (row) => [`${row.workload}::${row.command}::${row.target}`, row]))
+  return Array.getSomes(
+    Array.map(currCli, (curr) => {
+      const prev = prevByKey.get(`${curr.workload}::${curr.command}::${curr.target}`)
+      return Predicate.isNullish(prev)
+        ? Option.none<CliCommandDiffRow>()
+        : Option.some<CliCommandDiffRow>({
+            workload: curr.workload,
+            command: curr.command,
+            target: curr.target,
+            invocation: curr.invocation,
+            cold_ms: makeNumericDelta(prev.cold_ms, curr.cold_ms),
+            warm_ms: makeNumericDelta(prev.warm_ms, curr.warm_ms),
           })
     }),
   )
@@ -354,82 +407,6 @@ const buildScalingDiffs = (prevScaling: ScalingResult[], currScaling: ScalingRes
           })
     }),
   )
-}
-
-const emptyHl = (): { imp: HighlightItem[]; reg: HighlightItem[] } => ({ imp: [], reg: [] })
-const fmtPct = (pct: number): string => `${pct > 0 ? '+' : ''}${pct.toFixed(DECIMALS)}%`
-const pickHl = (
-  base: Pick<HighlightItem, 'suite' | 'workload' | 'target'>,
-  metric: string,
-  entry: { deltaPct: number; summary: string },
-): { imp: HighlightItem[]; reg: HighlightItem[] } => {
-  if (entry.deltaPct <= -SIGNIFICANT_CHANGE_PCT) {
-    return { imp: [{ ...base, metric, summary: entry.summary, score: Math.abs(entry.deltaPct) }], reg: [] }
-  }
-  return entry.deltaPct >= SIGNIFICANT_CHANGE_PCT
-    ? { imp: [], reg: [{ ...base, metric, summary: entry.summary, score: entry.deltaPct }] }
-    : emptyHl()
-}
-
-const crashHl = (
-  row: WorkloadDiffRow,
-  base: Pick<HighlightItem, 'suite' | 'workload' | 'target'>,
-): { imp: HighlightItem[]; reg: HighlightItem[] } => {
-  if (row.status === 'fixed') {
-    return {
-      imp: [{ ...base, metric: 'crash', summary: `Fixed crash -> ${formatFixed(row.curr_ms)} ms`, score: CRASH_SCORE }],
-      reg: [],
-    }
-  }
-  return row.status === 'regressed_crash'
-    ? {
-        imp: [],
-        reg: [
-          { ...base, metric: 'crash', summary: `New crash (was ${formatFixed(row.prev_ms)} ms)`, score: CRASH_SCORE },
-        ],
-      }
-    : emptyHl()
-}
-
-const collectRowHighlights = (row: WorkloadDiffRow): { imp: HighlightItem[]; reg: HighlightItem[] } => {
-  const base = { suite: row.suite, workload: row.workload, target: row.target }
-  const crash = crashHl(row, base)
-  const rt =
-    Predicate.isNumber(row.delta_pct) && Predicate.isNumber(row.speedup)
-      ? pickHl(base, 'runtime', {
-          deltaPct: row.delta_pct,
-          summary: `${formatFixed(row.prev_ms)} -> ${formatFixed(row.curr_ms)} ms (${row.speedup.toFixed(DECIMALS)}x, ${fmtPct(row.delta_pct)})`,
-        })
-      : emptyHl()
-  const sz = Predicate.isNotNullish(row.size_raw)
-    ? pickHl(base, 'size_raw', {
-        deltaPct: row.size_raw.delta_pct,
-        summary: `${formatBytes(row.size_raw.prev)} -> ${formatBytes(row.size_raw.curr)} B (${fmtPct(row.size_raw.delta_pct)})`,
-      })
-    : emptyHl()
-  const rss = Predicate.isNotNullish(row.rss_kib)
-    ? pickHl(base, 'rss', {
-        deltaPct: row.rss_kib.delta_pct,
-        summary: `${row.rss_kib.prev.toFixed(DECIMALS)} -> ${row.rss_kib.curr.toFixed(DECIMALS)} KiB (${fmtPct(row.rss_kib.delta_pct)})`,
-      })
-    : emptyHl()
-  return {
-    imp: [...crash.imp, ...rt.imp, ...sz.imp, ...rss.imp],
-    reg: [...crash.reg, ...rt.reg, ...sz.reg, ...rss.reg],
-  }
-}
-
-const buildHighlights = (diffs: WorkloadDiffRow[]): { improvements: HighlightItem[]; regressions: HighlightItem[] } => {
-  const collected = Array.map(
-    Array.filter(diffs, (row) => row.target.startsWith('tky-')),
-    collectRowHighlights,
-  )
-  const sortTop = (items: HighlightItem[]): HighlightItem[] =>
-    [...items].toSorted((left, right) => right.score - left.score).slice(0, MAX_HIGHLIGHTS)
-  return {
-    improvements: sortTop(Array.flatMap(collected, (item) => item.imp)),
-    regressions: sortTop(Array.flatMap(collected, (item) => item.reg)),
-  }
 }
 
 const toPresenceEntries = (keys: string[], groups: Map<string, WorkloadResult[]>): WorkloadPresenceEntry[] =>
@@ -563,6 +540,10 @@ export const computeRunComparison = Effect.fn('compare.compute')(function* (inpu
     }),
   )
   const compileDiffs = buildCompileDiffs([...input.prev.compile], [...input.curr.compile])
+  const cliCommandDiffs = buildCliCommandDiffs(
+    [...(input.prev.cli_commands ?? [])],
+    [...(input.curr.cli_commands ?? [])],
+  )
   const scalingDiffs = buildScalingDiffs([...input.prev.scaling], [...input.curr.scaling])
   const { improvements, regressions } = buildHighlights(workloadDiffs)
   const comparison: RunComparison = {
@@ -589,6 +570,7 @@ export const computeRunComparison = Effect.fn('compare.compute')(function* (inpu
     regressions,
     workload_diffs: workloadDiffs,
     compile_diffs: compileDiffs,
+    cli_command_diffs: cliCommandDiffs,
     scaling_diffs: scalingDiffs,
     added_workloads: addedWorkloads,
     removed_workloads: removedWorkloads,

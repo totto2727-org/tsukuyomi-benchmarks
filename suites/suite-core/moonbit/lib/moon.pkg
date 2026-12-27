@@ -1,0 +1,7 @@
+options(
+  link: {
+    "wasm-gc": {
+      "exports": [ "run_w1", "run_w2", "run_w3", "run_w4", "run_w5" ],
+    },
+  },
+)

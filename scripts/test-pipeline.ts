@@ -341,8 +341,29 @@ const runLegacyAdapterTest = async (): Promise<void> => {
 
 const runSingleReportTest = (): void => {
   const workloads = [
-    makeWorkload({ workload: 'mono_aos_struct_scan', target: 'tky-native', median_ms: MS_HUNDRED }),
-    makeWorkload({ workload: 'mono_aos_struct_scan', target: 'rust-native', median_ms: MS_TEN }),
+    makeWorkload({
+      suite: 'suite-core',
+      workload: 'w1_pure_cpu',
+      target: 'tky-native',
+      median_ms: MS_HUNDRED,
+      build_profile: 'release',
+      runtime: 'native',
+    }),
+    makeWorkload({
+      suite: 'suite-core',
+      workload: 'w1_pure_cpu',
+      target: 'go-native',
+      median_ms: MS_TEN,
+      runtime: 'native',
+    }),
+    makeWorkload({
+      suite: 'suite-core',
+      workload: 'w1_pure_cpu__dev',
+      target: 'tky-native',
+      median_ms: MS_HUNDRED + MS_TEN,
+      build_profile: 'dev',
+      runtime: 'native',
+    }),
   ]
   const evaluated = evaluatePipelineGates({
     workloads,
@@ -353,6 +374,27 @@ const runSingleReportTest = (): void => {
   })
   const report: BenchmarkV2Report = {
     ...makeBaseReport(workloads),
+    compile: [
+      {
+        workload: 'minimal_hello',
+        target: 'tky-native',
+        cold_release_ms: MS_HUNDRED,
+        cold_dev_ms: MS_TEN,
+        warm_leaf_dev_ms: MS_TEN,
+        verified: true,
+      },
+    ],
+    cli_commands: [
+      {
+        workload: 'minimal_hello',
+        command: 'check',
+        target: 'tky-native',
+        invocation: 'tky check',
+        cold_ms: MS_HUNDRED,
+        warm_ms: MS_TEN,
+        verified: true,
+      },
+    ],
     triage: evaluated.triage,
     gates: evaluated.gates,
   }
@@ -361,8 +403,137 @@ const runSingleReportTest = (): void => {
   assert.match(md, /Staging & Cleanup Proof/u)
   assert.match(md, /Runtime & Competitor Ratios/u)
   assert.match(md, /Binary & Wasm Artifact Sizes/u)
+  assert.match(md, /Basic CLI Commands \(fmt \/ check \/ test \/ prove\)/u)
+  assert.match(md, /Representative --dev vs --release Runtime Overhead/u)
+  assert.match(md, /Cold Dev ms/u)
+  assert.match(md, /`tky\/go`/u)
+  assert.match(md, /`tky\/js`/u)
   assert.equal(md.includes('Key Improvements'), false)
   assert.equal(md.includes('Added Workloads'), false)
+}
+
+const testAllowTkyCrashGate = (): void => {
+  const workloads = [
+    makeWorkload({
+      suite: 'suite-std',
+      workload: 'crypto_compress',
+      target: 'tky-native',
+      median_ms: 0,
+      checksum: 'CRASH: SIGSEGV',
+      verified: false,
+      live_allocations: undefined,
+      rc_leak_stderr_hits: undefined,
+    }),
+    makeWorkload({
+      suite: 'suite-std',
+      workload: 'crypto_compress',
+      target: 'rust-native',
+      median_ms: MS_TEN,
+      checksum: '899434236512',
+    }),
+  ]
+  const denied = evaluatePipelineGates({
+    workloads,
+    scaling: [],
+    naEntries: [],
+    audits: Object.fromEntries([]),
+    cleanupVerified: true,
+  })
+  assert.equal(denied.gates.checksum_passed, false)
+  assert.equal(denied.gates.rc_leak_passed, false)
+  assert.equal(denied.gates.submit_allowed, false)
+
+  const allowed = evaluatePipelineGates({
+    workloads,
+    scaling: [],
+    naEntries: [],
+    audits: Object.fromEntries([]),
+    cleanupVerified: true,
+    allowedTkyCrashes: ['suite-std/crypto_compress'],
+  })
+  assert.equal(allowed.gates.checksum_passed, true)
+  assert.equal(allowed.gates.rc_leak_passed, true)
+  assert.equal(allowed.gates.p0_critical_10x_count, 1)
+  assert.equal(allowed.gates.submit_allowed, true)
+}
+
+const testAllowTkyBugGate = (): void => {
+  const workloads = [
+    makeWorkload({
+      suite: 'suite-mono',
+      workload: 'mono_generic_hof_pipeline',
+      target: 'tky-wasm-cm',
+      median_ms: MS_HUNDRED,
+      checksum: '118723161535',
+      verified: false,
+      live_allocations: undefined,
+      rc_leak_stderr_hits: undefined,
+    }),
+    makeWorkload({
+      suite: 'suite-mono',
+      workload: 'mono_generic_hof_pipeline',
+      target: 'rust-native',
+      median_ms: MS_TEN,
+      checksum: '960118124459',
+    }),
+  ]
+  const denied = evaluatePipelineGates({
+    workloads,
+    scaling: [],
+    naEntries: [],
+    audits: Object.fromEntries([]),
+    cleanupVerified: true,
+  })
+  assert.equal(denied.gates.checksum_passed, false)
+  assert.equal(denied.gates.submit_allowed, false)
+
+  const allowed = evaluatePipelineGates({
+    workloads,
+    scaling: [],
+    naEntries: [],
+    audits: Object.fromEntries([]),
+    cleanupVerified: true,
+    allowedTkyBugs: ['suite-mono/mono_generic_hof_pipeline/tky-wasm-cm'],
+  })
+  assert.equal(allowed.gates.checksum_passed, true)
+  assert.equal(allowed.gates.p0_critical_10x_count, 1)
+  assert.equal(
+    allowed.triage.some(
+      (item) =>
+        item.severity === 'P0' &&
+        item.critical_10x &&
+        item.reason.includes('CRITICAL CHECKSUM MISMATCH: got 118723161535'),
+    ),
+    true,
+  )
+  assert.equal(allowed.gates.submit_allowed, true)
+
+  const compBypassAttempt = evaluatePipelineGates({
+    workloads: [
+      makeWorkload({
+        suite: 'suite-mono',
+        workload: 'mono_generic_hof_pipeline',
+        target: 'tky-native',
+        median_ms: MS_TEN,
+        checksum: '960118124459',
+      }),
+      makeWorkload({
+        suite: 'suite-mono',
+        workload: 'mono_generic_hof_pipeline',
+        target: 'rust-native',
+        median_ms: MS_TEN,
+        checksum: '999999999999',
+        verified: false,
+      }),
+    ],
+    scaling: [],
+    naEntries: [],
+    audits: Object.fromEntries([]),
+    cleanupVerified: true,
+    allowedTkyBugs: ['suite-mono/mono_generic_hof_pipeline/rust-native'],
+  })
+  assert.equal(compBypassAttempt.gates.checksum_passed, false)
+  assert.equal(compBypassAttempt.gates.submit_allowed, false)
 }
 
 void describe('pipeline gates, locking, cleanup, compression, and single-run report', () => {
@@ -417,5 +588,7 @@ void describe('pipeline gates, locking, cleanup, compression, and single-run rep
   })
 
   void it('renders standalone single-run report without previous-run comparison sections', runSingleReportTest)
+  void it('keeps crash gate fail-closed unless explicitly acknowledged via allowedTkyCrashes', testAllowTkyCrashGate)
+  void it('keeps checksum gate fail-closed unless frozen tky-* bug is explicitly acknowledged', testAllowTkyBugGate)
   void it('adapts legacy v1 latest.json reports cleanly', runLegacyAdapterTest)
 })

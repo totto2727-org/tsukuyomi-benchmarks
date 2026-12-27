@@ -1,0 +1,108 @@
+namespace suite_parallel_blood
+
+fn fib_work(n: i64, seed: i64) -> i64 {
+    let modv: i64 = 1000000000039
+    let acc: i64 = seed
+    let i: i64 = 0
+    while i < n {
+        acc = (acc * 131 + i * 7 + 17) % modv
+        i = i + 1
+    }
+    acc
+}
+
+fn sum_slice(xs: [i64]) -> i64 {
+    let modv: i64 = 1000000000039
+    let acc: i64 = 0
+    let i: u64 = 0
+    let n = xs.len()
+    while i < n {
+        acc = (acc * 131 + xs[i] + 17) % modv
+        i = i + 1
+    }
+    acc
+}
+
+fn make_inputs(n: u64) -> Vec<i64> {
+    let src: Vec<i64> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        src.push((i.to_i64() * 37 + 13) % 1000003)
+        i = i + 1
+    }
+    src
+}
+
+fn bench_fiber_spawn_join(count: u64) -> i64 needs { std.tasks.Tasks } {
+    let out: Vec<i64> = scope {
+        let handles: Vec<std.tasks.Task<i64, std.tasks.NoError>> = Vec.with_capacity(count)
+        let i: u64 = 0
+        while i < count {
+            let seed = i.to_i64() + 1
+            let h = fork { fib_work(50, seed) }
+            handles.push(move h)
+            i = i + 1
+        }
+        let res: Vec<i64> = Vec.with_capacity(count)
+        handles.drain_with { move h =>
+            res.push(std.tasks.Task.join_ok(move h))
+        }
+        res
+    }
+    sum_slice(out)
+}
+
+fn bench_parallel_map(n: u64) -> i64 needs { std.tasks.Tasks } {
+    let src = make_inputs(n)
+    let out = std.tasks.par_map(src, { x => fib_work(80, x) })
+    sum_slice(out)
+}
+
+fn bench_work_stealing(n: u64) -> i64 needs { std.tasks.Tasks } {
+    let src = make_inputs(n)
+    let out = std.tasks.par_map_dynamic(src, 256, { x => fib_work(120, x) })
+    sum_slice(out)
+}
+
+fn bench_pubsub(count: u64) -> i64 {
+    let ch: std.sync.Channel<i64> = std.sync.Channel.new(count)
+    let i: u64 = 0
+    while i < count {
+        let _ = ch.try_send(i.to_i64())
+        i = i + 1
+    }
+    let received: i64 = 0
+    let done = false
+    while !done {
+        match ch.try_recv() {
+            .Ok(_) => {
+                received = received + 1
+            }
+            .Err(_) => {
+                done = true
+            }
+        }
+    }
+    std.sync.Channel.release(move ch)
+    received
+}
+
+pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let mode = std.sys.Env.arg(0) ?? "all"
+    provide { std.tasks.PoolTasks } {
+        if mode == "fiber" {
+            std.sys.Stdio.write_out("fiber_spawn_join=${bench_fiber_spawn_join(10000)}\n")?
+        } else if mode == "parmap" {
+            std.sys.Stdio.write_out("parallel_map_chunked=${bench_parallel_map(50000)}\n")?
+        } else if mode == "scale" {
+            std.sys.Stdio.write_out("work_stealing_scale=${bench_work_stealing(40000)}\n")?
+        } else if mode == "pubsub" {
+            std.sys.Stdio.write_out("rpc_pubsub=${bench_pubsub(10000)}\n")?
+        } else {
+            std.sys.Stdio.write_out("fiber_spawn_join=${bench_fiber_spawn_join(10000)}\n")?
+            std.sys.Stdio.write_out("parallel_map_chunked=${bench_parallel_map(50000)}\n")?
+            std.sys.Stdio.write_out("work_stealing_scale=${bench_work_stealing(40000)}\n")?
+            std.sys.Stdio.write_out("rpc_pubsub=${bench_pubsub(10000)}\n")?
+        }
+    }
+}

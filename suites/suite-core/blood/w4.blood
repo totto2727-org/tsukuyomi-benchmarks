@@ -1,0 +1,5 @@
+namespace suite_core_blood.w4
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("w4_effect_handlers=${suite_core_blood.w4_effect_handlers()}\n")?
+}

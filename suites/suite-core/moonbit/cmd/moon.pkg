@@ -1,0 +1,6 @@
+import {
+  "totto2727/suite_core_moonbit/lib",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")

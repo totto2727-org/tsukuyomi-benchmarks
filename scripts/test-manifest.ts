@@ -7,7 +7,14 @@ import { Array, String } from 'effect'
 
 import { buildSuiteManifest } from './manifest.ts'
 import type { SuiteId } from './schema.ts'
-import { buildTkyCommandArgs, TKY_CLI_CONFIG } from './tky-cli-config.ts'
+import {
+  buildTkyCommandArgs,
+  buildTkyDevCommandArgs,
+  buildTkyFmtCheckArgs,
+  buildTkyProveArgs,
+  buildTkyTestArgs,
+  TKY_CLI_CONFIG,
+} from './tky-cli-config.ts'
 
 const REQUIRED_SUITES: SuiteId[] = [
   'suite-compile',
@@ -57,5 +64,45 @@ void describe('suite manifest and centralized tky CLI config', () => {
       'out/app.wasm',
       'app',
     ])
+    assert.deepEqual(buildTkyDevCommandArgs({ outputPath: 'out/dev', projectDir: 'app', noCache: true }), [
+      'build',
+      '--no-cache',
+      '--backend',
+      'c',
+      '-o',
+      'out/dev',
+      'app',
+    ])
+    assert.deepEqual(buildTkyFmtCheckArgs('app'), ['fmt', '--check', 'app'])
+    assert.deepEqual(buildTkyTestArgs('app'), ['test', 'app'])
+    assert.deepEqual(buildTkyProveArgs('app'), ['prove', '--check-sync', 'app'])
+  })
+
+  void it('enforces suite-ui Tsukuyomi/NSH/Blood restriction and documents new targets', () => {
+    const manifest = buildSuiteManifest()
+    const uiRows = Array.filter(manifest.workloads, (row) => row.suite === 'suite-ui')
+    assert.ok(Array.isReadonlyArrayNonEmpty(uiRows))
+    const forbidden = new Set(['go-native', 'moonbit-native', 'moonbit-wasm-gc', 'js-node'])
+    const uiOk = Array.every(
+      uiRows,
+      (row) =>
+        !Array.some(row.targets, (target) => forbidden.has(target)) &&
+        Array.some(row.na, (entry) => entry.target === 'go-native' && entry.reason.includes('msg_59ef39edf938')),
+    )
+    assert.ok(uiOk)
+    const allTargets = new Set<string>(Array.flatMap(manifest.workloads, (row) => row.targets))
+    const expectedTargets = ['go-native', 'moonbit-native', 'moonbit-wasm-gc', 'blood-wasm', 'js-node']
+    assert.ok(Array.every(expectedTargets, (target) => allTargets.has(target)))
+    const allWorkloads = new Set(Array.map(manifest.workloads, (row) => row.workload))
+    const expectedWorkloads = [
+      'w1_pure_cpu__dev',
+      'w2_adt_memory__dev',
+      'collections_core__dev',
+      'cli_fmt',
+      'cli_check',
+      'cli_test',
+      'cli_prove',
+    ]
+    assert.ok(Array.every(expectedWorkloads, (name) => allWorkloads.has(name)))
   })
 })

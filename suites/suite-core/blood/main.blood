@@ -76,7 +76,7 @@ fn count_primes(limit: i64) -> i64 {
     count
 }
 
-fn w1_pure_cpu() -> i64 {
+pub fn w1_pure_cpu() -> i64 {
     let modv: i64 = 1000000000039
     let f38: i64 = fib(38)
     let p_count: i64 = count_primes(500000)
@@ -132,13 +132,13 @@ fn fold_tree(t: Tree, acc: i64) -> i64 {
     }
 }
 
-fn w2_adt_memory() -> i64 {
+pub fn w2_adt_memory() -> i64 {
     let t0 = build_tree(200000, 42)
     let t1 = transform_tree(t0, 0)
     fold_tree(t1, 0)
 }
 
-fn w3_buffer_scan() -> i64 {
+pub fn w3_buffer_scan() -> i64 {
     let modv: i64 = 1000000000039
     let n: u64 = 1000000
     let buf: Vec<i64> = Vec.with_capacity(n)
@@ -181,7 +181,7 @@ fn w4_inner(id: i64) -> i64 needs { ComputeConfig, ResourceTracker } fails { Tas
     x
 }
 
-fn w4_effect_handlers() -> i64 {
+pub fn w4_effect_handlers() -> i64 {
     let modv: i64 = 1000000000039
     provide { LiveComputeConfig, MemTracker() } {
         let acc: i64 = 0
@@ -203,7 +203,7 @@ fn w4_effect_handlers() -> i64 {
     }
 }
 
-fn w5_simd_math() -> i64 {
+pub fn w5_simd_math() -> i64 {
     let modv: i64 = 1000000000039
     let bias0 = std.simd.f32x4.from_array([1.0, 2.0, 3.0, 4.0])
     let bias1 = std.simd.f32x4.from_array([0.5, 0.75, 1.25, 1.5])

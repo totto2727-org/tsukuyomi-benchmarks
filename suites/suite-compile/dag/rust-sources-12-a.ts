@@ -16,10 +16,18 @@ pub enum Lane {
     West,
 }
 
-pub fn norm(x: i64) -> i64 { x.rem_euclid(MOD_VAL) }
-pub fn add_mod(a: i64, b: i64) -> i64 { norm(norm(a) + norm(b)) }
-pub fn sub_mod(a: i64, b: i64) -> i64 { norm(norm(a) - norm(b)) }
-pub fn mul_small(a: i64, k: i64) -> i64 { norm(norm(a) * norm(k)) }
+pub fn norm(x: i64) -> i64 {
+    x.rem_euclid(MOD_VAL)
+}
+pub fn add_mod(a: i64, b: i64) -> i64 {
+    norm(norm(a) + norm(b))
+}
+pub fn sub_mod(a: i64, b: i64) -> i64 {
+    norm(norm(a) - norm(b))
+}
+pub fn mul_small(a: i64, k: i64) -> i64 {
+    norm(norm(a) * norm(k))
+}
 
 pub fn mix2(a: i64, b: i64) -> i64 {
     let x = add_mod(mul_small(a, 131), mul_small(b, 257));
@@ -100,14 +108,25 @@ pub fn base_digest(seed: i64) -> i64 {
 }
 `
 
-export const rustP01Math = `pub enum ArithOp { OpPlus, OpMinus, OpScale(i64), OpTwist(i64) }
-pub enum Term { Lit(i64), PairTerm(ArithOp, i64, i64), FoldTerm(ArithOp, i64) }
+export const rustP01Math = `pub enum ArithOp {
+    OpPlus,
+    OpMinus,
+    OpScale(i64),
+    OpTwist(i64),
+}
+pub enum Term {
+    Lit(i64),
+    PairTerm(ArithOp, i64, i64),
+    FoldTerm(ArithOp, i64),
+}
 
 pub fn eval_op(op: ArithOp, a: i64, b: i64) -> i64 {
     match op {
         ArithOp::OpPlus => p00_base::add_mod(a, b),
         ArithOp::OpMinus => p00_base::sub_mod(a, b),
-        ArithOp::OpScale(k) => p00_base::add_mod(p00_base::mul_small(a, k), p00_base::mul_small(b, 3)),
+        ArithOp::OpScale(k) => {
+            p00_base::add_mod(p00_base::mul_small(a, k), p00_base::mul_small(b, 3))
+        }
         ArithOp::OpTwist(k) => p00_base::mix2(p00_base::add_mod(a, k), p00_base::add_mod(b, 19)),
     }
 }
@@ -170,7 +189,11 @@ pub fn math_kernel(a: i64, b: i64) -> i64 {
 
 pub fn weighted_step(val: i64, w: i64) -> i64 {
     let n = p00_base::norm(w) % 19 + 1;
-    eval_op(ArithOp::OpScale(n), val, p00_base::lane_weight(p00_base::lane_from_index(val)))
+    eval_op(
+        ArithOp::OpScale(n),
+        val,
+        p00_base::lane_weight(p00_base::lane_from_index(val)),
+    )
 }
 
 pub fn math_digest(seed: i64) -> i64 {
@@ -181,9 +204,23 @@ pub fn math_digest(seed: i64) -> i64 {
 `
 
 export const rustP02Types = `#[derive(Clone, Copy)]
-pub enum Tag { TagCore, TagEdge, TagLeaf, TagRoot }
-pub enum NodeShape { Scalar(i64), Pair(i64, i64), Triple(i64, i64, i64), Tagged(Tag, i64) }
-pub struct Meta { pub tag: Tag, pub rev: i64, pub digest: i64 }
+pub enum Tag {
+    TagCore,
+    TagEdge,
+    TagLeaf,
+    TagRoot,
+}
+pub enum NodeShape {
+    Scalar(i64),
+    Pair(i64, i64),
+    Triple(i64, i64, i64),
+    Tagged(Tag, i64),
+}
+pub struct Meta {
+    pub tag: Tag,
+    pub rev: i64,
+    pub digest: i64,
+}
 
 pub fn tag_from_int(x: i64) -> Tag {
     match p00_base::norm(x) % 4 {
@@ -195,11 +232,21 @@ pub fn tag_from_int(x: i64) -> Tag {
 }
 
 pub fn tag_weight(t: Tag) -> i64 {
-    match t { Tag::TagCore => 17, Tag::TagEdge => 31, Tag::TagLeaf => 47, Tag::TagRoot => 71 }
+    match t {
+        Tag::TagCore => 17,
+        Tag::TagEdge => 31,
+        Tag::TagLeaf => 47,
+        Tag::TagRoot => 71,
+    }
 }
 
 pub fn rotate_tag(t: Tag) -> Tag {
-    match t { Tag::TagCore => Tag::TagEdge, Tag::TagEdge => Tag::TagLeaf, Tag::TagLeaf => Tag::TagRoot, Tag::TagRoot => Tag::TagCore }
+    match t {
+        Tag::TagCore => Tag::TagEdge,
+        Tag::TagEdge => Tag::TagLeaf,
+        Tag::TagLeaf => Tag::TagRoot,
+        Tag::TagRoot => Tag::TagCore,
+    }
 }
 
 pub fn shape_score(s: &NodeShape) -> i64 {
@@ -215,10 +262,16 @@ pub fn build_meta(seed: i64) -> Meta {
     let tag = tag_from_int(seed);
     let lane = p00_base::lane_from_index(p00_base::add_mod(seed, 3));
     let rev = p00_base::add_mod(p00_base::mul_small(seed, 13), p00_base::lane_weight(lane));
-    Meta { tag, rev, digest: p00_base::base_digest(seed) }
+    Meta {
+        tag,
+        rev,
+        digest: p00_base::base_digest(seed),
+    }
 }
 
-pub fn meta_score(m: &Meta) -> i64 { p00_base::mix3(tag_weight(m.tag), m.rev, m.digest) }
+pub fn meta_score(m: &Meta) -> i64 {
+    p00_base::mix3(tag_weight(m.tag), m.rev, m.digest)
+}
 
 pub fn classify(seed: i64) -> NodeShape {
     let n = p00_base::norm(seed);
@@ -236,25 +289,51 @@ pub fn types_digest(seed: i64) -> i64 {
     for rem in [2_i64, 1] {
         let nt = rotate_tag(m.tag);
         let nr = p00_base::add_mod(m.rev, p00_base::mul_small(rem, tag_weight(nt)));
-        let nd = p00_base::mix2(m.digest, p00_base::score_seed(&p00_base::SeedKind::Gamma(nr)));
-        m = Meta { tag: nt, rev: nr, digest: nd };
+        let nd = p00_base::mix2(
+            m.digest,
+            p00_base::score_seed(&p00_base::SeedKind::Gamma(nr)),
+        );
+        m = Meta {
+            tag: nt,
+            rev: nr,
+            digest: nd,
+        };
         let sh = classify(p00_base::add_mod(acc, rem));
         acc = p00_base::add_mod(acc, p00_base::mix2(meta_score(&m), shape_score(&sh)));
     }
-    p00_base::mix2(acc, shape_score(&NodeShape::Tagged(tag_from_int(acc), seed)))
+    p00_base::mix2(
+        acc,
+        shape_score(&NodeShape::Tagged(tag_from_int(acc), seed)),
+    )
 }
 `
 
 export const rustP03Codec = `#[derive(Clone, Copy)]
-pub enum WireTag { WireInt, WirePair, WireMeta }
-pub struct Frame { pub wt: WireTag, pub payload: i64, pub chk: i64 }
+pub enum WireTag {
+    WireInt,
+    WirePair,
+    WireMeta,
+}
+pub struct Frame {
+    pub wt: WireTag,
+    pub payload: i64,
+    pub chk: i64,
+}
 
 pub fn wire_weight(wt: WireTag) -> i64 {
-    match wt { WireTag::WireInt => 29, WireTag::WirePair => 53, WireTag::WireMeta => 89 }
+    match wt {
+        WireTag::WireInt => 29,
+        WireTag::WirePair => 53,
+        WireTag::WireMeta => 89,
+    }
 }
 
 pub fn wire_from_tag(t: p02_types::Tag) -> WireTag {
-    match t { p02_types::Tag::TagCore => WireTag::WireInt, p02_types::Tag::TagLeaf => WireTag::WireMeta, _ => WireTag::WirePair }
+    match t {
+        p02_types::Tag::TagCore => WireTag::WireInt,
+        p02_types::Tag::TagLeaf => WireTag::WireMeta,
+        _ => WireTag::WirePair,
+    }
 }
 
 pub fn crc_step(acc: i64, byte_val: i64) -> i64 {
@@ -277,12 +356,19 @@ pub fn encode_frame(seed: i64) -> Frame {
 
 pub fn decode_weight(f: &Frame) -> i64 {
     let w = wire_weight(f.wt);
-    let base = p01_math::eval_term(p01_math::Term::PairTerm(p01_math::ArithOp::OpScale(w), f.payload, f.chk));
+    let base = p01_math::eval_term(p01_math::Term::PairTerm(
+        p01_math::ArithOp::OpScale(w),
+        f.payload,
+        f.chk,
+    ));
     crc_step(base, w)
 }
 
 pub fn pack_pair(a: i64, b: i64) -> i64 {
-    crc_step(decode_weight(&encode_frame(a)), decode_weight(&encode_frame(b)) % 991)
+    crc_step(
+        decode_weight(&encode_frame(a)),
+        decode_weight(&encode_frame(b)) % 991,
+    )
 }
 
 pub fn codec_pass(seed: i64) -> i64 {
@@ -304,13 +390,23 @@ pub fn codec_digest(seed: i64) -> i64 {
 }
 `
 
-export const rustP04Graph = `pub enum VisitState { Unseen, Open(i64), Closed(i64) }
-pub enum Edge { Directed(i64, i64, i64), Skip(i64, i64) }
+export const rustP04Graph = `pub enum VisitState {
+    Unseen,
+    Open(i64),
+    Closed(i64),
+}
+pub enum Edge {
+    Directed(i64, i64, i64),
+    Skip(i64, i64),
+}
 
 pub fn edge_cost(e: &Edge) -> i64 {
     match *e {
         Edge::Directed(s, d, w) => p01_math::weighted_step(p00_base::mix2(s, d), w),
-        Edge::Skip(d, boost) => p00_base::add_mod(p00_base::mul_small(d, 19), p02_types::shape_score(&p02_types::NodeShape::Scalar(boost))),
+        Edge::Skip(d, boost) => p00_base::add_mod(
+            p00_base::mul_small(d, 19),
+            p02_types::shape_score(&p02_types::NodeShape::Scalar(boost)),
+        ),
     }
 }
 
@@ -318,19 +414,33 @@ fn relax(st: VisitState, e: &Edge) -> VisitState {
     let c = edge_cost(e);
     match st {
         VisitState::Unseen => VisitState::Open(c),
-        VisitState::Open(prev) => if c < prev { VisitState::Open(c) } else { VisitState::Closed(p00_base::add_mod(prev, p00_base::norm(c) % 977)) },
+        VisitState::Open(prev) => {
+            if c < prev {
+                VisitState::Open(c)
+            } else {
+                VisitState::Closed(p00_base::add_mod(prev, p00_base::norm(c) % 977))
+            }
+        }
         VisitState::Closed(prev) => VisitState::Closed(p00_base::mix2(prev, c)),
     }
 }
 
 fn state_value(st: &VisitState) -> i64 {
-    match *st { VisitState::Unseen => 0, VisitState::Open(v) => p00_base::add_mod(v, 13), VisitState::Closed(v) => p00_base::add_mod(p00_base::mul_small(v, 3), 29) }
+    match *st {
+        VisitState::Unseen => 0,
+        VisitState::Open(v) => p00_base::add_mod(v, 13),
+        VisitState::Closed(v) => p00_base::add_mod(p00_base::mul_small(v, 3), 29),
+    }
 }
 
 fn make_edge(idx: i64, seed: i64) -> Edge {
     match p00_base::norm(idx + seed) % 3 {
         0 => Edge::Directed(idx, p00_base::add_mod(seed, idx), idx % 17 + 2),
-        1 => Edge::Directed(p00_base::add_mod(seed, 5), idx, p02_types::tag_weight(p02_types::tag_from_int(idx))),
+        1 => Edge::Directed(
+            p00_base::add_mod(seed, 5),
+            idx,
+            p02_types::tag_weight(p02_types::tag_from_int(idx)),
+        ),
         _ => Edge::Skip(p00_base::add_mod(seed, idx), idx * 7 + 3),
     }
 }
@@ -338,7 +448,10 @@ fn make_edge(idx: i64, seed: i64) -> Edge {
 fn walk_depth(mut st: VisitState, mut seed: i64, mut rem: i64, mut acc: i64) -> i64 {
     while rem > 0 {
         st = relax(st, &make_edge(rem, seed));
-        acc = p00_base::add_mod(acc, p00_base::mix2(state_value(&st), p01_math::series_sum(rem)));
+        acc = p00_base::add_mod(
+            acc,
+            p00_base::mix2(state_value(&st), p01_math::series_sum(rem)),
+        );
         seed = p00_base::add_mod(seed, 11);
         rem -= 1;
     }
@@ -347,13 +460,26 @@ fn walk_depth(mut st: VisitState, mut seed: i64, mut rem: i64, mut acc: i64) -> 
 
 pub fn branch_score(seed: i64) -> i64 {
     let s1 = walk_depth(VisitState::Unseen, seed, 2, 0);
-    let s2 = walk_depth(VisitState::Open(p02_types::types_digest(seed)), p00_base::add_mod(seed, 7), 1, s1);
-    let s3 = walk_depth(VisitState::Closed(p00_base::base_digest(seed)), p00_base::add_mod(seed, 19), 1, s2);
+    let s2 = walk_depth(
+        VisitState::Open(p02_types::types_digest(seed)),
+        p00_base::add_mod(seed, 7),
+        1,
+        s1,
+    );
+    let s3 = walk_depth(
+        VisitState::Closed(p00_base::base_digest(seed)),
+        p00_base::add_mod(seed, 19),
+        1,
+        s2,
+    );
     p00_base::mix3(s1, s2, s3)
 }
 
 pub fn graph_step(node: i64, w: i64) -> i64 {
-    p00_base::mix2(edge_cost(&Edge::Directed(node, p00_base::add_mod(node, w), 5)), edge_cost(&Edge::Skip(w, node)))
+    p00_base::mix2(
+        edge_cost(&Edge::Directed(node, p00_base::add_mod(node, w), 5)),
+        edge_cost(&Edge::Skip(w, node)),
+    )
 }
 
 pub fn graph_digest(seed: i64) -> i64 {
@@ -362,19 +488,50 @@ pub fn graph_digest(seed: i64) -> i64 {
 }
 `
 
-export const rustP05Filter = `pub enum Verdict { Keep(i64), Trim(i64), Drop }
-pub enum Predicate { ModZero(i64), Above(i64), Below(i64), Band(i64, i64) }
+export const rustP05Filter = `pub enum Verdict {
+    Keep(i64),
+    Trim(i64),
+    Drop,
+}
+pub enum Predicate {
+    ModZero(i64),
+    Above(i64),
+    Below(i64),
+    Band(i64, i64),
+}
 
 pub fn eval_pred(pred: Predicate, x: i64) -> Verdict {
     let sx = x.abs();
     match pred {
         Predicate::ModZero(k) => {
             let d = if k <= 0 { 2 } else { k };
-            if sx % d == 0 { Verdict::Keep(sx + d) } else { Verdict::Drop }
+            if sx % d == 0 {
+                Verdict::Keep(sx + d)
+            } else {
+                Verdict::Drop
+            }
         }
-        Predicate::Above(lim) => if sx > lim { Verdict::Keep(sx) } else { Verdict::Trim(lim) },
-        Predicate::Below(lim) => if sx < lim { Verdict::Keep(lim - sx) } else { Verdict::Drop },
-        Predicate::Band(lo, hi) => if sx >= lo && sx <= hi { Verdict::Keep(sx) } else { Verdict::Trim(lo + hi) },
+        Predicate::Above(lim) => {
+            if sx > lim {
+                Verdict::Keep(sx)
+            } else {
+                Verdict::Trim(lim)
+            }
+        }
+        Predicate::Below(lim) => {
+            if sx < lim {
+                Verdict::Keep(lim - sx)
+            } else {
+                Verdict::Drop
+            }
+        }
+        Predicate::Band(lo, hi) => {
+            if sx >= lo && sx <= hi {
+                Verdict::Keep(sx)
+            } else {
+                Verdict::Trim(lo + hi)
+            }
+        }
     }
 }
 

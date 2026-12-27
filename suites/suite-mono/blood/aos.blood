@@ -1,0 +1,5 @@
+namespace suite_mono_blood.aos
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("mono_aos_struct_scan=${suite_mono_blood.mono_aos_struct_scan()}\n")?
+}

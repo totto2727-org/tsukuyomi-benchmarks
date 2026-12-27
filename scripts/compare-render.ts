@@ -130,18 +130,32 @@ export const renderComparisonReport = (comparison: RunComparison): string => {
   const detailRows = Array.map(
     comparison.workload_diffs,
     (row) =>
-      `| ${row.suite} | ${row.workload} | \`${row.target}\` | ${renderRuntimeCell(row)} | ${formatRatioShift(row.tky_rust_ratio)} | ${formatRatioShift(row.tky_blood_ratio)} | ${formatDelta(row.rss_kib, 'KiB', false)} | ${renderSizeDiffColumn(row)} | ${formatDelta(row.compile_ms, 'ms', false)} |`,
+      `| ${row.suite} | ${row.workload} | \`${row.target}\` | ${renderRuntimeCell(row)} | ${formatRatioShift(row.tky_go_ratio)} | ${formatRatioShift(row.tky_moonbit_ratio)} | ${formatRatioShift(row.tky_blood_ratio)} | ${formatRatioShift(row.tky_rust_ratio)} | ${formatRatioShift(row.tky_js_ratio)} | ${formatDelta(row.rss_kib, 'KiB', false)} | ${renderSizeDiffColumn(row)} | ${formatDelta(row.compile_ms, 'ms', false)} |`,
   )
   const compileSection = Array.isReadonlyArrayNonEmpty(comparison.compile_diffs)
     ? [
         '## Compile Metric Diffs (`suite-compile`)',
         '',
-        '| Workload | Target | Cold Release Δ | Warm Leaf Δ | Warm Root Δ | Check Δ | Raw Size Δ | Stripped Size Δ |',
-        '| --- | --- | --- | --- | --- | --- | --- | --- |',
+        '| Workload | Target | Cold Release Δ | Warm Leaf Δ | Warm Root Δ | Cold Dev Δ | Warm Leaf Dev Δ | Check Δ | Raw Size Δ | Stripped Size Δ |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
         ...Array.map(
           comparison.compile_diffs,
           (row) =>
-            `| ${row.workload} | \`${row.target}\` | ${formatDelta(row.cold_release_ms, 'ms', false)} | ${formatDelta(row.warm_leaf_ms, 'ms', false)} | ${formatDelta(row.warm_root_ms, 'ms', false)} | ${formatDelta(row.check_ms, 'ms', false)} | ${formatDelta(row.size_raw, 'B', true)} | ${formatDelta(row.size_stripped, 'B', true)} |`,
+            `| ${row.workload} | \`${row.target}\` | ${formatDelta(row.cold_release_ms, 'ms', false)} | ${formatDelta(row.warm_leaf_ms, 'ms', false)} | ${formatDelta(row.warm_root_ms, 'ms', false)} | ${formatDelta(row.cold_dev_ms, 'ms', false)} | ${formatDelta(row.warm_leaf_dev_ms, 'ms', false)} | ${formatDelta(row.check_ms, 'ms', false)} | ${formatDelta(row.size_raw, 'B', true)} | ${formatDelta(row.size_stripped, 'B', true)} |`,
+        ),
+        '',
+      ]
+    : []
+  const cliCommandSection = Array.isReadonlyArrayNonEmpty(comparison.cli_command_diffs)
+    ? [
+        '## Basic CLI Command Diffs (fmt / check / test / prove)',
+        '',
+        '| Workload | Command | Target | Invocation | Cold Δ | Warm Δ |',
+        '| --- | --- | --- | --- | --- | --- |',
+        ...Array.map(
+          comparison.cli_command_diffs,
+          (row) =>
+            `| ${row.workload} | \`${row.command}\` | \`${row.target}\` | \`${row.invocation}\` | ${formatDelta(row.cold_ms, 'ms', false)} | ${formatDelta(row.warm_ms, 'ms', false)} |`,
         ),
         '',
       ]
@@ -177,11 +191,12 @@ export const renderComparisonReport = (comparison: RunComparison): string => {
     ...renderHighlightSection('Key Regressions', comparison.regressions),
     '## Per-Workload Detailed Diff',
     '',
-    '| Suite | Workload | Target | Runtime `prev -> curr` | `tky/rust` | `tky/blood` | Peak RSS Δ | Binary & Wasm Size Δ | Compile Time Δ |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Suite | Workload | Target | Runtime `prev -> curr` | `tky/go` | `tky/mbt` | `tky/blood` | `tky/rust` | `tky/js` | Peak RSS Δ | Binary & Wasm Size Δ | Compile Time Δ |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...detailRows,
     '',
     ...compileSection,
+    ...cliCommandSection,
     ...scalingSection,
     ...renderPresenceSection('Added Workloads', comparison.added_workloads),
     ...renderPresenceSection('Removed Workloads', comparison.removed_workloads),

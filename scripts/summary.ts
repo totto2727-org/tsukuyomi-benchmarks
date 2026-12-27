@@ -1,6 +1,13 @@
 import { Array, Option, Predicate } from 'effect'
 
-import type { BenchmarkV2Report, CompileMetric, ScalingResult, TriageItem, WorkloadResult } from './schema.ts'
+import type {
+  BenchmarkV2Report,
+  CliCommandMetric,
+  CompileMetric,
+  ScalingResult,
+  TriageItem,
+  WorkloadResult,
+} from './schema.ts'
 import { isUnresolvedTriageItem } from './triage.ts'
 
 const DECIMALS = 2
@@ -33,7 +40,10 @@ const renderWorkloadRow = (row: WorkloadResult): string => {
 }
 
 const renderCompileRow = (row: CompileMetric): string =>
-  `| ${row.workload} | \`${row.target}\` | ${formatFixed(row.cold_release_ms)} | ${formatFixed(row.warm_leaf_ms)} | ${formatFixed(row.warm_root_ms)} | ${formatFixed(row.check_ms)} | ${formatBytes(row.size?.size_bytes_raw)} | ${formatBytes(row.size?.size_bytes_stripped)} | ${formatBytes(row.size?.size_bytes_gzip)} | ${formatBytes(row.size?.size_bytes_brotli)} | ${row.verified ? 'ok' : 'FAIL'} |`
+  `| ${row.workload} | \`${row.target}\` | ${formatFixed(row.cold_release_ms)} | ${formatFixed(row.warm_leaf_ms)} | ${formatFixed(row.warm_root_ms)} | ${formatFixed(row.cold_dev_ms)} | ${formatFixed(row.warm_leaf_dev_ms)} | ${formatFixed(row.check_ms)} | ${formatBytes(row.size?.size_bytes_raw)} | ${formatBytes(row.size?.size_bytes_stripped)} | ${formatBytes(row.size?.size_bytes_gzip)} | ${formatBytes(row.size?.size_bytes_brotli)} | ${row.verified ? 'ok' : 'FAIL'} |`
+
+const renderCliCommandRow = (row: CliCommandMetric): string =>
+  `| ${row.workload} | \`${row.command}\` | \`${row.target}\` | \`${row.invocation}\` | ${formatFixed(row.cold_ms)} | ${formatFixed(row.warm_ms)} | ${row.verified ? 'ok' : 'FAIL'} | ${row.note ?? ''} |`
 
 const renderScalingRow = (row: ScalingResult): string =>
   `| ${row.suite} | ${row.workload} | \`${row.target}\` | ${row.threads_1_ms.toFixed(DECIMALS)} | ${row.threads_2_ms.toFixed(DECIMALS)} | ${row.threads_4_ms.toFixed(DECIMALS)} | ${row.threads_8_ms.toFixed(DECIMALS)} | ${row.speedup_8t.toFixed(DECIMALS)}x | ${row.scaling_break ? 'YES (P0)' : 'no'} |`
@@ -105,8 +115,8 @@ const renderHeader = (report: BenchmarkV2Report): string[] => [
   `- **Host**: \`${report.host.hostname}\` — **${report.host.cpu_model}** (${report.host.logical_cpus} logical CPUs, ${report.host.os}/${report.host.arch}, kernel ${report.host.kernel}, load \`${report.host.load_avg_before}\`)`,
   `- **Single-host ABBA integrity**: All ratios computed exclusively from \`${report.host.hostname}\`.`,
   `- **Tsukuyomi**: \`${report.tools.tky}\` (commit \`${report.tools.tky_commit}\`)`,
-  `- **Blood**: \`${report.tools.blood}\` | **Rust**: \`${report.tools.rustc}\` | **NSH**: \`${report.tools.nsh}\``,
-  `- **Wasm tools**: \`${report.tools.wasm_opt}\` | \`${report.tools.wasm_tools}\` | \`${report.tools.wasmtime}\``,
+  `- **Go**: \`${report.tools.go ?? 'unavailable'}\` | **MoonBit**: \`${report.tools.moon ?? 'unavailable'}\` | **Blood**: \`${report.tools.blood}\` | **Rust**: \`${report.tools.rustc}\` | **Node**: \`${report.tools.node}\` | **NSH**: \`${report.tools.nsh}\``,
+  `- **Wasm tools**: \`${report.tools.wasm_opt}\` | \`${report.tools.wasm_tools}\` | \`${report.tools.wasm_ld ?? 'unavailable'}\` | \`${report.tools.wasmtime}\``,
   `- **Iterations**: ${report.iterations} ABBA rounds (warmup ${report.warmup})`,
   '',
 ]
@@ -152,15 +162,27 @@ export const renderSummary = (report: BenchmarkV2Report): string => {
     ? [
         '## Compile & Artifact Sizes (suite-compile)',
         '',
-        '| Workload | Target | Cold Release ms | Warm Leaf ms | Warm Root ms | Check ms | Raw B | Stripped B | Gzip B | Brotli B | Check |',
-        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
+        '| Workload | Target | Cold Release ms | Warm Leaf ms | Warm Root ms | Cold Dev ms | Warm Leaf Dev ms | Check ms | Raw B | Stripped B | Gzip B | Brotli B | Check |',
+        '| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |',
         ...Array.map(report.compile, renderCompileRow),
         '',
       ]
     : []
+  const cliBlock =
+    Predicate.isNotNullish(report.cli_commands) && Array.isReadonlyArrayNonEmpty(report.cli_commands)
+      ? [
+          '## Basic CLI Commands (fmt / check / test / prove)',
+          '',
+          '| Workload | Command | Target | Invocation | Cold ms | Warm ms | Check | Note |',
+          '| --- | --- | --- | --- | ---: | ---: | --- | --- |',
+          ...Array.map(report.cli_commands, renderCliCommandRow),
+          '',
+        ]
+      : []
   const lines = [
     ...renderHeader(report),
     ...compileBlock,
+    ...cliBlock,
     '## Workloads (Release Native & Wasm)',
     '',
     '| Suite | Workload | Target | Median ms | Min ms | P95 ms | Peak RSS MiB | Live Allocs | Raw B | Stripped B | Gzip B | Brotli B | Wasm Imports |',

@@ -1,3 +1,5 @@
+namespace suite_mono_blood
+
 @derive(Copy)
 struct Particle {
     x: f64
@@ -20,7 +22,7 @@ struct Item {
     tag: i64
 }
 
-fn mono_aos_struct_scan() -> i64 {
+pub fn mono_aos_struct_scan() -> i64 {
     let modv: i64 = 1000000000039
     let n: u64 = 250000
     let arr: Vec<Particle> = Vec.with_capacity(n)
@@ -119,7 +121,7 @@ fn narrow_f32_pass(inp: [f32], mut out: [f32]) {
     }
 }
 
-fn mono_narrow_array_i8_f32() -> i64 {
+pub fn mono_narrow_array_i8_f32() -> i64 {
     let modv: i64 = 1000000000039
     let n: u64 = 1000000
     let src: Vec<u8> = Vec.with_capacity(n)
@@ -205,7 +207,7 @@ fn my_fold<A, B>(arr: [A], move init: B, f: (B, A) -> B) -> B {
     acc
 }
 
-fn mono_generic_hof_pipeline() -> i64 {
+pub fn mono_generic_hof_pipeline() -> i64 {
     let modv: i64 = 1000000000039
     let n: u64 = 200000
     let base: Vec<i64> = Vec.with_capacity(n)
@@ -304,7 +306,7 @@ fn generic_bsearch<T>(arr: [T], target: T, cmp: (T, T) -> i64) -> i64 {
     -1
 }
 
-fn mono_generic_container_sort() -> i64 {
+pub fn mono_generic_container_sort() -> i64 {
     let modv: i64 = 1000000000039
     let n: u64 = 100000
     let arr: Vec<Item> = Vec.with_capacity(n)

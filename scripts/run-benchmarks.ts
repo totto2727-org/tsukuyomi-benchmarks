@@ -7,10 +7,18 @@ import { buildSuiteManifest } from './manifest.ts'
 import { runSuiteCompile } from './runner-compile.ts'
 import type { RunnerContext } from './runner-context.ts'
 import { makeRunnerContext } from './runner-context.ts'
-import { runSuiteCore, runSuiteParallel } from './runner-core-parallel.ts'
+import { runSuiteCore } from './runner-core.ts'
 import { runSuiteMono } from './runner-mono.ts'
+import { runSuiteParallel } from './runner-parallel.ts'
 import { runSuiteStd, runSuiteUi } from './runner-std-ui.ts'
-import type { BenchmarkV2Report, CompileMetric, ScalingResult, SuiteId, WorkloadResult } from './schema.ts'
+import type {
+  BenchmarkV2Report,
+  CliCommandMetric,
+  CompileMetric,
+  ScalingResult,
+  SuiteId,
+  WorkloadResult,
+} from './schema.ts'
 import { BenchmarkV2ReportSchema } from './schema.ts'
 import { renderSummary } from './summary.ts'
 import { captureHostInfo, captureToolVersions, resolveTools } from './tools.ts'
@@ -102,8 +110,10 @@ const runTriageMode = Effect.fn('bench.runTriageMode')(function* (
 const runSingleSuite = Effect.fn('bench.runSingleSuite')(function* (ctx: RunnerContext, suite: SuiteId) {
   yield* Console.log(`=== Running ${suite} ===`)
   if (suite === 'suite-compile') {
+    const res = yield* runSuiteCompile(ctx)
     return {
-      compile: yield* runSuiteCompile(ctx),
+      compile: res.compile,
+      cliCommands: res.cliCommands,
       workloads: Array.empty<WorkloadResult>(),
       scaling: Array.empty<ScalingResult>(),
     }
@@ -111,6 +121,7 @@ const runSingleSuite = Effect.fn('bench.runSingleSuite')(function* (ctx: RunnerC
   if (suite === 'suite-core') {
     return {
       compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
       workloads: yield* runSuiteCore(ctx),
       scaling: Array.empty<ScalingResult>(),
     }
@@ -118,23 +129,31 @@ const runSingleSuite = Effect.fn('bench.runSingleSuite')(function* (ctx: RunnerC
   if (suite === 'suite-mono') {
     return {
       compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
       workloads: yield* runSuiteMono(ctx),
       scaling: Array.empty<ScalingResult>(),
     }
   }
   if (suite === 'suite-parallel') {
     const res = yield* runSuiteParallel(ctx)
-    return { compile: Array.empty<CompileMetric>(), workloads: res.workloads, scaling: res.scaling }
+    return {
+      compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
+      workloads: res.workloads,
+      scaling: res.scaling,
+    }
   }
   if (suite === 'suite-std') {
     return {
       compile: Array.empty<CompileMetric>(),
+      cliCommands: Array.empty<CliCommandMetric>(),
       workloads: yield* runSuiteStd(ctx),
       scaling: Array.empty<ScalingResult>(),
     }
   }
   return {
     compile: Array.empty<CompileMetric>(),
+    cliCommands: Array.empty<CliCommandMetric>(),
     workloads: yield* runSuiteUi(ctx),
     scaling: Array.empty<ScalingResult>(),
   }
@@ -180,6 +199,7 @@ const runExecuteMode = Effect.fn('bench.runExecuteMode')(function* (opts: {
   })
   const batches = yield* Effect.forEach(selected, (suite) => runSingleSuite(ctx, suite))
   const compile = Array.flatMap(batches, (batch) => batch.compile)
+  const cliCommands = Array.flatMap(batches, (batch) => batch.cliCommands)
   const workloads = Array.flatMap(batches, (batch) => batch.workloads)
   const scaling = Array.flatMap(batches, (batch) => batch.scaling)
   const naEntries = Array.flatMap(buildSuiteManifest().workloads, (entry) => entry.na)
@@ -193,6 +213,7 @@ const runExecuteMode = Effect.fn('bench.runExecuteMode')(function* (opts: {
     iterations: opts.iterations,
     warmup: opts.warmup,
     compile,
+    cli_commands: cliCommands,
     workloads,
     scaling,
     na_entries: naEntries,
@@ -201,7 +222,7 @@ const runExecuteMode = Effect.fn('bench.runExecuteMode')(function* (opts: {
   }
   const absOut = yield* writeReportFiles({ outPath: opts.outPath, summaryOut: opts.summaryOut, report })
   yield* Console.log(
-    `Completed ${selected.join(', ')}: ${compile.length} compile, ${workloads.length} workloads, ${scaling.length} scaling, ${triage.length} triage -> ${absOut}`,
+    `Completed ${selected.join(', ')}: ${compile.length} compile, ${cliCommands.length} cli, ${workloads.length} workloads, ${scaling.length} scaling, ${triage.length} triage -> ${absOut}`,
   )
 })
 

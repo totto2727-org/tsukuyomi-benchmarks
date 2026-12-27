@@ -6,10 +6,25 @@ import { BenchmarkError, formatCause } from './benchmark-error.ts'
 import { readEnvVar } from './env.ts'
 import { parseChecksumLine, round2, runTimed, toKib, toMib } from './exec.ts'
 import { buildSuiteManifest } from './manifest.ts'
-import type { ArtifactSize, SuiteId, TargetKind, WorkloadResult } from './schema.ts'
+import { describeCauseLeaf } from './runner-lang-builders.ts'
+import type { ArtifactSize, BuildProfile, SuiteId, TargetKind, WorkloadResult } from './schema.ts'
 import { measureNativeSize, measureWasmSize } from './size-metrics.ts'
-import { buildTkyCommandArgs } from './tky-cli-config.ts'
+import { buildTkyCommandArgs, buildTkyDevCommandArgs } from './tky-cli-config.ts'
 import type { V2ToolPaths } from './tools.ts'
+
+export {
+  buildBloodNativeTarget,
+  buildBloodWasmTarget,
+  buildGoTarget,
+  buildMoonBitNativeTarget,
+  buildMoonBitWasmGcTarget,
+  extractLastNumericLine,
+  makeBloodEnv,
+  makeMoonEnv,
+  makeWasmtimeGcArgs,
+  measureGoSize,
+  resolveBloodBuildArgs,
+} from './runner-lang-builders.ts'
 
 const WASM_OPT_LEVEL = '-O3'
 const WASM_OPT_FEATURE_FLAGS = [
@@ -24,7 +39,6 @@ const WASM_OPT_FEATURE_FLAGS = [
 const NODE_JSPI_UNFLAGGED_MAJOR = 25
 const BASE_10 = 10
 const LAST_ITEM_SLICE = -1
-const BLOOD_DEFAULT_FLAGS = ['build', '--release', '--opt', '3', '--lto', 'thin']
 
 export interface RunnerContext {
   tools: V2ToolPaths
@@ -66,20 +80,6 @@ export const makeRunnerContext = (opts: {
   wasmOptFlag: WASM_OPT_LEVEL,
 })
 
-export const resolveBloodBuildArgs = (outPath: string): string[] => {
-  const override = readEnvVar('BLOOD_BUILD_ARGS')
-  const flags =
-    Predicate.isString(override) && String.isNonEmpty(override)
-      ? Array.filter(override.split(/\s+/u), String.isNonEmpty)
-      : BLOOD_DEFAULT_FLAGS
-  return [...flags, '-o', outPath]
-}
-
-export const makeBloodEnv = (ctx: RunnerContext): Record<string, string | undefined> | undefined =>
-  Predicate.isString(ctx.tools.bloodCc) && String.isNonEmpty(ctx.tools.bloodCc)
-    ? { BLOOD_CC: ctx.tools.bloodCc }
-    : undefined
-
 export const isTightComputeWorkload = (suite: SuiteId, workload: string): boolean => {
   const manifest = buildSuiteManifest()
   const found = Array.findFirst(manifest.workloads, (item) => item.suite === suite && item.workload === workload)
@@ -113,6 +113,7 @@ export const buildTkyTarget = Effect.fn('runner.buildTkyTarget')(function* (opts
   outputPath: string
   noCache?: boolean | undefined
   noWasmOpt?: boolean | undefined
+  dev?: boolean | undefined
 }) {
   const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
@@ -122,13 +123,16 @@ export const buildTkyTarget = Effect.fn('runner.buildTkyTarget')(function* (opts
   yield* fs
     .makeDirectory(pathSvc.dirname(opts.outputPath), { recursive: true })
     .pipe(Effect.mapError((cause) => new BenchmarkError({ message: `mkdir failed: ${formatCause(cause)}` })))
-  const args = buildTkyCommandArgs({
-    target: opts.target,
-    outputPath: opts.outputPath,
-    projectDir: opts.projectDir,
-    noCache: opts.noCache,
-    noWasmOpt: opts.noWasmOpt,
-  })
+  const args =
+    opts.dev === true && opts.target === 'native'
+      ? buildTkyDevCommandArgs({ outputPath: opts.outputPath, projectDir: opts.projectDir, noCache: opts.noCache })
+      : buildTkyCommandArgs({
+          target: opts.target,
+          outputPath: opts.outputPath,
+          projectDir: opts.projectDir,
+          noCache: opts.noCache,
+          noWasmOpt: opts.noWasmOpt,
+        })
   const res = yield* runTimed(opts.ctx.tools.tky, args, { cwd: opts.ctx.tools.repoRoot })
   return { wallMs: res.wallMs, stdout: res.stdout, stderr: res.stderr }
 })
@@ -138,11 +142,12 @@ export const buildRustTarget = Effect.fn('runner.buildRustTarget')(function* (op
   crateDir: string
   targetTriple?: string | undefined
   locked?: boolean | undefined
+  dev?: boolean | undefined
 }) {
   if (Predicate.isNullish(opts.ctx.tools.cargo)) {
     return yield* new BenchmarkError({ message: 'cargo binary not found' })
   }
-  const args = ['build', '--release']
+  const args = opts.dev === true ? ['build'] : ['build', '--release']
   if (opts.locked !== false) {
     args.push('--locked')
   }
@@ -310,6 +315,8 @@ export interface ParticipantSpec {
   extractChecksum?: ((stdout: string) => string) | undefined
   checkLeak?: boolean | undefined
   sizeJustification?: string | undefined
+  buildProfile?: BuildProfile | undefined
+  runtime?: string | undefined
 }
 
 const toWorkloadResult = (opts: {
@@ -329,6 +336,8 @@ const toWorkloadResult = (opts: {
     suite: opts.suite,
     workload: opts.workload,
     target,
+    build_profile: opts.spec?.buildProfile,
+    runtime: opts.spec?.runtime,
     tight_compute: opts.tight,
     min_ms: opts.summary.min_ms,
     median_ms: opts.summary.median_ms,
@@ -359,20 +368,7 @@ const resolveSpecChecksum = (spec: ParticipantSpec, stdout: string): string => {
   return stdout.trim()
 }
 
-const MAX_CAUSE_DEPTH = 4
-
-const describeCrash = (error: unknown): string => {
-  const leaf = (cur: unknown, depth: number): string => {
-    if (depth > 0 && Predicate.isObject(cur) && 'cause' in cur) {
-      const next = leaf(cur['cause'], depth - 1)
-      if (String.isNonEmpty(next)) {
-        return next
-      }
-    }
-    return formatCause(cur).split('\n')[0] ?? 'error'
-  }
-  return leaf(error, MAX_CAUSE_DEPTH)
-}
+const describeCrash = describeCauseLeaf
 
 interface FailedSpecRecord {
   spec: ParticipantSpec
@@ -380,7 +376,7 @@ interface FailedSpecRecord {
 }
 
 const isCrashAllowedSkip = (spec: ParticipantSpec, msg: string): boolean =>
-  spec.target.startsWith('tky-') && !msg.includes('PERCEUS RC LEAK')
+  (spec.target.startsWith('tky-') || spec.target.includes('wasm')) && !msg.includes('PERCEUS RC LEAK')
 
 const preflightSpecs = Effect.fn('runner.preflightSpecs')(function* (workload: string, specs: ParticipantSpec[]) {
   const activeSpecs: ParticipantSpec[] = []

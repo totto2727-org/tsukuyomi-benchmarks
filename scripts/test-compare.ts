@@ -140,6 +140,114 @@ const verifySyntheticMetrics = (comparison: RunComparison): void => {
   assert.equal(w1.tky_rust_ratio.curr, 1)
 }
 
+const buildExpandedFixture = (cpuModel: string): BenchmarkV2Report => ({
+  ...makeReport(cpuModel, [
+    makeWorkload({ suite: 'suite-core', workload: 'w1_pure_cpu', target: 'tky-native', median_ms: 95 }),
+    makeWorkload({ suite: 'suite-core', workload: 'w1_pure_cpu', target: 'go-native', median_ms: 85 }),
+    makeWorkload({ suite: 'suite-core', workload: 'w1_pure_cpu', target: 'moonbit-native', median_ms: 90 }),
+    makeWorkload({
+      suite: 'suite-core',
+      workload: 'w1_pure_cpu',
+      target: 'moonbit-wasm-gc',
+      median_ms: 110,
+      runtime: 'wasmtime-gc',
+    }),
+    makeWorkload({
+      suite: 'suite-core',
+      workload: 'w1_pure_cpu',
+      target: 'blood-wasm',
+      median_ms: 120,
+      runtime: 'wasmtime-wasip1',
+    }),
+    makeWorkload({
+      suite: 'suite-core',
+      workload: 'w1_pure_cpu',
+      target: 'js-node',
+      median_ms: 150,
+      runtime: 'node-v8',
+    }),
+    makeWorkload({
+      suite: 'suite-core',
+      workload: 'w1_pure_cpu__dev',
+      target: 'tky-native',
+      median_ms: 180,
+      build_profile: 'dev',
+      runtime: 'native',
+    }),
+  ]),
+  compile: [
+    {
+      workload: 'minimal_hello',
+      target: 'tky-native',
+      cold_release_ms: 70,
+      cold_dev_ms: 50,
+      warm_leaf_ms: 20,
+      warm_leaf_dev_ms: 15,
+      verified: true,
+    },
+  ],
+  cli_commands: [
+    {
+      workload: 'minimal_hello',
+      command: 'fmt',
+      target: 'tky-native',
+      invocation: 'tky fmt --check',
+      cold_ms: 10,
+      warm_ms: 8,
+      verified: true,
+    },
+    {
+      workload: 'minimal_hello',
+      command: 'prove',
+      target: 'tky-native',
+      invocation: 'tky prove --check-sync',
+      cold_ms: 20,
+      warm_ms: 18,
+      verified: true,
+    },
+  ],
+})
+
+const testBackwardsCompatibility = async (): Promise<void> => {
+  const oldFinal = await runEffect(loadReportFile('results/nixos-final-361bed60.json'))
+  const oldLatest = await runEffect(loadReportFile('results/latest.json'))
+  const expanded = buildExpandedFixture(oldFinal.host.cpu_model)
+  const cmpFinal = await runEffect(
+    computeRunComparison({ prev: oldFinal, curr: expanded, prevId: 'old-final', currId: 'expanded' }),
+  )
+  const mdFinal = renderComparisonReport(cmpFinal)
+  assert.match(mdFinal, /tky\/go/u)
+  assert.match(mdFinal, /tky\/mbt/u)
+  assert.match(mdFinal, /tky\/js/u)
+  assert.match(mdFinal, /Cold Dev Δ/u)
+  const cmpLatest = await runEffect(
+    computeRunComparison({ prev: oldLatest, curr: expanded, prevId: 'old-latest', currId: 'expanded' }),
+  )
+  assert.equal(cmpLatest.cpu_mismatch, false)
+  const cmpCli = await runEffect(
+    computeRunComparison({
+      prev: expanded,
+      curr: {
+        ...expanded,
+        cli_commands: [
+          {
+            workload: 'minimal_hello',
+            command: 'fmt',
+            target: 'tky-native',
+            invocation: 'tky fmt --check',
+            cold_ms: 8,
+            warm_ms: 6,
+            verified: true,
+          },
+        ],
+      },
+      prevId: 'exp-a',
+      currId: 'exp-b',
+    }),
+  )
+  assert.match(renderComparisonReport(cmpCli), /Basic CLI Command Diffs/u)
+}
+
 void describe('standalone run comparison generator', () => {
   void it('fails closed on CPU mismatch and warns prominently when overridden', async () => {
     const prev = makeReport('AMD Ryzen 5 9600X', [
@@ -193,4 +301,9 @@ void describe('standalone run comparison generator', () => {
     assert.match(md, /crypto_compress/u)
     assert.match(md, /REGRESSED/u)
   })
+
+  void it(
+    'remains backwards compatible comparing nixos-final-361bed60 and latest against 5-lang+CLI+dev reports',
+    testBackwardsCompatibility,
+  )
 })

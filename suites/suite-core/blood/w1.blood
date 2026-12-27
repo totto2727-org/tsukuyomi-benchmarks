@@ -1,0 +1,5 @@
+namespace suite_core_blood.w1
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("w1_pure_cpu=${suite_core_blood.w1_pure_cpu()}\n")?
+}

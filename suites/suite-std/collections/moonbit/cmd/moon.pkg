@@ -1,0 +1,5 @@
+import {
+  "totto2727/suite_std_collections/lib",
+}
+
+pkgtype(kind: "executable")

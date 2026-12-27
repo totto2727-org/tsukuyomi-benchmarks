@@ -1,0 +1,5 @@
+Package {
+    name: "suite_std_wasm_boundary_blood"
+    version: "0.1.0"
+    entry: "suite_std_wasm_boundary_blood.main"
+}

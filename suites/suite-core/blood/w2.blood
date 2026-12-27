@@ -1,0 +1,5 @@
+namespace suite_core_blood.w2
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("w2_adt_memory=${suite_core_blood.w2_adt_memory()}\n")?
+}

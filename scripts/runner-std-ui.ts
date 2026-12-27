@@ -14,6 +14,8 @@ import {
   measureArtifact,
   runWorkloadAbba,
 } from './runner-context.ts'
+import type { StdExtraLangSpec } from './runner-std-langs.ts'
+import { appendExtraLangSpecs, runCollectionsDev } from './runner-std-langs.ts'
 import type { SuiteId, WorkloadResult } from './schema.ts'
 
 const SIZE_UNIT_RE = /(?<num>\d+(?:\.\d+)?)\s*(?<unit>KiB|MiB|GiB|B)\b/u
@@ -28,6 +30,7 @@ interface StdPairSpec {
   withCm?: boolean
   extraArgs?: string[]
   tkyArgs?: string[]
+  extraLangs?: StdExtraLangSpec
 }
 
 const STD_SPECS: StdPairSpec[] = [
@@ -39,6 +42,13 @@ const STD_SPECS: StdPairSpec[] = [
     checksumKey: 'collections_core',
     withJspi: true,
     withCm: true,
+    extraLangs: {
+      withGo: true,
+      moonExport: 'run_collections',
+      withBlood: true,
+      bloodWasmEntry: 'suite_std_collections_blood.wasm.main',
+      withJs: true,
+    },
   },
   {
     suite: 'suite-std',
@@ -47,6 +57,11 @@ const STD_SPECS: StdPairSpec[] = [
     rustBinName: 'suite-std-text-regex',
     checksumKey: 'text_unicode_glob_regex',
     withJspi: true,
+    withCm: true,
+    extraLangs: {
+      withGo: true,
+      withJs: true,
+    },
   },
   {
     suite: 'suite-std',
@@ -55,6 +70,7 @@ const STD_SPECS: StdPairSpec[] = [
     rustBinName: 'suite-std-serde-schema',
     checksumKey: 'serde_schema_formats',
     withJspi: true,
+    withCm: true,
   },
   {
     suite: 'suite-std',
@@ -63,6 +79,12 @@ const STD_SPECS: StdPairSpec[] = [
     rustBinName: 'suite-std-parsers',
     checksumKey: 'value_parsers',
     withJspi: true,
+    withCm: true,
+    extraLangs: {
+      withGo: true,
+      moonExport: 'run_parsers',
+      withJs: true,
+    },
   },
   {
     suite: 'suite-std',
@@ -78,6 +100,13 @@ const STD_SPECS: StdPairSpec[] = [
     rustBinName: 'suite-std-wasm-boundary',
     checksumKey: 'wasm_boundary_arena',
     withCm: true,
+    extraLangs: {
+      withGo: true,
+      moonExport: 'run_wasm_boundary',
+      withBlood: true,
+      bloodWasmEntry: 'suite_std_wasm_boundary_blood.wasm.main',
+      withJs: true,
+    },
   },
 ]
 
@@ -176,6 +205,16 @@ const runStdOrUiPair = Effect.fn('suite.runStdOrUiPair')(function* (opts: { ctx:
   const rustBin = pathSvc.join(rustDir, 'target', 'release', opts.spec.rustBinName)
   const rustSize = yield* measureArtifact({ ctx: opts.ctx, path: rustBin, isWasm: false })
   const wasmExtras = yield* appendOptionalWasmSpecs({ ctx: opts.ctx, spec: opts.spec, tkyDir, rustDir, outDir })
+  const langExtras = Predicate.isNotNullish(opts.spec.extraLangs)
+    ? yield* appendExtraLangSpecs({
+        ctx: opts.ctx,
+        baseDir,
+        outDir,
+        workload: opts.spec.workload,
+        checksumKey: opts.spec.checksumKey,
+        extra: opts.spec.extraLangs,
+      })
+    : []
 
   const specs: ParticipantSpec[] = [
     {
@@ -198,6 +237,7 @@ const runStdOrUiPair = Effect.fn('suite.runStdOrUiPair')(function* (opts: { ctx:
       checksumKey: opts.spec.checksumKey,
     },
     ...wasmExtras,
+    ...langExtras,
   ]
   return yield* runWorkloadAbba({ ctx: opts.ctx, suite: opts.spec.suite, workload: opts.spec.workload, specs })
 })
@@ -320,8 +360,9 @@ const runCliComparisons = Effect.fn('suite.std.cli')(function* (ctx: RunnerConte
 
 export const runSuiteStd = Effect.fn('suite.std')(function* (ctx: RunnerContext) {
   const stdRows = yield* Effect.forEach(STD_SPECS, (spec) => runStdOrUiPair({ ctx, spec }))
+  const devRows = yield* runCollectionsDev(ctx)
   const cliRows = yield* runCliComparisons(ctx)
-  return [...Array.flatten(stdRows), ...cliRows]
+  return [...Array.flatten(stdRows), ...devRows, ...cliRows]
 })
 
 export const runSuiteUi = Effect.fn('suite.ui')(function* (ctx: RunnerContext) {

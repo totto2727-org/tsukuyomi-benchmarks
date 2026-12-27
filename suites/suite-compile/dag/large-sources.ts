@@ -212,22 +212,36 @@ export const genTkyApp = (salt: number): string => {
 export const genMbtLibPkg = (idx: number): string => {
   const deps = depsOf(idx)
   const header = [
-    'enum NodeOp { AddOp; MulOp; XorOp; MixOp }',
-    'struct StateRec { a : Int64; b : Int64; c : Int64; acc : Int64 }',
+    '///|',
+    'priv enum NodeOp {',
+    '  AddOp',
+    '  MulOp',
+    '  XorOp',
+    '  MixOp',
+    '}',
     '',
+    '///|',
+    'priv struct StateRec {',
+    '  a : Int64',
+    '  b : Int64',
+    '  c : Int64',
+    '  acc : Int64',
+    '}',
+    '',
+    '///|',
     'fn apply_op(op : NodeOp, st : StateRec, k : Int64) -> StateRec {',
     '  let m : Int64 = 1000000007L',
     '  let delta : Int64 = match op {',
     '    AddOp => (st.a + st.b + k * 131L) % m',
     '    MulOp => (st.a * 37L + st.c + k) % m',
     '    XorOp => (st.b * 7L + st.c * 13L + k * 7L) % m',
-    '    MixOp => (((st.a + k) % 65536L) * 11L + st.b) % m',
+    '    MixOp => ((st.a + k) % 65536L * 11L + st.b) % m',
     '  }',
     '  let na = (st.b + delta) % m',
     '  let nb = (st.c + k) % m',
     '  let nc = (na + 17L) % m',
     '  let nacc = (st.acc * 131L + delta + nc) % m',
-    '  { a: na, b: nb, c: nc, acc: nacc }',
+    '  { a: na, b: nb, c: nc, acc: nacc, }',
     '}',
     '',
   ]
@@ -236,6 +250,7 @@ export const genMbtLibPkg = (idx: number): string => {
     (fnIdx) => {
       const ctor = opName((idx + fnIdx) % OP_KINDS, ['AddOp', 'MulOp', 'XorOp', 'MixOp'])
       return [
+        '///|',
         `fn step_${fnIdx}(st : StateRec) -> StateRec {`,
         `  apply_op(${ctor}, st, ${idx * FUNCS_PER_PKG + fnIdx + 1}L)`,
         '}',
@@ -252,13 +267,14 @@ export const genMbtLibPkg = (idx: number): string => {
         ]
       : ['  let cur = seed']
   const body = [
+    '///|',
     'pub fn eval_pkg(seed : Int64) -> Int64 {',
     '  let m : Int64 = 1000000007L',
     ...curLines,
     `  let a0 = (cur + ${idx * THIRTEEN_MULT + 1}L) % m`,
     `  let b0 = (cur * 7L + ${idx * FIVE_ADD + THREE_MULT}L) % m`,
     `  let c0 = (a0 + b0 + ${idx + NINE_ADD}L) % m`,
-    '  let s0 : StateRec = { a: a0, b: b0, c: c0, acc: cur % m }',
+    '  let s0 : StateRec = { a: a0, b: b0, c: c0, acc: cur % m, }',
     ...Array.makeBy(FUNCS_PER_PKG, (fnIdx) => `  let s${fnIdx + 1} = step_${fnIdx}(s${fnIdx})`),
     `  s${FUNCS_PER_PKG}.acc`,
     '}',
@@ -277,6 +293,7 @@ export const genMbtApp = (salt: number): string => {
     ],
   )
   return [
+    '///|',
     'pub fn run_dag64() -> Int64 {',
     '  let m : Int64 = 1000000007L',
     `  let t0 : Int64 = (${salt}L * 131L + 17L) % m`,
@@ -284,6 +301,7 @@ export const genMbtApp = (salt: number): string => {
     `  t${PER_LAYER}`,
     '}',
     '',
+    '///|',
     'fn main {',
     '  println("dag64_checksum=" + run_dag64().to_string())',
     '}',
@@ -294,8 +312,19 @@ export const genMbtApp = (salt: number): string => {
 export const genRustLibCrate = (idx: number): string => {
   const deps = depsOf(idx)
   const header = [
-    'enum NodeOp { AddOp, MulOp, XorOp, MixOp }',
-    'struct StateRec { a: i64, b: i64, c: i64, acc: i64 }',
+    'enum NodeOp {',
+    '    AddOp,',
+    '    MulOp,',
+    '    XorOp,',
+    '    MixOp,',
+    '}',
+    '',
+    'struct StateRec {',
+    '    a: i64,',
+    '    b: i64,',
+    '    c: i64,',
+    '    acc: i64,',
+    '}',
     '',
     'fn apply_op(op: NodeOp, st: StateRec, k: i64) -> StateRec {',
     '    const M: i64 = 1_000_000_007;',
@@ -309,14 +338,32 @@ export const genRustLibCrate = (idx: number): string => {
     '    let nb = (st.c + k) % M;',
     '    let nc = (na + 17) % M;',
     '    let nacc = (st.acc * 131 + delta + nc) % M;',
-    '    StateRec { a: na, b: nb, c: nc, acc: nacc }',
+    '    StateRec {',
+    '        a: na,',
+    '        b: nb,',
+    '        c: nc,',
+    '        acc: nacc,',
+    '    }',
     '}',
     '',
   ]
-  const steps = Array.makeBy(FUNCS_PER_PKG, (fnIdx) => {
-    const ctor = opName((idx + fnIdx) % OP_KINDS, ['NodeOp::AddOp', 'NodeOp::MulOp', 'NodeOp::XorOp', 'NodeOp::MixOp'])
-    return `fn step_${fnIdx}(st: StateRec) -> StateRec { apply_op(${ctor}, st, ${idx * FUNCS_PER_PKG + fnIdx + 1}) }`
-  })
+  const steps = Array.flatMap(
+    Array.makeBy(FUNCS_PER_PKG, (fnIdx) => fnIdx),
+    (fnIdx) => {
+      const ctor = opName((idx + fnIdx) % OP_KINDS, [
+        'NodeOp::AddOp',
+        'NodeOp::MulOp',
+        'NodeOp::XorOp',
+        'NodeOp::MixOp',
+      ])
+      return [
+        `fn step_${fnIdx}(st: StateRec) -> StateRec {`,
+        `    apply_op(${ctor}, st, ${idx * FUNCS_PER_PKG + fnIdx + 1})`,
+        '}',
+        '',
+      ]
+    },
+  )
   const curLines =
     deps.length === TWO_DEPS
       ? [
@@ -326,14 +373,18 @@ export const genRustLibCrate = (idx: number): string => {
         ]
       : ['    let cur = seed;']
   const body = [
-    '',
     'pub fn eval_pkg(seed: i64) -> i64 {',
     '    const M: i64 = 1_000_000_007;',
     ...curLines,
     `    let a0 = (cur + ${idx * THIRTEEN_MULT + 1}) % M;`,
     `    let b0 = (cur * 7 + ${idx * FIVE_ADD + THREE_MULT}) % M;`,
     `    let c0 = (a0 + b0 + ${idx + NINE_ADD}) % M;`,
-    '    let s0 = StateRec { a: a0, b: b0, c: c0, acc: cur % M };',
+    '    let s0 = StateRec {',
+    '        a: a0,',
+    '        b: b0,',
+    '        c: c0,',
+    '        acc: cur % M,',
+    '    };',
     ...Array.makeBy(FUNCS_PER_PKG, (fnIdx) => `    let s${fnIdx + 1} = step_${fnIdx}(s${fnIdx});`),
     `    s${FUNCS_PER_PKG}.acc`,
     '}',
@@ -351,12 +402,27 @@ export const genRustApp = (salt: number): string => {
       `    let t${pos + 1} = (t${pos} * 131 + v${pos} + ${pos + 1}) % M;`,
     ],
   )
+  const expected = computeExpectedChecksum(salt)
   return [
-    'fn main() {',
+    'fn run_dag64() -> i64 {',
     '    const M: i64 = 1_000_000_007;',
     `    let t0: i64 = (${salt} * 131 + 17) % M;`,
     ...foldLines,
-    `    println!("dag64_checksum={}", t${PER_LAYER});`,
+    `    t${PER_LAYER}`,
+    '}',
+    '',
+    'fn main() {',
+    '    println!("dag64_checksum={}", run_dag64());',
+    '}',
+    '',
+    '#[cfg(test)]',
+    'mod tests {',
+    '    use super::run_dag64;',
+    '',
+    '    #[test]',
+    '    fn dag_checksum() {',
+    `        assert_eq!(run_dag64(), ${expected});`,
+    '    }',
     '}',
     '',
   ].join('\n')
@@ -365,26 +431,46 @@ export const genRustApp = (salt: number): string => {
 export const genGoLibPkg = (idx: number): string => {
   const name = pkgName(idx)
   const deps = depsOf(idx)
+  const sortedImports = [...deps].toSorted((left, right) => left - right)
   const imports =
-    deps.length === TWO_DEPS
-      ? ['import (', `\t"dag64/${pkgName(deps[0] ?? 0)}"`, `\t"dag64/${pkgName(deps[1] ?? 0)}"`, ')', '']
+    sortedImports.length === TWO_DEPS
+      ? [
+          'import (',
+          `\t"dag64/${pkgName(sortedImports[0] ?? 0)}"`,
+          `\t"dag64/${pkgName(sortedImports[1] ?? 0)}"`,
+          ')',
+          '',
+        ]
       : []
   const header = [
     `package ${name}`,
     '',
     ...imports,
     'type nodeOp int',
-    'const ( addOp nodeOp = iota; mulOp; xorOp; mixOp )',
-    'type stateRec struct { a, b, c, acc int64 }',
+    '',
+    'const (',
+    '\taddOp nodeOp = iota',
+    '\tmulOp',
+    '\txorOp',
+    '\tmixOp',
+    ')',
+    '',
+    'type stateRec struct {',
+    '\ta, b, c, acc int64',
+    '}',
     '',
     'func applyOp(op nodeOp, st stateRec, k int64) stateRec {',
     '\tconst m int64 = 1000000007',
     '\tvar delta int64',
     '\tswitch op {',
-    '\tcase addOp: delta = (st.a + st.b + k*131) % m',
-    '\tcase mulOp: delta = (st.a*37 + st.c + k) % m',
-    '\tcase xorOp: delta = (st.b*7 + st.c*13 + k*7) % m',
-    '\tdefault: delta = (((st.a + k) % 65536) * 11 + st.b) % m',
+    '\tcase addOp:',
+    '\t\tdelta = (st.a + st.b + k*131) % m',
+    '\tcase mulOp:',
+    '\t\tdelta = (st.a*37 + st.c + k) % m',
+    '\tcase xorOp:',
+    '\t\tdelta = (st.b*7 + st.c*13 + k*7) % m',
+    '\tdefault:',
+    '\t\tdelta = (((st.a+k)%65536)*11 + st.b) % m',
     '\t}',
     '\tna := (st.b + delta) % m',
     '\tnb := (st.c + k) % m',
@@ -394,10 +480,18 @@ export const genGoLibPkg = (idx: number): string => {
     '}',
     '',
   ]
-  const steps = Array.makeBy(FUNCS_PER_PKG, (fnIdx) => {
-    const ctor = opName((idx + fnIdx) % OP_KINDS, ['addOp', 'mulOp', 'xorOp', 'mixOp'])
-    return `func step${fnIdx}(st stateRec) stateRec { return applyOp(${ctor}, st, ${idx * FUNCS_PER_PKG + fnIdx + 1}) }`
-  })
+  const steps = Array.flatMap(
+    Array.makeBy(FUNCS_PER_PKG, (fnIdx) => fnIdx),
+    (fnIdx) => {
+      const ctor = opName((idx + fnIdx) % OP_KINDS, ['addOp', 'mulOp', 'xorOp', 'mixOp'])
+      return [
+        `func step${fnIdx}(st stateRec) stateRec {`,
+        `\treturn applyOp(${ctor}, st, ${idx * FUNCS_PER_PKG + fnIdx + 1})`,
+        '}',
+        '',
+      ]
+    },
+  )
   const curLines =
     deps.length === TWO_DEPS
       ? [
@@ -407,7 +501,6 @@ export const genGoLibPkg = (idx: number): string => {
         ]
       : ['\tcur := seed']
   const body = [
-    '',
     'func EvalPkg(seed int64) int64 {',
     '\tconst m int64 = 1000000007',
     ...curLines,
@@ -425,7 +518,7 @@ export const genGoLibPkg = (idx: number): string => {
 
 export const genGoApp = (salt: number): string => {
   const lastBase = (LAYERS - 1) * PER_LAYER
-  const imports = ['\t"fmt"', ...Array.makeBy(PER_LAYER, (pos) => `\t"dag64/${pkgName(lastBase + pos)}"`)]
+  const imports = ['\t"fmt"', '', ...Array.makeBy(PER_LAYER, (pos) => `\t"dag64/${pkgName(lastBase + pos)}"`)]
   const foldLines = Array.flatMap(
     Array.makeBy(PER_LAYER, (pos) => pos),
     (pos) => [
@@ -440,11 +533,15 @@ export const genGoApp = (salt: number): string => {
     ...imports,
     ')',
     '',
-    'func main() {',
+    'func runDag64() int64 {',
     '\tconst m int64 = 1000000007',
     `\tt0 := int64(${salt}*131+17) % m`,
     ...foldLines,
-    `\tfmt.Printf("dag64_checksum=%d\\n", t${PER_LAYER})`,
+    `\treturn t${PER_LAYER}`,
+    '}',
+    '',
+    'func main() {',
+    '\tfmt.Printf("dag64_checksum=%d\\n", runDag64())',
     '}',
     '',
   ].join('\n')

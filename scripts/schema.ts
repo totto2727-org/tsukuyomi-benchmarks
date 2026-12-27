@@ -17,10 +17,33 @@ export const TargetKindSchema = Schema.Literals([
   'rust-native',
   'rust-wasm32-wasip2',
   'rust-wasm32-unknown',
+  'go-native',
+  'moonbit-native',
+  'moonbit-wasm-gc',
   'blood-native',
+  'blood-wasm',
+  'js-node',
   'nsh-native',
 ])
 export type TargetKind = typeof TargetKindSchema.Type
+
+export const BuildProfileSchema = Schema.Literals(['release', 'dev'])
+export type BuildProfile = typeof BuildProfileSchema.Type
+
+export const CliCommandKindSchema = Schema.Literals(['fmt', 'check', 'test', 'prove'])
+export type CliCommandKind = typeof CliCommandKindSchema.Type
+
+export const CliCommandMetricSchema = Schema.Struct({
+  workload: Schema.String,
+  command: CliCommandKindSchema,
+  target: TargetKindSchema,
+  invocation: Schema.String,
+  cold_ms: Schema.Number,
+  warm_ms: Schema.Number,
+  verified: Schema.Boolean,
+  note: Schema.optional(Schema.String),
+})
+export type CliCommandMetric = typeof CliCommandMetricSchema.Type
 
 export const HostInfoSchema = Schema.Struct({
   hostname: Schema.String,
@@ -48,6 +71,10 @@ export const ToolVersionsSchema = Schema.Struct({
   node: Schema.String,
   rustc: Schema.String,
   cargo: Schema.String,
+  go: Schema.optional(Schema.String),
+  gofmt: Schema.optional(Schema.String),
+  rustfmt: Schema.optional(Schema.String),
+  moon: Schema.optional(Schema.String),
   blood: Schema.String,
   nsh: Schema.String,
   tky: Schema.String,
@@ -55,6 +82,7 @@ export const ToolVersionsSchema = Schema.Struct({
   bench_commit: Schema.String,
   wasm_opt: Schema.String,
   wasm_tools: Schema.String,
+  wasm_ld: Schema.optional(Schema.String),
   wasmtime: Schema.String,
   strip: Schema.String,
   brotli: Schema.String,
@@ -66,6 +94,8 @@ export const WorkloadResultSchema = Schema.Struct({
   suite: SuiteIdSchema,
   workload: Schema.String,
   target: TargetKindSchema,
+  build_profile: Schema.optional(BuildProfileSchema),
+  runtime: Schema.optional(Schema.String),
   tight_compute: Schema.optional(Schema.Boolean),
   min_ms: Schema.Number,
   median_ms: Schema.Number,
@@ -155,6 +185,8 @@ export const CompileMetricSchema = Schema.Struct({
   cold_release_ms: Schema.optional(Schema.Number),
   warm_leaf_ms: Schema.optional(Schema.Number),
   warm_root_ms: Schema.optional(Schema.Number),
+  cold_dev_ms: Schema.optional(Schema.Number),
+  warm_leaf_dev_ms: Schema.optional(Schema.Number),
   check_ms: Schema.optional(Schema.Number),
   prove_ms: Schema.optional(Schema.Number),
   size: Schema.optional(ArtifactSizeSchema),
@@ -222,6 +254,7 @@ export const BenchmarkV2ReportSchema = Schema.Struct({
   iterations: Schema.Number,
   warmup: Schema.Number,
   compile: Schema.Array(CompileMetricSchema),
+  cli_commands: Schema.optional(Schema.Array(CliCommandMetricSchema)),
   workloads: Schema.Array(WorkloadResultSchema),
   scaling: Schema.Array(ScalingResultSchema),
   na_entries: Schema.Array(NaEntrySchema),

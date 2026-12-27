@@ -64,6 +64,11 @@ const LEGACY_TARGET_MAP = new Map<string, TargetKind>([
   ['tsukuyomi-wasm-js', 'tky-wasm-jspi'],
   ['tky-wasm-jspi', 'tky-wasm-jspi'],
   ['blood-native', 'blood-native'],
+  ['blood-wasm', 'blood-wasm'],
+  ['go-native', 'go-native'],
+  ['moonbit-native', 'moonbit-native'],
+  ['moonbit-wasm-gc', 'moonbit-wasm-gc'],
+  ['js-node', 'js-node'],
   ['nsh-native', 'nsh-native'],
 ])
 

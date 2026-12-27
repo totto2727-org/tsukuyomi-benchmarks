@@ -1,0 +1,5 @@
+namespace suite_mono_blood.narrow
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("mono_narrow_array_i8_f32=${suite_mono_blood.mono_narrow_array_i8_f32()}\n")?
+}

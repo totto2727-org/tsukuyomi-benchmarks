@@ -8,7 +8,7 @@ import type { V2ToolPaths } from './tools.ts'
 const BLOOD_LINUX_X64_URL =
   'https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz'
 const BLOOD_LINUX_X64_SHA256 = 'f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b'
-const BLOOD_SUITES = new Set<SuiteId>(['suite-compile', 'suite-core', 'suite-mono'])
+const BLOOD_SUITES = new Set<SuiteId>(['suite-compile', 'suite-core', 'suite-mono', 'suite-parallel', 'suite-std'])
 const EXEC_MODE = 0o755
 
 export interface EnsureBloodOptions {
