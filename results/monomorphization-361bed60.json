@@ -1,0 +1,1021 @@
+{
+  "schema_version": "2.0.0",
+  "timestamp": "2026-12-27T04:44:16.160Z",
+  "host": {
+    "hostname": "nixos",
+    "cpu_model": "AMD Ryzen 5 9600X 6-Core Processor",
+    "logical_cpus": 12,
+    "arch": "x64",
+    "os": "linux",
+    "kernel": "6.18.71",
+    "load_avg_before": "0.62, 0.30, 0.21"
+  },
+  "tools": {
+    "node": "v26.15.1",
+    "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+    "cargo": "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+    "blood": "blood 0.0.22 (#22a8a91f, store vintage #97d9c993)",
+    "nsh": "0.6.0 (Cargo.lock)",
+    "tky": "tky 0.3.0",
+    "tky_commit": "361bed60e3198890402b1afb3b98e569201aa42b",
+    "bench_commit": "3cf9c67c0a76325ccbb0405b4136e66f2e629665",
+    "wasm_opt": "unavailable",
+    "wasm_tools": "unavailable",
+    "wasmtime": "unavailable",
+    "strip": "GNU strip (GNU Binutils) 2.46.1",
+    "brotli": "unavailable",
+    "gzip": "gzip 1.15"
+  },
+  "iterations": 5,
+  "warmup": 1,
+  "compile": [],
+  "workloads": [
+    {
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "tky-native",
+      "tight_compute": true,
+      "min_ms": 107.83,
+      "median_ms": 109.51,
+      "p95_ms": 111.05,
+      "samples_ms": [111.05, 107.83, 108.83, 110.16, 109.51],
+      "peak_rss_bytes": 38338560,
+      "peak_rss_mib": 36.56,
+      "compile_ms": 136.52,
+      "size": {
+        "size_bytes_raw": 170376,
+        "size_bytes_stripped": 170360
+      },
+      "checksum": "290840730132",
+      "verified": true,
+      "live_allocations": 0,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "rust-native",
+      "tight_compute": true,
+      "min_ms": 7.5,
+      "median_ms": 8.14,
+      "p95_ms": 8.38,
+      "samples_ms": [8.14, 7.5, 8.38, 8.17, 7.92],
+      "peak_rss_bytes": 10080256,
+      "peak_rss_mib": 9.61,
+      "compile_ms": 10.29,
+      "size": {
+        "size_bytes_raw": 447840,
+        "size_bytes_stripped": 351424
+      },
+      "checksum": "290840730132",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "blood-native",
+      "tight_compute": true,
+      "min_ms": 5.69,
+      "median_ms": 6.18,
+      "p95_ms": 6.25,
+      "samples_ms": [6.23, 6.25, 6.18, 5.78, 5.69],
+      "peak_rss_bytes": 10072064,
+      "peak_rss_mib": 9.61,
+      "compile_ms": 95.64,
+      "size": {
+        "size_bytes_raw": 245032,
+        "size_bytes_stripped": 245032
+      },
+      "checksum": "290840730132",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "tky-native",
+      "tight_compute": true,
+      "min_ms": 131.91,
+      "median_ms": 133.77,
+      "p95_ms": 134,
+      "samples_ms": [133.77, 133.99, 134, 131.91, 132.02],
+      "peak_rss_bytes": 34598912,
+      "peak_rss_mib": 33,
+      "compile_ms": 136.52,
+      "size": {
+        "size_bytes_raw": 170376,
+        "size_bytes_stripped": 170360
+      },
+      "checksum": "975099413608",
+      "verified": true,
+      "live_allocations": 0,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "rust-native",
+      "tight_compute": true,
+      "min_ms": 12.88,
+      "median_ms": 13.9,
+      "p95_ms": 14.35,
+      "samples_ms": [14.07, 13.77, 13.9, 12.88, 14.35],
+      "peak_rss_bytes": 12046336,
+      "peak_rss_mib": 11.49,
+      "compile_ms": 10.29,
+      "size": {
+        "size_bytes_raw": 447840,
+        "size_bytes_stripped": 351424
+      },
+      "checksum": "975099413608",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "blood-native",
+      "tight_compute": true,
+      "min_ms": 9.48,
+      "median_ms": 10.27,
+      "p95_ms": 10.53,
+      "samples_ms": [10.53, 10.33, 10.27, 9.48, 10.12],
+      "peak_rss_bytes": 10059776,
+      "peak_rss_mib": 9.59,
+      "compile_ms": 95.64,
+      "size": {
+        "size_bytes_raw": 245032,
+        "size_bytes_stripped": 245032
+      },
+      "checksum": "975099413608",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "tky-native",
+      "tight_compute": true,
+      "min_ms": 19.01,
+      "median_ms": 20.07,
+      "p95_ms": 20.73,
+      "samples_ms": [20.73, 20.07, 20.36, 19.01, 19.95],
+      "peak_rss_bytes": 34361344,
+      "peak_rss_mib": 32.77,
+      "compile_ms": 136.52,
+      "size": {
+        "size_bytes_raw": 170376,
+        "size_bytes_stripped": 170360
+      },
+      "checksum": "960118124459",
+      "verified": true,
+      "live_allocations": 0,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "rust-native",
+      "tight_compute": true,
+      "min_ms": 4.72,
+      "median_ms": 4.93,
+      "p95_ms": 5.23,
+      "samples_ms": [5.23, 4.8, 5.05, 4.72, 4.93],
+      "peak_rss_bytes": 14331904,
+      "peak_rss_mib": 13.67,
+      "compile_ms": 10.29,
+      "size": {
+        "size_bytes_raw": 447840,
+        "size_bytes_stripped": 351424
+      },
+      "checksum": "960118124459",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "blood-native",
+      "tight_compute": true,
+      "min_ms": 3.47,
+      "median_ms": 3.84,
+      "p95_ms": 4.29,
+      "samples_ms": [4.29, 3.84, 3.47, 3.73, 3.85],
+      "peak_rss_bytes": 10072064,
+      "peak_rss_mib": 9.61,
+      "compile_ms": 95.64,
+      "size": {
+        "size_bytes_raw": 245032,
+        "size_bytes_stripped": 245032
+      },
+      "checksum": "960118124459",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "tky-native",
+      "tight_compute": true,
+      "min_ms": 155.35,
+      "median_ms": 156.14,
+      "p95_ms": 161.17,
+      "samples_ms": [156.92, 155.49, 156.14, 155.35, 161.17],
+      "peak_rss_bytes": 24838144,
+      "peak_rss_mib": 23.69,
+      "compile_ms": 136.52,
+      "size": {
+        "size_bytes_raw": 170376,
+        "size_bytes_stripped": 170360
+      },
+      "checksum": "110107654299",
+      "verified": true,
+      "live_allocations": 0,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "rust-native",
+      "tight_compute": true,
+      "min_ms": 12.19,
+      "median_ms": 12.49,
+      "p95_ms": 12.68,
+      "samples_ms": [12.66, 12.29, 12.68, 12.19, 12.49],
+      "peak_rss_bytes": 6926336,
+      "peak_rss_mib": 6.61,
+      "compile_ms": 10.29,
+      "size": {
+        "size_bytes_raw": 447840,
+        "size_bytes_stripped": 351424
+      },
+      "checksum": "110107654299",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "blood-native",
+      "tight_compute": true,
+      "min_ms": 15.87,
+      "median_ms": 16.11,
+      "p95_ms": 16.33,
+      "samples_ms": [15.87, 16.06, 16.31, 16.11, 16.33],
+      "peak_rss_bytes": 6795264,
+      "peak_rss_mib": 6.48,
+      "compile_ms": 95.64,
+      "size": {
+        "size_bytes_raw": 245032,
+        "size_bytes_stripped": 245032
+      },
+      "checksum": "110107654299",
+      "verified": true,
+      "abba_order": [
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native",
+        "blood-native",
+        "rust-native",
+        "tky-native",
+        "tky-native",
+        "rust-native",
+        "blood-native"
+      ]
+    }
+  ],
+  "scaling": [],
+  "na_entries": [
+    {
+      "suite": "suite-compile",
+      "workload": "minimal_hello",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-compile",
+      "workload": "minimal_hello",
+      "target": "rust-wasm32-unknown",
+      "reason": "WASI hello uses wasip2"
+    },
+    {
+      "suite": "suite-compile",
+      "workload": "dag_12pkg",
+      "target": "blood-native",
+      "reason": "No equivalent 12-pkg DAG checksum port yet"
+    },
+    {
+      "suite": "suite-compile",
+      "workload": "dag_12pkg",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-compile",
+      "workload": "dag_65pkg",
+      "target": "blood-native",
+      "reason": "No equivalent 65-pkg DAG port yet"
+    },
+    {
+      "suite": "suite-compile",
+      "workload": "dag_65pkg",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-compile",
+      "workload": "selfhost_tky",
+      "target": "rust-native",
+      "reason": "Self-hosted compiler target is Tsukuyomi-specific"
+    },
+    {
+      "suite": "suite-compile",
+      "workload": "selfhost_tky",
+      "target": "blood-native",
+      "reason": "Blood compiler DAG differs in scope"
+    },
+    {
+      "suite": "suite-core",
+      "workload": "w1_pure_cpu",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-core",
+      "workload": "w2_adt_memory",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-core",
+      "workload": "w3_buffer_scan",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-core",
+      "workload": "w4_effect_handlers",
+      "target": "tky-wasm-cm",
+      "reason": "Direct handler stacking measured via wasm-jspi"
+    },
+    {
+      "suite": "suite-core",
+      "workload": "w4_effect_handlers",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-core",
+      "workload": "w5_simd_math",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "nsh-native",
+      "reason": "NSH is UI-only"
+    },
+    {
+      "suite": "suite-parallel",
+      "workload": "fiber_spawn_join",
+      "target": "blood-native",
+      "reason": "Blood 0.0.22 has std.tasks.PoolTasks/scope/fork; peer port pending follow-up"
+    },
+    {
+      "suite": "suite-parallel",
+      "workload": "fiber_spawn_join",
+      "target": "tky-wasm-jspi",
+      "reason": "Single-threaded Wasm host"
+    },
+    {
+      "suite": "suite-parallel",
+      "workload": "parallel_map_chunked",
+      "target": "blood-native",
+      "reason": "Blood 0.0.22 has std.tasks.par_map; peer port pending follow-up"
+    },
+    {
+      "suite": "suite-parallel",
+      "workload": "work_stealing_scale",
+      "target": "blood-native",
+      "reason": "Blood 0.0.22 has std.tasks.par_map_dynamic; peer port pending follow-up"
+    },
+    {
+      "suite": "suite-parallel",
+      "workload": "rpc_pubsub",
+      "target": "blood-native",
+      "reason": "No RPC/PubSub module in Blood 0.0.22 std"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "collections_core",
+      "target": "blood-native",
+      "reason": "Covered by suite-core w1/w2/w3"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "text_unicode_glob_regex",
+      "target": "blood-native",
+      "reason": "Regex CLI covered via bgrep"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "serde_schema_formats",
+      "target": "blood-native",
+      "reason": "JSON CLI covered via bjq"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "value_parsers",
+      "target": "blood-native",
+      "reason": "No equivalent value parser suite in Blood 0.0.22 std"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "crypto_compress",
+      "target": "tky-wasm-cm",
+      "reason": "aws-lc-rs bridge is native-only"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "cli_tgrep",
+      "target": "tky-wasm-cm",
+      "reason": "Filesystem CLI benchmark is native-only"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "cli_tfd",
+      "target": "tky-wasm-cm",
+      "reason": "Filesystem CLI benchmark is native-only"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "cli_tdu",
+      "target": "tky-wasm-cm",
+      "reason": "Filesystem CLI benchmark is native-only"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "cli_tjq",
+      "target": "tky-wasm-cm",
+      "reason": "Filesystem CLI benchmark is native-only"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "cli_tawk",
+      "target": "tky-wasm-cm",
+      "reason": "Filesystem CLI benchmark is native-only"
+    },
+    {
+      "suite": "suite-std",
+      "workload": "wasm_boundary_arena",
+      "target": "blood-native",
+      "reason": "Blood 0.0.22 targets wasm32-wasip1/cdylib; Wasm Component ABI arena port pending follow-up"
+    },
+    {
+      "suite": "suite-ui",
+      "workload": "pokedex_ui",
+      "target": "rust-native",
+      "reason": "Rust reactive UI framework peer is nsh-native; pure filter is pokedex_filter"
+    },
+    {
+      "suite": "suite-ui",
+      "workload": "pokedex_ui",
+      "target": "blood-native",
+      "reason": "No equivalent 151-item reactive Pokédex app in Blood 0.0.22"
+    },
+    {
+      "suite": "suite-ui",
+      "workload": "pokedex_filter",
+      "target": "nsh-native",
+      "reason": "Pure filter peer; NSH covered by pokedex_ui"
+    },
+    {
+      "suite": "suite-ui",
+      "workload": "pokedex_filter",
+      "target": "blood-native",
+      "reason": "No equivalent JSON Pokédex filter benchmark in Blood 0.0.22"
+    },
+    {
+      "suite": "suite-ui",
+      "workload": "heavy_ui_plot_editor_term",
+      "target": "nsh-native",
+      "reason": "NSH 0.6.0 lacks CanvasOp/diff/VT100 modules"
+    },
+    {
+      "suite": "suite-ui",
+      "workload": "media_svg_canvas",
+      "target": "nsh-native",
+      "reason": "NSH 0.6.0 lacks SVG sanitizer and offscreen CanvasOp"
+    }
+  ],
+  "triage": [
+    {
+      "severity": "P0",
+      "critical_10x": true,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 13.453,
+      "reason": "CRITICAL >=10x speed regression (13.453x vs rust-native)"
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_raw",
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.38,
+      "reason": "Tsukuyomi <=0.5x size_raw (0.38x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
+        "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
+        "algorithm_equivalence": "Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132.",
+        "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin; Rust links std panic/formatting runtime (~448 KB raw), Tky links slim Zig tky_rt (~170 KB raw).",
+        "audit_status": "verified_fair",
+        "audit_note": "Tky smaller binary reflects slimmer C/Zig runtime vs Rust stdlib; algorithm and release flags are equivalent."
+      }
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_stripped",
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.485,
+      "reason": "Tsukuyomi <=0.5x size_stripped (0.485x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
+        "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
+        "algorithm_equivalence": "Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132.",
+        "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+        "audit_status": "verified_fair",
+        "audit_note": "Verified fair under identical strip flags."
+      }
+    },
+    {
+      "severity": "P0",
+      "critical_10x": true,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_aos_struct_scan",
+      "target": "tky-native",
+      "competitor": "blood-native",
+      "ratio": 17.72,
+      "reason": "CRITICAL >=10x speed regression (17.72x vs blood-native)"
+    },
+    {
+      "severity": "P0",
+      "critical_10x": false,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 9.624,
+      "reason": "P0 >=5x speed regression (9.624x vs rust-native)"
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_raw",
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.38,
+      "reason": "Tsukuyomi <=0.5x size_raw (0.38x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
+        "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
+        "algorithm_equivalence": "Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608.",
+        "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+        "audit_status": "verified_fair",
+        "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+      }
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_stripped",
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.485,
+      "reason": "Tsukuyomi <=0.5x size_stripped (0.485x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
+        "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
+        "algorithm_equivalence": "Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608.",
+        "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+        "audit_status": "verified_fair",
+        "audit_note": "Verified fair under identical strip flags."
+      }
+    },
+    {
+      "severity": "P0",
+      "critical_10x": true,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_narrow_array_i8_f32",
+      "target": "tky-native",
+      "competitor": "blood-native",
+      "ratio": 13.025,
+      "reason": "CRITICAL >=10x speed regression (13.025x vs blood-native)"
+    },
+    {
+      "severity": "P1",
+      "critical_10x": false,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 4.071,
+      "reason": "P1 2x-5x speed gap (4.071x vs rust-native)"
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_raw",
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.38,
+      "reason": "Tsukuyomi <=0.5x size_raw (0.38x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
+        "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
+        "algorithm_equivalence": "Exact same transformation pipeline, checksum=960118124459.",
+        "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+        "audit_status": "verified_fair",
+        "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+      }
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_stripped",
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.485,
+      "reason": "Tsukuyomi <=0.5x size_stripped (0.485x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
+        "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
+        "algorithm_equivalence": "Exact same transformation pipeline, checksum=960118124459.",
+        "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+        "audit_status": "verified_fair",
+        "audit_note": "Verified fair under identical strip flags."
+      }
+    },
+    {
+      "severity": "P0",
+      "critical_10x": false,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_generic_hof_pipeline",
+      "target": "tky-native",
+      "competitor": "blood-native",
+      "ratio": 5.227,
+      "reason": "P0 >=5x speed regression (5.227x vs blood-native)"
+    },
+    {
+      "severity": "P0",
+      "critical_10x": true,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 12.501,
+      "reason": "CRITICAL >=10x speed regression (12.501x vs rust-native)"
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_raw",
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.38,
+      "reason": "Tsukuyomi <=0.5x size_raw (0.38x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
+        "api_buffering": "No stdlib sort; explicit user-supplied comparator and generic binary search.",
+        "algorithm_equivalence": "Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299.",
+        "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+        "audit_status": "verified_fair",
+        "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+      }
+    },
+    {
+      "severity": "FAIRNESS_AUDIT_NEEDED",
+      "critical_10x": false,
+      "category": "size_stripped",
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "tky-native",
+      "competitor": "rust-native",
+      "ratio": 0.485,
+      "reason": "Tsukuyomi <=0.5x size_stripped (0.485x vs rust-native)",
+      "fairness_audit": {
+        "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
+        "api_buffering": "No stdlib sort; explicit user-supplied comparator and generic binary search.",
+        "algorithm_equivalence": "Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299.",
+        "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+        "audit_status": "verified_fair",
+        "audit_note": "Verified fair under identical strip flags."
+      }
+    },
+    {
+      "severity": "P0",
+      "critical_10x": false,
+      "category": "speed",
+      "suite": "suite-mono",
+      "workload": "mono_generic_container_sort",
+      "target": "tky-native",
+      "competitor": "blood-native",
+      "ratio": 9.692,
+      "reason": "P0 >=5x speed regression (9.692x vs blood-native)"
+    }
+  ],
+  "fairness_audits": {
+    "mono_aos_struct_scan:tky-native:rust-native:size_raw": {
+      "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
+      "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
+      "algorithm_equivalence": "Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132.",
+      "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin; Rust links std panic/formatting runtime (~448 KB raw), Tky links slim Zig tky_rt (~170 KB raw).",
+      "audit_status": "verified_fair",
+      "audit_note": "Tky smaller binary reflects slimmer C/Zig runtime vs Rust stdlib; algorithm and release flags are equivalent."
+    },
+    "mono_aos_struct_scan:tky-native:rust-native:size_stripped": {
+      "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
+      "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
+      "algorithm_equivalence": "Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132.",
+      "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+      "audit_status": "verified_fair",
+      "audit_note": "Verified fair under identical strip flags."
+    },
+    "mono_narrow_array_i8_f32:tky-native:rust-native:size_raw": {
+      "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
+      "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
+      "algorithm_equivalence": "Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608.",
+      "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+      "audit_status": "verified_fair",
+      "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+    },
+    "mono_narrow_array_i8_f32:tky-native:rust-native:size_stripped": {
+      "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
+      "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
+      "algorithm_equivalence": "Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608.",
+      "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+      "audit_status": "verified_fair",
+      "audit_note": "Verified fair under identical strip flags."
+    },
+    "mono_generic_hof_pipeline:tky-native:rust-native:size_raw": {
+      "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
+      "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
+      "algorithm_equivalence": "Exact same transformation pipeline, checksum=960118124459.",
+      "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+      "audit_status": "verified_fair",
+      "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+    },
+    "mono_generic_hof_pipeline:tky-native:rust-native:size_stripped": {
+      "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
+      "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
+      "algorithm_equivalence": "Exact same transformation pipeline, checksum=960118124459.",
+      "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+      "audit_status": "verified_fair",
+      "audit_note": "Verified fair under identical strip flags."
+    },
+    "mono_generic_container_sort:tky-native:rust-native:size_raw": {
+      "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
+      "api_buffering": "No stdlib sort; explicit user-supplied comparator and generic binary search.",
+      "algorithm_equivalence": "Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299.",
+      "build_opt_strip_flags": "tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin.",
+      "audit_status": "verified_fair",
+      "audit_note": "Tky smaller binary reflects slimmer runtime vs Rust stdlib."
+    },
+    "mono_generic_container_sort:tky-native:rust-native:size_stripped": {
+      "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
+      "api_buffering": "No stdlib sort; explicit user-supplied comparator and generic binary search.",
+      "algorithm_equivalence": "Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299.",
+      "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
+      "audit_status": "verified_fair",
+      "audit_note": "Verified fair under identical strip flags."
+    }
+  }
+}

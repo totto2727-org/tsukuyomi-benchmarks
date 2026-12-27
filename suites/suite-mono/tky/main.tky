@@ -1,0 +1,493 @@
+-- Suite: Monomorphization benchmarks (MOD = 1000000000039)
+-- Uses exact dyadic floating-point values for bit-exact cross-language checksums.
+
+record Particle {
+  x : F64,
+  y : F64,
+  vx : F64,
+  vy : F64
+}
+
+record Sample {
+  id : Int,
+  score : Int,
+  weight : Int
+}
+
+record Item {
+  key : Int,
+  weight : F64,
+  tag : Int
+}
+
+-- 1. mono_aos_struct_scan (250,000 particles x 12 passes)
+
+fn aosInitSmall : MutableArray Particle -> Int -> Int -> Unit with { Mut }
+fn aosInitSmall ma i hi =
+  if i >= hi then ()
+  else
+    let s1 = (i * 2654435761 + 1013904223) % 1000000007
+    let s2 = (s1 * 1664525 + 1013904223) % 1000000007
+    let x = @float.fromInt (s1 % 1024) * 0.25
+    let y = @float.fromInt ((s1 / 1024) % 1024) * 0.25
+    let vx = @float.fromInt ((s2 % 63) - 31) * 0.125
+    let vy = @float.fromInt (((s2 / 64) % 63) - 31) * 0.125
+    let _ = @mutableArray.push ma (Particle { x = x, y = y, vx = vx, vy = vy })
+    aosInitSmall ma (i + 1) hi
+
+fn aosInitRange : MutableArray Particle -> Int -> Int -> Unit with { Mut }
+fn aosInitRange ma lo hi =
+  if hi - lo <= 32 then aosInitSmall ma lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = aosInitRange ma lo mid
+    aosInitRange ma mid hi
+
+fn aosStepOne : Particle -> Particle
+fn aosStepOne p =
+  let nx0 = p.x + p.vx * 0.5
+  let ny0 = p.y + p.vy * 0.5
+  let nx =
+    if nx0 < 0.0 then 0.0 - nx0
+    else if nx0 >= 256.0 then 512.0 - nx0
+    else nx0
+  let nvx = if nx0 < 0.0 || nx0 >= 256.0 then 0.0 - p.vx else p.vx
+  let ny =
+    if ny0 < 0.0 then 0.0 - ny0
+    else if ny0 >= 256.0 then 512.0 - ny0
+    else ny0
+  let nvy0 = if ny0 < 0.0 || ny0 >= 256.0 then 0.0 - p.vy else p.vy
+  let nvy = if nvy0 - 0.125 < -16.0 then nvy0 + 15.875 else nvy0 - 0.125
+  Particle { x = nx, y = ny, vx = nvx, vy = nvy }
+
+fn aosPassSmall : MutableArray Particle -> Int -> Int -> Particle -> Unit with { Mut }
+fn aosPassSmall ma i hi fallback =
+  if i >= hi then ()
+  else
+    let p = @mutableArray.getOr ma i fallback
+    let _ = @mutableArray.set ma i (aosStepOne p)
+    aosPassSmall ma (i + 1) hi fallback
+
+fn aosPassRange : MutableArray Particle -> Int -> Int -> Particle -> Unit with { Mut }
+fn aosPassRange ma lo hi fallback =
+  if hi - lo <= 32 then aosPassSmall ma lo hi fallback
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = aosPassRange ma lo mid fallback
+    aosPassRange ma mid hi fallback
+
+fn aosRunPasses : MutableArray Particle -> Int -> Int -> Int -> Particle -> Unit with { Mut }
+fn aosRunPasses ma p passes n fallback =
+  if p >= passes then ()
+  else
+    let _ = aosPassRange ma 0 n fallback
+    aosRunPasses ma (p + 1) passes n fallback
+
+fn aosScanSmall : Array Particle -> Int -> Int -> Int -> Particle -> Int
+fn aosScanSmall arr i hi acc fallback =
+  if i >= hi then acc
+  else
+    let p = @array.getOr arr i fallback
+    let ix = @float.toInt (p.x * 16.0)
+    let iy = @float.toInt (p.y * 16.0)
+    let ivx = @float.toInt ((p.vx + 32.0) * 16.0)
+    let ivy = @float.toInt ((p.vy + 32.0) * 16.0)
+    aosScanSmall arr (i + 1) hi ((acc * 131 + ix * 7 + iy * 13 + ivx * 19 + ivy * 29 + 17) % 1000000000039) fallback
+
+fn aosScanRange : Array Particle -> Int -> Int -> Int -> Particle -> Int
+fn aosScanRange arr lo hi acc fallback =
+  if hi - lo <= 32 then aosScanSmall arr lo hi acc fallback
+  else
+    let mid = lo + (hi - lo) / 2
+    aosScanRange arr mid hi (aosScanRange arr lo mid acc fallback) fallback
+
+pub fn monoAosStructScan : Unit -> Int ! Never with { Mut }
+pub fn monoAosStructScan () =
+  let n = 250000
+  let fallback = Particle { x = 0.0, y = 0.0, vx = 0.0, vy = 0.0 }
+  let ma = @mutableArray.withCapacity n
+  let _ = aosInitRange ma 0 n
+  let _ = aosRunPasses ma 0 12 n fallback
+  aosScanRange (@mutableArray.toArray ma) 0 n 0 fallback
+
+-- 2. mono_narrow_array_i8_f32 (1,000,000 elements, standard generic MutableArray/Array, NO Bytes/MutableBuffer)
+
+fn narrowU8InitSmall : MutableArray U8 -> MutableArray U8 -> Int -> Int -> Unit with { Mut }
+fn narrowU8InitSmall src dst i hi =
+  if i >= hi then ()
+  else
+    let v = (i * 73 + (i / 17) * 31 + 19) % 251
+    let _ = @mutableArray.push src (@float.toU8 (@float.fromInt v))
+    let _ = @mutableArray.push dst (@float.toU8 0.0)
+    narrowU8InitSmall src dst (i + 1) hi
+
+fn narrowU8InitRange : MutableArray U8 -> MutableArray U8 -> Int -> Int -> Unit with { Mut }
+fn narrowU8InitRange src dst lo hi =
+  if hi - lo <= 32 then narrowU8InitSmall src dst lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = narrowU8InitRange src dst lo mid
+    narrowU8InitRange src dst mid hi
+
+fn narrowU8PassSmall : MutableArray U8 -> MutableArray U8 -> Int -> Int -> Int -> U8 -> Unit with { Mut }
+fn narrowU8PassSmall inp out i hi n zero =
+  if i >= hi then ()
+  else
+    let nv =
+      if i == 0 || i == n - 1 then @float.toInt (@float.fromU8 (@mutableArray.getOr inp i zero))
+      else
+        let a = @float.toInt (@float.fromU8 (@mutableArray.getOr inp (i - 1) zero))
+        let b = @float.toInt (@float.fromU8 (@mutableArray.getOr inp i zero))
+        let c = @float.toInt (@float.fromU8 (@mutableArray.getOr inp (i + 1) zero))
+        (a + 2 * b + c) / 4
+    let _ = @mutableArray.set out i (@float.toU8 (@float.fromInt nv))
+    narrowU8PassSmall inp out (i + 1) hi n zero
+
+fn narrowU8PassRange : MutableArray U8 -> MutableArray U8 -> Int -> Int -> Int -> U8 -> Unit with { Mut }
+fn narrowU8PassRange inp out lo hi n zero =
+  if hi - lo <= 32 then narrowU8PassSmall inp out lo hi n zero
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = narrowU8PassRange inp out lo mid n zero
+    narrowU8PassRange inp out mid hi n zero
+
+fn narrowU8ScanSmall : Array U8 -> Int -> Int -> Int -> U8 -> Int
+fn narrowU8ScanSmall arr i hi acc zero =
+  if i >= hi then acc
+  else
+    let v = @float.toInt (@float.fromU8 (@array.getOr arr i zero))
+    let w = (i % 251) + 1
+    narrowU8ScanSmall arr (i + 1) hi ((acc * 131 + v * w + 17) % 1000000000039) zero
+
+fn narrowU8ScanRange : Array U8 -> Int -> Int -> Int -> U8 -> Int
+fn narrowU8ScanRange arr lo hi acc zero =
+  if hi - lo <= 32 then narrowU8ScanSmall arr lo hi acc zero
+  else
+    let mid = lo + (hi - lo) / 2
+    narrowU8ScanRange arr mid hi (narrowU8ScanRange arr lo mid acc zero) zero
+
+fn narrowF32InitSmall : MutableArray F32 -> MutableArray F32 -> Int -> Int -> Unit with { Mut }
+fn narrowF32InitSmall src dst i hi =
+  if i >= hi then ()
+  else
+    let v = @float.fromInt (((i * 53 + 11) % 64) - 32) * 0.25
+    let _ = @mutableArray.push src (@float.toF32 v)
+    let _ = @mutableArray.push dst (@float.toF32 0.0)
+    narrowF32InitSmall src dst (i + 1) hi
+
+fn narrowF32InitRange : MutableArray F32 -> MutableArray F32 -> Int -> Int -> Unit with { Mut }
+fn narrowF32InitRange src dst lo hi =
+  if hi - lo <= 32 then narrowF32InitSmall src dst lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = narrowF32InitRange src dst lo mid
+    narrowF32InitRange src dst mid hi
+
+fn narrowF32PassSmall : MutableArray F32 -> MutableArray F32 -> Int -> Int -> Int -> F32 -> Unit with { Mut }
+fn narrowF32PassSmall inp out i hi n zero =
+  if i >= hi then ()
+  else
+    let nv =
+      if i == 0 || i == n - 1 then @float.fromF32 (@mutableArray.getOr inp i zero)
+      else
+        let a = @float.fromF32 (@mutableArray.getOr inp (i - 1) zero)
+        let b = @float.fromF32 (@mutableArray.getOr inp i zero)
+        let c = @float.fromF32 (@mutableArray.getOr inp (i + 1) zero)
+        a * 0.25 + b * 0.5 + c * 0.25
+    let _ = @mutableArray.set out i (@float.toF32 nv)
+    narrowF32PassSmall inp out (i + 1) hi n zero
+
+fn narrowF32PassRange : MutableArray F32 -> MutableArray F32 -> Int -> Int -> Int -> F32 -> Unit with { Mut }
+fn narrowF32PassRange inp out lo hi n zero =
+  if hi - lo <= 32 then narrowF32PassSmall inp out lo hi n zero
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = narrowF32PassRange inp out lo mid n zero
+    narrowF32PassRange inp out mid hi n zero
+
+fn narrowF32ScanSmall : Array F32 -> Int -> Int -> Int -> F32 -> Int
+fn narrowF32ScanSmall arr i hi acc zero =
+  if i >= hi then acc
+  else
+    let v = @float.fromF32 (@array.getOr arr i zero)
+    let iv = @float.toInt ((v + 16.0) * 1024.0)
+    let w = (i % 251) + 1
+    narrowF32ScanSmall arr (i + 1) hi ((acc * 131 + iv * w + 17) % 1000000000039) zero
+
+fn narrowF32ScanRange : Array F32 -> Int -> Int -> Int -> F32 -> Int
+fn narrowF32ScanRange arr lo hi acc zero =
+  if hi - lo <= 32 then narrowF32ScanSmall arr lo hi acc zero
+  else
+    let mid = lo + (hi - lo) / 2
+    narrowF32ScanRange arr mid hi (narrowF32ScanRange arr lo mid acc zero) zero
+
+pub fn monoNarrowArrayI8F32 : Unit -> Int ! Never with { Mut }
+pub fn monoNarrowArrayI8F32 () =
+  let n = 1000000
+  let z8 = @float.toU8 0.0
+  let src = @mutableArray.withCapacity n
+  let dst = @mutableArray.withCapacity n
+  let _ = narrowU8InitRange src dst 0 n
+  let _ = narrowU8PassRange src dst 0 n n z8
+  let _ = narrowU8PassRange dst src 0 n n z8
+  let _ = narrowU8PassRange src dst 0 n n z8
+  let _ = narrowU8PassRange dst src 0 n n z8
+  let accU8 = narrowU8ScanRange (@mutableArray.toArray src) 0 n 0 z8
+  let z32 = @float.toF32 0.0
+  let fsrc = @mutableArray.withCapacity n
+  let fdst = @mutableArray.withCapacity n
+  let _ = narrowF32InitRange fsrc fdst 0 n
+  let _ = narrowF32PassRange fsrc fdst 0 n n z32
+  let _ = narrowF32PassRange fdst fsrc 0 n n z32
+  let _ = narrowF32PassRange fsrc fdst 0 n n z32
+  let _ = narrowF32PassRange fdst fsrc 0 n n z32
+  let accF32 = narrowF32ScanRange (@mutableArray.toArray fsrc) 0 n 0 z32
+  (accU8 * 1000003 + accF32) % 1000000000039
+
+-- 3. mono_generic_hof_pipeline (200,000 elements, user-defined polymorphic HOFs + @array.map/@array.fold)
+
+fn myMapSmall : (a -> b) -> Array a -> MutableArray b -> Int -> Int -> Unit with { Mut }
+fn myMapSmall f src out i hi =
+  if i < 0 || i >= hi || i >= @array.len src then ()
+  else
+    let _ = @mutableArray.push out (f (@array.at src i))
+    myMapSmall f src out (i + 1) hi
+
+fn myMapRange : (a -> b) -> Array a -> MutableArray b -> Int -> Int -> Unit with { Mut }
+fn myMapRange f src out lo hi =
+  if hi - lo <= 32 then myMapSmall f src out lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = myMapRange f src out lo mid
+    myMapRange f src out mid hi
+
+fn myMap : (a -> b) -> Array a -> Array b with { Mut }
+fn myMap f arr =
+  let n = @array.len arr
+  let out = @mutableArray.withCapacity n
+  let _ = myMapRange f arr out 0 n
+  @mutableArray.toArray out
+
+fn myFilterSmall : (a -> Bool) -> Array a -> MutableArray a -> Int -> Int -> Unit with { Mut }
+fn myFilterSmall pred src out i hi =
+  if i < 0 || i >= hi || i >= @array.len src then ()
+  else
+    let v = @array.at src i
+    let _ = if pred v then @mutableArray.push out v else ()
+    myFilterSmall pred src out (i + 1) hi
+
+fn myFilterRange : (a -> Bool) -> Array a -> MutableArray a -> Int -> Int -> Unit with { Mut }
+fn myFilterRange pred src out lo hi =
+  if hi - lo <= 32 then myFilterSmall pred src out lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = myFilterRange pred src out lo mid
+    myFilterRange pred src out mid hi
+
+fn myFilter : (a -> Bool) -> Array a -> Array a with { Mut }
+fn myFilter pred arr =
+  let n = @array.len arr
+  let out = @mutableArray.withCapacity n
+  let _ = myFilterRange pred arr out 0 n
+  @mutableArray.toArray out
+
+fn myFoldSmall : (acc -> a -> acc) -> acc -> Array a -> Int -> Int -> acc
+fn myFoldSmall f acc src i hi =
+  if i < 0 || i >= hi || i >= @array.len src then acc
+  else myFoldSmall f (f acc (@array.at src i)) src (i + 1) hi
+
+fn myFoldRange : (acc -> a -> acc) -> acc -> Array a -> Int -> Int -> acc
+fn myFoldRange f acc src lo hi =
+  if hi - lo <= 32 then myFoldSmall f acc src lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    myFoldRange f (myFoldRange f acc src lo mid) src mid hi
+
+fn myFold : (acc -> a -> acc) -> acc -> Array a -> acc
+fn myFold f init arr = myFoldRange f init arr 0 (@array.len arr)
+
+fn hofInitSmall : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn hofInitSmall ma i hi =
+  if i >= hi then ()
+  else
+    let _ = @mutableArray.push ma ((i * 2654435761 + 1013904223) % 1000003)
+    hofInitSmall ma (i + 1) hi
+
+fn hofInitRange : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn hofInitRange ma lo hi =
+  if hi - lo <= 32 then hofInitSmall ma lo hi
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = hofInitRange ma lo mid
+    hofInitRange ma mid hi
+
+fn stepSample : Sample -> Sample
+fn stepSample s =
+  Sample { id = s.id, score = (s.score * 3 + s.weight * 19) % 1000003, weight = s.weight + (s.id % 5) }
+
+fn isEvenScore : Sample -> Bool
+fn isEvenScore s = s.score % 2 == 0
+
+fn foldSample : Int -> Sample -> Int
+fn foldSample acc s = (acc * 131 + s.score * s.weight + s.id + 17) % 1000000000039
+
+pub fn monoGenericHofPipeline : Unit -> Int ! Never with { Mut }
+pub fn monoGenericHofPipeline () =
+  let n = 200000
+  let ma = @mutableArray.withCapacity n
+  let _ = hofInitRange ma 0 n
+  let base = @mutableArray.toArray ma
+  let a1 = myMap (\v -> (v * 7 + 13) % 1000003) base
+  let a2 = myFilter (\v -> v % 3 != 0) a1
+  let a3 = @array.map (\v -> Sample { id = v % 997, score = (v * 11 + 5) % 1000003, weight = (v % 17) + 1 }) a2
+  let a4 = myMap stepSample a3
+  let a5 = myFilter isEvenScore a4
+  let c1 = myFold foldSample 0 a5
+  let c2 = @array.fold (\acc v -> (acc * 131 + v + 7) % 1000000000039) 0 a2
+  (c1 * 1000003 + c2) % 1000000000039
+
+-- 4. mono_generic_container_sort (100,000 items, explicit generic top-down merge sort + binary search)
+
+fn cmpItem : Item -> Item -> Int
+fn cmpItem a b =
+  if a.key < b.key then -1
+  else if a.key > b.key then 1
+  else if a.tag < b.tag then -1
+  else if a.tag > b.tag then 1
+  else 0
+
+fn mergeLoop : MutableArray a -> MutableArray a -> Int -> Int -> Int -> Int -> Int -> (a -> a -> Int) -> a -> Unit with { Mut }
+fn mergeLoop arr buf i j k mid hi cmp fallback =
+  if k >= hi then ()
+  else if i >= mid then
+    let _ = @mutableArray.set buf k (@mutableArray.getOr arr j fallback)
+    mergeLoop arr buf i (j + 1) (k + 1) mid hi cmp fallback
+  else if j >= hi then
+    let _ = @mutableArray.set buf k (@mutableArray.getOr arr i fallback)
+    mergeLoop arr buf (i + 1) j (k + 1) mid hi cmp fallback
+  else
+    let lv = @mutableArray.getOr arr i fallback
+    let rv = @mutableArray.getOr arr j fallback
+    if cmp lv rv <= 0 then
+      let _ = @mutableArray.set buf k lv
+      mergeLoop arr buf (i + 1) j (k + 1) mid hi cmp fallback
+    else
+      let _ = @mutableArray.set buf k rv
+      mergeLoop arr buf i (j + 1) (k + 1) mid hi cmp fallback
+
+fn copyBackSmall : MutableArray a -> MutableArray a -> Int -> Int -> a -> Unit with { Mut }
+fn copyBackSmall buf arr i hi fallback =
+  if i >= hi then ()
+  else
+    let _ = @mutableArray.set arr i (@mutableArray.getOr buf i fallback)
+    copyBackSmall buf arr (i + 1) hi fallback
+
+fn copyBackRange : MutableArray a -> MutableArray a -> Int -> Int -> a -> Unit with { Mut }
+fn copyBackRange buf arr lo hi fallback =
+  if hi - lo <= 32 then copyBackSmall buf arr lo hi fallback
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = copyBackRange buf arr lo mid fallback
+    copyBackRange buf arr mid hi fallback
+
+fn genericMergeSort : MutableArray a -> MutableArray a -> Int -> Int -> (a -> a -> Int) -> a -> Unit with { Mut }
+fn genericMergeSort arr buf lo hi cmp fallback =
+  if hi - lo <= 1 then ()
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = genericMergeSort arr buf lo mid cmp fallback
+    let _ = genericMergeSort arr buf mid hi cmp fallback
+    let _ = mergeLoop arr buf lo mid lo mid hi cmp fallback
+    copyBackRange buf arr lo hi fallback
+
+fn genericBSearchLoop : Array a -> a -> Int -> Int -> (a -> a -> Int) -> a -> Int
+fn genericBSearchLoop arr target lo hi cmp fallback =
+  if lo >= hi then -1
+  else
+    let mid = lo + (hi - lo) / 2
+    let c = cmp (@array.getOr arr mid fallback) target
+    if c == 0 then mid
+    else if c < 0 then genericBSearchLoop arr target (mid + 1) hi cmp fallback
+    else genericBSearchLoop arr target lo mid cmp fallback
+
+fn sortInitSmall : MutableArray Item -> MutableArray Item -> Int -> Int -> Item -> Unit with { Mut }
+fn sortInitSmall ma buf i hi fallback =
+  if i >= hi then ()
+  else
+    let s = (i * 2654435761 + 1013904223) % 1000000007
+    let k = s % 500000
+    let w = @float.fromInt ((s / 500000) % 1024) * 0.25
+    let _ = @mutableArray.push ma (Item { key = k, weight = w, tag = i })
+    let _ = @mutableArray.push buf fallback
+    sortInitSmall ma buf (i + 1) hi fallback
+
+fn sortInitRange : MutableArray Item -> MutableArray Item -> Int -> Int -> Item -> Unit with { Mut }
+fn sortInitRange ma buf lo hi fallback =
+  if hi - lo <= 32 then sortInitSmall ma buf lo hi fallback
+  else
+    let mid = lo + (hi - lo) / 2
+    let _ = sortInitRange ma buf lo mid fallback
+    sortInitRange ma buf mid hi fallback
+
+fn sortScanSmall : Array Item -> Int -> Int -> Int -> Item -> Int
+fn sortScanSmall arr i hi acc fallback =
+  if i >= hi then acc
+  else
+    let it = @array.getOr arr i fallback
+    let wi = @float.toInt (it.weight * 4.0)
+    sortScanSmall arr (i + 1) hi ((acc * 131 + it.key * 7 + wi * 13 + it.tag * 19 + 17) % 1000000000039) fallback
+
+fn sortScanRange : Array Item -> Int -> Int -> Int -> Item -> Int
+fn sortScanRange arr lo hi acc fallback =
+  if hi - lo <= 32 then sortScanSmall arr lo hi acc fallback
+  else
+    let mid = lo + (hi - lo) / 2
+    sortScanRange arr mid hi (sortScanRange arr lo mid acc fallback) fallback
+
+fn sortQuerySmall : Array Item -> Int -> Int -> Int -> Int -> Item -> Int
+fn sortQuerySmall arr q hi n acc fallback =
+  if q < 0 || q >= hi || n <= 0 then acc
+  else
+    let target =
+      if q % 2 == 0 then
+        let idx = (q * 7919) % n
+        let s = (idx * 2654435761 + 1013904223) % 1000000007
+        Item { key = s % 500000, weight = 0.0, tag = idx }
+      else
+        Item { key = (q * 104729) % 500000, weight = 0.0, tag = 999999 }
+    let pos = genericBSearchLoop arr target 0 n cmpItem fallback
+    sortQuerySmall arr (q + 1) hi n ((acc * 131 + (pos + 2) + 17) % 1000000000039) fallback
+
+fn sortQueryRange : Array Item -> Int -> Int -> Int -> Int -> Item -> Int
+fn sortQueryRange arr lo hi n acc fallback =
+  if hi - lo <= 32 then sortQuerySmall arr lo hi n acc fallback
+  else
+    let mid = lo + (hi - lo) / 2
+    sortQueryRange arr mid hi n (sortQueryRange arr lo mid n acc fallback) fallback
+
+pub fn monoGenericContainerSort : Unit -> Int ! Never with { Mut }
+pub fn monoGenericContainerSort () =
+  let n = 100000
+  let fallback = Item { key = 0, weight = 0.0, tag = 0 }
+  let ma = @mutableArray.withCapacity n
+  let buf = @mutableArray.withCapacity n
+  let _ = sortInitRange ma buf 0 n fallback
+  let _ = genericMergeSort ma buf 0 n cmpItem fallback
+  let sorted = @mutableArray.toArray ma
+  let sAcc = sortScanRange sorted 0 n 0 fallback
+  let qAcc = sortQueryRange sorted 0 n n 0 fallback
+  (sAcc * 1000003 + qAcc) % 1000000000039
+
+pub fn main : Unit -> Unit ! Never with { Io, Env, Mut }
+pub fn main () =
+  let args = @env.args ()
+  let mode = @list.getOr args 0 "all"
+  if mode == "aos" then @io.println ("mono_aos_struct_scan=" ++ @int.toString (monoAosStructScan ()))
+  else if mode == "narrow" then @io.println ("mono_narrow_array_i8_f32=" ++ @int.toString (monoNarrowArrayI8F32 ()))
+  else if mode == "hof" then @io.println ("mono_generic_hof_pipeline=" ++ @int.toString (monoGenericHofPipeline ()))
+  else if mode == "sort" then @io.println ("mono_generic_container_sort=" ++ @int.toString (monoGenericContainerSort ()))
+  else
+    let _ = @io.println ("mono_aos_struct_scan=" ++ @int.toString (monoAosStructScan ()))
+    let _ = @io.println ("mono_narrow_array_i8_f32=" ++ @int.toString (monoNarrowArrayI8F32 ()))
+    let _ = @io.println ("mono_generic_hof_pipeline=" ++ @int.toString (monoGenericHofPipeline ()))
+    @io.println ("mono_generic_container_sort=" ++ @int.toString (monoGenericContainerSort ()))

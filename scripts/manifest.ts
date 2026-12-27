@@ -137,6 +137,55 @@ const WORKLOAD_CATALOG: WorkloadCatalogEntry[] = [
     na: [na({ suite: 'suite-core', workload: 'w5_simd_math', target: 'nsh-native', reason: 'NSH is UI-only' })],
   },
   {
+    suite: 'suite-mono',
+    workload: 'mono_aos_struct_scan',
+    tight_compute: true,
+    targets: ['tky-native', 'rust-native', 'blood-native'],
+    na: [na({ suite: 'suite-mono', workload: 'mono_aos_struct_scan', target: 'nsh-native', reason: 'NSH is UI-only' })],
+  },
+  {
+    suite: 'suite-mono',
+    workload: 'mono_narrow_array_i8_f32',
+    tight_compute: true,
+    targets: ['tky-native', 'rust-native', 'blood-native'],
+    na: [
+      na({
+        suite: 'suite-mono',
+        workload: 'mono_narrow_array_i8_f32',
+        target: 'nsh-native',
+        reason: 'NSH is UI-only',
+      }),
+    ],
+  },
+  {
+    suite: 'suite-mono',
+    workload: 'mono_generic_hof_pipeline',
+    tight_compute: true,
+    targets: ['tky-native', 'rust-native', 'blood-native'],
+    na: [
+      na({
+        suite: 'suite-mono',
+        workload: 'mono_generic_hof_pipeline',
+        target: 'nsh-native',
+        reason: 'NSH is UI-only',
+      }),
+    ],
+  },
+  {
+    suite: 'suite-mono',
+    workload: 'mono_generic_container_sort',
+    tight_compute: true,
+    targets: ['tky-native', 'rust-native', 'blood-native'],
+    na: [
+      na({
+        suite: 'suite-mono',
+        workload: 'mono_generic_container_sort',
+        target: 'nsh-native',
+        reason: 'NSH is UI-only',
+      }),
+    ],
+  },
+  {
     suite: 'suite-parallel',
     workload: 'fiber_spawn_join',
     tight_compute: false,

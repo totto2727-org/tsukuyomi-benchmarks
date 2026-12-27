@@ -9,7 +9,14 @@ import { buildSuiteManifest } from './manifest.ts'
 import type { SuiteId } from './schema.ts'
 import { buildTkyCommandArgs, TKY_CLI_CONFIG } from './tky-cli-config.ts'
 
-const REQUIRED_SUITES: SuiteId[] = ['suite-compile', 'suite-core', 'suite-parallel', 'suite-std', 'suite-ui']
+const REQUIRED_SUITES: SuiteId[] = [
+  'suite-compile',
+  'suite-core',
+  'suite-mono',
+  'suite-parallel',
+  'suite-std',
+  'suite-ui',
+]
 
 void describe('suite manifest and centralized tky CLI config', () => {
   void it('covers all 5 suites with zero remaining stubs and justified N/A entries', () => {

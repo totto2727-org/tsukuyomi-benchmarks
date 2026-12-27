@@ -1,6 +1,13 @@
 import { Schema } from 'effect'
 
-export const SuiteIdSchema = Schema.Literals(['suite-compile', 'suite-core', 'suite-parallel', 'suite-std', 'suite-ui'])
+export const SuiteIdSchema = Schema.Literals([
+  'suite-compile',
+  'suite-core',
+  'suite-mono',
+  'suite-parallel',
+  'suite-std',
+  'suite-ui',
+])
 export type SuiteId = typeof SuiteIdSchema.Type
 
 export const TargetKindSchema = Schema.Literals([

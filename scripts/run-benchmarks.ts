@@ -8,6 +8,7 @@ import { runSuiteCompile } from './runner-compile.ts'
 import type { RunnerContext } from './runner-context.ts'
 import { makeRunnerContext } from './runner-context.ts'
 import { runSuiteCore, runSuiteParallel } from './runner-core-parallel.ts'
+import { runSuiteMono } from './runner-mono.ts'
 import { runSuiteStd, runSuiteUi } from './runner-std-ui.ts'
 import type { BenchmarkV2Report, CompileMetric, ScalingResult, SuiteId, WorkloadResult } from './schema.ts'
 import { BenchmarkV2ReportSchema } from './schema.ts'
@@ -18,7 +19,7 @@ import { computeTriage } from './triage.ts'
 const JSON_INDENT = 2
 const DEFAULT_ITERATIONS = 5
 const DEFAULT_WARMUP = 1
-const ALL_SUITES: SuiteId[] = ['suite-compile', 'suite-core', 'suite-parallel', 'suite-std', 'suite-ui']
+const ALL_SUITES: SuiteId[] = ['suite-compile', 'suite-core', 'suite-mono', 'suite-parallel', 'suite-std', 'suite-ui']
 const decodeReport = Schema.decodeEffect(Schema.fromJsonString(BenchmarkV2ReportSchema))
 
 const dryRunFlag = Flag.Boolean('dry-run').pipe(
@@ -111,6 +112,13 @@ const runSingleSuite = Effect.fn('bench.runSingleSuite')(function* (ctx: RunnerC
     return {
       compile: Array.empty<CompileMetric>(),
       workloads: yield* runSuiteCore(ctx),
+      scaling: Array.empty<ScalingResult>(),
+    }
+  }
+  if (suite === 'suite-mono') {
+    return {
+      compile: Array.empty<CompileMetric>(),
+      workloads: yield* runSuiteMono(ctx),
       scaling: Array.empty<ScalingResult>(),
     }
   }
