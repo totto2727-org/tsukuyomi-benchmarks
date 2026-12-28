@@ -13,11 +13,11 @@ fn fillTaskThunks ma i count =
     let _ = @mutableArray.push ma (\_ -> fibWork 0 50 (id + 1))
     fillTaskThunks ma (i + 1) count
 
-fn buildTaskThunks : Int -> List (Unit -> Int) with { Mut }
+fn buildTaskThunks : Int -> Array (Unit -> Int) with { Mut }
 fn buildTaskThunks count =
   let ma = @mutableArray.withCapacity count
   let _ = fillTaskThunks ma 0 count
-  @mutableArray.toList ma
+  @mutableArray.toArray ma
 
 fn sumArr : Array Int -> Int -> Int -> Int -> Int
 fn sumArr arr i n acc =
@@ -28,7 +28,7 @@ fn benchFiberSpawnJoin : Int -> Int with { Async, Mut }
 fn benchFiberSpawnJoin count =
   let tasks = buildTaskThunks count
   let res = @fiber.all tasks
-  sumArr (@array.fromList res) 0 count 0
+  sumArr res 0 count 0
 
 fn fillInts : MutableArray Int -> Int -> Int -> Unit with { Mut }
 fn fillInts ma i n =
@@ -65,7 +65,7 @@ fn benchPubSub count =
 pub fn main : Unit -> Unit ! Never with { Io, Env, Async, Mut }
 pub fn main () =
   let args = @env.args ()
-  let mode = @list.getOr args 0 "all"
+  let mode = @array.getOr args 0 "all"
   if mode == "fiber" then @io.println ("fiber_spawn_join=" ++ @int.toString (benchFiberSpawnJoin 10000))
   else if mode == "parmap" then @io.println ("parallel_map_chunked=" ++ @int.toString (benchParallelMap 50000))
   else if mode == "scale" then @io.println ("work_stealing_scale=" ++ @int.toString (benchWorkStealing 8 40000))

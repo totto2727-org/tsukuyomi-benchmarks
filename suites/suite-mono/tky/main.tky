@@ -481,7 +481,7 @@ pub fn monoGenericContainerSort () =
 pub fn main : Unit -> Unit ! Never with { Io, Env, Mut }
 pub fn main () =
   let args = @env.args ()
-  let mode = @list.getOr args 0 "all"
+  let mode = @array.getOr args 0 "all"
   if mode == "aos" then @io.println ("mono_aos_struct_scan=" ++ @int.toString (monoAosStructScan ()))
   else if mode == "narrow" then @io.println ("mono_narrow_array_i8_f32=" ++ @int.toString (monoNarrowArrayI8F32 ()))
   else if mode == "hof" then @io.println ("mono_generic_hof_pipeline=" ++ @int.toString (monoGenericHofPipeline ()))

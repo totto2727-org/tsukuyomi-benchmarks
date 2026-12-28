@@ -287,6 +287,22 @@
     "audit_status": "verified_fair",
     "audit_note": "Genuine 361bed60 CM-vs-CM size win (suite-core 60.2K->43.7K vs Rust 97.1K, collections 44.3K vs 92.7K, wasm_boundary 29.5K vs 78.9K, media_svg 29.8K vs 79.6K); note tky-wasm-cm still imports 47-49 functions vs Rust 30-32 (L3-P14)."
   },
+  "mono_aos_struct_scan:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=290840730132)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=290840730132)",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than blood-native (245,032 B raw, ratio=0.341x)."
+  },
+  "mono_aos_struct_scan:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=290840730132)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=290840730132)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: blood-native 245,032 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.341x)."
+  },
   "mono_aos_struct_scan:tky-native:go-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -311,6 +327,30 @@
     "audit_status": "verified_fair",
     "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=109.38ms vs js-node=143.39ms, 0.763x)."
   },
+  "mono_aos_struct_scan:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=290840730132)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=290840730132)",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x)."
+  },
+  "mono_aos_struct_scan:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=290840730132)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=290840730132)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x)."
+  },
+  "mono_aos_struct_scan:tky-native:moonbit-native:speed": {
+    "impl_alloc_copy": "verified_clean (250,000 Particle structs x 12 passes; MutableArray/Array vs FixedArray[Particle]; no extraneous copies)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132)",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO)",
+    "audit_status": "verified_fair",
+    "audit_note": "Stage 3 flat AoS struct storage + LLVM 23 ThinLTO (12.61 ms) beats MoonBit native C runtime (22.87 ms, ratio=0.551x)."
+  },
   "mono_aos_struct_scan:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads.",
     "api_buffering": "No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line.",
@@ -326,6 +366,30 @@
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "audit_status": "verified_fair",
     "audit_note": "Verified fair under identical strip flags."
+  },
+  "mono_aos_struct_scan:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "impl_alloc_copy": "verified_clean (250,000 Particle structs x 12 passes; flat linear-memory AoS vs Wasm-GC FixedArray[Particle])",
+    "api_buffering": "verified_clean (single stdout/invoke checksum)",
+    "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum=290840730132)",
+    "build_opt_strip_flags": "verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1)",
+    "audit_status": "verified_fair",
+    "audit_note": "Stage 3 flat linear-memory AoS (75,788 B, 30.83 ms) avoids Wasm-GC boxed struct indirection (9,029 B, 111.69 ms, ratio=0.276x)."
+  },
+  "mono_generic_container_sort:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=110107654299)",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than blood-native (245,032 B raw, ratio=0.341x)."
+  },
+  "mono_generic_container_sort:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=110107654299)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: blood-native 245,032 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.341x)."
   },
   "mono_generic_container_sort:tky-native:go-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -343,6 +407,38 @@
     "audit_status": "verified_fair",
     "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x)."
   },
+  "mono_generic_container_sort:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (100,000 Item objects/structs; top-down generic merge sort + aux buffer + binary search)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release LLVM 23 ThinLTO)",
+    "audit_status": "verified_fair",
+    "audit_note": "AOT LLVM 23 flat AoS merge sort (15.13 ms) beats Node v26.15.1 V8 heap-object merge sort + BigInt mod combine (86.15 ms, ratio=0.176x)."
+  },
+  "mono_generic_container_sort:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=110107654299)",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x)."
+  },
+  "mono_generic_container_sort:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=110107654299)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x)."
+  },
+  "mono_generic_container_sort:tky-native:moonbit-native:speed": {
+    "impl_alloc_copy": "verified_clean (100,000 Item structs; top-down generic merge sort + aux buffer + binary search)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299)",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO)",
+    "audit_status": "verified_fair",
+    "audit_note": "Stage 2/3 monomorphized comparator + flat AoS merge sort + LLVM 23 ThinLTO (15.13 ms) beats MoonBit native (21.32 ms, ratio=0.71x)."
+  },
   "mono_generic_container_sort:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort.",
     "api_buffering": "No stdlib sort; explicit user-supplied comparator and generic binary search.",
@@ -358,6 +454,30 @@
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "audit_status": "verified_fair",
     "audit_note": "Verified fair under identical strip flags."
+  },
+  "mono_generic_container_sort:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "impl_alloc_copy": "verified_clean (100,000 Item structs; linear-memory AoS merge sort vs Wasm-GC FixedArray[Item] merge sort)",
+    "api_buffering": "verified_clean (single stdout/invoke checksum)",
+    "algorithm_equivalence": "verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299)",
+    "build_opt_strip_flags": "verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1)",
+    "audit_status": "verified_fair",
+    "audit_note": "Stage 2/3 linear-memory AoS merge sort (75,788 B, 45.78 ms) beats MoonBit wasm-gc (9,029 B, 65.64 ms, ratio=0.697x)."
+  },
+  "mono_generic_hof_pipeline:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=960118124459)",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than blood-native (245,032 B raw, ratio=0.341x)."
+  },
+  "mono_generic_hof_pipeline:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=960118124459)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: blood-native 245,032 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.341x)."
   },
   "mono_generic_hof_pipeline:tky-native:go-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
@@ -383,6 +503,30 @@
     "audit_status": "verified_fair",
     "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=19.67ms vs js-node=67.76ms, 0.29x)."
   },
+  "mono_generic_hof_pipeline:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=960118124459)",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x)."
+  },
+  "mono_generic_hof_pipeline:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=960118124459)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x)."
+  },
+  "mono_generic_hof_pipeline:tky-native:moonbit-native:speed": {
+    "impl_alloc_copy": "verified_clean (200,000 elements; MutableArray.withCapacity + push vs Array(capacity=) + push; equivalent allocations)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical myMap/myFilter/myFold pipeline and bit-exact checksum=960118124459)",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO)",
+    "audit_status": "verified_fair",
+    "audit_note": "Stage 2 generic HOF/closure monomorphization + LLVM 23 ThinLTO (4.84 ms) beats MoonBit native (8.83 ms, ratio=0.548x)."
+  },
   "mono_generic_hof_pipeline:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements).",
     "api_buffering": "User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line.",
@@ -399,6 +543,30 @@
     "audit_status": "verified_fair",
     "audit_note": "Verified fair under identical strip flags."
   },
+  "mono_generic_hof_pipeline:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "impl_alloc_copy": "verified_clean (200,000 elements; linear-memory Array/MutableArray vs Wasm-GC Array with identical capacity hints)",
+    "api_buffering": "verified_clean (single stdout/invoke checksum)",
+    "algorithm_equivalence": "verified_equal (identical myMap/myFilter/myFold pipeline and bit-exact checksum=960118124459)",
+    "build_opt_strip_flags": "verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1)",
+    "audit_status": "verified_fair",
+    "audit_note": "Stage 2 monomorphized HOF pipeline in linear memory (75,788 B, 12.36 ms) beats MoonBit wasm-gc (9,029 B, 25.67 ms, ratio=0.481x)."
+  },
+  "mono_narrow_array_i8_f32:tky-native:blood-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=975099413608)",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than blood-native (245,032 B raw, ratio=0.341x)."
+  },
+  "mono_narrow_array_i8_f32:tky-native:blood-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=975099413608)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: blood-native 245,032 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.341x)."
+  },
   "mono_narrow_array_i8_f32:tky-native:go-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -414,6 +582,30 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "audit_status": "verified_fair",
     "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x)."
+  },
+  "mono_narrow_array_i8_f32:tky-native:js-node:speed": {
+    "impl_alloc_copy": "verified_clean (1,000,000 U8/F32 elements x 4 stencil passes; MutableArray U8/F32 vs Uint8Array/Float32Array)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "algorithm_equivalence": "verified_equal (identical stencil math and bit-exact checksum=975099413608)",
+    "build_opt_strip_flags": "verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release LLVM 23 ThinLTO)",
+    "audit_status": "verified_fair",
+    "audit_note": "Stage 1 narrow packed arrays + LLVM 23 AOT (29.00 ms) beat Node v26.15.1 V8 startup+JIT over typed arrays (76.74 ms, ratio=0.378x)."
+  },
+  "mono_narrow_array_i8_f32:tky-native:moonbit-native:size_raw": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=975099413608)",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw)",
+    "audit_status": "verified_fair",
+    "audit_note": "Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x)."
+  },
+  "mono_narrow_array_i8_f32:tky-native:moonbit-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
+    "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=975099413608)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B)",
+    "audit_status": "verified_fair",
+    "audit_note": "Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x)."
   },
   "mono_narrow_array_i8_f32:tky-native:rust-native:size_raw": {
     "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer).",
@@ -775,6 +967,14 @@
     "audit_status": "verified_fair",
     "audit_note": "Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.064x)."
   },
+  "w1_pure_cpu__dev:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksum=872746227152)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload under dev/debug profile)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (cargo build debug + GNU strip 2.46.1 vs tky build LLVM 23 dev + GNU strip 2.46.1)",
+    "audit_status": "verified_fair",
+    "audit_note": "Rust debug binary retains larger std/panic/fmt runtime even after strip (389,352 B) vs slim tky LLVM 23 dev binary (155,520 B, ratio=0.399x)."
+  },
   "w1_pure_cpu:tky-native:blood-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -982,6 +1182,14 @@
     "build_opt_strip_flags": "verified_parity (cargo build debug vs tky build --backend c without --release)",
     "audit_status": "verified_fair",
     "audit_note": "Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.064x)."
+  },
+  "w2_adt_memory__dev:tky-native:rust-native:size_stripped": {
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout line)",
+    "algorithm_equivalence": "verified_equal (same native workload under dev/debug profile)",
+    "build_opt_strip_flags": "verified_parity_strip_checked (cargo build debug + GNU strip 2.46.1 vs tky build LLVM 23 dev + GNU strip 2.46.1)",
+    "audit_status": "verified_fair",
+    "audit_note": "Rust debug binary retains larger std/panic/fmt runtime even after strip (389,352 B) vs slim tky LLVM 23 dev binary (155,520 B, ratio=0.399x)."
   },
   "w2_adt_memory:tky-native:blood-native:size_raw": {
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)",

@@ -112,7 +112,6 @@ export const buildTkyTarget = Effect.fn('runner.buildTkyTarget')(function* (opts
   target: 'native' | 'wasm-jspi' | 'wasm-cm'
   outputPath: string
   noCache?: boolean | undefined
-  noWasmOpt?: boolean | undefined
   dev?: boolean | undefined
 }) {
   const fs = yield* FileSystem.FileSystem
@@ -131,7 +130,6 @@ export const buildTkyTarget = Effect.fn('runner.buildTkyTarget')(function* (opts
           outputPath: opts.outputPath,
           projectDir: opts.projectDir,
           noCache: opts.noCache,
-          noWasmOpt: opts.noWasmOpt,
         })
   const res = yield* runTimed(opts.ctx.tools.tky, args, { cwd: opts.ctx.tools.repoRoot })
   return { wallMs: res.wallMs, stdout: res.stdout, stderr: res.stderr }
@@ -181,75 +179,31 @@ export const optimizeWasm = Effect.fn('runner.optimizeWasm')(function* (opts: {
   return opts.outputPath
 })
 
-const buildTkyWasmWithFallback = Effect.fn('runner.buildTkyWasmFallback')(function* (opts: {
-  ctx: RunnerContext
-  projectDir: string
-  target: 'wasm-jspi' | 'wasm-cm'
-  outputPath: string
-}) {
-  const first = yield* buildTkyTarget({
-    ctx: opts.ctx,
-    projectDir: opts.projectDir,
-    target: opts.target,
-    outputPath: opts.outputPath,
-  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
-  if (Predicate.isNotNullish(first)) {
-    return { build: first, usedFallback: false }
-  }
-  const second = yield* buildTkyTarget({
-    ctx: opts.ctx,
-    projectDir: opts.projectDir,
-    target: opts.target,
-    outputPath: opts.outputPath,
-    noWasmOpt: true,
-  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
-  if (Predicate.isNullish(second)) {
-    const missing: { build: { wallMs: number; stdout: string; stderr: string }; usedFallback: boolean } | undefined =
-      undefined
-    return missing
-  }
-  yield* Console.warn(
-    `[wasm-opt fallback] ${opts.target} built with --no-wasm-opt for ${opts.projectDir} (f403e071 wasm_release.tky missing --enable-nontrapping-float-to-int)`,
-  )
-  const fallback: { build: { wallMs: number; stdout: string; stderr: string }; usedFallback: boolean } | undefined = {
-    build: second,
-    usedFallback: true,
-  }
-  return fallback
-})
-
 export const buildOptionalTkyWasm = Effect.fn('runner.buildOptionalTkyWasm')(function* (opts: {
   ctx: RunnerContext
   projectDir: string
   stem: string
   outDir: string
 }) {
-  const fs = yield* FileSystem.FileSystem
   const pathSvc = yield* Path.Path
   const jspiOut = pathSvc.join(opts.outDir, `${opts.stem}_jspi.wasm`)
-  const jspiTmp = pathSvc.join(opts.outDir, `${opts.stem}_jspi_opt_tmp.wasm`)
   const cmRawOut = pathSvc.join(opts.outDir, `${opts.stem}_cm_raw.wasm`)
   const cmOptOut = pathSvc.join(opts.outDir, `${opts.stem}_cm.wasm`)
-  const jspiRes = yield* buildTkyWasmWithFallback({
+  const jspiRes = yield* buildTkyTarget({
     ctx: opts.ctx,
     projectDir: opts.projectDir,
     target: 'wasm-jspi',
     outputPath: jspiOut,
-  })
-  if (Predicate.isNotNullish(jspiRes) && jspiRes.usedFallback) {
-    yield* optimizeWasm({ ctx: opts.ctx, inputPath: jspiOut, outputPath: jspiTmp })
-    yield* fs.copyFile(jspiTmp, jspiOut).pipe(Effect.catch(() => Effect.void))
-    yield* fs.remove(jspiTmp, { force: true }).pipe(Effect.orElseSucceed(() => false))
-  }
+  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
   const jspiSize = Predicate.isNotNullish(jspiRes)
     ? yield* measureArtifact({ ctx: opts.ctx, path: jspiOut, isWasm: true })
     : undefined
-  const cmRes = yield* buildTkyWasmWithFallback({
+  const cmRes = yield* buildTkyTarget({
     ctx: opts.ctx,
     projectDir: opts.projectDir,
     target: 'wasm-cm',
     outputPath: cmRawOut,
-  })
+  }).pipe(Effect.catch(() => Effect.succeed(undefined)))
   const cmFinal = Predicate.isNotNullish(cmRes)
     ? yield* optimizeWasm({ ctx: opts.ctx, inputPath: cmRawOut, outputPath: cmOptOut })
     : undefined
@@ -259,10 +213,10 @@ export const buildOptionalTkyWasm = Effect.fn('runner.buildOptionalTkyWasm')(fun
   const result: TkyWasmArtifacts = {
     jspiPath: Predicate.isNotNullish(jspiRes) ? jspiOut : undefined,
     jspiSize,
-    jspiCompileMs: jspiRes?.build.wallMs,
+    jspiCompileMs: jspiRes?.wallMs,
     cmPath: cmFinal,
     cmSize,
-    cmCompileMs: cmRes?.build.wallMs,
+    cmCompileMs: cmRes?.wallMs,
   }
   return result
 })

@@ -42,7 +42,7 @@ void describe('suite manifest and centralized tky CLI config', () => {
     assert.equal(TKY_CLI_CONFIG.defaultReleaseThinLto, true)
     assert.deepEqual(
       buildTkyCommandArgs({ target: 'native', outputPath: 'out/bin', projectDir: 'app', noCache: true }),
-      ['build', '--release', '--no-cache', '--backend', 'c', '-o', 'out/bin', 'app'],
+      ['build', '--release', '--no-cache', '-o', 'out/bin', 'app'],
     )
     assert.deepEqual(buildTkyCommandArgs({ target: 'wasm-jspi', outputPath: 'out/app.wasm', projectDir: 'app' }), [
       'build',
@@ -59,7 +59,6 @@ void describe('suite manifest and centralized tky CLI config', () => {
       '--release',
       '--target',
       'wasm-cm',
-      '--wasm-opt',
       '-o',
       'out/app.wasm',
       'app',
@@ -67,8 +66,6 @@ void describe('suite manifest and centralized tky CLI config', () => {
     assert.deepEqual(buildTkyDevCommandArgs({ outputPath: 'out/dev', projectDir: 'app', noCache: true }), [
       'build',
       '--no-cache',
-      '--backend',
-      'c',
       '-o',
       'out/dev',
       'app',

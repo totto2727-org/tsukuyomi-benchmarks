@@ -243,7 +243,7 @@ pub fn w5SimdMath () =
 pub fn main : Unit -> Unit ! Never with { Io, Env, Mut }
 pub fn main () =
   let args = @env.args ()
-  let mode = @list.getOr args 0 "w1"
+  let mode = @array.getOr args 0 "w1"
   (
     if mode == "w1" then @io.println ("w1_pure_cpu=" ++ @int.toString (w1PureCpu ()))
     else if mode == "w2" then @io.println ("w2_adt_memory=" ++ @int.toString (w2AdtMemory ()))

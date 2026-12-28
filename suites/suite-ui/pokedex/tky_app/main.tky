@@ -190,22 +190,22 @@ fn buildPlan scope modelSig =
   let vlState = @ui.createVirtualListState 32 420 2
   let scrollSig = @ui.createSignal scope 0
   let root =
-    @ui.column (@array.fromList [
+    @ui.column [
       @ui.text "COUNT=0|SEL=none" |> @ui.nodeWithTestId "summary-text",
       @ui.column (@array.empty ()) |> @ui.nodeWithTestId "pokemon-list",
       @ui.text "DETAIL NONE" |> @ui.nodeWithTestId "detail-text"
-    ]) |> @ui.nodeWithTestId "pokedex-root"
-  let bindings = @array.fromList [
-    @ui.BindText (@array.fromList [0]) (\() -> @ui.computedGet summaryComp),
+    ] |> @ui.nodeWithTestId "pokedex-root"
+  let bindings = [
+    @ui.BindText [0] (\() -> @ui.computedGet summaryComp),
     @ui.BindVirtualList
-      (@array.fromList [1])
+      [1]
       vlState
       (\() -> @ui.computedGet keyedComp)
       (@ui.readOnly scrollSig)
       (\it ->
         let @ui.KeyedItem { key = _, label, payload } = it
         @ui.staticTemplate (@ui.text label |> @ui.nodeWithTestId ("row-" ++ payload))),
-    @ui.BindText (@array.fromList [2]) (\() -> @ui.computedGet detailComp)
+    @ui.BindText [2] (\() -> @ui.computedGet detailComp)
   ]
   @ui.templateWithBindings root bindings
 
@@ -295,8 +295,8 @@ pub fn runBenchWithJson rawJson =
   let initTotalMs = tInit1 - tInit0
 
   let items = parseDataset rawJson
-  let queries = @array.fromList ["pika", "char", "bulba", "mew", ""]
-  let types = @array.fromList ["fire", "water", "grass", "electric", "all"]
+  let queries = ["pika", "char", "bulba", "mew", ""]
+  let types = ["fire", "water", "grass", "electric", "all"]
   let ops = 200
 
   let webLayer = @ui_web.WebDomStateLayer |> Layer.provideMerge @ui_web.WebDomRendererLayer
@@ -351,8 +351,8 @@ pub fn runBenchWithJson rawJson =
 pub fn main : Unit -> Unit ! Never with { Io, Fs, Env, Clock, Mut, Proc }
 pub fn main () =
   let args = @env.args ()
-  let dataPath = @list.getOr args 0 "suites/suite-ui/pokedex/data/pokedex_151.json"
-  let mode = @list.getOr args 1 ""
+  let dataPath = @array.getOr args 0 "suites/suite-ui/pokedex/data/pokedex_151.json"
+  let mode = @array.getOr args 1 ""
   (
     let raw = @fs.readFile dataPath
     if mode == "--filter-only" then
