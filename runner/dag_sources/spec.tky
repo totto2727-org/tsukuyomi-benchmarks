@@ -1,0 +1,82 @@
+-- Shared DAG specification and text joining helpers (@dag_sources)
+
+pub fn modulusText : Unit -> String
+pub fn modulusText () = "1000000000039"
+
+pub fn packages12 : Unit -> Array String
+pub fn packages12 () =
+  [
+    "p00_base",
+    "p01_math",
+    "p02_types",
+    "p03_codec",
+    "p04_graph",
+    "p05_filter",
+    "p06_fold",
+    "p07_rules",
+    "p08_plan",
+    "p09_eval",
+    "p10_report",
+    "p11_app"
+  ]
+
+pub fn deps12 : String -> Array String
+pub fn deps12 pkg =
+  match pkg with
+    | "p00_base" -> @array.empty ()
+    | "p01_math" -> ["p00_base"]
+    | "p02_types" -> ["p00_base"]
+    | "p03_codec" -> ["p01_math", "p02_types"]
+    | "p04_graph" -> ["p00_base", "p01_math", "p02_types"]
+    | "p05_filter" -> ["p02_types", "p03_codec", "p04_graph"]
+    | "p06_fold" -> ["p01_math", "p03_codec", "p04_graph"]
+    | "p07_rules" -> ["p02_types", "p05_filter", "p06_fold"]
+    | "p08_plan" -> ["p04_graph", "p05_filter", "p06_fold"]
+    | "p09_eval" -> ["p03_codec", "p07_rules", "p08_plan"]
+    | "p10_report" -> ["p06_fold", "p07_rules", "p08_plan", "p09_eval"]
+    | "p11_app" -> ["p00_base", "p01_math", "p07_rules", "p09_eval", "p10_report"]
+    | _ -> @array.empty ()
+
+pub fn aliasOf : String -> String
+pub fn aliasOf pkg = @str.sliceClamped pkg 0 3
+
+pub fn joinSep : String -> String -> String -> String
+pub fn joinSep a sep b = a ++ sep ++ b
+
+pub fn joinLines : Array String -> String
+pub fn joinLines lines =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = pushLinesLoop lines 0 (@array.len lines) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+fn pushLinesLoop : Array String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn pushLinesLoop lines i n buf =
+  if i < 0 || i >= n || i >= @array.len lines then ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushByte buf 10 else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at lines i)
+    pushLinesLoop lines (i + 1) n buf
+
+pub fn joinWith : Array String -> String -> String
+pub fn joinWith parts sep =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = pushWithLoop parts sep 0 (@array.len parts) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+fn pushWithLoop : Array String -> String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn pushWithLoop parts sep i n buf =
+  if i < 0 || i >= n || i >= @array.len parts then ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushStr buf sep else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at parts i)
+    pushWithLoop parts sep (i + 1) n buf
+
+pub fn pad2 : Int -> String
+pub fn pad2 n =
+  if n < 10 then "0" ++ @int.toString n else @int.toString n

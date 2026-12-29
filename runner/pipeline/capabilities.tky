@@ -1,0 +1,28 @@
+-- Capability boundaries and no-op layers for exclusive locking and OS signal traps (@pipeline)
+
+pub(all) type LockErrorKind =
+  | LockBusy
+  | LockIoFailure
+
+pub error LockError {
+  kind : LockErrorKind,
+  message : String
+}
+
+pub capability ExclusiveLock {
+  acquire : String -> LockOwner -> Bool ! [LockError],
+  releaseIfOwned : String -> String -> Bool ! [LockError]
+}
+
+pub capability SignalTrap {
+  installCleanup : (Unit -> Unit) -> Unit ! [LockError]
+}
+
+pub layer NoopSignalTrapLayer : SignalTrap = {
+  installCleanup = \_ -> ()
+}
+
+pub layer NoopExclusiveLockLayer : ExclusiveLock = {
+  acquire = \_ _ -> true,
+  releaseIfOwned = \_ _ -> true
+}

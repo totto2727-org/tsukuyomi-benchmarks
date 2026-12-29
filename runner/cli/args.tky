@@ -1,0 +1,345 @@
+-- Pure CLI argument parser and command types (@cli)
+
+pub(all) record CompareArgs {
+  prevPath : String,
+  currPath : String,
+  outPath : Option String,
+  allowCpuMismatch : Bool,
+  submit : Bool
+}
+
+pub(all) record TriageArgs {
+  reportPath : String,
+  fairnessManifest : String,
+  outPath : Option String
+}
+
+pub(all) record DagArgs {
+  outDir : String,
+  salt : Int
+}
+
+pub(all) type BloodAction =
+  | BloodList
+  | BloodManifest String (Option String) (Option String)
+  | BloodResolve String (Array String)
+
+pub(all) record RunArgs {
+  host : Option String,
+  suitesRaw : String,
+  rounds : Int,
+  warmup : Int,
+  tsukuyomiOnly : Bool,
+  prevPath : Option String,
+  fairnessManifest : String,
+  submit : Bool,
+  allowCpuMismatch : Bool,
+  allowTkyCrashesRaw : String,
+  allowTkyBugsRaw : String,
+  noWaitLock : Bool,
+  lockPath : String,
+  lockPollMs : Int,
+  tkyBin : Option String,
+  tkyCommit : Option String,
+  bloodBin : Option String,
+  benchCommit : Option String,
+  dryRun : Bool,
+  noWrite : Bool
+}
+
+pub(all) type CliCommand =
+  | CmdHelp
+  | CmdVersion
+  | CmdCompare CompareArgs
+  | CmdTriage TriageArgs
+  | CmdGenerateDag DagArgs
+  | CmdBlood BloodAction
+  | CmdRun RunArgs
+
+fn splitEqFlag : String -> (String, Option String)
+fn splitEqFlag tok =
+  let idx = @str.indexOf tok "="
+  if idx > 0 then
+    (@str.sliceClamped tok 0 idx, Some (@str.sliceClamped tok (idx + 1) (@str.len tok)))
+  else
+    (tok, None)
+
+fn takeFlagVal : Array String -> Int -> Option String -> String -> Result (String, Int) String
+fn takeFlagVal args i eqOpt name =
+  match eqOpt with
+    | Some v -> Ok (v, i + 1)
+    | None ->
+      let nxt = i + 1
+      if nxt >= 0 && nxt < @array.len args then
+        Ok (@array.at args nxt, i + 2)
+      else
+        Err ("Missing value for flag " ++ name)
+
+fn parseFlagInt : String -> String -> Result Int String
+fn parseFlagInt raw name =
+  match @str.parseInt (@str.trim raw) with
+    | Some n -> Ok n
+    | None -> Err ("Invalid integer for " ++ name ++ ": " ++ raw)
+
+fn parseCompareLoop : Array String -> Int -> CompareArgs -> Result CliCommand String
+fn parseCompareLoop args i st =
+  if i < 0 || i >= @array.len args then
+    if @str.len st.prevPath == 0 then Err "compare requires --prev <path>"
+    else if @str.len st.currPath == 0 then Err "compare requires --curr <path>"
+    else Ok (CmdCompare st)
+  else
+    let (flag, eqOpt) = splitEqFlag (@array.at args i)
+    if flag == "--help" || flag == "-h" then Ok CmdHelp
+    else if flag == "--prev" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = v, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit })
+    else if flag == "--curr" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = st.prevPath, currPath = v, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit })
+    else if flag == "--out" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = Some v, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit })
+    else if flag == "--allow-cpu-mismatch" then
+      parseCompareLoop args (i + 1) (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = true, submit = st.submit })
+    else if flag == "--submit" then
+      parseCompareLoop args (i + 1) (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = true })
+    else
+      Err ("Unknown compare flag: " ++ flag)
+
+fn parseTriageLoop : Array String -> Int -> TriageArgs -> Result CliCommand String
+fn parseTriageLoop args i st =
+  if i < 0 || i >= @array.len args then
+    if @str.len st.reportPath == 0 then Err "triage requires --report <path>"
+    else Ok (CmdTriage st)
+  else
+    let (flag, eqOpt) = splitEqFlag (@array.at args i)
+    if flag == "--help" || flag == "-h" then Ok CmdHelp
+    else if flag == "--report" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseTriageLoop args nxt (TriageArgs { reportPath = v, fairnessManifest = st.fairnessManifest, outPath = st.outPath })
+    else if flag == "--fairness-manifest" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseTriageLoop args nxt (TriageArgs { reportPath = st.reportPath, fairnessManifest = v, outPath = st.outPath })
+    else if flag == "--out" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseTriageLoop args nxt (TriageArgs { reportPath = st.reportPath, fairnessManifest = st.fairnessManifest, outPath = Some v })
+    else
+      Err ("Unknown triage flag: " ++ flag)
+
+fn parseDagLoop : Array String -> Int -> DagArgs -> Result CliCommand String
+fn parseDagLoop args i st =
+  if i < 0 || i >= @array.len args then
+    if @str.len st.outDir == 0 then Err "generate-dag requires --out <dir>"
+    else Ok (CmdGenerateDag st)
+  else
+    let (flag, eqOpt) = splitEqFlag (@array.at args i)
+    if flag == "--help" || flag == "-h" then Ok CmdHelp
+    else if flag == "--out" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseDagLoop args nxt (DagArgs { outDir = v, salt = st.salt })
+    else if flag == "--salt" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) ->
+          match parseFlagInt v flag with
+            | Err e -> Err e
+            | Ok n -> parseDagLoop args nxt (DagArgs { outDir = st.outDir, salt = n })
+    else
+      Err ("Unknown generate-dag flag: " ++ flag)
+
+fn parseBloodManifestLoop : Array String -> Int -> String -> Option String -> Option String -> Result CliCommand String
+fn parseBloodManifestLoop args i path appOpt tgtOpt =
+  if i < 0 || i >= @array.len args then
+    Ok (CmdBlood (BloodManifest path appOpt tgtOpt))
+  else
+    let (flag, eqOpt) = splitEqFlag (@array.at args i)
+    if flag == "--help" || flag == "-h" then Ok CmdHelp
+    else if flag == "--path" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseBloodManifestLoop args nxt v appOpt tgtOpt
+    else if flag == "--app" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseBloodManifestLoop args nxt path (Some v) tgtOpt
+    else if flag == "--target" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseBloodManifestLoop args nxt path appOpt (Some v)
+    else
+      Err ("Unknown blood manifest flag: " ++ flag)
+
+fn collectTailArgs : Array String -> Int -> Array String
+fn collectTailArgs args start =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectTailLoop args start (@array.len args) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectTailLoop : Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectTailLoop args i n out =
+  if i < 0 || i >= n || i >= @array.len args then ()
+  else
+    let _ = @mutableArray.push out (@array.at args i)
+    collectTailLoop args (i + 1) n out
+
+fn parseBloodArgs : Array String -> Result CliCommand String
+fn parseBloodArgs args =
+  if @array.len args < 2 then
+    Err "blood requires subcommand: list | manifest | resolve <refId> [args...]"
+  else
+    let sub = @array.at args 1
+    if sub == "--help" || sub == "-h" then Ok CmdHelp
+    else if sub == "list" then Ok (CmdBlood BloodList)
+    else if sub == "manifest" then
+      parseBloodManifestLoop args 2 (@platform.pathJoin "blood" "releases.json") None None
+    else if sub == "resolve" then
+      if @array.len args < 3 then
+        Err "blood resolve requires <refId>"
+      else
+        Ok (CmdBlood (BloodResolve (@array.at args 2) (collectTailArgs args 3)))
+    else
+      Err ("Unknown blood subcommand: " ++ sub)
+
+fn defaultRunArgs : Unit -> RunArgs
+fn defaultRunArgs () =
+  RunArgs {
+    host = None,
+    suitesRaw = "suite-compile,suite-core,suite-mono,suite-parallel,suite-std,suite-ui",
+    rounds = 5,
+    warmup = 1,
+    tsukuyomiOnly = false,
+    prevPath = None,
+    fairnessManifest = @platform.pathJoin "results" "fairness-audits.json",
+    submit = false,
+    allowCpuMismatch = false,
+    allowTkyCrashesRaw = "",
+    allowTkyBugsRaw = "",
+    noWaitLock = false,
+    lockPath = @pipeline.defaultLockPath (),
+    lockPollMs = @pipeline.defaultLockPollMs (),
+    tkyBin = None,
+    tkyCommit = None,
+    bloodBin = None,
+    benchCommit = None,
+    dryRun = false,
+    noWrite = false
+  }
+
+fn setRunStrFlag : RunArgs -> String -> String -> RunArgs
+fn setRunStrFlag st flag v =
+  if flag == "--host" then
+    RunArgs { host = Some v, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--suites" then
+    RunArgs { host = st.host, suitesRaw = v, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--prev" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = Some v, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--fairness-manifest" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = v, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--allow-tky-crash" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = v, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--allow-tky-bug" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = v, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--lock-path" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = v, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--tky-bin" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = Some v, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--tky-commit" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = Some v, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--blood-bin" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = Some v, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = Some v, dryRun = st.dryRun, noWrite = st.noWrite }
+
+fn setRunIntFlag : RunArgs -> String -> Int -> RunArgs
+fn setRunIntFlag st flag n =
+  if flag == "--rounds" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = n, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--warmup" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = n, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = n, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+
+fn setRunBoolFlag : RunArgs -> String -> RunArgs
+fn setRunBoolFlag st flag =
+  if flag == "--tsukuyomi-only" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = true, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--submit" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = true, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--allow-cpu-mismatch" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = true, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--no-wait-lock" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = true, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+  else if flag == "--dry-run" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = true, noWrite = st.noWrite }
+  else
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = true }
+
+fn isRunStrFlag : String -> Bool
+fn isRunStrFlag f =
+  f == "--host" || f == "--suites" || f == "--prev" || f == "--fairness-manifest" ||
+  f == "--allow-tky-crash" || f == "--allow-tky-bug" || f == "--lock-path" ||
+  f == "--tky-bin" || f == "--tky-commit" || f == "--blood-bin" || f == "--bench-commit"
+
+fn isRunIntFlag : String -> Bool
+fn isRunIntFlag f = f == "--rounds" || f == "--warmup" || f == "--lock-poll-ms"
+
+fn isRunBoolFlag : String -> Bool
+fn isRunBoolFlag f =
+  f == "--tsukuyomi-only" || f == "--submit" || f == "--allow-cpu-mismatch" ||
+  f == "--no-wait-lock" || f == "--dry-run" || f == "--no-write"
+
+fn parseRunLoop : Array String -> Int -> RunArgs -> Result CliCommand String
+fn parseRunLoop args i st =
+  if i < 0 || i >= @array.len args then
+    Ok (CmdRun st)
+  else
+    let (flag, eqOpt) = splitEqFlag (@array.at args i)
+    if flag == "--help" || flag == "-h" then Ok CmdHelp
+    else if isRunBoolFlag flag then
+      parseRunLoop args (i + 1) (setRunBoolFlag st flag)
+    else if isRunStrFlag flag then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseRunLoop args nxt (setRunStrFlag st flag v)
+    else if isRunIntFlag flag then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) ->
+          match parseFlagInt v flag with
+            | Err e -> Err e
+            | Ok n -> parseRunLoop args nxt (setRunIntFlag st flag n)
+    else
+      Err ("Unknown run flag: " ++ flag)
+
+pub fn parseCliArgs : Array String -> Result CliCommand String
+pub fn parseCliArgs args =
+  if @array.len args == 0 then
+    Ok CmdHelp
+  else
+    let head = @array.at args 0
+    if head == "--help" || head == "-h" || head == "help" then
+      Ok CmdHelp
+    else if head == "--version" || head == "-V" || head == "version" then
+      Ok CmdVersion
+    else if head == "compare" then
+      parseCompareLoop args 1 (CompareArgs { prevPath = "", currPath = "", outPath = None, allowCpuMismatch = false, submit = false })
+    else if head == "triage" then
+      parseTriageLoop args 1 (TriageArgs { reportPath = "", fairnessManifest = @platform.pathJoin "results" "fairness-audits.json", outPath = None })
+    else if head == "generate-dag" then
+      parseDagLoop args 1 (DagArgs { outDir = "", salt = 1 })
+    else if head == "blood" then
+      parseBloodArgs args
+    else if head == "run" then
+      parseRunLoop args 1 (defaultRunArgs ())
+    else
+      Err ("Unknown command: " ++ head)

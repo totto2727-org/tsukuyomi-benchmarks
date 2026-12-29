@@ -1,0 +1,273 @@
+-- JSON decoding and encoding helpers for @model
+
+pub fn expectObj : @json.JsonValue -> String -> Result @json.JsonValue String
+pub fn expectObj val ctx =
+  match val with
+    | @json.JObject _ -> Ok val
+    | _ -> Err (ctx ++ ": expected JSON object")
+
+pub fn getStr : @json.JsonValue -> String -> String -> Result String String
+pub fn getStr obj key ctx =
+  match @json.getField obj key with
+    | Some (@json.JString s) -> Ok s
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected string")
+    | None -> Err (ctx ++ "." ++ key ++ ": missing required string")
+
+pub fn getStrOpt : @json.JsonValue -> String -> String -> Result (Option String) String
+pub fn getStrOpt obj key ctx =
+  match @json.getField obj key with
+    | None -> Ok None
+    | Some @json.JNull -> Ok None
+    | Some (@json.JString s) -> Ok (Some s)
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected string")
+
+pub fn getBool : @json.JsonValue -> String -> String -> Result Bool String
+pub fn getBool obj key ctx =
+  match @json.getField obj key with
+    | Some (@json.JBool b) -> Ok b
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected boolean")
+    | None -> Err (ctx ++ "." ++ key ++ ": missing required boolean")
+
+pub fn getBoolOpt : @json.JsonValue -> String -> String -> Result (Option Bool) String
+pub fn getBoolOpt obj key ctx =
+  match @json.getField obj key with
+    | None -> Ok None
+    | Some @json.JNull -> Ok None
+    | Some (@json.JBool b) -> Ok (Some b)
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected boolean")
+
+fn parseIntFromFloatRaw : String -> Option Int
+fn parseIntFromFloatRaw raw =
+  match @str.parseInt raw with
+    | Some n -> Some n
+    | None ->
+      match @float.parse raw with
+        | Some f ->
+          if @float.isFinite f then
+            let truncF = @float.trunc f
+            if @float.isApproxEq f truncF 1.0e-12 then
+              Some (@float.toInt truncF)
+            else
+              None
+          else
+            None
+        | None -> None
+
+pub fn getInt : @json.JsonValue -> String -> String -> Result Int String
+pub fn getInt obj key ctx =
+  match @json.getField obj key with
+    | Some (@json.JInt n) -> Ok n
+    | Some (@json.JFloat raw) ->
+      match parseIntFromFloatRaw raw with
+        | Some n -> Ok n
+        | None -> Err (ctx ++ "." ++ key ++ ": expected integer")
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected integer")
+    | None -> Err (ctx ++ "." ++ key ++ ": missing required integer")
+
+pub fn getIntOpt : @json.JsonValue -> String -> String -> Result (Option Int) String
+pub fn getIntOpt obj key ctx =
+  match @json.getField obj key with
+    | None -> Ok None
+    | Some @json.JNull -> Ok None
+    | Some (@json.JInt n) -> Ok (Some n)
+    | Some (@json.JFloat raw) ->
+      match parseIntFromFloatRaw raw with
+        | Some n -> Ok (Some n)
+        | None -> Err (ctx ++ "." ++ key ++ ": expected integer")
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected integer")
+
+fn decodeJsonFloat : @json.JsonValue -> String -> Result F64 String
+fn decodeJsonFloat val ctx =
+  match val with
+    | @json.JInt n -> Ok (@float.fromInt n)
+    | @json.JFloat raw ->
+      match @float.parse raw with
+        | Some f -> if @float.isFinite f then Ok f else Err (ctx ++ ": non-finite number")
+        | None -> Err (ctx ++ ": invalid number")
+    | _ -> Err (ctx ++ ": expected number")
+
+pub fn getFloat : @json.JsonValue -> String -> String -> Result F64 String
+pub fn getFloat obj key ctx =
+  match @json.getField obj key with
+    | Some v -> decodeJsonFloat v (ctx ++ "." ++ key)
+    | None -> Err (ctx ++ "." ++ key ++ ": missing required number")
+
+pub fn getFloatOpt : @json.JsonValue -> String -> String -> Result (Option F64) String
+pub fn getFloatOpt obj key ctx =
+  match @json.getField obj key with
+    | None -> Ok None
+    | Some @json.JNull -> Ok None
+    | Some v ->
+      match decodeJsonFloat v (ctx ++ "." ++ key) with
+        | Ok f -> Ok (Some f)
+        | Err e -> Err e
+
+pub fn getArr : @json.JsonValue -> String -> String -> Result (Array @json.JsonValue) String
+pub fn getArr obj key ctx =
+  match @json.getField obj key with
+    | Some (@json.JArray items) -> Ok items
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected array")
+    | None -> Err (ctx ++ "." ++ key ++ ": missing required array")
+
+pub fn getArrOpt : @json.JsonValue -> String -> String -> Result (Option (Array @json.JsonValue)) String
+pub fn getArrOpt obj key ctx =
+  match @json.getField obj key with
+    | None -> Ok None
+    | Some @json.JNull -> Ok None
+    | Some (@json.JArray items) -> Ok (Some items)
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected array")
+
+pub fn getObj : @json.JsonValue -> String -> String -> Result @json.JsonValue String
+pub fn getObj obj key ctx =
+  match @json.getField obj key with
+    | Some (@json.JObject m) -> Ok (@json.JObject m)
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected object")
+    | None -> Err (ctx ++ "." ++ key ++ ": missing required object")
+
+pub fn getObjOpt : @json.JsonValue -> String -> String -> Result (Option @json.JsonValue) String
+pub fn getObjOpt obj key ctx =
+  match @json.getField obj key with
+    | None -> Ok None
+    | Some @json.JNull -> Ok None
+    | Some (@json.JObject m) -> Ok (Some (@json.JObject m))
+    | Some _ -> Err (ctx ++ "." ++ key ++ ": expected object")
+
+pub fn decodeStrArray : Array @json.JsonValue -> String -> Result (Array String) String
+pub fn decodeStrArray items ctx =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@array.len items)
+    let err = decodeStrArrLoop items 0 (@array.len items) ctx out
+    if @str.len err > 0 then
+      let _ = @mutableArray.clear out
+      Err err
+    else
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      Ok res)
+
+fn decodeStrArrLoop : Array @json.JsonValue -> Int -> Int -> String -> MutableArray String -> String with { Mut }
+fn decodeStrArrLoop items i n ctx out =
+  if i < 0 || i >= n || i >= @array.len items then ""
+  else
+    match @array.at items i with
+      | @json.JString s ->
+        let _ = @mutableArray.push out s
+        decodeStrArrLoop items (i + 1) n ctx out
+      | _ -> ctx ++ "[" ++ @int.toString i ++ "]: expected string"
+
+pub fn decodeFloatArray : Array @json.JsonValue -> String -> Result (Array F64) String
+pub fn decodeFloatArray items ctx =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@array.len items)
+    let err = decodeFloatArrLoop items 0 (@array.len items) ctx out
+    if @str.len err > 0 then
+      let _ = @mutableArray.clear out
+      Err err
+    else
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      Ok res)
+
+fn decodeFloatArrLoop : Array @json.JsonValue -> Int -> Int -> String -> MutableArray F64 -> String with { Mut }
+fn decodeFloatArrLoop items i n ctx out =
+  if i < 0 || i >= n || i >= @array.len items then ""
+  else
+    match decodeJsonFloat (@array.at items i) (ctx ++ "[" ++ @int.toString i ++ "]") with
+      | Ok f ->
+        let _ = @mutableArray.push out f
+        decodeFloatArrLoop items (i + 1) n ctx out
+      | Err e -> e
+
+pub fn decodeIntRecord : @json.JsonValue -> String -> Result (Array (String, Int)) String
+pub fn decodeIntRecord obj ctx =
+  match obj with
+    | @json.JObject m ->
+      let entries = @map.entries m
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.withCapacity (@array.len entries)
+        let err = decodeIntRecLoop entries 0 (@array.len entries) ctx out
+        if @str.len err > 0 then
+          let _ = @mutableArray.clear out
+          Err err
+        else
+          let res = @mutableArray.toArray out
+          let _ = @mutableArray.clear out
+          Ok res)
+    | _ -> Err (ctx ++ ": expected object")
+
+fn decodeIntRecLoop : Array (String, @json.JsonValue) -> Int -> Int -> String -> MutableArray (String, Int) -> String with { Mut }
+fn decodeIntRecLoop entries i n ctx out =
+  if i < 0 || i >= n || i >= @array.len entries then ""
+  else
+    let (k, v) = @array.at entries i
+    match v with
+      | @json.JInt num ->
+        let _ = @mutableArray.push out (k, num)
+        decodeIntRecLoop entries (i + 1) n ctx out
+      | @json.JFloat raw ->
+        match parseIntFromFloatRaw raw with
+          | Some num ->
+            let _ = @mutableArray.push out (k, num)
+            decodeIntRecLoop entries (i + 1) n ctx out
+          | None -> ctx ++ "." ++ k ++ ": expected integer"
+      | _ -> ctx ++ "." ++ k ++ ": expected integer"
+
+pub fn floatToJson : F64 -> @json.JsonValue
+pub fn floatToJson x =
+  if @float.isFinite x then
+    let s = @float.toJsonString x
+    match @str.parseInt s with
+      | Some n -> @json.JInt n
+      | None -> @json.JFloat s
+  else
+    @json.JFloat "0"
+
+pub fn setField : Array (String, @json.JsonValue) -> String -> @json.JsonValue -> Array (String, @json.JsonValue)
+pub fn setField acc k v = @array.push acc (k, v)
+
+pub fn setOptStr : Array (String, @json.JsonValue) -> String -> Option String -> Array (String, @json.JsonValue)
+pub fn setOptStr acc k opt =
+  match opt with
+    | Some s -> @array.push acc (k, @json.JString s)
+    | None -> acc
+
+pub fn setOptInt : Array (String, @json.JsonValue) -> String -> Option Int -> Array (String, @json.JsonValue)
+pub fn setOptInt acc k opt =
+  match opt with
+    | Some n -> @array.push acc (k, @json.JInt n)
+    | None -> acc
+
+pub fn setOptFloat : Array (String, @json.JsonValue) -> String -> Option F64 -> Array (String, @json.JsonValue)
+pub fn setOptFloat acc k opt =
+  match opt with
+    | Some f -> @array.push acc (k, floatToJson f)
+    | None -> acc
+
+pub fn setOptBool : Array (String, @json.JsonValue) -> String -> Option Bool -> Array (String, @json.JsonValue)
+pub fn setOptBool acc k opt =
+  match opt with
+    | Some b -> @array.push acc (k, @json.JBool b)
+    | None -> acc
+
+pub fn objFromFields : Array (String, @json.JsonValue) -> @json.JsonValue
+pub fn objFromFields fields = @json.JObject (@map.fromArray fields)
+
+pub fn strArrayToJson : Array String -> @json.JsonValue
+pub fn strArrayToJson xs =
+  @json.JArray (@array.map (\s -> @json.JString s) xs)
+
+pub fn floatArrayToJson : Array F64 -> @json.JsonValue
+pub fn floatArrayToJson xs =
+  @json.JArray (@array.map (\f -> floatToJson f) xs)
+
+pub fn mapGetStr : Array (String, String) -> String -> Option String
+pub fn mapGetStr entries key =
+  mapGetStrLoop entries key 0 (@array.len entries)
+
+fn mapGetStrLoop : Array (String, String) -> String -> Int -> Int -> Option String
+fn mapGetStrLoop entries key i n =
+  if i < 0 || i >= n || i >= @array.len entries then None
+  else
+    let (k, v) = @array.at entries i
+    if k == key then Some v
+    else mapGetStrLoop entries key (i + 1) n

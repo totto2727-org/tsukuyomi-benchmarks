@@ -1,0 +1,777 @@
+-- Run-to-run benchmark comparison engine (@report)
+
+pub(all) record WorkloadDiffRow {
+  suite : String,
+  workload : String,
+  target : String,
+  status : String,
+  prevMs : Option F64,
+  currMs : Option F64,
+  speedup : Option F64,
+  deltaPct : Option F64,
+  tkyRustRatio : RatioShift,
+  tkyGoRatio : RatioShift,
+  tkyMoonbitRatio : RatioShift,
+  tkyBloodRatio : RatioShift,
+  tkyJsRatio : RatioShift,
+  tkyNshRatio : RatioShift,
+  rssKib : Option NumericDelta,
+  sizeRaw : Option NumericDelta,
+  sizeStripped : Option NumericDelta,
+  sizeZstd : Option NumericDelta,
+  sizeGzip : Option NumericDelta,
+  sizeBrotli : Option NumericDelta,
+  compileMs : Option NumericDelta
+}
+
+pub(all) record CompileDiffRow {
+  workload : String,
+  target : String,
+  coldReleaseMs : Option NumericDelta,
+  warmLeafMs : Option NumericDelta,
+  warmRootMs : Option NumericDelta,
+  coldDevMs : Option NumericDelta,
+  warmLeafDevMs : Option NumericDelta,
+  checkMs : Option NumericDelta,
+  sizeRaw : Option NumericDelta,
+  sizeStripped : Option NumericDelta,
+  sizeZstd : Option NumericDelta,
+  sizeGzip : Option NumericDelta,
+  sizeBrotli : Option NumericDelta
+}
+
+pub(all) record CliCommandDiffRow {
+  workload : String,
+  command : String,
+  target : String,
+  invocation : String,
+  coldMs : Option NumericDelta,
+  warmMs : Option NumericDelta
+}
+
+pub(all) record ScalingDiffRow {
+  suite : String,
+  workload : String,
+  target : String,
+  speedup8tPrev : F64,
+  speedup8tCurr : F64,
+  delta : F64,
+  breakPrev : Bool,
+  breakCurr : Bool
+}
+
+pub(all) record HighlightItem {
+  suite : String,
+  workload : String,
+  target : String,
+  metric : String,
+  summary : String,
+  score : F64
+}
+
+pub(all) record WorkloadPresenceEntry {
+  suite : String,
+  workload : String,
+  targets : Array String
+}
+
+pub(all) record CountDelta {
+  prev : Int,
+  curr : Int,
+  delta : Int
+}
+
+pub(all) record ComparisonSummary {
+  commonWorkloads : Int,
+  addedWorkloads : Int,
+  removedWorkloads : Int,
+  commonRows : Int,
+  tkyPairedSpeedRows : Int,
+  tkyGeomeanSpeedup : Option F64,
+  tkyMedianSpeedup : Option F64,
+  p0 : CountDelta,
+  p0Critical10x : CountDelta,
+  p1 : CountDelta,
+  fairnessVerified : CountDelta,
+  fairnessPending : CountDelta,
+  rcLeaks : CountDelta,
+  compileTotalMs : Option NumericDelta,
+  nativeRawBytes : Option NumericDelta,
+  nativeStrippedBytes : Option NumericDelta,
+  wasmRawBytes : Option NumericDelta,
+  wasmZstdBytes : Option NumericDelta,
+  wasmGzipBytes : Option NumericDelta,
+  wasmBrotliBytes : Option NumericDelta,
+  peakRssTotalKib : Option NumericDelta
+}
+
+pub(all) record RunComparison {
+  prevId : String,
+  currId : String,
+  prevPath : Option String,
+  currPath : Option String,
+  prevHost : @model.HostInfo,
+  currHost : @model.HostInfo,
+  prevTkyCommit : String,
+  currTkyCommit : String,
+  cpuMismatch : Bool,
+  allowCpuMismatch : Bool,
+  currTsukuyomiOnly : Bool,
+  currInheritedFromRunId : Option String,
+  currInheritedTargets : Array String,
+  summary : ComparisonSummary,
+  improvements : Array HighlightItem,
+  regressions : Array HighlightItem,
+  workloadDiffs : Array WorkloadDiffRow,
+  compileDiffs : Array CompileDiffRow,
+  cliCommandDiffs : Array CliCommandDiffRow,
+  scalingDiffs : Array ScalingDiffRow,
+  addedWorkloads : Array WorkloadPresenceEntry,
+  removedWorkloads : Array WorkloadPresenceEntry
+}
+
+pub(all) record CompareInput {
+  prev : @model.BenchmarkV2Report,
+  curr : @model.BenchmarkV2Report,
+  prevId : String,
+  currId : String,
+  prevPath : Option String,
+  currPath : Option String,
+  allowCpuMismatch : Bool
+}
+
+fn collectGroupKeysCmp : Array @model.WorkloadResult -> Array String
+fn collectGroupKeysCmp workloads =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectGroupKeysCmpLoop workloads 0 (@array.len workloads) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectGroupKeysCmpLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectGroupKeysCmpLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let key = r.suite ++ "::" ++ r.workload
+    let _ = pushUniqueStr out key
+    collectGroupKeysCmpLoop rows (i + 1) n out
+
+fn rowsForKey : Array @model.WorkloadResult -> String -> Array @model.WorkloadResult
+fn rowsForKey rows key =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = rowsForKeyLoop rows key 0 (@array.len rows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn pushWkIfKey : MutableArray @model.WorkloadResult -> @model.WorkloadResult -> String -> Unit with { Mut }
+fn pushWkIfKey out r key =
+  if (r.suite ++ "::" ++ r.workload) == key then
+    let _ = @mutableArray.push out r
+    ()
+  else
+    ()
+
+fn rowsForKeyLoop : Array @model.WorkloadResult -> String -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Mut }
+fn rowsForKeyLoop rows key i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let _ = pushWkIfKey out (@array.at rows i) key
+    rowsForKeyLoop rows key (i + 1) n out
+
+fn findWorkloadRow : Array @model.WorkloadResult -> String -> String -> String -> Option @model.WorkloadResult
+fn findWorkloadRow rows suite workload target =
+  findWkRowLoop rows suite workload target 0 (@array.len rows)
+
+fn findWkRowLoop : Array @model.WorkloadResult -> String -> String -> String -> Int -> Int -> Option @model.WorkloadResult
+fn findWkRowLoop rows suite workload target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.suite == suite && r.workload == workload && r.target == target then Some r
+    else findWkRowLoop rows suite workload target (i + 1) n
+
+fn findRatioInGroup : @model.WorkloadResult -> Array @model.WorkloadResult -> String -> Option F64
+fn findRatioInGroup row group competitor =
+  if not (@model.isTkyTarget row.target) || @model.isCrashRow row || row.medianMs <= 0.0 then
+    None
+  else
+    findPeerRatioLoop row.medianMs group competitor 0 (@array.len group)
+
+fn findPeerRatioLoop : F64 -> Array @model.WorkloadResult -> String -> Int -> Int -> Option F64
+fn findPeerRatioLoop tkyMs group competitor i n =
+  if i < 0 || i >= n || i >= @array.len group then None
+  else
+    let item = @array.at group i
+    if item.target == competitor && not (@model.isCrashRow item) && item.medianMs > 0.0 then
+      Some (round2 (tkyMs / item.medianMs))
+    else
+      findPeerRatioLoop tkyMs group competitor (i + 1) n
+
+fn makeRatioShift : @model.WorkloadResult -> @model.WorkloadResult -> Array @model.WorkloadResult -> Array @model.WorkloadResult -> String -> RatioShift
+fn makeRatioShift prevRow currRow prevGroup currGroup competitor =
+  RatioShift {
+    prev = findRatioInGroup prevRow prevGroup competitor,
+    curr = findRatioInGroup currRow currGroup competitor
+  }
+
+fn emptyRatioShift : Unit -> RatioShift
+fn emptyRatioShift () = RatioShift { prev = None, curr = None }
+
+fn resolveDiffStatus : Bool -> Bool -> String
+fn resolveDiffStatus prevCrash currCrash =
+  if prevCrash && currCrash then "both_failed"
+  else if prevCrash then "fixed"
+  else if currCrash then "regressed_crash"
+  else "ok"
+
+fn pickSizeField : Option @model.ArtifactSize -> Int -> Option Int
+fn pickSizeField sizeOpt kind =
+  match sizeOpt with
+    | None -> None
+    | Some s ->
+      if kind == 0 then Some s.sizeBytesRaw
+      else if kind == 1 then s.sizeBytesStripped
+      else if kind == 2 then s.sizeBytesZstd
+      else if kind == 3 then s.sizeBytesGzip
+      else s.sizeBytesBrotli
+
+fn buildWorkloadDiffRow : @model.WorkloadResult -> @model.WorkloadResult -> Array @model.WorkloadResult -> Array @model.WorkloadResult -> WorkloadDiffRow
+fn buildWorkloadDiffRow prevRow currRow prevGroup currGroup =
+  let prevCrash = @model.isCrashRow prevRow
+  let currCrash = @model.isCrashRow currRow
+  let prevMs = if prevCrash then None else Some prevRow.medianMs
+  let currMs = if currCrash then None else Some currRow.medianMs
+  let isWasm = @model.isWasmTarget currRow.target
+  let rustTarget = if isWasm then "rust-wasm32-wasip2" else "rust-native"
+  let mbtTarget = if isWasm then "moonbit-wasm-gc" else "moonbit-native"
+  let bloodTarget = if isWasm then "blood-wasm" else "blood-native"
+  let speedPair =
+    match (prevMs, currMs) with
+      | (Some p, Some c) ->
+        if p > 0.0 && c > 0.0 then
+          (Some (round2 (p / c)), Some (round2 (((c - p) / p) * 100.0)))
+        else
+          (None, None)
+      | _ -> (None, None)
+  WorkloadDiffRow {
+    suite = currRow.suite,
+    workload = currRow.workload,
+    target = currRow.target,
+    status = resolveDiffStatus prevCrash currCrash,
+    prevMs = prevMs,
+    currMs = currMs,
+    speedup = speedPair.0,
+    deltaPct = speedPair.1,
+    tkyRustRatio = makeRatioShift prevRow currRow prevGroup currGroup rustTarget,
+    tkyGoRatio = if isWasm then emptyRatioShift () else makeRatioShift prevRow currRow prevGroup currGroup "go-native",
+    tkyMoonbitRatio = makeRatioShift prevRow currRow prevGroup currGroup mbtTarget,
+    tkyBloodRatio = makeRatioShift prevRow currRow prevGroup currGroup bloodTarget,
+    tkyJsRatio = if isWasm then emptyRatioShift () else makeRatioShift prevRow currRow prevGroup currGroup "js-node",
+    tkyNshRatio = if isWasm then emptyRatioShift () else makeRatioShift prevRow currRow prevGroup currGroup "nsh-native",
+    rssKib = makeNumericDeltaOpt (deriveRssKib prevRow) (deriveRssKib currRow),
+    sizeRaw = makeByteDeltaOpt (pickSizeField prevRow.size 0) (pickSizeField currRow.size 0),
+    sizeStripped = makeByteDeltaOpt (pickSizeField prevRow.size 1) (pickSizeField currRow.size 1),
+    sizeZstd = makeByteDeltaOpt (pickSizeField prevRow.size 2) (pickSizeField currRow.size 2),
+    sizeGzip = makeByteDeltaOpt (pickSizeField prevRow.size 3) (pickSizeField currRow.size 3),
+    sizeBrotli = makeByteDeltaOpt (pickSizeField prevRow.size 4) (pickSizeField currRow.size 4),
+    compileMs = makeNumericDeltaOpt prevRow.compileMs currRow.compileMs
+  }
+
+fn findCompilePrev : Array @model.CompileMetric -> String -> String -> Option @model.CompileMetric
+fn findCompilePrev rows workload target =
+  findCompileLoop rows workload target 0 (@array.len rows)
+
+fn findCompileLoop : Array @model.CompileMetric -> String -> String -> Int -> Int -> Option @model.CompileMetric
+fn findCompileLoop rows workload target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.workload == workload && r.target == target then Some r
+    else findCompileLoop rows workload target (i + 1) n
+
+fn buildCompileDiffs : Array @model.CompileMetric -> Array @model.CompileMetric -> Array CompileDiffRow
+fn buildCompileDiffs prevRows currRows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildCompileDiffsLoop prevRows currRows 0 (@array.len currRows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildCompileDiffsLoop : Array @model.CompileMetric -> Array @model.CompileMetric -> Int -> Int -> MutableArray CompileDiffRow -> Unit with { Mut }
+fn buildCompileDiffsLoop prevRows currRows i n out =
+  if i < 0 || i >= n || i >= @array.len currRows then ()
+  else
+    let curr = @array.at currRows i
+    let _ =
+      match findCompilePrev prevRows curr.workload curr.target with
+        | Some prev ->
+          let _ = @mutableArray.push out (CompileDiffRow {
+            workload = curr.workload,
+            target = curr.target,
+            coldReleaseMs = makeNumericDeltaOpt prev.coldReleaseMs curr.coldReleaseMs,
+            warmLeafMs = makeNumericDeltaOpt prev.warmLeafMs curr.warmLeafMs,
+            warmRootMs = makeNumericDeltaOpt prev.warmRootMs curr.warmRootMs,
+            coldDevMs = makeNumericDeltaOpt prev.coldDevMs curr.coldDevMs,
+            warmLeafDevMs = makeNumericDeltaOpt prev.warmLeafDevMs curr.warmLeafDevMs,
+            checkMs = makeNumericDeltaOpt prev.checkMs curr.checkMs,
+            sizeRaw = makeByteDeltaOpt (pickSizeField prev.size 0) (pickSizeField curr.size 0),
+            sizeStripped = makeByteDeltaOpt (pickSizeField prev.size 1) (pickSizeField curr.size 1),
+            sizeZstd = makeByteDeltaOpt (pickSizeField prev.size 2) (pickSizeField curr.size 2),
+            sizeGzip = makeByteDeltaOpt (pickSizeField prev.size 3) (pickSizeField curr.size 3),
+            sizeBrotli = makeByteDeltaOpt (pickSizeField prev.size 4) (pickSizeField curr.size 4)
+          })
+          ()
+        | None -> ()
+    buildCompileDiffsLoop prevRows currRows (i + 1) n out
+
+fn findCliPrev : Array @model.CliCommandMetric -> String -> String -> String -> Option @model.CliCommandMetric
+fn findCliPrev rows workload command target =
+  findCliLoop rows workload command target 0 (@array.len rows)
+
+fn findCliLoop : Array @model.CliCommandMetric -> String -> String -> String -> Int -> Int -> Option @model.CliCommandMetric
+fn findCliLoop rows workload command target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.workload == workload && r.command == command && r.target == target then Some r
+    else findCliLoop rows workload command target (i + 1) n
+
+fn buildCliDiffs : Array @model.CliCommandMetric -> Array @model.CliCommandMetric -> Array CliCommandDiffRow
+fn buildCliDiffs prevRows currRows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildCliDiffsLoop prevRows currRows 0 (@array.len currRows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildCliDiffsLoop : Array @model.CliCommandMetric -> Array @model.CliCommandMetric -> Int -> Int -> MutableArray CliCommandDiffRow -> Unit with { Mut }
+fn buildCliDiffsLoop prevRows currRows i n out =
+  if i < 0 || i >= n || i >= @array.len currRows then ()
+  else
+    let curr = @array.at currRows i
+    let _ =
+      match findCliPrev prevRows curr.workload curr.command curr.target with
+        | Some prev ->
+          let _ = @mutableArray.push out (CliCommandDiffRow {
+            workload = curr.workload,
+            command = curr.command,
+            target = curr.target,
+            invocation = curr.invocation,
+            coldMs = makeNumericDeltaOpt (Some prev.coldMs) (Some curr.coldMs),
+            warmMs = makeNumericDeltaOpt (Some prev.warmMs) (Some curr.warmMs)
+          })
+          ()
+        | None -> ()
+    buildCliDiffsLoop prevRows currRows (i + 1) n out
+
+fn findScalingPrev : Array @model.ScalingResult -> String -> String -> String -> Option @model.ScalingResult
+fn findScalingPrev rows suite workload target =
+  findScalingLoop rows suite workload target 0 (@array.len rows)
+
+fn findScalingLoop : Array @model.ScalingResult -> String -> String -> String -> Int -> Int -> Option @model.ScalingResult
+fn findScalingLoop rows suite workload target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.suite == suite && r.workload == workload && r.target == target then Some r
+    else findScalingLoop rows suite workload target (i + 1) n
+
+fn buildScalingDiffs : Array @model.ScalingResult -> Array @model.ScalingResult -> Array ScalingDiffRow
+fn buildScalingDiffs prevRows currRows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildScalingDiffsLoop prevRows currRows 0 (@array.len currRows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildScalingDiffsLoop : Array @model.ScalingResult -> Array @model.ScalingResult -> Int -> Int -> MutableArray ScalingDiffRow -> Unit with { Mut }
+fn buildScalingDiffsLoop prevRows currRows i n out =
+  if i < 0 || i >= n || i >= @array.len currRows then ()
+  else
+    let curr = @array.at currRows i
+    let _ =
+      match findScalingPrev prevRows curr.suite curr.workload curr.target with
+        | Some prev ->
+          let _ = @mutableArray.push out (ScalingDiffRow {
+            suite = curr.suite,
+            workload = curr.workload,
+            target = curr.target,
+            speedup8tPrev = prev.speedup8t,
+            speedup8tCurr = curr.speedup8t,
+            delta = round2 (curr.speedup8t - prev.speedup8t),
+            breakPrev = prev.scalingBreak,
+            breakCurr = curr.scalingBreak
+          })
+          ()
+        | None -> ()
+    buildScalingDiffsLoop prevRows currRows (i + 1) n out
+
+record TriageCounts {
+  p0 : Int,
+  p0Crit : Int,
+  p1 : Int,
+  fairnessVerified : Int,
+  fairnessPending : Int,
+  rcLeaks : Int
+}
+
+fn countTriageStats : Array @model.TriageItem -> TriageCounts
+fn countTriageStats items =
+  countTriageLoop items 0 (@array.len items) (TriageCounts {
+    p0 = 0,
+    p0Crit = 0,
+    p1 = 0,
+    fairnessVerified = 0,
+    fairnessPending = 0,
+    rcLeaks = 0
+  })
+
+fn isAuditVerifiedOpt : Option @model.FairnessAudit -> Bool
+fn isAuditVerifiedOpt opt =
+  match opt with
+    | Some a -> a.auditStatus == "verified_fair"
+    | None -> false
+
+fn countTriageLoop : Array @model.TriageItem -> Int -> Int -> TriageCounts -> TriageCounts
+fn countTriageLoop items i n acc =
+  if i < 0 || i >= n || i >= @array.len items then acc
+  else
+    let item = @array.at items i
+    let nextP0 = if item.severity == "P0" then acc.p0 + 1 else acc.p0
+    let nextCrit = if item.severity == "P0" && item.critical10x then acc.p0Crit + 1 else acc.p0Crit
+    let nextP1 = if item.severity == "P1" then acc.p1 + 1 else acc.p1
+    let isFair = item.severity == "FAIRNESS_AUDIT_NEEDED"
+    let isVer = isFair && isAuditVerifiedOpt item.fairnessAudit
+    let nextVer = if isVer then acc.fairnessVerified + 1 else acc.fairnessVerified
+    let nextPend = if isFair && not isVer then acc.fairnessPending + 1 else acc.fairnessPending
+    let nextLeak = if item.category == "rc_leak" then acc.rcLeaks + 1 else acc.rcLeaks
+    countTriageLoop items (i + 1) n (TriageCounts {
+      p0 = nextP0,
+      p0Crit = nextCrit,
+      p1 = nextP1,
+      fairnessVerified = nextVer,
+      fairnessPending = nextPend,
+      rcLeaks = nextLeak
+    })
+
+fn makeCountDelta : Int -> Int -> CountDelta
+fn makeCountDelta prev curr = CountDelta { prev = prev, curr = curr, delta = curr - prev }
+
+fn computeGeoMean : Array F64 -> Option F64
+fn computeGeoMean values =
+  let res = geoMeanLoop values 0 (@array.len values) 0.0 0
+  if res.1 == 0 then None
+  else
+    match expSafe (res.0 / @float.fromInt res.1) with
+      | Some g -> Some (round2 g)
+      | None -> None
+
+fn geoMeanLoop : Array F64 -> Int -> Int -> F64 -> Int -> (F64, Int)
+fn geoMeanLoop values i n sumLn count =
+  if i < 0 || i >= n || i >= @array.len values then (sumLn, count)
+  else
+    let v = @array.at values i
+    match lnSafe v with
+      | Some lv -> geoMeanLoop values (i + 1) n (sumLn + lv) (count + 1)
+      | None -> geoMeanLoop values (i + 1) n sumLn count
+
+fn computeMedian : Array F64 -> Option F64
+fn computeMedian values =
+  let pos =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = collectPosLoop values 0 (@array.len values) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let n = @array.len pos
+  if n == 0 then None
+  else
+    let sorted = @float.sortTotalOrder pos
+    let mid = n / 2
+    if n % 2 == 1 then
+      Some (round2 (@array.getOr sorted mid 0.0))
+    else
+      let lo = @array.getOr sorted (mid - 1) 0.0
+      let hi = @array.getOr sorted mid 0.0
+      Some (round2 ((lo + hi) / 2.0))
+
+fn pushPosFloat : MutableArray F64 -> F64 -> Unit with { Mut }
+fn pushPosFloat out v =
+  if isPositiveFinite v then
+    let _ = @mutableArray.push out v
+    ()
+  else
+    ()
+
+fn collectPosLoop : Array F64 -> Int -> Int -> MutableArray F64 -> Unit with { Mut }
+fn collectPosLoop values i n out =
+  if i < 0 || i >= n || i >= @array.len values then ()
+  else
+    let _ = pushPosFloat out (@array.at values i)
+    collectPosLoop values (i + 1) n out
+
+fn sumNumericDeltas : Array (Option NumericDelta) -> Bool -> Option NumericDelta
+fn sumNumericDeltas deltas isBytes =
+  let acc = sumDeltasLoop deltas 0 (@array.len deltas) 0.0 0.0 0
+  if acc.2 == 0 then None
+  else if isBytes then
+    if acc.0 > 0.0 && acc.1 >= 0.0 then
+      let delta = acc.1 - acc.0
+      Some (NumericDelta {
+        prev = acc.0,
+        curr = acc.1,
+        delta = delta,
+        deltaPct = round2 ((delta / acc.0) * 100.0)
+      })
+    else
+      None
+  else
+    makeNumericDeltaOpt (Some acc.0) (Some acc.1)
+
+fn sumDeltasLoop : Array (Option NumericDelta) -> Int -> Int -> F64 -> F64 -> Int -> (F64, F64, Int)
+fn sumDeltasLoop deltas i n prevSum currSum count =
+  if i < 0 || i >= n || i >= @array.len deltas then (prevSum, currSum, count)
+  else
+    match @array.at deltas i with
+      | Some d -> sumDeltasLoop deltas (i + 1) n (prevSum + d.prev) (currSum + d.curr) (count + 1)
+      | None -> sumDeltasLoop deltas (i + 1) n prevSum currSum count
+
+fn targetNameOf : @model.WorkloadResult -> String
+fn targetNameOf row = row.target
+
+fn toPresenceEntry : Array @model.WorkloadResult -> String -> WorkloadPresenceEntry
+fn toPresenceEntry rows key =
+  let group = rowsForKey rows key
+  if @array.len group == 0 then
+    WorkloadPresenceEntry { suite = "suite-core", workload = key, targets = @array.empty () }
+  else
+    let first = @array.at group 0
+    WorkloadPresenceEntry {
+      suite = first.suite,
+      workload = first.workload,
+      targets = @array.map targetNameOf group
+    }
+
+fn buildPresenceList : Array String -> Array String -> Array @model.WorkloadResult -> Array WorkloadPresenceEntry
+fn buildPresenceList keys otherKeys rows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildPresenceLoop keys otherKeys rows 0 (@array.len keys) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn pushPresenceIfMissing : MutableArray WorkloadPresenceEntry -> Array String -> Array @model.WorkloadResult -> String -> Unit with { Mut }
+fn pushPresenceIfMissing out otherKeys rows k =
+  if @model.strArrayContains otherKeys k then
+    ()
+  else
+    let _ = @mutableArray.push out (toPresenceEntry rows k)
+    ()
+
+fn buildPresenceLoop : Array String -> Array String -> Array @model.WorkloadResult -> Int -> Int -> MutableArray WorkloadPresenceEntry -> Unit with { Mut }
+fn buildPresenceLoop keys otherKeys rows i n out =
+  if i < 0 || i >= n || i >= @array.len keys then ()
+  else
+    let _ = pushPresenceIfMissing out otherKeys rows (@array.at keys i)
+    buildPresenceLoop keys otherKeys rows (i + 1) n out
+
+fn countCommonKeys : Array String -> Array String -> Int -> Int -> Int
+fn countCommonKeys currKeys prevKeys i n =
+  if i < 0 || i >= n || i >= @array.len currKeys then 0
+  else
+    let add = if @model.strArrayContains prevKeys (@array.at currKeys i) then 1 else 0
+    add + countCommonKeys currKeys prevKeys (i + 1) n
+
+fn buildWorkloadDiffsLoop : Array @model.WorkloadResult -> Array @model.WorkloadResult -> Int -> Int -> MutableArray WorkloadDiffRow -> Unit with { Mut }
+fn buildWorkloadDiffsLoop prevRows currRows i n out =
+  if i < 0 || i >= n || i >= @array.len currRows then ()
+  else
+    let currRow = @array.at currRows i
+    let _ =
+      match findWorkloadRow prevRows currRow.suite currRow.workload currRow.target with
+        | Some prevRow ->
+          let key = currRow.suite ++ "::" ++ currRow.workload
+          let prevGroup = rowsForKey prevRows key
+          let currGroup = rowsForKey currRows key
+          let _ = @mutableArray.push out (buildWorkloadDiffRow prevRow currRow prevGroup currGroup)
+          ()
+        | None -> ()
+    buildWorkloadDiffsLoop prevRows currRows (i + 1) n out
+
+fn isTkyDiff : WorkloadDiffRow -> Bool
+fn isTkyDiff row = @model.isTkyTarget row.target
+
+fn isTkyCompileDiff : CompileDiffRow -> Bool
+fn isTkyCompileDiff row = @model.isTkyTarget row.target
+
+fn isTkyNativeDiff : WorkloadDiffRow -> Bool
+fn isTkyNativeDiff row = row.target == "tky-native"
+
+fn isTkyWasmDiff : WorkloadDiffRow -> Bool
+fn isTkyWasmDiff row = @model.isTkyTarget row.target && @model.isWasmTarget row.target
+
+fn pickDiffCompileMs : WorkloadDiffRow -> Option NumericDelta
+fn pickDiffCompileMs row = row.compileMs
+
+fn pickCompileColdRel : CompileDiffRow -> Option NumericDelta
+fn pickCompileColdRel row = row.coldReleaseMs
+
+fn pickDiffRaw : WorkloadDiffRow -> Option NumericDelta
+fn pickDiffRaw row = row.sizeRaw
+
+fn pickDiffStrip : WorkloadDiffRow -> Option NumericDelta
+fn pickDiffStrip row = row.sizeStripped
+
+fn pickDiffZstd : WorkloadDiffRow -> Option NumericDelta
+fn pickDiffZstd row = row.sizeZstd
+
+fn pickDiffGzip : WorkloadDiffRow -> Option NumericDelta
+fn pickDiffGzip row = row.sizeGzip
+
+fn pickDiffBrotli : WorkloadDiffRow -> Option NumericDelta
+fn pickDiffBrotli row = row.sizeBrotli
+
+fn pickDiffRss : WorkloadDiffRow -> Option NumericDelta
+fn pickDiffRss row = row.rssKib
+
+fn collectOkSpeedups : Array WorkloadDiffRow -> Array F64
+fn collectOkSpeedups diffs =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectOkSpeedupsLoop diffs 0 (@array.len diffs) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectOkSpeedupsLoop : Array WorkloadDiffRow -> Int -> Int -> MutableArray F64 -> Unit with { Mut }
+fn collectOkSpeedupsLoop diffs i n out =
+  if i < 0 || i >= n || i >= @array.len diffs then ()
+  else
+    let row = @array.at diffs i
+    let _ =
+      if row.status == "ok" then
+        match row.speedup with
+          | Some s ->
+            let _ = @mutableArray.push out s
+            ()
+          | None -> ()
+      else
+        ()
+    collectOkSpeedupsLoop diffs (i + 1) n out
+
+fn buildSummary : CompareInput -> Int -> Int -> Int -> Array WorkloadDiffRow -> Array CompileDiffRow -> ComparisonSummary
+fn buildSummary input commonCount addedCount removedCount diffs compileDiffs =
+  let tkyDiffs = @array.filter isTkyDiff diffs
+  let speedups = collectOkSpeedups tkyDiffs
+  let tkyNative = @array.filter isTkyNativeDiff tkyDiffs
+  let tkyWasm = @array.filter isTkyWasmDiff tkyDiffs
+  let prevStats = countTriageStats input.prev.triage
+  let currStats = countTriageStats input.curr.triage
+  let tkyCmpDiffs = @array.filter isTkyCompileDiff compileDiffs
+  let cmpSuiteTotal = sumNumericDeltas (@array.map pickCompileColdRel tkyCmpDiffs) false
+  let fallbackCmpTotal = sumNumericDeltas (@array.map pickDiffCompileMs tkyDiffs) false
+  let compileTotal =
+    match cmpSuiteTotal with
+      | Some d -> Some d
+      | None -> fallbackCmpTotal
+  ComparisonSummary {
+    commonWorkloads = commonCount,
+    addedWorkloads = addedCount,
+    removedWorkloads = removedCount,
+    commonRows = @array.len diffs,
+    tkyPairedSpeedRows = @array.len speedups,
+    tkyGeomeanSpeedup = computeGeoMean speedups,
+    tkyMedianSpeedup = computeMedian speedups,
+    p0 = makeCountDelta prevStats.p0 currStats.p0,
+    p0Critical10x = makeCountDelta prevStats.p0Crit currStats.p0Crit,
+    p1 = makeCountDelta prevStats.p1 currStats.p1,
+    fairnessVerified = makeCountDelta prevStats.fairnessVerified currStats.fairnessVerified,
+    fairnessPending = makeCountDelta prevStats.fairnessPending currStats.fairnessPending,
+    rcLeaks = makeCountDelta prevStats.rcLeaks currStats.rcLeaks,
+    compileTotalMs = compileTotal,
+    nativeRawBytes = sumNumericDeltas (@array.map pickDiffRaw tkyNative) true,
+    nativeStrippedBytes = sumNumericDeltas (@array.map pickDiffStrip tkyNative) true,
+    wasmRawBytes = sumNumericDeltas (@array.map pickDiffRaw tkyWasm) true,
+    wasmZstdBytes = sumNumericDeltas (@array.map pickDiffZstd tkyWasm) true,
+    wasmGzipBytes = sumNumericDeltas (@array.map pickDiffGzip tkyWasm) true,
+    wasmBrotliBytes = sumNumericDeltas (@array.map pickDiffBrotli tkyWasm) true,
+    peakRssTotalKib = sumNumericDeltas (@array.map pickDiffRss tkyDiffs) false
+  }
+
+fn unwrapCliCommands : Option (Array @model.CliCommandMetric) -> Array @model.CliCommandMetric
+fn unwrapCliCommands opt =
+  match opt with
+    | Some xs -> xs
+    | None -> @array.empty ()
+
+pub fn computeRunComparison : CompareInput -> Result RunComparison String
+pub fn computeRunComparison input =
+  let prevCpu = @str.trim input.prev.host.cpuModel
+  let currCpu = @str.trim input.curr.host.cpuModel
+  let cpuMismatch = prevCpu != currCpu
+  if cpuMismatch && not input.allowCpuMismatch then
+    Err ("CPU model mismatch between prev (" ++ prevCpu ++ ") and curr (" ++ currCpu ++ "). Pass --allow-cpu-mismatch to override.")
+  else
+    let prevKeys = collectGroupKeysCmp input.prev.workloads
+    let currKeys = collectGroupKeysCmp input.curr.workloads
+    let commonCount = countCommonKeys currKeys prevKeys 0 (@array.len currKeys)
+    let addedWorkloads = buildPresenceList currKeys prevKeys input.curr.workloads
+    let removedWorkloads = buildPresenceList prevKeys currKeys input.prev.workloads
+    let workloadDiffs =
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = buildWorkloadDiffsLoop input.prev.workloads input.curr.workloads 0 (@array.len input.curr.workloads) out
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+    let compileDiffs = buildCompileDiffs input.prev.compile input.curr.compile
+    let cliDiffs = buildCliDiffs (unwrapCliCommands input.prev.cliCommands) (unwrapCliCommands input.curr.cliCommands)
+    let scalingDiffs = buildScalingDiffs input.prev.scaling input.curr.scaling
+    let hl = buildHighlights workloadDiffs
+    let summary = buildSummary input commonCount (@array.len addedWorkloads) (@array.len removedWorkloads) workloadDiffs compileDiffs
+    let pipeInfo =
+      match input.curr.pipeline with
+        | Some p ->
+          let isOnly =
+            match p.tsukuyomiOnly with
+              | Some b -> b
+              | None -> false
+          let inhTgts =
+            match p.inheritedTargets with
+              | Some ts -> ts
+              | None -> @array.empty ()
+          (isOnly, p.inheritedFromRunId, inhTgts)
+        | None -> (false, None, @array.empty ())
+    Ok (RunComparison {
+      prevId = input.prevId,
+      currId = input.currId,
+      prevPath = input.prevPath,
+      currPath = input.currPath,
+      prevHost = input.prev.host,
+      currHost = input.curr.host,
+      prevTkyCommit = input.prev.tools.tkyCommit,
+      currTkyCommit = input.curr.tools.tkyCommit,
+      cpuMismatch = cpuMismatch,
+      allowCpuMismatch = input.allowCpuMismatch,
+      currTsukuyomiOnly = pipeInfo.0,
+      currInheritedFromRunId = pipeInfo.1,
+      currInheritedTargets = pipeInfo.2,
+      summary = summary,
+      improvements = hl.0,
+      regressions = hl.1,
+      workloadDiffs = workloadDiffs,
+      compileDiffs = compileDiffs,
+      cliCommandDiffs = cliDiffs,
+      scalingDiffs = scalingDiffs,
+      addedWorkloads = addedWorkloads,
+      removedWorkloads = removedWorkloads
+    })

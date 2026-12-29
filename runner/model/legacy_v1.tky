@@ -1,0 +1,284 @@
+-- Legacy v1 report JSON adapter matching scripts/report-io.ts
+
+fn legacyTargetMap : String -> Option String
+fn legacyTargetMap id =
+  match id with
+    | "rust-native" -> Some "rust-native"
+    | "tsukuyomi-native-c" -> Some "tky-native"
+    | "tky-native" -> Some "tky-native"
+    | "tsukuyomi-wasm" -> Some "tky-wasm-cm"
+    | "tky-wasm-cm" -> Some "tky-wasm-cm"
+    | "tsukuyomi-wasm-js" -> Some "tky-wasm-jspi"
+    | "tky-wasm-jspi" -> Some "tky-wasm-jspi"
+    | "blood-native" -> Some "blood-native"
+    | "blood-wasm" -> Some "blood-wasm"
+    | "go-native" -> Some "go-native"
+    | "moonbit-native" -> Some "moonbit-native"
+    | "moonbit-wasm-gc" -> Some "moonbit-wasm-gc"
+    | "js-node" -> Some "js-node"
+    | "nsh-native" -> Some "nsh-native"
+    | _ -> None
+
+fn mapLegacySuite : String -> String
+fn mapLegacySuite workload =
+  if @str.startsWith workload "mono_" then "suite-mono"
+  else if @str.startsWith workload "w1_" ||
+    @str.startsWith workload "w2_" ||
+    @str.startsWith workload "w3_" ||
+    @str.startsWith workload "w4_" ||
+    @str.startsWith workload "w5_" then "suite-core"
+  else "suite-std"
+
+fn maxFloatOr : Array F64 -> F64 -> F64
+fn maxFloatOr xs fallback =
+  if @array.len xs == 0 then fallback
+  else maxFloatLoop xs 1 (@array.len xs) (@array.getOr xs 0 fallback)
+
+fn maxFloatLoop : Array F64 -> Int -> Int -> F64 -> F64
+fn maxFloatLoop xs i n best =
+  if i < 0 || i >= n || i >= @array.len xs then best
+  else
+    let v = @array.at xs i
+    let next = if v > best then v else best
+    maxFloatLoop xs (i + 1) n next
+
+fn splitWhitespace : String -> Array String
+fn splitWhitespace s =
+  let parts = @str.split (@str.trim s) " "
+  @array.filter (\p -> @str.len (@str.trim p) > 0) parts
+
+fn optStrOr : Option String -> String -> String
+fn optStrOr opt fallback =
+  match opt with
+    | Some s -> s
+    | None -> fallback
+
+fn optIntOr : Option Int -> Int -> Int
+fn optIntOr opt fallback =
+  match opt with
+    | Some n -> n
+    | None -> fallback
+
+fn decodeLegacyWorkload : String -> String -> Option Int -> @json.JsonValue -> Result WorkloadResult String
+fn decodeLegacyWorkload target workload artifactBytesOpt entry =
+  match expectObj entry ("legacy.workloads." ++ workload) with
+    | Err e -> Err e
+    | Ok _ ->
+      match (
+        getFloat entry "min_ms" "legacy",
+        getFloat entry "median_ms" "legacy",
+        getFloat entry "p95_ms" "legacy",
+        getArr entry "samples_ms" "legacy",
+        getFloatOpt entry "peak_rss_bytes" "legacy",
+        getFloatOpt entry "peak_rss_mib" "legacy",
+        getStr entry "checksum" "legacy",
+        getBool entry "verified" "legacy",
+        getIntOpt entry "live_allocations" "legacy"
+      ) with
+        | (Ok minMs, Ok medianMs, Ok p95Ms, Ok samplesRaw, Ok rssBytes, Ok rssMib, Ok checksum, Ok verified, Ok liveAllocs) ->
+          match decodeFloatArray samplesRaw "legacy.samples_ms" with
+            | Err e -> Err e
+            | Ok samplesMs ->
+              let rssKib =
+                match rssBytes with
+                  | Some b -> Some (b / 1024.0)
+                  | None -> None
+              let sizeOpt =
+                match artifactBytesOpt with
+                  | Some rawB ->
+                    Some (ArtifactSize {
+                      sizeBytesRaw = rawB,
+                      sizeBytesStripped = None,
+                      sizeBytesZstd = None,
+                      sizeBytesGzip = None,
+                      sizeBytesBrotli = None,
+                      wasmImportsCount = None,
+                      sectionBreakdown = None
+                    })
+                  | None -> None
+              Ok (WorkloadResult {
+                suite = mapLegacySuite workload,
+                workload = workload,
+                target = target,
+                buildProfile = None,
+                runtime = None,
+                tightCompute = None,
+                minMs = minMs,
+                medianMs = medianMs,
+                p95Ms = p95Ms,
+                maxMs = Some (maxFloatOr samplesMs p95Ms),
+                samplesMs = samplesMs,
+                peakRssBytes = rssBytes,
+                peakRssKib = rssKib,
+                peakRssMib = rssMib,
+                compileMs = None,
+                size = sizeOpt,
+                sizeJustification = None,
+                checksum = checksum,
+                verified = verified,
+                liveAllocations = liveAllocs,
+                rcLeakStderrHits = None,
+                abbaOrder = [target]
+              })
+        | _ -> Err ("legacy.workloads." ++ workload ++ ": invalid field")
+
+fn decodeLegacyRuntimeEntries : String -> Option Int -> Array (String, @json.JsonValue) -> Int -> Int -> MutableArray WorkloadResult -> String with { Mut }
+fn decodeLegacyRuntimeEntries target artifactBytesOpt entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ""
+  else
+    let (wlName, wlVal) = @array.at entries i
+    match decodeLegacyWorkload target wlName artifactBytesOpt wlVal with
+      | Ok row ->
+        let _ = @mutableArray.push out row
+        decodeLegacyRuntimeEntries target artifactBytesOpt entries (i + 1) n out
+      | Err e -> e
+
+fn decodeLegacyRuntimesLoop : Array @json.JsonValue -> Int -> Int -> MutableArray WorkloadResult -> String with { Mut }
+fn decodeLegacyRuntimesLoop runtimes i n out =
+  if i < 0 || i >= n || i >= @array.len runtimes then ""
+  else
+    let rt = @array.at runtimes i
+    match (
+      getStr rt "id" "legacy.runtime",
+      getIntOpt rt "artifact_bytes" "legacy.runtime",
+      getObj rt "workloads" "legacy.runtime"
+    ) with
+      | (Ok id, Ok artifactBytesOpt, Ok (@json.JObject wlMap)) ->
+        match legacyTargetMap id with
+          | None -> decodeLegacyRuntimesLoop runtimes (i + 1) n out
+          | Some target ->
+            let wlEntries = @map.entries wlMap
+            let err = decodeLegacyRuntimeEntries target artifactBytesOpt wlEntries 0 (@array.len wlEntries) out
+            if @str.len err > 0 then err
+            else decodeLegacyRuntimesLoop runtimes (i + 1) n out
+      | _ -> "legacy.runtime[" ++ @int.toString i ++ "]: invalid runtime entry"
+
+pub fn decodeLegacyV1Value : @json.JsonValue -> Result BenchmarkV2Report String
+pub fn decodeLegacyV1Value root =
+  match (
+    getStr root "timestamp" "legacy",
+    getObjOpt root "config" "legacy",
+    getObj root "environment" "legacy",
+    getArr root "runtime" "legacy"
+  ) with
+    | (Ok timestamp, Ok cfgOpt, Ok envObj, Ok runtimes) ->
+      let (iterations, warmup) =
+        match cfgOpt with
+          | None -> (1, 0)
+          | Some cfg ->
+            let it =
+              match getIntOpt cfg "iterations" "legacy.config" with
+                | Ok v -> optIntOr v 1
+                | Err _ -> 1
+            let wu =
+              match getIntOpt cfg "warmup" "legacy.config" with
+                | Ok v -> optIntOr v 0
+                | Err _ -> 0
+            (it, wu)
+      let platform =
+        match getStrOpt envObj "platform" "legacy.environment" with
+          | Ok (Some p) -> p
+          | _ -> "unknown unknown unknown"
+      let parts = splitWhitespace platform
+      let osName = @array.getOr parts 0 "unknown"
+      let archName = @array.getOr parts 1 "unknown"
+      let kernelName = @array.getOr parts 2 "unknown"
+      let cpuModel =
+        match getStrOpt envObj "cpu" "legacy.environment" with
+          | Ok v -> optStrOr v "unknown"
+          | Err _ -> "unknown"
+      let cpuCores =
+        match getIntOpt envObj "cpu_cores" "legacy.environment" with
+          | Ok v -> optIntOr v 0
+          | Err _ -> 0
+      let nodeVer =
+        match getStrOpt envObj "node" "legacy.environment" with
+          | Ok v -> optStrOr v "unavailable"
+          | Err _ -> "unavailable"
+      let rustcVer =
+        match getStrOpt envObj "rustc" "legacy.environment" with
+          | Ok v -> optStrOr v "unavailable"
+          | Err _ -> "unavailable"
+      let cargoVer =
+        match getStrOpt envObj "cargo" "legacy.environment" with
+          | Ok v -> optStrOr v "unavailable"
+          | Err _ -> "unavailable"
+      let tkyVer =
+        match getStrOpt envObj "tky" "legacy.environment" with
+          | Ok v -> optStrOr v "unavailable"
+          | Err _ -> "unavailable"
+      let tkyCommit =
+        match getStrOpt envObj "tky_commit" "legacy.environment" with
+          | Ok v -> optStrOr v "unknown"
+          | Err _ -> "unknown"
+      let benchCommit =
+        match getStrOpt envObj "bench_commit" "legacy.environment" with
+          | Ok v -> optStrOr v "unknown"
+          | Err _ -> "unknown"
+      let wasmOptVer =
+        match getStrOpt envObj "wasm_opt" "legacy.environment" with
+          | Ok v -> optStrOr v "unavailable"
+          | Err _ -> "unavailable"
+      let wlsRes =
+        @mut.withLocalMut (\() ->
+          let out = @mutableArray.new ()
+          let err = decodeLegacyRuntimesLoop runtimes 0 (@array.len runtimes) out
+          if @str.len err > 0 then
+            let _ = @mutableArray.clear out
+            Err err
+          else
+            let arr = @mutableArray.toArray out
+            let _ = @mutableArray.clear out
+            Ok arr)
+      match wlsRes with
+        | Err e -> Err e
+        | Ok workloads ->
+          Ok (BenchmarkV2Report {
+            schemaVersion = "2.0.0",
+            runId = None,
+            timestamp = timestamp,
+            host = HostInfo {
+              hostname = "legacy-v1",
+              cpuModel = cpuModel,
+              logicalCpus = cpuCores,
+              arch = archName,
+              os = osName,
+              kernel = kernelName,
+              loadAvgBefore = "unavailable"
+            },
+            tools = ToolVersions {
+              node = nodeVer,
+              rustc = rustcVer,
+              cargo = cargoVer,
+              go = None,
+              gofmt = None,
+              rustfmt = None,
+              moon = None,
+              blood = "unavailable",
+              nsh = "unavailable",
+              tky = tkyVer,
+              tkyCommit = tkyCommit,
+              benchCommit = benchCommit,
+              wasmOpt = wasmOptVer,
+              wasmTools = "unavailable",
+              wasmLd = None,
+              wasmtime = "unavailable",
+              strip = "unavailable",
+              brotli = "unavailable",
+              gzip = "unavailable"
+            },
+            iterations = iterations,
+            warmup = warmup,
+            compile = @array.empty (),
+            cliCommands = None,
+            workloads = workloads,
+            scaling = @array.empty (),
+            naEntries = @array.empty (),
+            triage = @array.empty (),
+            fairnessAudits = @array.empty (),
+            cleanupVerified = None,
+            cleanup = None,
+            gates = None,
+            pipeline = None
+          })
+    | _ -> Err "Unsupported report JSON format"

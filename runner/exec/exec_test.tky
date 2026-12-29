@@ -1,0 +1,32 @@
+-- Blackbox unit tests for @exec stats, parsers, capabilities, and CLI arg builders
+
+test "summarizeMs computes min, median, p95, max accurately" =
+  let st = @exec.summarizeMs [14.0, 10.0, 12.0, 11.0, 13.0]
+  @test.assertTrue (@float.isApproxEq st.minMs 10.0 0.01)
+  @test.assertTrue (@float.isApproxEq st.medianMs 12.0 0.01)
+  @test.assertTrue (@float.isApproxEq st.p95Ms 14.0 0.01)
+  @test.assertTrue (@float.isApproxEq st.maxMs 14.0 0.01)
+
+test "abbaRoundOrder alternates forward and reverse order" =
+  let targets = ["tky-native", "rust-native", "go-native"]
+  @test.assertEq (@exec.abbaRoundOrder targets 0) ["tky-native", "rust-native", "go-native"]
+  @test.assertEq (@exec.abbaRoundOrder targets 1) ["go-native", "rust-native", "tky-native"]
+
+test "parses Perceus live_allocations, stderr leak hits, RSS, checksum, and wasm imports" =
+  @test.assertEq (@exec.parseLiveAllocations "out" "live_allocations=0\n") (Some 0)
+  @test.assertEq (@exec.parseLiveAllocations "out" "live_allocations = 7\n") (Some 7)
+  @test.assertEq (@exec.countRcLeakStderrHits "PERCEUS RC LEAK a\nPERCEUS RC LEAK b") 2
+  match @exec.checkPerceusLeak "ok" "live_allocations=3" with
+    | Some msg -> @test.assertTrue (@str.contains msg "PERCEUS RC LEAK")
+    | None -> @test.assertTrue false
+  @test.assertEq (@exec.parsePeakRssBytes "Maximum resident set size (kbytes): 4096\n" false) (Some (4096 * 1024))
+  @test.assertEq (@exec.parsePeakRssBytes "  20480  maximum resident set size\n" true) (Some 20480)
+  @test.assertEq (@exec.parseChecksumFromStdout "noise\ndag64_checksum=123456\n") "123456"
+  @test.assertEq (@exec.countWasmImports "(module (import \"env\" \"a\") (import \"env\" \"b\"))") 2
+
+test "builds hierarchical-24 tky build args and mock capabilities fail cleanly when unavailable" =
+  @test.assertEq (@exec.buildTkyBuildArgs "p11_app" "release") ["build", "--release", "p11_app"]
+  @test.assertEq (@exec.buildTkyBuildArgs "p11_app" "dev") ["build", "--backend", "c", "p11_app"]
+  @test.assertEq (@exec.buildTkyWasmArgs "p11_app" "jspi") ["build", "--target", "wasm-jspi", "--emit-js", "--release", "p11_app"]
+  @test.assertEq (@array.len (@exec.pass2RequiredApis ())) 5
+  @test.assertTrue (@str.contains (@exec.unavailableGapMessage ()) "Pass 2")

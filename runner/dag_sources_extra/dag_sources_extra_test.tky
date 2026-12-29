@@ -1,0 +1,13 @@
+test "goSource12 covers all 12 packages" =
+  let p00 = @dag_sources_extra.goSource12 "p00_base" 1
+  let p11 = @dag_sources_extra.goSource12 "p11_app" 7
+  @test.assertTrue (@str.contains p00 "const ModVal int64 = 1000000000039")
+  @test.assertTrue (@str.contains p11 "salt := int64(7)")
+  @test.assertEq (@dag_sources_extra.goSource12 "missing" 1) ""
+
+test "mbtSource12 covers all 12 packages" =
+  let p00 = @dag_sources_extra.mbtSource12 "p00_base" 1
+  let p11 = @dag_sources_extra.mbtSource12 "p11_app" 7
+  @test.assertTrue (@str.contains p00 "1000000000039L")
+  @test.assertTrue (@str.contains p11 "7L")
+  @test.assertEq (@dag_sources_extra.mbtSource12 "missing" 1) ""

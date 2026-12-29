@@ -1,0 +1,60 @@
+-- Blackbox unit tests for @pipeline locking, suite parsing, and POSIX remote bootstrap
+
+test "parseSuitesCsv canonicalizes order and rejects unknown suites" =
+  match @pipeline.parseSuitesCsv "suite-ui, suite-core" with
+    | Ok ss -> @test.assertEq ss ["suite-core", "suite-ui"]
+    | Err _ -> @test.assertTrue false
+  match @pipeline.parseSuitesCsv "suite-bogus" with
+    | Err msg -> @test.assertTrue (@str.contains msg "Unknown suite")
+    | Ok _ -> @test.assertTrue false
+
+test "lock owner JSON round-trips and enforces stale recovery and owned release" =
+  let owner = @pipeline.LockOwner {
+    runId = "r-100",
+    pid = 12345,
+    host = "nixos-server",
+    startedAt = "2026-12-29T00:00:00Z",
+    suites = Some ["suite-mono"]
+  }
+  let encoded = @pipeline.encodeLockOwnerJson owner
+  match @pipeline.decodeLockOwnerJson encoded with
+    | Err _ -> @test.assertTrue false
+    | Ok dec ->
+      @test.assertEq dec.runId "r-100"
+      @test.assertEq dec.pid 12345
+      @test.assertEq (@pipeline.shouldRecoverStaleLock (Some dec) (Some dec.pid) false) true
+      @test.assertEq (@pipeline.shouldRecoverStaleLock (Some dec) (Some dec.pid) true) false
+      @test.assertEq (@pipeline.shouldRecoverStaleLock None (Some 999) false) false
+      @test.assertEq (@pipeline.canReleaseLock (Some dec) "r-100") true
+      @test.assertEq (@pipeline.canReleaseLock (Some dec) "other") false
+  @test.assertEq (@pipeline.parseNumericPid " 42\n") (Some 42)
+  @test.assertEq (@pipeline.parseNumericPid "abc") None
+
+test "findConflictingTmpDirs ignores own stage dir and non-bench entries" =
+  let conflicts = @pipeline.findConflictingTmpDirs ["tky-bench-auto-own", "tky-bench-auto-other", "tky-unrelated"] "tky-bench-auto-own"
+  @test.assertEq conflicts ["tky-bench-auto-other"]
+
+test "buildRemoteShellCommand emits POSIX traps without heredocs and supports tsukuyomi-only" =
+  let script = @pipeline.buildRemoteShellCommand (@pipeline.RemoteShellOptions {
+    runId = "r1",
+    stageDir = "/tmp/tky-bench-auto-r1",
+    lockPath = "/tmp/tky-nixos-bench-exclusive.lock",
+    suites = ["suite-mono"],
+    rounds = 5,
+    warmup = 1,
+    waitLock = true,
+    lockPollMs = 30000,
+    maxWaitMs = 600000,
+    tkyBin = Some "/nix/store/demo/bin/tky",
+    tkyCommit = None,
+    bloodBin = None,
+    tsukuyomiOnly = true
+  })
+  @test.assertEq (@str.contains script "<<") false
+  @test.assertTrue (@str.contains script "trap cleanup EXIT")
+  @test.assertTrue (@str.contains script "INT")
+  @test.assertTrue (@str.contains script "TERM")
+  @test.assertTrue (@str.contains script "HUP")
+  @test.assertTrue (@str.contains script "mkdir \"$LOCK_PATH\"")
+  @test.assertTrue (@str.contains script "rm -rf \"$STAGE_DIR\"")
+  @test.assertTrue (@str.contains script "--tsukuyomi-only")

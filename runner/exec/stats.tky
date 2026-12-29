@@ -1,0 +1,203 @@
+-- Pure ABBA ordering, timing statistics, RSS/RC-leak/checksum parsers, and tky CLI arg builders (@exec)
+
+fn round2Exec : F64 -> F64
+fn round2Exec val =
+  if not (@float.isFinite val) then
+    val
+  else
+    let r = @float.round (val * 100.0) / 100.0
+    if @float.isApproxEq r 0.0 1.0e-15 then 0.0 else r
+
+pub fn toKib : Int -> F64
+pub fn toKib bytes = round2Exec (@float.fromInt bytes / 1024.0)
+
+pub fn toMib : Int -> F64
+pub fn toMib bytes = round2Exec (@float.fromInt bytes / (1024.0 * 1024.0))
+
+pub fn nsToMs : Int -> F64
+pub fn nsToMs ns = @float.fromInt ns / 1000000.0
+
+pub fn summarizeMs : Array F64 -> WorkloadStats
+pub fn summarizeMs samples =
+  let n = @array.len samples
+  if n == 0 then
+    WorkloadStats { minMs = 0.0, medianMs = 0.0, p95Ms = 0.0, maxMs = 0.0, samplesMs = @array.empty () }
+  else
+    let sorted = @float.sortTotalOrder samples
+    let mid = n / 2
+    let lo = @array.getOr sorted (mid - 1) 0.0
+    let hi = @array.getOr sorted mid 0.0
+    let median = if n % 2 == 1 then hi else (lo + hi) / 2.0
+    let rawP95 = @float.toInt (@float.ceil (@float.fromInt n * 0.95)) - 1
+    let p95Idx = if rawP95 < 0 then 0 else if rawP95 >= n then n - 1 else rawP95
+    let minVal = @array.getOr sorted 0 0.0
+    let maxVal = @array.getOr sorted (n - 1) 0.0
+    let p95Val = @array.getOr sorted p95Idx 0.0
+    WorkloadStats {
+      minMs = round2Exec minVal,
+      medianMs = round2Exec median,
+      p95Ms = round2Exec p95Val,
+      maxMs = round2Exec maxVal,
+      samplesMs = @array.map round2Exec samples
+    }
+
+pub fn reverseStrings : Array String -> Array String
+pub fn reverseStrings xs =
+  @mut.withLocalMut (\() ->
+    let n = @array.len xs
+    let out = @mutableArray.withCapacity n
+    let _ = reverseLoop xs (n - 1) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn reverseLoop : Array String -> Int -> MutableArray String -> Unit with { Mut }
+fn reverseLoop xs i out =
+  if i < 0 || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    reverseLoop xs (i - 1) out
+
+pub fn abbaRoundOrder : Array String -> Int -> Array String
+pub fn abbaRoundOrder targets roundIdx =
+  if roundIdx % 2 == 0 then targets else reverseStrings targets
+
+fn isAsciiDigit : Int -> Bool
+fn isAsciiDigit b = b >= 48 && b <= 57
+
+fn readDigitsAt : String -> Int -> Int -> String
+fn readDigitsAt s i n =
+  let stop = scanDigitsLoop s i n
+  @str.sliceClamped s i stop
+
+fn scanDigitsLoop : String -> Int -> Int -> Int
+fn scanDigitsLoop s i n =
+  if i < 0 || i >= n then i
+  else if isAsciiDigit (@str.byteAtOr s i 0) then scanDigitsLoop s (i + 1) n
+  else i
+
+fn findSubstr : String -> String -> Int -> Int
+fn findSubstr hay needle start =
+  let hLen = @str.len hay
+  let nLen = @str.len needle
+  if nLen == 0 then start
+  else if start < 0 || start + nLen > hLen then -1
+  else findSubstrLoop hay needle start (hLen - nLen) nLen
+
+fn findSubstrLoop : String -> String -> Int -> Int -> Int -> Int
+fn findSubstrLoop hay needle i limit nLen =
+  if i > limit then -1
+  else if @str.sliceClamped hay i (i + nLen) == needle then i
+  else findSubstrLoop hay needle (i + 1) limit nLen
+
+fn skipSpacesAndEq : String -> Int -> Int -> Int
+fn skipSpacesAndEq s i n =
+  if i < 0 || i >= n then i
+  else
+    let b = @str.byteAtOr s i 0
+    if b == 32 || b == 9 || b == 61 || b == 58 then skipSpacesAndEq s (i + 1) n
+    else i
+
+pub fn parseLiveAllocations : String -> String -> Option Int
+pub fn parseLiveAllocations stdout stderr =
+  let combined = stdout ++ "\n" ++ stderr
+  let key = "live_allocations"
+  let idx = findSubstr combined key 0
+  if idx < 0 then
+    None
+  else
+    let after = skipSpacesAndEq combined (idx + @str.len key) (@str.len combined)
+    let digits = readDigitsAt combined after (@str.len combined)
+    if @str.len digits == 0 then None else @str.parseInt digits
+
+pub fn countRcLeakStderrHits : String -> Int
+pub fn countRcLeakStderrHits stderr =
+  let needle = "PERCEUS RC LEAK"
+  countOccurrences stderr needle 0 0
+
+fn countOccurrences : String -> String -> Int -> Int -> Int
+fn countOccurrences hay needle start acc =
+  let idx = findSubstr hay needle start
+  if idx < 0 then acc
+  else countOccurrences hay needle (idx + @str.len needle) (acc + 1)
+
+pub fn checkPerceusLeak : String -> String -> Option String
+pub fn checkPerceusLeak stdout stderr =
+  if countRcLeakStderrHits stderr > 0 then
+    Some "PERCEUS RC LEAK detected in stderr"
+  else
+    match parseLiveAllocations stdout stderr with
+      | Some live ->
+        if live > 0 then Some ("PERCEUS RC LEAK: live_allocations=" ++ @int.toString live) else None
+      | None -> None
+
+pub fn parsePeakRssBytes : String -> Bool -> Option Int
+pub fn parsePeakRssBytes stderr isDarwin =
+  if isDarwin then
+    parseDarwinRss stderr
+  else
+    let marker = "Maximum resident set size (kbytes):"
+    let idx = findSubstr stderr marker 0
+    if idx < 0 then None
+    else
+      let after = skipSpacesAndEq stderr (idx + @str.len marker) (@str.len stderr)
+      let digits = readDigitsAt stderr after (@str.len stderr)
+      match @str.parseInt digits with
+        | Some kb -> Some (kb * 1024)
+        | None -> None
+
+fn parseDarwinRss : String -> Option Int
+fn parseDarwinRss stderr =
+  let marker = "maximum resident set size"
+  let idx = findSubstr stderr marker 0
+  if idx < 0 then None
+  else
+    let raw = @str.trim (@str.sliceClamped stderr 0 idx)
+    let start = scanBackDigits raw (@str.len raw - 1)
+    let digits = @str.sliceClamped raw start (@str.len raw)
+    if @str.len digits == 0 then None else @str.parseInt digits
+
+fn scanBackDigits : String -> Int -> Int
+fn scanBackDigits s i =
+  if i < 0 then 0
+  else if isAsciiDigit (@str.byteAtOr s i 0) then scanBackDigits s (i - 1)
+  else i + 1
+
+pub fn parseChecksumFromStdout : String -> String
+pub fn parseChecksumFromStdout stdout =
+  let lines = @str.split stdout "\n"
+  let last = lastNonEmptyLoop lines (@array.len lines - 1)
+  match @str.split last "=" with
+    | parts ->
+      if @array.len parts >= 2 then
+        @str.trim (@array.at parts (@array.len parts - 1))
+      else
+        @str.trim last
+
+fn lastNonEmptyLoop : Array String -> Int -> String
+fn lastNonEmptyLoop lines i =
+  if i < 0 || i >= @array.len lines then ""
+  else
+    let t = @str.trim (@array.at lines i)
+    if @str.len t > 0 then t else lastNonEmptyLoop lines (i - 1)
+
+pub fn countWasmImports : String -> Int
+pub fn countWasmImports watText =
+  countOccurrences watText "(import " 0 0
+
+pub fn buildTkyBuildArgs : String -> String -> Array String
+pub fn buildTkyBuildArgs targetPkg profile =
+  let cfg = @model.tkyCliConfig ()
+  if profile == "dev" then
+    ["build", "--backend", "c", targetPkg]
+  else if cfg.defaultReleaseThinLto then
+    ["build", "--release", targetPkg]
+  else
+    ["build", "--release", "--no-thin-lto", targetPkg]
+
+pub fn buildTkyWasmArgs : String -> String -> Array String
+pub fn buildTkyWasmArgs targetPkg mode =
+  if mode == "cm" then
+    ["build", "--target", "wasm-cm", "--release", targetPkg]
+  else
+    ["build", "--target", "wasm-jspi", "--emit-js", "--release", targetPkg]

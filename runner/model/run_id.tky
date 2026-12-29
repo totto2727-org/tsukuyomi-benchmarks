@@ -1,0 +1,135 @@
+-- Run ID formatting and saved-run discovery helpers (@model)
+
+fn stripIsoPunctLoop : String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn stripIsoPunctLoop s i n buf =
+  if i < 0 || i >= n then ()
+  else
+    let b = @str.byteAtOr s i (-1)
+    let _ = if b != 45 && b != 58 then @mutableBuffer.pushByte buf b else ()
+    stripIsoPunctLoop s (i + 1) n buf
+
+fn stripFracBeforeZ : String -> String
+fn stripFracBeforeZ s =
+  let dot = @str.indexOf s "."
+  if dot >= 0 && @str.endsWith s "Z" then
+    @str.sliceClamped s 0 dot ++ "Z"
+  else
+    s
+
+pub fn compactTimestamp : String -> String
+pub fn compactTimestamp iso =
+  let stripped =
+    @mut.withLocalMut (\() ->
+      let buf = @mutableBuffer.withCapacity (@str.len iso)
+      let _ = stripIsoPunctLoop iso 0 (@str.len iso) buf
+      let out = @mutableBuffer.toString buf
+      let _ = @mutableBuffer.clear buf
+      out)
+  stripFracBeforeZ stripped
+
+pub fn makeRunId : String -> String -> String
+pub fn makeRunId timestampIso tkyCommit =
+  let sha = @str.trim tkyCommit
+  let short =
+    if @str.len sha > 0 && sha != "unknown" then
+      @str.sliceClamped sha 0 8
+    else
+      "unknown"
+  compactTimestamp timestampIso ++ "-" ++ short
+
+pub fn makeNowRunId : String -> String with { Clock }
+pub fn makeNowRunId tkyCommit =
+  let iso = @datetime.toIso8601 (@datetime.now ())
+  makeRunId iso tkyCommit
+
+pub fn deriveRunIdFromReport : BenchmarkV2Report -> Option String -> String
+pub fn deriveRunIdFromReport report filePathOpt =
+  match report.runId with
+    | Some rid ->
+      let trimmed = @str.trim rid
+      if @str.len trimmed > 0 then trimmed
+      else deriveFromPathOrTs report filePathOpt
+    | None -> deriveFromPathOrTs report filePathOpt
+
+fn deriveFromPathOrTs : BenchmarkV2Report -> Option String -> String
+fn deriveFromPathOrTs report filePathOpt =
+  match filePathOpt with
+    | Some fp ->
+      let trimmed = @str.trim fp
+      if @str.len trimmed > 0 then
+        let base = @platform.pathBasename trimmed
+        if @str.endsWith base ".json" then
+          @str.sliceClamped base 0 (@str.len base - 5)
+        else
+          base
+      else
+        makeRunId report.timestamp report.tools.tkyCommit
+    | None -> makeRunId report.timestamp report.tools.tkyCommit
+
+pub fn matchesCpuModel : BenchmarkV2Report -> Option String -> Bool
+pub fn matchesCpuModel report cpuModelOpt =
+  match cpuModelOpt with
+    | None -> true
+    | Some raw ->
+      let want = @str.trim raw
+      @str.len want == 0 || @str.trim report.host.cpuModel == want
+
+fn reverseStrings : Array String -> Array String
+fn reverseStrings xs =
+  let n = @array.len xs
+  @array.tabulate n (\i -> @array.getOr xs (n - 1 - i) "")
+
+fn listJsonCandidates : String -> (String -> Bool) -> Array String with { Fs }
+fn listJsonCandidates dir pred =
+  if not (@fs.exists dir) then
+    @array.empty ()
+  else
+    let entries =
+      (@fs.listDir dir)
+        |> catch | IoError { message = _ } -> @array.empty ()
+    let matched = @array.filter (\name -> pred name && @str.endsWith name ".json") entries
+    let desc = reverseStrings (sortStrings matched)
+    @array.map (\name -> @platform.pathNormalize (@platform.pathJoin dir name)) desc
+
+fn tryLoadMatching : String -> Option String -> Option String -> Option (String, BenchmarkV2Report) with { Fs }
+fn tryLoadMatching fullPath excludeNormOpt cpuModelOpt =
+  let isExcluded =
+    match excludeNormOpt with
+      | Some ex -> fullPath == ex
+      | None -> false
+  if isExcluded then None
+  else
+    let rawOpt =
+      (Some (@fs.readFile fullPath))
+        |> catch | IoError { message = _ } -> None
+    match rawOpt with
+      | None -> None
+      | Some raw ->
+        match decodeAnyReportJson raw with
+          | Ok report ->
+            if matchesCpuModel report cpuModelOpt then Some (fullPath, report) else None
+          | Err _ -> None
+
+fn findFirstMatchingLoop : Array String -> Int -> Int -> Option String -> Option String -> Option (String, BenchmarkV2Report) with { Fs }
+fn findFirstMatchingLoop candidates i n excludeNormOpt cpuModelOpt =
+  if i < 0 || i >= n || i >= @array.len candidates then None
+  else
+    match tryLoadMatching (@array.at candidates i) excludeNormOpt cpuModelOpt with
+      | Some hit -> Some hit
+      | None -> findFirstMatchingLoop candidates (i + 1) n excludeNormOpt cpuModelOpt
+
+pub fn findLatestSavedRun : String -> Option String -> Array String -> Option String -> Option (String, BenchmarkV2Report) with { Fs }
+pub fn findLatestSavedRun resultsDir excludePathOpt suites cpuModelOpt =
+  let excludeNormOpt =
+    match excludePathOpt with
+      | Some p -> Some (@platform.pathNormalize p)
+      | None -> None
+  let runsDir = @platform.pathJoin resultsDir "runs"
+  let runCandidates = listJsonCandidates runsDir (\_ -> true)
+  match findFirstMatchingLoop runCandidates 0 (@array.len runCandidates) excludeNormOpt cpuModelOpt with
+    | Some hit -> Some hit
+    | None ->
+      let isMonoOnly = @array.len suites == 1 && @array.getOr suites 0 "" == "suite-mono"
+      let prefix = if isMonoOnly then "monomorphization-" else "nixos-final-"
+      let fallbackCandidates = listJsonCandidates resultsDir (\name -> @str.startsWith name prefix)
+      findFirstMatchingLoop fallbackCandidates 0 (@array.len fallbackCandidates) excludeNormOpt cpuModelOpt

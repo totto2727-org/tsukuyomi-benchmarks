@@ -1,0 +1,403 @@
+-- Fail-closed pipeline gates for checksum parity, RC leaks, cleanup, and fairness audits (@report)
+
+pub(all) record ChecksumGateOutcome {
+  passed : Bool,
+  rows : Array @model.ChecksumCheckRow,
+  failures : Array String
+}
+
+pub(all) record RcLeakGateOutcome {
+  passed : Bool,
+  failures : Array String
+}
+
+pub(all) record GateInput {
+  workloads : Array @model.WorkloadResult,
+  scaling : Array @model.ScalingResult,
+  naEntries : Array @model.NaEntry,
+  audits : Array (String, @model.FairnessAudit),
+  cleanupVerified : Bool,
+  allowedTkyCrashes : Array String,
+  allowedTkyBugs : Array String
+}
+
+pub(all) record GateOutcome {
+  triage : Array @model.TriageItem,
+  checksum : ChecksumGateOutcome,
+  rcLeak : RcLeakGateOutcome,
+  gates : @model.PipelineGateResult
+}
+
+fn compareAuditEntry : (String, @model.FairnessAudit) -> (String, @model.FairnessAudit) -> Int
+fn compareAuditEntry a b = @model.compareStrings a.0 b.0
+
+fn pushOrReplaceAudit : MutableArray (String, @model.FairnessAudit) -> String -> @model.FairnessAudit -> Unit with { Mut }
+fn pushOrReplaceAudit out key val =
+  let cur = @mutableArray.toArray out
+  let idx = findAuditIdx cur key 0 (@array.len cur)
+  if idx >= 0 && idx < @mutableArray.len out then
+    let _ = @mutableArray.setAt out idx (key, val)
+    ()
+  else
+    let _ = @mutableArray.push out (key, val)
+    ()
+
+fn findAuditIdx : Array (String, @model.FairnessAudit) -> String -> Int -> Int -> Int
+fn findAuditIdx xs key i n =
+  if i < 0 || i >= n || i >= @array.len xs then -1
+  else
+    let pair = @array.at xs i
+    if pair.0 == key then i else findAuditIdx xs key (i + 1) n
+
+fn insertAuditsLoop : Array (String, @model.FairnessAudit) -> Int -> Int -> MutableArray (String, @model.FairnessAudit) -> Unit with { Mut }
+fn insertAuditsLoop xs i n out =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let pair = @array.at xs i
+    let _ = pushOrReplaceAudit out pair.0 pair.1
+    insertAuditsLoop xs (i + 1) n out
+
+pub fn mergeFairnessAudits : Array (String, @model.FairnessAudit) -> Array (String, @model.FairnessAudit) -> Array (String, @model.FairnessAudit)
+pub fn mergeFairnessAudits manifestAudits prevAudits =
+  let merged =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = insertAuditsLoop prevAudits 0 (@array.len prevAudits) out
+      let _ = insertAuditsLoop manifestAudits 0 (@array.len manifestAudits) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  @array.sortBy compareAuditEntry merged
+
+fn isAllowedTkyCrash : @model.WorkloadResult -> Array String -> Bool
+fn isAllowedTkyCrash row allowed =
+  row.target == "tky-native" &&
+  @str.startsWith row.checksum "CRASH:" &&
+  @model.strArrayContains allowed (@platform.pathJoin row.suite row.workload)
+
+fn isAllowedTkyBug : @model.WorkloadResult -> Array String -> Bool
+fn isAllowedTkyBug row allowed =
+  @model.isTkyTarget row.target &&
+  @model.strArrayContains allowed (@platform.pathJoin (@platform.pathJoin row.suite row.workload) row.target)
+
+fn evalChecksumRowProblem : @model.WorkloadResult -> String -> Array String -> Array String -> Option String
+fn evalChecksumRowProblem row expected allowedCrashes allowedBugs =
+  if isAllowedTkyCrash row allowedCrashes || isAllowedTkyBug row allowedBugs then
+    None
+  else if @str.startsWith row.checksum "CRASH:" then
+    Some (row.suite ++ "/" ++ row.workload ++ "/" ++ row.target ++ ": runtime crash (" ++ row.checksum ++ ")")
+  else if @str.len (@str.trim row.checksum) == 0 then
+    Some (row.suite ++ "/" ++ row.workload ++ "/" ++ row.target ++ ": empty checksum")
+  else if not row.verified then
+    Some (row.suite ++ "/" ++ row.workload ++ "/" ++ row.target ++ ": verified=false")
+  else if @str.trim row.checksum != expected then
+    Some (row.suite ++ "/" ++ row.workload ++ "/" ++ row.target ++ ": checksum mismatch (got " ++ row.checksum ++ ", expected " ++ expected ++ ")")
+  else
+    None
+
+fn collectWorkloadGroupKeys : Array @model.WorkloadResult -> Array String
+fn collectWorkloadGroupKeys workloads =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectWkGroupKeysLoop workloads 0 (@array.len workloads) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectWkGroupKeysLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectWkGroupKeysLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let key = row.suite ++ "::" ++ row.workload
+    let _ = pushUniqueStr out key
+    collectWkGroupKeysLoop rows (i + 1) n out
+
+fn rowsForGroup : Array @model.WorkloadResult -> String -> Array @model.WorkloadResult
+fn rowsForGroup workloads groupKey =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = rowsForGroupLoop workloads groupKey 0 (@array.len workloads) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn pushWkIfGroup : MutableArray @model.WorkloadResult -> @model.WorkloadResult -> String -> Unit with { Mut }
+fn pushWkIfGroup out row groupKey =
+  if (row.suite ++ "::" ++ row.workload) == groupKey then
+    let _ = @mutableArray.push out row
+    ()
+  else
+    ()
+
+fn rowsForGroupLoop : Array @model.WorkloadResult -> String -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Mut }
+fn rowsForGroupLoop rows groupKey i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let _ = pushWkIfGroup out (@array.at rows i) groupKey
+    rowsForGroupLoop rows groupKey (i + 1) n out
+
+fn evalChecksumGroup : Array @model.WorkloadResult -> Array String -> Array String -> Option (@model.ChecksumCheckRow, Array String)
+fn evalChecksumGroup group allowedCrashes allowedBugs =
+  if @array.len group == 0 then None
+  else
+    let first = @array.at group 0
+    let targets =
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.withCapacity (@array.len group)
+        let _ = collectTargetsLoop group 0 (@array.len group) out
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+    let distinctValid =
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = collectDistinctValidLoop group allowedCrashes allowedBugs 0 (@array.len group) out
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+    let expected = if @array.len distinctValid > 0 then @array.at distinctValid 0 else ""
+    let rowProblems =
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = collectRowProblemsLoop group expected allowedCrashes allowedBugs 0 (@array.len group) out
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+    let matched = @array.len rowProblems == 0 && @array.len distinctValid == 1
+    let failures =
+      if not matched && @array.len rowProblems == 0 then
+        [first.suite ++ "/" ++ first.workload ++ ": missing valid checksum"]
+      else
+        rowProblems
+    Some (
+      @model.ChecksumCheckRow {
+        suite = first.suite,
+        workload = first.workload,
+        expected = expected,
+        targets = targets,
+        matched = matched
+      },
+      failures
+    )
+
+fn collectTargetsLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray (String, String) -> Unit with { Mut }
+fn collectTargetsLoop group i n out =
+  if i < 0 || i >= n || i >= @array.len group then ()
+  else
+    let row = @array.at group i
+    let _ = @mutableArray.push out (row.target, row.checksum)
+    collectTargetsLoop group (i + 1) n out
+
+fn collectDistinctValidLoop : Array @model.WorkloadResult -> Array String -> Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectDistinctValidLoop group allowedCrashes allowedBugs i n out =
+  if i < 0 || i >= n || i >= @array.len group then ()
+  else
+    let row = @array.at group i
+    let trimmed = @str.trim row.checksum
+    let _ =
+      if not (isAllowedTkyCrash row allowedCrashes) &&
+        not (isAllowedTkyBug row allowedBugs) &&
+        @str.len trimmed > 0 &&
+        not (@str.startsWith row.checksum "CRASH:") then
+        pushUniqueStr out trimmed
+      else
+        ()
+    collectDistinctValidLoop group allowedCrashes allowedBugs (i + 1) n out
+
+fn collectRowProblemsLoop : Array @model.WorkloadResult -> String -> Array String -> Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectRowProblemsLoop group expected allowedCrashes allowedBugs i n out =
+  if i < 0 || i >= n || i >= @array.len group then ()
+  else
+    let row = @array.at group i
+    let _ =
+      match evalChecksumRowProblem row expected allowedCrashes allowedBugs with
+        | Some msg ->
+          let _ = @mutableArray.push out msg
+          ()
+        | None -> ()
+    collectRowProblemsLoop group expected allowedCrashes allowedBugs (i + 1) n out
+
+pub fn evaluateChecksumGate : Array @model.WorkloadResult -> Array String -> Array String -> ChecksumGateOutcome
+pub fn evaluateChecksumGate workloads allowedTkyCrashes allowedTkyBugs =
+  let keys = collectWorkloadGroupKeys workloads
+  let rowsMutRes =
+    @mut.withLocalMut (\() ->
+      let rowsOut = @mutableArray.new ()
+      let failOut = @mutableArray.new ()
+      let _ = evalChecksumGroupsLoop keys workloads allowedTkyCrashes allowedTkyBugs 0 (@array.len keys) rowsOut failOut
+      let rows = @mutableArray.toArray rowsOut
+      let fails = @mutableArray.toArray failOut
+      let _ = @mutableArray.clear rowsOut
+      let _ = @mutableArray.clear failOut
+      (rows, fails))
+  ChecksumGateOutcome {
+    passed = @array.len rowsMutRes.1 == 0,
+    rows = rowsMutRes.0,
+    failures = rowsMutRes.1
+  }
+
+fn evalChecksumGroupsLoop : Array String -> Array @model.WorkloadResult -> Array String -> Array String -> Int -> Int -> MutableArray @model.ChecksumCheckRow -> MutableArray String -> Unit with { Mut }
+fn evalChecksumGroupsLoop keys workloads allowedCrashes allowedBugs i n rowsOut failOut =
+  if i < 0 || i >= n || i >= @array.len keys then ()
+  else
+    let group = rowsForGroup workloads (@array.at keys i)
+    let _ =
+      match evalChecksumGroup group allowedCrashes allowedBugs with
+        | Some pair ->
+          let _ = @mutableArray.push rowsOut pair.0
+          pushAllStrings failOut pair.1 0 (@array.len pair.1)
+        | None -> ()
+    evalChecksumGroupsLoop keys workloads allowedCrashes allowedBugs (i + 1) n rowsOut failOut
+
+fn pushAllStrings : MutableArray String -> Array String -> Int -> Int -> Unit with { Mut }
+fn pushAllStrings out xs i n =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    pushAllStrings out xs (i + 1) n
+
+fn collectRcRowFailuresLoop : Array @model.WorkloadResult -> Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectRcRowFailuresLoop rows allowedCrashes i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @str.startsWith row.target "tky-native" && not (isAllowedTkyCrash row allowedCrashes) then
+        let prefix = @platform.pathJoin (@platform.pathJoin row.suite row.workload) row.target
+        match row.liveAllocations with
+          | None ->
+            let _ = @mutableArray.push out (prefix ++ ": missing TKY_RT_STATS live_allocations evidence")
+            ()
+          | Some live ->
+            let _ =
+              if live == 0 then ()
+              else
+                let _ = @mutableArray.push out (prefix ++ ": live_allocations=" ++ @int.toString live)
+                ()
+            let hits =
+              match row.rcLeakStderrHits with
+                | Some h -> h
+                | None -> 0
+            if hits == 0 then ()
+            else
+              let _ = @mutableArray.push out (prefix ++ ": PERCEUS RC LEAK stderr hits=" ++ @int.toString hits)
+              ()
+      else
+        ()
+    collectRcRowFailuresLoop rows allowedCrashes (i + 1) n out
+
+fn collectTriageLeakFailuresLoop : Array @model.TriageItem -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectTriageLeakFailuresLoop items i n out =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let item = @array.at items i
+    let _ =
+      if item.category == "rc_leak" then
+        let msg = item.suite ++ "/" ++ item.workload ++ "/" ++ item.target ++ ": triage rc_leak (" ++ formatJsNum item.ratio ++ ")"
+        pushUniqueStr out msg
+      else
+        ()
+    collectTriageLeakFailuresLoop items (i + 1) n out
+
+pub fn evaluateRcLeakGate : Array @model.WorkloadResult -> Array @model.TriageItem -> Array String -> RcLeakGateOutcome
+pub fn evaluateRcLeakGate workloads triage allowedTkyCrashes =
+  let failures =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = collectRcRowFailuresLoop workloads allowedTkyCrashes 0 (@array.len workloads) out
+      let _ = collectTriageLeakFailuresLoop triage 0 (@array.len triage) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  RcLeakGateOutcome {
+    passed = @array.len failures == 0,
+    failures = failures
+  }
+
+fn countFairnessLoop : Array @model.TriageItem -> Int -> Int -> Int -> Int -> (Int, Int)
+fn countFairnessLoop items i n total verified =
+  if i < 0 || i >= n || i >= @array.len items then (total, verified)
+  else
+    let item = @array.at items i
+    if item.severity == "FAIRNESS_AUDIT_NEEDED" then
+      let isVer =
+        match item.fairnessAudit with
+          | Some a -> a.auditStatus == "verified_fair"
+          | None -> false
+      countFairnessLoop items (i + 1) n (total + 1) (if isVer then verified + 1 else verified)
+    else
+      countFairnessLoop items (i + 1) n total verified
+
+fn countP0P1Loop : Array @model.TriageItem -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int)
+fn countP0P1Loop items i n p0 p0Crit p1 =
+  if i < 0 || i >= n || i >= @array.len items then (p0, p0Crit, p1)
+  else
+    let item = @array.at items i
+    if item.severity == "P0" then
+      countP0P1Loop items (i + 1) n (p0 + 1) (if item.critical10x then p0Crit + 1 else p0Crit) p1
+    else if item.severity == "P1" then
+      countP0P1Loop items (i + 1) n p0 p0Crit (p1 + 1)
+    else
+      countP0P1Loop items (i + 1) n p0 p0Crit p1
+
+pub fn evaluatePipelineGates : GateInput -> GateOutcome
+pub fn evaluatePipelineGates input =
+  let triage = computeTriage (TriageInput {
+    workloads = input.workloads,
+    scaling = input.scaling,
+    naEntries = input.naEntries,
+    audits = input.audits
+  })
+  let checksum = evaluateChecksumGate input.workloads input.allowedTkyCrashes input.allowedTkyBugs
+  let rcLeak = evaluateRcLeakGate input.workloads triage input.allowedTkyCrashes
+  let fCounts = countFairnessLoop triage 0 (@array.len triage) 0 0
+  let fairnessVerified = fCounts.1
+  let fairnessPending = fCounts.0 - fairnessVerified
+  let sCounts = countP0P1Loop triage 0 (@array.len triage) 0 0 0
+  let reasons =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ =
+        if checksum.passed then ()
+        else
+          let _ = @mutableArray.push out ("checksum gate failed (" ++ @int.toString (@array.len checksum.failures) ++ " failure(s))")
+          ()
+      let _ =
+        if rcLeak.passed then ()
+        else
+          let _ = @mutableArray.push out ("Perceus RC leak gate failed (" ++ @int.toString (@array.len rcLeak.failures) ++ " failure(s))")
+          ()
+      let _ =
+        if input.cleanupVerified then ()
+        else
+          let _ = @mutableArray.push out "staging cleanup or lock release verification failed"
+          ()
+      let _ =
+        if fairnessPending > 0 then
+          let _ = @mutableArray.push out ("4-axis fairness audit has " ++ @int.toString fairnessPending ++ " pending item(s)")
+          ()
+        else
+          ()
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  GateOutcome {
+    triage = triage,
+    checksum = checksum,
+    rcLeak = rcLeak,
+    gates = @model.PipelineGateResult {
+      checksumPassed = checksum.passed,
+      checksumFailures = checksum.failures,
+      rcLeakPassed = rcLeak.passed,
+      rcLeakFailures = rcLeak.failures,
+      cleanupPassed = input.cleanupVerified,
+      fairnessPendingCount = fairnessPending,
+      fairnessVerifiedCount = fairnessVerified,
+      p0Count = sCounts.0,
+      p0Critical10xCount = sCounts.1,
+      p1Count = sCounts.2,
+      submitAllowed = @array.len reasons == 0,
+      rejectionReasons = reasons
+    }
+  }

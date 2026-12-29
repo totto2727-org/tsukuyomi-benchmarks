@@ -1,0 +1,276 @@
+-- Markdown renderer for run-to-run benchmark comparisons (@report)
+
+fn pushStrArr : MutableArray String -> Array String -> Int -> Int -> Unit with { Mut }
+fn pushStrArr out xs i n =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    pushStrArr out xs (i + 1) n
+
+fn renderHighlightLines : String -> Array HighlightItem -> Array String
+fn renderHighlightLines title items =
+  if @array.len items == 0 then
+    ["## " ++ title, "", "None.", ""]
+  else
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushStrArr out ["## " ++ title, "", "| Suite | Workload | Target | Metric | Change |", "| --- | --- | --- | --- | --- |"] 0 5
+      let _ = renderHighlightRowsLoop items 0 (@array.len items) out
+      let _ = @mutableArray.push out ""
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+
+fn renderHighlightRowsLoop : Array HighlightItem -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderHighlightRowsLoop items i n out =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let item = @array.at items i
+    let _ = @mutableArray.push out ("| " ++ item.suite ++ " | " ++ item.workload ++ " | `" ++ item.target ++ "` | " ++ item.metric ++ " | " ++ item.summary ++ " |")
+    renderHighlightRowsLoop items (i + 1) n out
+
+fn renderSizeDiffColumn : WorkloadDiffRow -> String
+fn renderSizeDiffColumn row =
+  let parts =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushSizePart out "raw" row.sizeRaw
+      let _ = pushSizePart out "strip" row.sizeStripped
+      let _ = pushSizePart out "zst" row.sizeZstd
+      let _ = pushSizePart out "gz" row.sizeGzip
+      let _ = pushSizePart out "br" row.sizeBrotli
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len parts > 0 then joinWith parts "<br>" else "-"
+
+fn pushSizePart : MutableArray String -> String -> Option NumericDelta -> Unit with { Mut }
+fn pushSizePart out label dOpt =
+  match dOpt with
+    | Some _ ->
+      let _ = @mutableArray.push out (label ++ " " ++ formatDelta dOpt "B" true)
+      ()
+    | None -> ()
+
+fn formatBacktickTarget : String -> String
+fn formatBacktickTarget t = "`" ++ t ++ "`"
+
+fn renderPresenceLines : String -> Array WorkloadPresenceEntry -> Array String
+fn renderPresenceLines title entries =
+  if @array.len entries == 0 then
+    ["## " ++ title, "", "None.", ""]
+  else
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushStrArr out ["## " ++ title, "", "| Suite | Workload | Targets |", "| --- | --- | --- |"] 0 4
+      let _ = renderPresenceRowsLoop entries 0 (@array.len entries) out
+      let _ = @mutableArray.push out ""
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+
+fn renderPresenceRowsLoop : Array WorkloadPresenceEntry -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderPresenceRowsLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let e = @array.at entries i
+    let targetsStr = joinWith (@array.map formatBacktickTarget e.targets) ", "
+    let _ = @mutableArray.push out ("| " ++ e.suite ++ " | " ++ e.workload ++ " | " ++ targetsStr ++ " |")
+    renderPresenceRowsLoop entries (i + 1) n out
+
+fn renderRuntimeCell : WorkloadDiffRow -> String
+fn renderRuntimeCell row =
+  if row.status == "fixed" then
+    "CRASH -> " ++ formatFixedOpt row.currMs ++ " ms (FIXED)"
+  else if row.status == "regressed_crash" then
+    formatFixedOpt row.prevMs ++ " ms -> CRASH (REGRESSED)"
+  else if row.status == "both_failed" then
+    "CRASH -> CRASH"
+  else
+    let pct =
+      match row.deltaPct with
+        | Some p -> formatSignedFixed2 p "%"
+        | None -> "-"
+    formatFixedOpt row.prevMs ++ " -> " ++ formatFixedOpt row.currMs ++ " ms (" ++ formatRatioOpt row.speedup ++ ", " ++ pct ++ ")"
+
+fn renderDetailRowsLoop : Array WorkloadDiffRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderDetailRowsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let line =
+      "| " ++ row.suite ++ " | " ++ row.workload ++ " | `" ++ row.target ++ "` | " ++
+      renderRuntimeCell row ++ " | " ++
+      formatRatioShift row.tkyGoRatio ++ " | " ++
+      formatRatioShift row.tkyMoonbitRatio ++ " | " ++
+      formatRatioShift row.tkyBloodRatio ++ " | " ++
+      formatRatioShift row.tkyRustRatio ++ " | " ++
+      formatRatioShift row.tkyJsRatio ++ " | " ++
+      formatDelta row.rssKib "KiB" false ++ " | " ++
+      renderSizeDiffColumn row ++ " | " ++
+      formatDelta row.compileMs "ms" false ++ " |"
+    let _ = @mutableArray.push out line
+    renderDetailRowsLoop rows (i + 1) n out
+
+fn renderCompileDiffRowsLoop : Array CompileDiffRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderCompileDiffRowsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let line =
+      "| " ++ row.workload ++ " | `" ++ row.target ++ "` | " ++
+      formatDelta row.coldReleaseMs "ms" false ++ " | " ++
+      formatDelta row.warmLeafMs "ms" false ++ " | " ++
+      formatDelta row.warmRootMs "ms" false ++ " | " ++
+      formatDelta row.coldDevMs "ms" false ++ " | " ++
+      formatDelta row.warmLeafDevMs "ms" false ++ " | " ++
+      formatDelta row.checkMs "ms" false ++ " | " ++
+      formatDelta row.sizeRaw "B" true ++ " | " ++
+      formatDelta row.sizeStripped "B" true ++ " |"
+    let _ = @mutableArray.push out line
+    renderCompileDiffRowsLoop rows (i + 1) n out
+
+fn renderCliDiffRowsLoop : Array CliCommandDiffRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderCliDiffRowsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let line =
+      "| " ++ row.workload ++ " | `" ++ row.command ++ "` | `" ++ row.target ++ "` | `" ++ row.invocation ++ "` | " ++
+      formatDelta row.coldMs "ms" false ++ " | " ++
+      formatDelta row.warmMs "ms" false ++ " |"
+    let _ = @mutableArray.push out line
+    renderCliDiffRowsLoop rows (i + 1) n out
+
+fn renderScalingDiffRowsLoop : Array ScalingDiffRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderScalingDiffRowsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let bp = if row.breakPrev then "yes" else "no"
+    let bc = if row.breakCurr then "yes" else "no"
+    let line =
+      "| " ++ row.suite ++ " | " ++ row.workload ++ " | `" ++ row.target ++ "` | " ++
+      formatFixed2 row.speedup8tPrev ++ "x -> " ++ formatFixed2 row.speedup8tCurr ++ "x | " ++
+      formatSignedFixed2 row.delta "x" ++ " | " ++ bp ++ " -> " ++ bc ++ " |"
+    let _ = @mutableArray.push out line
+    renderScalingDiffRowsLoop rows (i + 1) n out
+
+fn optPathSuffix : Option String -> String
+fn optPathSuffix opt =
+  match opt with
+    | Some p -> ", `" ++ p ++ "`"
+    | None -> ""
+
+pub fn renderComparisonReport : RunComparison -> String
+pub fn renderComparisonReport cmp =
+  let s = cmp.summary
+  let cpuBanner =
+    if cmp.cpuMismatch then
+      ["> **WARNING — CPU MISMATCH OVERRIDDEN (`--allow-cpu-mismatch`)**: `prev` ran on `" ++ cmp.prevHost.cpuModel ++ "` (`" ++ cmp.prevHost.hostname ++ "`) while `curr` ran on `" ++ cmp.currHost.cpuModel ++ "` (`" ++ cmp.currHost.hostname ++ "`). Cross-CPU ratios are informational only.", ""]
+    else
+      ["> **Single-host CPU check passed**: Both `prev` and `curr` ran on **" ++ cmp.currHost.cpuModel ++ "** (`" ++ cmp.prevHost.hostname ++ "` -> `" ++ cmp.currHost.hostname ++ "`, " ++ @int.toString cmp.currHost.logicalCpus ++ " logical CPUs).", ""]
+  let tkyOnlyBanner =
+    if cmp.currTsukuyomiOnly then
+      let refRun =
+        match cmp.currInheritedFromRunId with
+          | Some r -> "`" ++ r ++ "`"
+          | None -> "baseline"
+      let tgts =
+        if @array.len cmp.currInheritedTargets > 0 then
+          joinWith (@array.map formatBacktickTarget cmp.currInheritedTargets) ", "
+        else
+          "competitors"
+      ["> **`--tsukuyomi-only` Current Run**: Competitor metrics (" ++ tgts ++ ") in `curr` were inherited from same-CPU baseline " ++ refRun ++ ".", ""]
+    else
+      @array.empty ()
+  let geoStr =
+    match s.tkyGeomeanSpeedup with
+      | Some g -> "**" ++ formatFixed2 g ++ "x**"
+      | None -> "-"
+  let medStr =
+    match s.tkyMedianSpeedup with
+      | Some m -> "**" ++ formatFixed2 m ++ "x**"
+      | None -> "-"
+  let execRows = [
+    "| Common / Added / Removed workloads | " ++ @int.toString s.commonWorkloads ++ " / " ++ @int.toString s.addedWorkloads ++ " / " ++ @int.toString s.removedWorkloads ++ " (" ++ @int.toString s.commonRows ++ " paired rows) |",
+    "| `tky-*` runtime geomean speedup | " ++ geoStr ++ " (" ++ @int.toString s.tkyPairedSpeedRows ++ " paired rows) |",
+    "| `tky-*` runtime median speedup | " ++ medStr ++ " |",
+    "| P0 findings (CRITICAL >=10x) | " ++ @int.toString s.p0.prev ++ " -> " ++ @int.toString s.p0.curr ++ " (" ++ formatSignedInt s.p0.delta ++ ") [crit: " ++ @int.toString s.p0Critical10x.prev ++ " -> " ++ @int.toString s.p0Critical10x.curr ++ " (" ++ formatSignedInt s.p0Critical10x.delta ++ ")] |",
+    "| P1 findings | " ++ @int.toString s.p1.prev ++ " -> " ++ @int.toString s.p1.curr ++ " (" ++ formatSignedInt s.p1.delta ++ ") |",
+    "| Fairness verified / pending | " ++ @int.toString s.fairnessVerified.prev ++ " -> " ++ @int.toString s.fairnessVerified.curr ++ " / " ++ @int.toString s.fairnessPending.prev ++ " -> " ++ @int.toString s.fairnessPending.curr ++ " |",
+    "| Perceus RC leaks | " ++ @int.toString s.rcLeaks.prev ++ " -> " ++ @int.toString s.rcLeaks.curr ++ " (" ++ formatSignedInt s.rcLeaks.delta ++ ") |",
+    "| Aggregate compile time (`tky-*`) | " ++ formatDelta s.compileTotalMs "ms" false ++ " |",
+    "| Aggregate native raw / stripped (`tky-native`) | " ++ formatDelta s.nativeRawBytes "B" true ++ " / " ++ formatDelta s.nativeStrippedBytes "B" true ++ " |",
+    "| Aggregate Wasm raw / zst / gz / br (`tky-wasm-*`) | " ++ formatDelta s.wasmRawBytes "B" true ++ " / " ++ formatDelta s.wasmZstdBytes "B" true ++ " / " ++ formatDelta s.wasmGzipBytes "B" true ++ " / " ++ formatDelta s.wasmBrotliBytes "B" true ++ " |",
+    "| Aggregate peak RSS (`tky-*`) | " ++ formatDelta s.peakRssTotalKib "KiB" false ++ " |"
+  ]
+  let lines =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = @mutableArray.push out ("# Benchmark Run Comparison: `" ++ cmp.prevId ++ "` -> `" ++ cmp.currId ++ "`")
+      let _ = @mutableArray.push out ""
+      let _ = pushStrArr out cpuBanner 0 (@array.len cpuBanner)
+      let _ = pushStrArr out tkyOnlyBanner 0 (@array.len tkyOnlyBanner)
+      let _ = @mutableArray.push out ("- **Previous**: `" ++ cmp.prevId ++ "` (tky `" ++ shortSha cmp.prevTkyCommit ++ "`" ++ optPathSuffix cmp.prevPath ++ ")")
+      let _ = @mutableArray.push out ("- **Current**: `" ++ cmp.currId ++ "` (tky `" ++ shortSha cmp.currTkyCommit ++ "`" ++ optPathSuffix cmp.currPath ++ ")")
+      let _ = @mutableArray.push out ""
+      let _ = pushStrArr out ["## Executive Summary", "", "| Metric | Value |", "| --- | --- |"] 0 4
+      let _ = pushStrArr out execRows 0 (@array.len execRows)
+      let _ = @mutableArray.push out ""
+      let impSec = renderHighlightLines "Key Improvements" cmp.improvements
+      let _ = pushStrArr out impSec 0 (@array.len impSec)
+      let regSec = renderHighlightLines "Key Regressions" cmp.regressions
+      let _ = pushStrArr out regSec 0 (@array.len regSec)
+      let _ = pushStrArr out [
+        "## Per-Workload Detailed Diff",
+        "",
+        "| Suite | Workload | Target | Runtime `prev -> curr` | `tky/go` | `tky/mbt` | `tky/blood` | `tky/rust` | `tky/js` | Peak RSS Δ | Binary & Wasm Size Δ | Compile Time Δ |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+      ] 0 4
+      let _ = renderDetailRowsLoop cmp.workloadDiffs 0 (@array.len cmp.workloadDiffs) out
+      let _ = @mutableArray.push out ""
+      let _ =
+        if @array.len cmp.compileDiffs > 0 then
+          let _ = pushStrArr out [
+            "## Compile Metric Diffs (`suite-compile`)",
+            "",
+            "| Workload | Target | Cold Release Δ | Warm Leaf Δ | Warm Root Δ | Cold Dev Δ | Warm Leaf Dev Δ | Check Δ | Raw Size Δ | Stripped Size Δ |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+          ] 0 4
+          let _ = renderCompileDiffRowsLoop cmp.compileDiffs 0 (@array.len cmp.compileDiffs) out
+          let _ = @mutableArray.push out ""
+          ()
+        else ()
+      let _ =
+        if @array.len cmp.cliCommandDiffs > 0 then
+          let _ = pushStrArr out [
+            "## Basic CLI Command Diffs (fmt / check / test / prove)",
+            "",
+            "| Workload | Command | Target | Invocation | Cold Δ | Warm Δ |",
+            "| --- | --- | --- | --- | --- | --- |"
+          ] 0 4
+          let _ = renderCliDiffRowsLoop cmp.cliCommandDiffs 0 (@array.len cmp.cliCommandDiffs) out
+          let _ = @mutableArray.push out ""
+          ()
+        else ()
+      let _ =
+        if @array.len cmp.scalingDiffs > 0 then
+          let _ = pushStrArr out [
+            "## Parallel Scaling Diffs (8T Speedup)",
+            "",
+            "| Suite | Workload | Target | 8T Speedup `prev -> curr` | Δ | Break `prev -> curr` |",
+            "| --- | --- | --- | ---: | ---: | --- |"
+          ] 0 4
+          let _ = renderScalingDiffRowsLoop cmp.scalingDiffs 0 (@array.len cmp.scalingDiffs) out
+          let _ = @mutableArray.push out ""
+          ()
+        else ()
+      let addedSec = renderPresenceLines "Added Workloads" cmp.addedWorkloads
+      let _ = pushStrArr out addedSec 0 (@array.len addedSec)
+      let remSec = renderPresenceLines "Removed Workloads" cmp.removedWorkloads
+      let _ = pushStrArr out remSec 0 (@array.len remSec)
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  @model.joinLines lines ++ "\n"

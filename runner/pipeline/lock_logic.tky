@@ -1,0 +1,297 @@
+-- Pure suite parsing, lock-owner JSON codec, conflict detection, and POSIX remote command builder (@pipeline)
+
+pub fn parseSuitesCsv : String -> Result (Array String) String
+pub fn parseSuitesCsv raw =
+  let tokens = splitNonEmptyTrimmed raw
+  if @array.len tokens == 0 then
+    Err "No suites specified in --suites"
+  else
+    let bad = findUnknownSuites tokens 0 (@array.len tokens)
+    if @array.len bad > 0 then
+      Err ("Unknown suite(s): " ++ joinCsv bad ", ")
+    else
+      let canonical = @model.allSuites ()
+      Ok (filterCanonical canonical tokens 0 (@array.len canonical))
+
+pub fn parseCsvList : String -> Array String
+pub fn parseCsvList raw = splitNonEmptyTrimmed raw
+
+fn splitNonEmptyTrimmed : String -> Array String
+fn splitNonEmptyTrimmed raw =
+  let parts = @str.split raw ","
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = splitTrimLoop parts 0 (@array.len parts) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn splitTrimLoop : Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn splitTrimLoop parts i n out =
+  if i < 0 || i >= n || i >= @array.len parts then ()
+  else
+    let t = @str.trim (@array.at parts i)
+    let _ = if @str.len t > 0 then pushStr out t else ()
+    splitTrimLoop parts (i + 1) n out
+
+fn pushStr : MutableArray String -> String -> Unit with { Mut }
+fn pushStr out s =
+  let _ = @mutableArray.push out s
+  ()
+
+fn findUnknownSuites : Array String -> Int -> Int -> Array String
+fn findUnknownSuites tokens i n =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = unknownSuitesLoop tokens i n out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn unknownSuitesLoop : Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn unknownSuitesLoop tokens i n out =
+  if i < 0 || i >= n || i >= @array.len tokens then ()
+  else
+    let tok = @array.at tokens i
+    let _ = if @model.isValidSuiteId tok then () else pushStr out tok
+    unknownSuitesLoop tokens (i + 1) n out
+
+fn filterCanonical : Array String -> Array String -> Int -> Int -> Array String
+fn filterCanonical canonical wanted i n =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = filterCanonicalLoop canonical wanted i n out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn filterCanonicalLoop : Array String -> Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn filterCanonicalLoop canonical wanted i n out =
+  if i < 0 || i >= n || i >= @array.len canonical then ()
+  else
+    let s = @array.at canonical i
+    let _ = if @model.strArrayContains wanted s then pushStr out s else ()
+    filterCanonicalLoop canonical wanted (i + 1) n out
+
+fn joinCsv : Array String -> String -> String
+fn joinCsv parts sep =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = joinCsvLoop parts sep 0 (@array.len parts) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+fn joinCsvLoop : Array String -> String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn joinCsvLoop parts sep i n buf =
+  if i < 0 || i >= n || i >= @array.len parts then ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushStr buf sep else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at parts i)
+    joinCsvLoop parts sep (i + 1) n buf
+
+pub fn encodeLockOwnerJson : LockOwner -> String
+pub fn encodeLockOwnerJson owner =
+  let base = [
+    ("run_id", @json.JString owner.runId),
+    ("pid", @json.JInt owner.pid),
+    ("host", @json.JString owner.host),
+    ("started_at", @json.JString owner.startedAt)
+  ]
+  let fields =
+    match owner.suites with
+      | Some ss -> @array.push base ("suites", @json.JArray (@array.map (\s -> @json.JString s) ss))
+      | None -> base
+  @json.stringify (@json.JObject (@map.fromArray fields)) ++ "\n"
+
+pub fn decodeLockOwnerJson : String -> Result LockOwner String
+pub fn decodeLockOwnerJson raw =
+  match @json.parse raw with
+    | Err e -> Err ("Invalid lock owner JSON: " ++ e)
+    | Ok val ->
+      match (@json.getField val "run_id", @json.getField val "pid", @json.getField val "host", @json.getField val "started_at") with
+        | (Some (@json.JString runId), Some (@json.JInt pid), Some (@json.JString host), Some (@json.JString startedAt)) ->
+          let suitesOpt =
+            match @json.getField val "suites" with
+              | Some (@json.JArray items) -> Some (decodeStrItems items 0 (@array.len items))
+              | _ -> None
+          Ok (LockOwner {
+            runId = runId,
+            pid = pid,
+            host = host,
+            startedAt = startedAt,
+            suites = suitesOpt
+          })
+        | _ -> Err "Lock owner JSON missing required run_id/pid/host/started_at"
+
+fn decodeStrItems : Array @json.JsonValue -> Int -> Int -> Array String
+fn decodeStrItems items i n =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = decodeStrItemsLoop items i n out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn decodeStrItemsLoop : Array @json.JsonValue -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn decodeStrItemsLoop items i n out =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let _ =
+      match @array.at items i with
+        | @json.JString s -> pushStr out s
+        | _ -> ()
+    decodeStrItemsLoop items (i + 1) n out
+
+pub fn parseNumericPid : String -> Option Int
+pub fn parseNumericPid raw =
+  let t = @str.trim raw
+  if @str.len t == 0 || not (allDigitsLoop t 0 (@str.len t)) then None
+  else
+    match @str.parseInt t with
+      | Some n -> if n > 0 then Some n else None
+      | None -> None
+
+fn allDigitsLoop : String -> Int -> Int -> Bool
+fn allDigitsLoop s i n =
+  if i < 0 || i >= n then true
+  else
+    let b = @str.byteAtOr s i 0
+    if b >= 48 && b <= 57 then allDigitsLoop s (i + 1) n else false
+
+pub fn shouldRecoverStaleLock : Option LockOwner -> Option Int -> Bool -> Bool
+pub fn shouldRecoverStaleLock ownerOpt pidOpt pidAlive =
+  match (ownerOpt, pidOpt) with
+    | (Some _, Some _) -> not pidAlive
+    | _ -> false
+
+pub fn canReleaseLock : Option LockOwner -> String -> Bool
+pub fn canReleaseLock ownerOpt ownRunId =
+  match ownerOpt with
+    | Some o -> o.runId == ownRunId
+    | None -> false
+
+pub fn findConflictingTmpDirs : Array String -> String -> Array String
+pub fn findConflictingTmpDirs entries ownStageName =
+  let prefix = tmpBenchPrefix ()
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = findConflictLoop entries prefix ownStageName 0 (@array.len entries) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn findConflictLoop : Array String -> String -> String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn findConflictLoop entries prefix ownStageName i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let entry = @array.at entries i
+    let _ =
+      if @str.startsWith entry prefix && entry != ownStageName then
+        pushStr out entry
+      else
+        ()
+    findConflictLoop entries prefix ownStageName (i + 1) n out
+
+pub fn shQuote : String -> String
+pub fn shQuote value =
+  "'" ++ joinCsv (@str.split value "'") "'\\''" ++ "'"
+
+fn ceilDivPositive : Int -> Int -> Int
+fn ceilDivPositive num denom =
+  if num <= 0 || denom <= 0 then 1
+  else (num + denom - 1) / denom
+
+pub fn buildRemoteShellCommand : RemoteShellOptions -> String
+pub fn buildRemoteShellCommand opts =
+  let waitFlag = if opts.waitLock then "1" else "0"
+  let pollSec = ceilDivPositive opts.lockPollMs 1000
+  let rawMax = ceilDivPositive opts.maxWaitMs 1000
+  let maxWaitSec = if rawMax < pollSec then pollSec else rawMax
+  let suitesArg = shQuote (joinCsv opts.suites ",")
+  let tkyOnlyFlag = if opts.tsukuyomiOnly then " --tsukuyomi-only" else ""
+  let tkyBinFlag =
+    match opts.tkyBin with
+      | Some b -> if @str.len b > 0 then " --tky-bin " ++ shQuote b else ""
+      | None -> ""
+  let tkyCommitFlag =
+    match opts.tkyCommit with
+      | Some c -> if @str.len c > 0 then " --tky-commit " ++ shQuote c else ""
+      | None -> ""
+  let bloodBinFlag =
+    match opts.bloodBin with
+      | Some b -> if @str.len b > 0 then " --blood-bin " ++ shQuote b else ""
+      | None -> ""
+  let workerCmd =
+    "tky-bench run --local-worker --work-dir \"$STAGE_DIR/work\" --raw-out \"$STAGE_DIR/raw-report.json\" --suites " ++
+    suitesArg ++ " --rounds " ++ @int.toString opts.rounds ++ " --warmup " ++ @int.toString opts.warmup ++
+    tkyOnlyFlag ++ tkyBinFlag ++ tkyCommitFlag ++ bloodBinFlag
+  @model.joinLines [
+    "set -eu",
+    "export PATH=\"$HOME/.moon/bin:$HOME/.local/bin:$HOME/.cargo/bin:/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin:$PATH\"",
+    "RUN_ID=" ++ shQuote opts.runId,
+    "STAGE_DIR=" ++ shQuote opts.stageDir,
+    "LOCK_PATH=" ++ shQuote opts.lockPath,
+    "WAIT_LOCK=" ++ waitFlag,
+    "POLL_SEC=" ++ @int.toString pollSec,
+    "MAX_WAIT_SEC=" ++ @int.toString maxWaitSec,
+    "LOCK_HELD=0",
+    "CHILD_PID=\"\"",
+    "CLEANED=0",
+    "cleanup() {",
+    "  if [ \"$CLEANED\" = \"1\" ]; then return; fi",
+    "  CLEANED=1",
+    "  if [ -n \"$CHILD_PID\" ]; then kill -TERM \"$CHILD_PID\" 2>/dev/null || true; wait \"$CHILD_PID\" 2>/dev/null || true; fi",
+    "  rm -rf \"$STAGE_DIR\"",
+    "  if [ \"$LOCK_HELD\" = \"1\" ] && [ -f \"$LOCK_PATH/owner.json\" ] && grep -F \"$RUN_ID\" \"$LOCK_PATH/owner.json\" >/dev/null 2>&1; then rm -rf \"$LOCK_PATH\"; fi",
+    "}",
+    "trap cleanup EXIT",
+    "trap 'cleanup; exit 130' INT",
+    "trap 'cleanup; exit 143' TERM",
+    "trap 'cleanup; exit 129' HUP",
+    "START_TS=$(date +%s)",
+    "while ! mkdir \"$LOCK_PATH\" 2>/dev/null; do",
+    "  EXISTING_PID=\"\"",
+    "  if [ -f \"$LOCK_PATH/pid\" ]; then EXISTING_PID=$(tr -d \"[:space:]\" < \"$LOCK_PATH/pid\" || true); fi",
+    "  case \"$EXISTING_PID\" in",
+    "    \"\"|*[!0-9]*) echo \"Lock $LOCK_PATH exists with unknown owner format\" >&2 ;;",
+    "    *)",
+    "      if ! kill -0 \"$EXISTING_PID\" 2>/dev/null && [ -f \"$LOCK_PATH/owner.json\" ] && grep -F \"run_id\" \"$LOCK_PATH/owner.json\" >/dev/null 2>&1; then",
+    "        rm -rf \"$LOCK_PATH\"",
+    "        continue",
+    "      fi",
+    "      echo \"Lock $LOCK_PATH held by active pid=$EXISTING_PID\" >&2 ;;",
+    "  esac",
+    "  NOW_TS=$(date +%s)",
+    "  if [ \"$WAIT_LOCK\" != \"1\" ] || [ $((NOW_TS - START_TS)) -ge \"$MAX_WAIT_SEC\" ]; then exit 75; fi",
+    "  sleep \"$POLL_SEC\"",
+    "done",
+    "LOCK_HELD=1",
+    "printf \"%s\\n\" \"$$\" > \"$LOCK_PATH/pid\"",
+    "STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+    "printf '{\"run_id\":\"%s\",\"pid\":%s,\"host\":\"%s\",\"started_at\":\"%s\"}\\n' \"$RUN_ID\" \"$$\" \"$(hostname)\" \"$STARTED_AT\" > \"$LOCK_PATH/owner.json\"",
+    "OWN_BASE=$(basename \"$STAGE_DIR\")",
+    "while true; do",
+    "  CONFLICTS=\"\"",
+    "  for entry in /tmp/tky-bench-*; do",
+    "    [ -e \"$entry\" ] || continue",
+    "    base=$(basename \"$entry\")",
+    "    if [ \"$base\" != \"$OWN_BASE\" ]; then CONFLICTS=\"$CONFLICTS $base\"; fi",
+    "  done",
+    "  if [ -z \"$CONFLICTS\" ]; then break; fi",
+    "  echo \"Waiting for conflicting tmp dirs:$CONFLICTS\" >&2",
+    "  NOW_TS=$(date +%s)",
+    "  if [ \"$WAIT_LOCK\" != \"1\" ] || [ $((NOW_TS - START_TS)) -ge \"$MAX_WAIT_SEC\" ]; then exit 76; fi",
+    "  sleep \"$POLL_SEC\"",
+    "done",
+    "mkdir -p \"$STAGE_DIR/repo\" \"$STAGE_DIR/work\"",
+    "tar -xzf - -C \"$STAGE_DIR/repo\"",
+    "cd \"$STAGE_DIR/repo\"",
+    workerCmd ++ " >&2 &",
+    "CHILD_PID=$!",
+    "wait \"$CHILD_PID\"",
+    "CHILD_PID=\"\"",
+    "printf '\\n" ++ remoteJsonBeginMarker () ++ "\\n'",
+    "cat \"$STAGE_DIR/raw-report.json\"",
+    "printf '\\n" ++ remoteJsonEndMarker () ++ "\\n'"
+  ]

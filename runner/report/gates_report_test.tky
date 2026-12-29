@@ -1,0 +1,315 @@
+-- Blackbox unit tests for fail-closed pipeline gates and single-run rendering (@report)
+
+fn mkGateWk : String -> String -> String -> F64 -> String -> Bool -> Option Int -> Option Int -> @model.WorkloadResult
+fn mkGateWk suite workload target medianMs checksum verified liveOpt hitsOpt =
+  @model.WorkloadResult {
+    suite = suite,
+    workload = workload,
+    target = target,
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = medianMs,
+    medianMs = medianMs,
+    p95Ms = medianMs,
+    maxMs = Some medianMs,
+    samplesMs = [medianMs],
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = None,
+    sizeJustification = None,
+    checksum = checksum,
+    verified = verified,
+    liveAllocations = liveOpt,
+    rcLeakStderrHits = hitsOpt,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+
+fn mkBasicWk : String -> String -> F64 -> @model.WorkloadResult
+fn mkBasicWk workload target medianMs =
+  mkGateWk "suite-mono" workload target medianMs "123456" true (if @model.isTkyTarget target then Some 0 else None) (if @model.isTkyTarget target then Some 0 else None)
+
+test "fails closed on checksum mismatch and Perceus RC leaks" =
+  let mismatch = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = [
+      mkGateWk "suite-mono" "mono_aos_struct_scan" "tky-native" 100.0 "111" true (Some 0) (Some 0),
+      mkGateWk "suite-mono" "mono_aos_struct_scan" "rust-native" 10.0 "222" true None None
+    ],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  @test.assertEq mismatch.gates.checksumPassed false
+  @test.assertEq mismatch.gates.submitAllowed false
+  let leaked = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = [
+      mkGateWk "suite-mono" "mono_aos_struct_scan" "tky-native" 100.0 "123456" true (Some 2) (Some 0),
+      mkBasicWk "mono_aos_struct_scan" "rust-native" 10.0
+    ],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  @test.assertEq leaked.gates.rcLeakPassed false
+  @test.assertEq leaked.gates.submitAllowed false
+  let leakStderr = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = [
+      mkGateWk "suite-mono" "mono_aos_struct_scan" "tky-native" 100.0 "123456" true (Some 0) (Some 1),
+      mkBasicWk "mono_aos_struct_scan" "rust-native" 10.0
+    ],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  @test.assertEq leakStderr.gates.rcLeakPassed false
+
+test "fails closed on unverified cleanup and pending fairness audits" =
+  let dirty = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = [mkBasicWk "mono_aos_struct_scan" "tky-native" 100.0, mkBasicWk "mono_aos_struct_scan" "rust-native" 10.0],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = false,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  @test.assertEq dirty.gates.cleanupPassed false
+  @test.assertEq dirty.gates.submitAllowed false
+  let tkySmall = @model.WorkloadResult {
+    suite = "suite-mono",
+    workload = "mono_aos_struct_scan",
+    target = "tky-native",
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = 100.0,
+    medianMs = 100.0,
+    p95Ms = 100.0,
+    maxMs = Some 100.0,
+    samplesMs = [100.0],
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = Some (@model.ArtifactSize {
+      sizeBytesRaw = 100,
+      sizeBytesStripped = None,
+      sizeBytesZstd = None,
+      sizeBytesGzip = None,
+      sizeBytesBrotli = None,
+      wasmImportsCount = None,
+      sectionBreakdown = None
+    }),
+    sizeJustification = None,
+    checksum = "123456",
+    verified = true,
+    liveAllocations = Some 0,
+    rcLeakStderrHits = Some 0,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+  let rustBig = @model.WorkloadResult {
+    suite = "suite-mono",
+    workload = "mono_aos_struct_scan",
+    target = "rust-native",
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = 10.0,
+    medianMs = 10.0,
+    p95Ms = 10.0,
+    maxMs = Some 10.0,
+    samplesMs = [10.0],
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = Some (@model.ArtifactSize {
+      sizeBytesRaw = 1000,
+      sizeBytesStripped = None,
+      sizeBytesZstd = None,
+      sizeBytesGzip = None,
+      sizeBytesBrotli = None,
+      wasmImportsCount = None,
+      sectionBreakdown = None
+    }),
+    sizeJustification = None,
+    checksum = "123456",
+    verified = true,
+    liveAllocations = None,
+    rcLeakStderrHits = None,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+  let pending = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = [tkySmall, rustBig],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  @test.assertEq pending.gates.fairnessPendingCount 1
+  @test.assertEq pending.gates.submitAllowed false
+  let verifiedAudit = @model.FairnessAudit {
+    implAllocCopy = "equivalent",
+    apiBuffering = "equivalent",
+    algorithmEquivalence = "equivalent",
+    buildOptStripFlags = "equivalent",
+    auditStatus = "verified_fair",
+    auditNote = "Verified in test manifest."
+  }
+  let ok = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = [tkySmall, rustBig],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @report.mergeFairnessAudits [("mono_aos_struct_scan:tky-native:rust-native:size_raw", verifiedAudit)] (@array.empty ()),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  @test.assertEq ok.gates.fairnessPendingCount 0
+  @test.assertEq ok.gates.fairnessVerifiedCount 1
+  @test.assertEq ok.gates.p0Count 1
+  @test.assertEq ok.gates.submitAllowed true
+
+test "allowedTkyCrashes and allowedTkyBugs only waive tky-* targets" =
+  let crashPair = [
+    mkGateWk "suite-std" "crypto_compress" "tky-native" 0.0 "CRASH: SIGSEGV" false None None,
+    mkGateWk "suite-std" "crypto_compress" "rust-native" 10.0 "899434236512" true None None
+  ]
+  let allowedCrash = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = crashPair,
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = ["suite-std/crypto_compress"],
+    allowedTkyBugs = @array.empty ()
+  })
+  @test.assertEq allowedCrash.gates.checksumPassed true
+  @test.assertEq allowedCrash.gates.rcLeakPassed true
+  @test.assertEq allowedCrash.gates.submitAllowed true
+  let compBypass = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = [
+      mkGateWk "suite-mono" "mono_generic_hof_pipeline" "tky-native" 10.0 "960118124459" true (Some 0) (Some 0),
+      mkGateWk "suite-mono" "mono_generic_hof_pipeline" "rust-native" 10.0 "999999999999" false None None
+    ],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = ["suite-mono/mono_generic_hof_pipeline/rust-native"]
+  })
+  @test.assertEq compBypass.gates.checksumPassed false
+  @test.assertEq compBypass.gates.submitAllowed false
+
+test "renders standalone single-run report with dev overhead and CLI command table" =
+  let wks = [
+    mkGateWk "suite-core" "w1_pure_cpu" "tky-native" 100.0 "123" true (Some 0) (Some 0),
+    mkGateWk "suite-core" "w1_pure_cpu" "go-native" 10.0 "123" true None None,
+    mkGateWk "suite-core" "w1_pure_cpu__dev" "tky-native" 110.0 "123" true (Some 0) (Some 0)
+  ]
+  let ev = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = wks,
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  let rep = @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "20261227T050000Z-361bed60",
+    timestamp = "2026-12-27T05:00:00.000Z",
+    host = @model.HostInfo {
+      hostname = "nixos",
+      cpuModel = "AMD Ryzen 5 9600X",
+      logicalCpus = 12,
+      arch = "x64",
+      os = "linux",
+      kernel = "6.18.71",
+      loadAvgBefore = "0.50"
+    },
+    tools = @model.ToolVersions {
+      node = "v26.15.1",
+      rustc = "rustc 1.98.0",
+      cargo = "cargo 1.98.0",
+      go = Some "go1.24",
+      gofmt = None,
+      rustfmt = None,
+      moon = None,
+      blood = "blood 0.0.22",
+      nsh = "0.6.0",
+      tky = "tky 0.3.0",
+      tkyCommit = "361bed60",
+      benchCommit = "6e9eebc2",
+      wasmOpt = "unavailable",
+      wasmTools = "unavailable",
+      wasmLd = None,
+      wasmtime = "unavailable",
+      strip = "strip",
+      brotli = "unavailable",
+      gzip = "gzip"
+    },
+    iterations = 5,
+    warmup = 1,
+    compile = [@model.CompileMetric {
+      workload = "minimal_hello",
+      target = "tky-native",
+      coldReleaseMs = Some 100.0,
+      warmLeafMs = None,
+      warmRootMs = None,
+      coldDevMs = Some 10.0,
+      warmLeafDevMs = Some 10.0,
+      checkMs = None,
+      proveMs = None,
+      size = None,
+      verified = true
+    }],
+    cliCommands = Some [@model.CliCommandMetric {
+      workload = "minimal_hello",
+      command = "check",
+      target = "tky-native",
+      invocation = "tky check",
+      coldMs = 100.0,
+      warmMs = 10.0,
+      verified = true,
+      note = None
+    }],
+    workloads = wks,
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = ev.triage,
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = Some (@model.CleanupVerification {
+      stagingDir = "/tmp/tky-bench-auto-test",
+      lockPath = "/tmp/tky-nixos-bench-exclusive.lock",
+      stagingRemoved = true,
+      tmpTkyBenchEntries = @array.empty (),
+      residualProcesses = 0,
+      lockReleased = true,
+      cleanupVerified = true
+    }),
+    gates = Some ev.gates,
+    pipeline = None
+  }
+  let md = @report.renderSingleRunReport rep ev.checksum.rows
+  @test.assertTrue (@str.contains md "Checksum & Perceus RC Leak Proof")
+  @test.assertTrue (@str.contains md "Staging & Cleanup Proof")
+  @test.assertTrue (@str.contains md "Basic CLI Commands (fmt / check / test / prove)")
+  @test.assertTrue (@str.contains md "Representative --dev vs --release Runtime Overhead")
+  @test.assertEq (@str.contains md "Key Improvements") false

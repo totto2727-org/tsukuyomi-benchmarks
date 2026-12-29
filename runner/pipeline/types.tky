@@ -1,0 +1,67 @@
+-- Pipeline execution, locking, and remote staging domain types (@pipeline)
+
+pub(all) record LockOwner {
+  runId : String,
+  pid : Int,
+  host : String,
+  startedAt : String,
+  suites : Option (Array String)
+}
+
+pub(all) record RemoteShellOptions {
+  runId : String,
+  stageDir : String,
+  lockPath : String,
+  suites : Array String,
+  rounds : Int,
+  warmup : Int,
+  waitLock : Bool,
+  lockPollMs : Int,
+  maxWaitMs : Int,
+  tkyBin : Option String,
+  tkyCommit : Option String,
+  bloodBin : Option String,
+  tsukuyomiOnly : Bool
+}
+
+pub(all) record PipelineRunConfig {
+  host : Option String,
+  suites : Array String,
+  rounds : Int,
+  warmup : Int,
+  tsukuyomiOnly : Bool,
+  prevPath : Option String,
+  fairnessManifest : String,
+  submit : Bool,
+  allowCpuMismatch : Bool,
+  allowTkyCrashes : Array String,
+  allowTkyBugs : Array String,
+  waitLock : Bool,
+  lockPath : String,
+  lockPollMs : Int,
+  tkyBin : Option String,
+  tkyCommit : Option String,
+  bloodBin : Option String,
+  benchCommit : Option String
+}
+
+pub fn defaultLockPath : Unit -> String
+pub fn defaultLockPath () = "/tmp/tky-nixos-bench-exclusive.lock"
+
+pub fn defaultTmpRoot : Unit -> String
+pub fn defaultTmpRoot () = "/tmp"
+
+pub fn defaultLockPollMs : Unit -> Int
+pub fn defaultLockPollMs () = 30000
+
+pub fn defaultMaxWaitMs : Unit -> Int
+pub fn defaultMaxWaitMs () = 1200000
+
+pub fn tmpBenchPrefix : Unit -> String
+pub fn tmpBenchPrefix () = "tky-bench-"
+
+pub fn remoteJsonBeginMarker : Unit -> String
+pub fn remoteJsonBeginMarker () = "__TKY_PIPELINE_JSON_BEGIN__"
+
+pub fn remoteJsonEndMarker : Unit -> String
+pub fn remoteJsonEndMarker () = "__TKY_PIPELINE_JSON_END__"

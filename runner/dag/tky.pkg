@@ -1,0 +1,6 @@
+is_main false
+import {
+  "std/platform"
+  "tky_bench/dag_sources"
+  "tky_bench/dag_sources_extra"
+}

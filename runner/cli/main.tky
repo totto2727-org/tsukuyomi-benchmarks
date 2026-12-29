@@ -1,0 +1,14 @@
+-- Pure Tsukuyomi benchmark runner CLI entry point (@cli)
+
+pub fn main : Unit -> Unit ! Never with { Env, Fs, Io, Proc }
+pub fn main () =
+  match parseCliArgs (@env.args ()) with
+    | Err msg ->
+      let _ = @io.eprintln ("error: " ++ msg)
+      @sys.exit 1
+    | Ok cmd ->
+      match dispatchCommand cmd with
+        | Ok out -> @io.println out
+        | Err msg ->
+          let _ = @io.eprintln ("error: " ++ msg)
+          @sys.exit 1

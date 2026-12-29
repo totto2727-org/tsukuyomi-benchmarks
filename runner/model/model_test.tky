@@ -1,0 +1,230 @@
+-- Blackbox unit tests for @model (manifest, v2 JSON round-trip, legacy v1 adapter, run ID)
+
+fn sampleHost : Unit -> @model.HostInfo
+fn sampleHost () =
+  @model.HostInfo {
+    hostname = "nixos",
+    cpuModel = "AMD Ryzen 5 9600X 6-Core Processor",
+    logicalCpus = 12,
+    arch = "x64",
+    os = "linux",
+    kernel = "6.18.71",
+    loadAvgBefore = "1.00, 1.00, 1.00"
+  }
+
+fn sampleTools : Unit -> @model.ToolVersions
+fn sampleTools () =
+  @model.ToolVersions {
+    node = "v26.15.1",
+    rustc = "rustc 1.98.0",
+    cargo = "cargo 1.98.0",
+    go = Some "go1.27.5",
+    gofmt = None,
+    rustfmt = None,
+    moon = None,
+    blood = "blood 0.0.22",
+    nsh = "0.6.0",
+    tky = "tky 0.3.0",
+    tkyCommit = "28de69fa6fce94209ccf345f2eef9781dfe98406",
+    benchCommit = "122dd79eacae5cd76a2a852d52cd755efcd05b22",
+    wasmOpt = "wasm-opt 133",
+    wasmTools = "wasm-tools 1.263.0",
+    wasmLd = None,
+    wasmtime = "wasmtime 50.0.1",
+    strip = "strip 2.46",
+    brotli = "brotli 1.1.0",
+    gzip = "gzip 1.15"
+  }
+
+fn entrySuite : @model.WorkloadCatalogEntry -> String
+fn entrySuite e = e.suite
+
+fn isInvalidNa : @model.NaEntry -> Bool
+fn isInvalidNa e =
+  not (@model.isValidSuiteId e.suite) ||
+  not (@model.isValidTargetKind e.target) ||
+  @str.len (@str.trim e.reason) == 0
+
+test "manifest covers all 6 suites with 39 workloads and zero stubs" =
+  let manifest = @model.buildSuiteManifest ()
+  let _ = @test.assertEq manifest.schemaVersion "2.0.0"
+  let _ = @test.assertEq manifest.cliLayout "hierarchical-24"
+  let _ = @test.assertEq manifest.remainingStubs 0
+  let _ = @test.assertEq (@array.len manifest.workloads) 39
+  let suites = @model.dedupeSortedStrings (@array.map entrySuite manifest.workloads)
+  let _ = @test.assertEq suites (@model.allSuites ())
+  let _ = @test.assertTrue (@model.isTightComputeWorkload "suite-core" "w1_pure_cpu")
+  let _ = @test.assertEq (@model.isTightComputeWorkload "suite-core" "w4_effect_handlers") false
+  let _ = @test.assertTrue (@model.isTightComputeWorkload "suite-mono" "mono_aos_struct_scan")
+  @test.assertTrue (@model.isTightComputeWorkload "suite-ui" "pokedex_filter")
+
+test "manifest N/A entries all carry non-empty reasons and valid ids" =
+  let nas = @model.allManifestNaEntries ()
+  let _ = @test.assertTrue (@array.len nas > 0)
+  let invalid = @array.filter isInvalidNa nas
+  @test.assertEq (@array.len invalid) 0
+
+test "v2 report JSON encode and decode round-trips including tsukuyomi_only metadata" =
+  let report = @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "20261229T000000Z-28de69fa",
+    timestamp = "2026-12-29T00:00:00.123Z",
+    host = sampleHost (),
+    tools = sampleTools (),
+    iterations = 5,
+    warmup = 1,
+    compile = [
+      @model.CompileMetric {
+        workload = "minimal_hello",
+        target = "tky-native",
+        coldReleaseMs = Some 120.5,
+        warmLeafMs = None,
+        warmRootMs = None,
+        coldDevMs = Some 45.25,
+        warmLeafDevMs = None,
+        checkMs = None,
+        proveMs = None,
+        size = Some (@model.ArtifactSize {
+          sizeBytesRaw = 28616,
+          sizeBytesStripped = Some 28600,
+          sizeBytesZstd = None,
+          sizeBytesGzip = None,
+          sizeBytesBrotli = None,
+          wasmImportsCount = None,
+          sectionBreakdown = None
+        }),
+        verified = true
+      }
+    ],
+    cliCommands = Some [
+      @model.CliCommandMetric {
+        workload = "minimal_hello",
+        command = "fmt",
+        target = "tky-native",
+        invocation = "tky fmt --check",
+        coldMs = 5.1,
+        warmMs = 4.3,
+        verified = true,
+        note = None
+      }
+    ],
+    workloads = [
+      @model.WorkloadResult {
+        suite = "suite-core",
+        workload = "w1_pure_cpu",
+        target = "tky-native",
+        buildProfile = Some "release",
+        runtime = Some "native",
+        tightCompute = Some true,
+        minMs = 95.0,
+        medianMs = 95.85,
+        p95Ms = 97.1,
+        maxMs = Some 97.1,
+        samplesMs = [95.0, 95.85, 97.1],
+        peakRssBytes = Some 2600960.0,
+        peakRssKib = Some 2540.0,
+        peakRssMib = Some 2.48,
+        compileMs = Some 272.1,
+        size = Some (@model.ArtifactSize {
+          sizeBytesRaw = 86944,
+          sizeBytesStripped = Some 86928,
+          sizeBytesZstd = None,
+          sizeBytesGzip = None,
+          sizeBytesBrotli = None,
+          wasmImportsCount = None,
+          sectionBreakdown = None
+        }),
+        sizeJustification = None,
+        checksum = "872746227152",
+        verified = true,
+        liveAllocations = Some 0,
+        rcLeakStderrHits = Some 0,
+        abbaOrder = ["tky-native"]
+      }
+    ],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = Some (@model.CleanupVerification {
+      stagingDir = "/tmp/tky-bench-auto-test",
+      lockPath = "/tmp/tky-nixos-bench-exclusive.lock",
+      stagingRemoved = true,
+      tmpTkyBenchEntries = @array.empty (),
+      residualProcesses = 0,
+      lockReleased = true,
+      cleanupVerified = true
+    }),
+    gates = None,
+    pipeline = Some (@model.PipelineMetadata {
+      runId = "20261229T000000Z-28de69fa",
+      mode = "local",
+      sshHost = None,
+      suites = ["suite-core"],
+      prevReportPath = Some "results/latest.json",
+      singleReportPath = None,
+      comparisonReportPath = None,
+      submitted = false,
+      tsukuyomiOnly = Some true,
+      inheritedFromRunId = Some "20261228T092820Z-28de69fa",
+      inheritedFromPath = Some "results/runs/20261228T092820Z-28de69fa.json",
+      inheritedTargets = Some ["rust-native", "go-native"]
+    })
+  }
+  let encoded = @model.encodeV2ReportPretty report
+  match @model.decodeV2ReportJson encoded with
+    | Err e -> @test.fail e
+    | Ok decoded ->
+      let _ = @test.assertEq decoded.schemaVersion "2.0.0"
+      let _ = @test.assertEq decoded.runId (Some "20261229T000000Z-28de69fa")
+      let _ = @test.assertEq decoded.cleanupVerified (Some true)
+      let _ = @test.assertEq (@array.len decoded.workloads) 1
+      let _ = @test.assertEq (@str.contains encoded "\"tsukuyomi_only\": true") true
+      match decoded.pipeline with
+        | Some p ->
+          let _ = @test.assertEq p.tsukuyomiOnly (Some true)
+          @test.assertEq p.inheritedFromRunId (Some "20261228T092820Z-28de69fa")
+        | None -> @test.fail "missing pipeline metadata"
+
+test "legacy v1 report JSON adapts cleanly to v2" =
+  let raw = "{\"timestamp\":\"2026-12-01T00:00:00Z\",\"environment\":{\"platform\":\"darwin arm64 25.0\",\"cpu\":\"Apple M1 Pro\",\"cpu_cores\":10},\"runtime\":[{\"id\":\"tsukuyomi-native-c\",\"artifact_bytes\":12345,\"workloads\":{\"w1_pure_cpu\":{\"min_ms\":10,\"median_ms\":12,\"p95_ms\":15,\"samples_ms\":[10,12,15],\"peak_rss_bytes\":2048,\"checksum\":\"999\",\"verified\":true,\"live_allocations\":0}}}]}"
+  match @model.decodeAnyReportJson raw with
+    | Err e -> @test.fail e
+    | Ok r ->
+      let _ = @test.assertEq r.schemaVersion "2.0.0"
+      let _ = @test.assertEq r.host.cpuModel "Apple M1 Pro"
+      let _ = @test.assertEq r.host.logicalCpus 10
+      let _ = @test.assertEq (@array.len r.workloads) 1
+      match @array.get r.workloads 0 with
+        | None -> @test.fail "missing adapted workload"
+        | Some w ->
+          let _ = @test.assertEq w.target "tky-native"
+          let _ = @test.assertEq w.suite "suite-core"
+          @test.assertEq w.checksum "999"
+
+test "run id helpers compact timestamps and derive stem" =
+  let _ = @test.assertEq (@model.compactTimestamp "2026-12-28T09:33:52.694Z") "20261228T093352Z"
+  let _ = @test.assertEq (@model.makeRunId "2026-12-28T09:33:52.694Z" "28de69fa6fce") "20261228T093352Z-28de69fa"
+  let _ = @test.assertEq (@model.makeRunId "2026-12-28T09:33:52Z" "") "20261228T093352Z-unknown"
+  let report = @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = None,
+    timestamp = "2026-12-28T09:33:52Z",
+    host = sampleHost (),
+    tools = sampleTools (),
+    iterations = 1,
+    warmup = 0,
+    compile = @array.empty (),
+    cliCommands = None,
+    workloads = @array.empty (),
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = None,
+    cleanup = None,
+    gates = None,
+    pipeline = None
+  }
+  @test.assertEq (@model.deriveRunIdFromReport report (Some "results/nixos-baseline-f403e071.json")) "nixos-baseline-f403e071"

@@ -1,0 +1,280 @@
+-- Full 6-suite, 39-workload catalog manifest matching scripts/manifest.ts
+
+fn singleThreadWasmReason : Unit -> String
+fn singleThreadWasmReason () =
+  "Single-threaded Wasm host without multi-threaded work-stealing pool"
+
+fn compileAllTargets : Unit -> Array String
+fn compileAllTargets () =
+  [
+    "tky-native",
+    "rust-native",
+    "go-native",
+    "moonbit-native",
+    "moonbit-wasm-gc",
+    "blood-native",
+    "blood-wasm"
+  ]
+
+fn compileWorkloads : Unit -> Array WorkloadCatalogEntry
+fn compileWorkloads () =
+  [
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "minimal_hello",
+      tightCompute = false,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native",
+        "moonbit-native",
+        "moonbit-wasm-gc",
+        "blood-native",
+        "blood-wasm"
+      ],
+      na = [
+        mkNa "suite-compile" "minimal_hello" "nsh-native" "NSH is UI-only",
+        mkNa "suite-compile" "minimal_hello" "rust-wasm32-unknown" "WASI hello uses wasip2",
+        mkNa "suite-compile" "minimal_hello" "js-node" "Script runtime has no AOT compilation or native binary size; tested via node --test"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "dag_12pkg",
+      tightCompute = false,
+      targets = compileAllTargets (),
+      na = [
+        mkNa "suite-compile" "dag_12pkg" "nsh-native" "NSH is UI-only",
+        mkNa "suite-compile" "dag_12pkg" "js-node" "Script runtime has no AOT compilation or native binary size; tested via node --test"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "dag_65pkg",
+      tightCompute = false,
+      targets = compileAllTargets (),
+      na = [
+        mkNa "suite-compile" "dag_65pkg" "nsh-native" "NSH is UI-only",
+        mkNa "suite-compile" "dag_65pkg" "js-node" "Script runtime has no AOT compilation or native binary size; tested via node --test"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "selfhost_tky",
+      tightCompute = false,
+      targets = ["tky-native", "tky-wasm-cm"],
+      na = [
+        mkNa "suite-compile" "selfhost_tky" "rust-native" "Self-hosted compiler target is Tsukuyomi-specific",
+        mkNa "suite-compile" "selfhost_tky" "blood-native" "Blood compiler DAG differs in scope"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "cli_fmt",
+      tightCompute = false,
+      targets = ["tky-native", "go-native", "moonbit-native", "rust-native"],
+      na = [
+        mkNa "suite-compile" "cli_fmt" "blood-native" "Blood 0.0.22 has no formatter subcommand (prints \"formatting is not implemented yet\")",
+        mkNa "suite-compile" "cli_fmt" "js-node" "Thin external wrapper excluded per owner policy (msg_c2c6d2d0ffb8)"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "cli_check",
+      tightCompute = false,
+      targets = ["tky-native", "moonbit-native", "blood-native", "rust-native", "go-native"],
+      na = [mkNa "suite-compile" "cli_check" "js-node" "No standalone built-in JS compiler check command"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "cli_test",
+      tightCompute = false,
+      targets = ["tky-native", "go-native", "moonbit-native", "blood-native", "rust-native", "js-node"],
+      na = @array.empty ()
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-compile",
+      workload = "cli_prove",
+      tightCompute = false,
+      targets = ["tky-native", "blood-native"],
+      na = [
+        mkNa "suite-compile" "cli_prove" "moonbit-native" "moon prove requires external SMT solver (alt-ergo, cvc5, or z3) absent on host",
+        mkNa "suite-compile" "cli_prove" "go-native" "Go toolchain has no built-in proof subcommand",
+        mkNa "suite-compile" "cli_prove" "rust-native" "Rust toolchain has no built-in proof subcommand",
+        mkNa "suite-compile" "cli_prove" "js-node" "Node.js has no built-in proof subcommand"
+      ]
+    }
+  ]
+
+fn coreAndMonoWorkloads : Unit -> Array WorkloadCatalogEntry
+fn coreAndMonoWorkloads () =
+  [
+    WorkloadCatalogEntry {
+      suite = "suite-core",
+      workload = "w1_pure_cpu",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-core" "w1_pure_cpu" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-core",
+      workload = "w1_pure_cpu__dev",
+      tightCompute = true,
+      targets = devNativeTargets (),
+      na = [mkNa "suite-core" "w1_pure_cpu__dev" "js-node" (devJsReason ())]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-core",
+      workload = "w2_adt_memory",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-core" "w2_adt_memory" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-core",
+      workload = "w2_adt_memory__dev",
+      tightCompute = true,
+      targets = devNativeTargets (),
+      na = [mkNa "suite-core" "w2_adt_memory__dev" "js-node" (devJsReason ())]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-core",
+      workload = "w3_buffer_scan",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-core" "w3_buffer_scan" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-core",
+      workload = "w4_effect_handlers",
+      tightCompute = false,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-core" "w4_effect_handlers" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-core",
+      workload = "w5_simd_math",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-core" "w5_simd_math" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-mono",
+      workload = "mono_aos_struct_scan",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-mono" "mono_aos_struct_scan" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-mono",
+      workload = "mono_narrow_array_i8_f32",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-mono" "mono_narrow_array_i8_f32" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-mono",
+      workload = "mono_generic_hof_pipeline",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-mono" "mono_generic_hof_pipeline" "nsh-native" "NSH is UI-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-mono",
+      workload = "mono_generic_container_sort",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = [mkNa "suite-mono" "mono_generic_container_sort" "nsh-native" "NSH is UI-only"]
+    }
+  ]
+
+fn parallelWorkloads : Unit -> Array WorkloadCatalogEntry
+fn parallelWorkloads () =
+  [
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "fiber_spawn_join",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native", "blood-native"],
+      na = [
+        mkNa "suite-parallel" "fiber_spawn_join" "tky-wasm-jspi" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "fiber_spawn_join" "tky-wasm-cm" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "fiber_spawn_join" "blood-wasm" "Blood 0.0.22 wasm32-wasip1 runs inline with width()==1",
+        mkNa "suite-parallel" "fiber_spawn_join" "moonbit-native" "No multi-threaded stdlib task/fiber scheduler in MoonBit",
+        mkNa "suite-parallel" "fiber_spawn_join" "moonbit-wasm-gc" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "fiber_spawn_join" "js-node" "Single-threaded JS event loop without equivalent lightweight goroutine/fiber runtime"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "parallel_map_chunked",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native", "blood-native"],
+      na = [
+        mkNa "suite-parallel" "parallel_map_chunked" "moonbit-native" "No multi-threaded stdlib parallel map in MoonBit",
+        mkNa "suite-parallel" "parallel_map_chunked" "moonbit-wasm-gc" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "parallel_map_chunked" "js-node" "Single-threaded JS main thread without stdlib parallel map"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "work_stealing_scale",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native", "blood-native"],
+      na = [
+        mkNa "suite-parallel" "work_stealing_scale" "moonbit-native" "No multi-threaded work-stealing pool in MoonBit",
+        mkNa "suite-parallel" "work_stealing_scale" "moonbit-wasm-gc" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "work_stealing_scale" "js-node" "Single-threaded JS main thread without work-stealing pool"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "rpc_pubsub",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native", "blood-native", "js-node"],
+      na = [
+        mkNa "suite-parallel" "rpc_pubsub" "moonbit-native" "No stdlib channel/pubsub primitive in MoonBit",
+        mkNa "suite-parallel" "rpc_pubsub" "moonbit-wasm-gc" (singleThreadWasmReason ())
+      ]
+    }
+  ]
+
+pub fn buildSuiteManifest : Unit -> SuiteManifest
+pub fn buildSuiteManifest () =
+  let cfg = tkyCliConfig ()
+  let all = @array.concatChunks [
+    compileWorkloads (),
+    coreAndMonoWorkloads (),
+    parallelWorkloads (),
+    stdAndUiWorkloads ()
+  ]
+  SuiteManifest {
+    schemaVersion = schemaVersion (),
+    cliLayout = cfg.layout,
+    remainingStubs = 0,
+    workloads = all
+  }
+
+pub fn isTightComputeWorkload : String -> String -> Bool
+pub fn isTightComputeWorkload suite workload =
+  let manifest = buildSuiteManifest ()
+  findTightLoop manifest.workloads suite workload 0 (@array.len manifest.workloads)
+
+fn findTightLoop : Array WorkloadCatalogEntry -> String -> String -> Int -> Int -> Bool
+fn findTightLoop entries suite workload i n =
+  if i < 0 || i >= n || i >= @array.len entries then false
+  else
+    let e = @array.at entries i
+    if e.suite == suite && e.workload == workload then e.tightCompute
+    else findTightLoop entries suite workload (i + 1) n
+
+fn entryNaList : WorkloadCatalogEntry -> Array NaEntry
+fn entryNaList w = w.na
+
+pub fn allManifestNaEntries : Unit -> Array NaEntry
+pub fn allManifestNaEntries () =
+  let manifest = buildSuiteManifest ()
+  @array.concatChunks (@array.map entryNaList manifest.workloads)

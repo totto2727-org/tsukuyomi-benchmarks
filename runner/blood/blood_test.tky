@@ -1,0 +1,36 @@
+-- Blackbox unit tests for @blood
+
+test "bloodInvocation maps all 5 reference CLI tools and returns None for unknown" =
+  let checkOne = \refId wantCmd wantLabel ->
+    match @blood.bloodInvocation refId ["-n", "foo"] with
+      | None -> @test.fail ("expected mapping for " ++ refId)
+      | Some inv ->
+        let _ = @test.assertEq inv.id wantCmd
+        let _ = @test.assertEq inv.cmd wantCmd
+        let _ = @test.assertEq inv.label wantLabel
+        @test.assertEq inv.args ["-n", "foo"]
+  let _ = checkOne "rg" "bgrep" "bgrep 0.1.9"
+  let _ = checkOne "fd" "bfd" "bfd 0.1.5"
+  let _ = checkOne "du" "bdu" "bdu 0.1.3"
+  let _ = checkOne "jq" "bjq" "bjq 0.1.2"
+  let _ = checkOne "awk" "bawk" "bawk 0.1.3"
+  match @blood.bloodInvocation "unknown" [] with
+    | None -> @test.assertTrue true
+    | Some _ -> @test.fail "expected None for unknown tool"
+
+test "normalizeSmoke sorts rg and fd lines and preserves other outputs" =
+  let _ = @test.assertEq (@blood.normalizeSmoke "rg" "c\na\nb") "a\nb\nc"
+  let _ = @test.assertEq (@blood.normalizeSmoke "fd" "z.tky\na.tky") "a.tky\nz.tky"
+  @test.assertEq (@blood.normalizeSmoke "awk" "c\na\nb") "c\na\nb"
+
+test "parseBloodReleasesJson decodes manifest and finds target" =
+  let raw = "[{\"app\":\"bawk\",\"version\":\"0.1.3\",\"targets\":{\"linux-x64\":{\"url\":\"https://example.test/bawk.tar.gz\",\"size\":651856,\"sha256\":\"abc123\"}}}]"
+  match @blood.parseBloodReleasesJson raw with
+    | Err e -> @test.fail e
+    | Ok rels ->
+      match @blood.findBloodRelease rels "bawk" "linux-x64" with
+        | None -> @test.fail "expected bawk linux-x64 release"
+        | Some (rel, tgt) ->
+          let _ = @test.assertEq rel.version "0.1.3"
+          let _ = @test.assertEq tgt.size 651856
+          @test.assertEq tgt.sha256 "abc123"

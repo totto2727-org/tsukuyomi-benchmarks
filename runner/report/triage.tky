@@ -1,0 +1,431 @@
+-- Bidirectional performance, size, leak, RSS, and scaling triage (@report)
+
+pub(all) record TriageInput {
+  workloads : Array @model.WorkloadResult,
+  scaling : Array @model.ScalingResult,
+  naEntries : Array @model.NaEntry,
+  audits : Array (String, @model.FairnessAudit)
+}
+
+pub fn defaultPendingAudit : Unit -> @model.FairnessAudit
+pub fn defaultPendingAudit () =
+  @model.FairnessAudit {
+    implAllocCopy = "pending",
+    apiBuffering = "pending",
+    algorithmEquivalence = "pending",
+    buildOptStripFlags = "pending",
+    auditStatus = "pending",
+    auditNote = "Awaiting 4-axis competitor fairness reverse-audit."
+  }
+
+pub fn lookupAudit : Array (String, @model.FairnessAudit) -> String -> Option @model.FairnessAudit
+pub fn lookupAudit audits key =
+  lookupAuditLoop audits key 0 (@array.len audits)
+
+fn lookupAuditLoop : Array (String, @model.FairnessAudit) -> String -> Int -> Int -> Option @model.FairnessAudit
+fn lookupAuditLoop audits key i n =
+  if i < 0 || i >= n || i >= @array.len audits then None
+  else
+    let pair = @array.at audits i
+    if pair.0 == key then Some pair.1
+    else lookupAuditLoop audits key (i + 1) n
+
+fn makeAuditKey : String -> String -> String -> String
+fn makeAuditKey workload target competitor =
+  workload ++ ":" ++ target ++ ":" ++ competitor
+
+fn hasNonEmptyStr : Option String -> Bool
+fn hasNonEmptyStr opt =
+  match opt with
+    | Some s -> @str.len s > 0
+    | None -> false
+
+fn makeWinItem : @model.WorkloadResult -> @model.WorkloadResult -> String -> F64 -> Array (String, @model.FairnessAudit) -> @model.TriageItem
+fn makeWinItem tky comp category ratio audits =
+  let key = makeAuditKey tky.workload tky.target comp.target ++ ":" ++ category
+  let audit =
+    match lookupAudit audits key with
+      | Some a -> a
+      | None -> defaultPendingAudit ()
+  let rStr = formatJsNum ratio
+  let reason =
+    if ratio <= 0.5 then
+      "Tsukuyomi <=0.5x " ++ category ++ " (" ++ rStr ++ "x vs " ++ comp.target ++ ")"
+    else
+      "Tight compute " ++ category ++ " win <0.85x (" ++ rStr ++ "x vs " ++ comp.target ++ ")"
+  @model.TriageItem {
+    severity = "FAIRNESS_AUDIT_NEEDED",
+    critical10x = false,
+    category = category,
+    suite = tky.suite,
+    workload = tky.workload,
+    target = tky.target,
+    competitor = comp.target,
+    ratio = ratio,
+    reason = reason,
+    fairnessAudit = Some audit
+  }
+
+record RatioEvalCtx {
+  tky : @model.WorkloadResult,
+  comp : @model.WorkloadResult,
+  category : String,
+  ratio : F64,
+  isTightCompute : Bool,
+  audits : Array (String, @model.FairnessAudit)
+}
+
+fn evaluateRatio : RatioEvalCtx -> Option @model.TriageItem
+fn evaluateRatio ctx =
+  let ratio = round3 ctx.ratio
+  if not (isPositiveFinite ratio) then
+    None
+  else
+    let hasSizeJust =
+      @str.startsWith ctx.category "size_" && hasNonEmptyStr ctx.tky.sizeJustification
+    if ratio >= 5.0 then
+      let isCrit = ratio >= 10.0
+      let rStr = formatJsNum ratio
+      let reason =
+        if isCrit then
+          "CRITICAL >=10x " ++ ctx.category ++ " regression (" ++ rStr ++ "x vs " ++ ctx.comp.target ++ ")"
+        else
+          "P0 >=5x " ++ ctx.category ++ " regression (" ++ rStr ++ "x vs " ++ ctx.comp.target ++ ")"
+      Some (@model.TriageItem {
+        severity = "P0",
+        critical10x = isCrit,
+        category = ctx.category,
+        suite = ctx.tky.suite,
+        workload = ctx.tky.workload,
+        target = ctx.tky.target,
+        competitor = ctx.comp.target,
+        ratio = ratio,
+        reason = reason,
+        fairnessAudit = None
+      })
+    else if ratio >= 2.0 && not hasSizeJust then
+      let rStr = formatJsNum ratio
+      Some (@model.TriageItem {
+        severity = "P1",
+        critical10x = false,
+        category = ctx.category,
+        suite = ctx.tky.suite,
+        workload = ctx.tky.workload,
+        target = ctx.tky.target,
+        competitor = ctx.comp.target,
+        ratio = ratio,
+        reason = "P1 2x-5x " ++ ctx.category ++ " gap (" ++ rStr ++ "x vs " ++ ctx.comp.target ++ ")",
+        fairnessAudit = None
+      })
+    else
+      let triggeredWin =
+        ratio <= 0.5 || (ctx.category == "speed" && ctx.isTightCompute && ratio < 0.85)
+      if triggeredWin then
+        Some (makeWinItem ctx.tky ctx.comp ctx.category ratio ctx.audits)
+      else
+        None
+
+fn evaluateRss : @model.WorkloadResult -> @model.WorkloadResult -> Option @model.TriageItem
+fn evaluateRss tky comp =
+  match (tky.peakRssBytes, comp.peakRssBytes) with
+    | (Some tb, Some cb) ->
+      if tb > 0.0 && cb > 0.0 then
+        let rssRatio = round3 (tb / cb)
+        if rssRatio < 5.0 then
+          None
+        else
+          let isCrit = rssRatio >= 10.0
+          let rStr = formatJsNum rssRatio
+          let reason =
+            if isCrit then
+              "CRITICAL >=10x peak RSS bloat (" ++ rStr ++ "x vs " ++ comp.target ++ ")"
+            else
+              "P0 >=5x peak RSS bloat (" ++ rStr ++ "x vs " ++ comp.target ++ ")"
+          Some (@model.TriageItem {
+            severity = "P0",
+            critical10x = isCrit,
+            category = "rss",
+            suite = tky.suite,
+            workload = tky.workload,
+            target = tky.target,
+            competitor = comp.target,
+            ratio = rssRatio,
+            reason = reason,
+            fairnessAudit = None
+          })
+      else
+        None
+    | _ -> None
+
+fn pushIfSome : MutableArray @model.TriageItem -> Option @model.TriageItem -> Unit with { Mut }
+fn pushIfSome out opt =
+  match opt with
+    | Some item ->
+      let _ = @mutableArray.push out item
+      ()
+    | None -> ()
+
+fn evalSizeCategory : @model.WorkloadResult -> @model.WorkloadResult -> String -> (Option Int, Option Int) -> Array (String, @model.FairnessAudit) -> Option @model.TriageItem
+fn evalSizeCategory tky comp cat vals audits =
+  match vals with
+    | (Some tv, Some cv) ->
+      if tv > 0 && cv > 0 then
+        evaluateRatio (RatioEvalCtx {
+          tky = tky,
+          comp = comp,
+          category = cat,
+          ratio = @float.fromInt tv / @float.fromInt cv,
+          isTightCompute = false,
+          audits = audits
+        })
+      else
+        None
+    | _ -> None
+
+fn comparePairInto : @model.WorkloadResult -> @model.WorkloadResult -> Array (String, @model.FairnessAudit) -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn comparePairInto tky comp audits out =
+  if not (@model.isComparablePair tky.target comp.target) then ()
+  else
+    let isTight =
+      match tky.tightCompute with
+        | Some b -> b
+        | None -> tky.suite == "suite-core" && tky.workload != "w4_effect_handlers"
+    let _ =
+      if tky.medianMs > 0.0 && comp.medianMs > 0.0 then
+        pushIfSome out (evaluateRatio (RatioEvalCtx {
+          tky = tky,
+          comp = comp,
+          category = "speed",
+          ratio = tky.medianMs / comp.medianMs,
+          isTightCompute = isTight,
+          audits = audits
+        }))
+      else
+        ()
+    let _ = pushIfSome out (evaluateRss tky comp)
+    match (tky.size, comp.size) with
+      | (Some ts, Some cs) ->
+        let _ = pushIfSome out (evalSizeCategory tky comp "size_raw" (Some ts.sizeBytesRaw, Some cs.sizeBytesRaw) audits)
+        let _ = pushIfSome out (evalSizeCategory tky comp "size_stripped" (ts.sizeBytesStripped, cs.sizeBytesStripped) audits)
+        let _ = pushIfSome out (evalSizeCategory tky comp "size_gzip" (ts.sizeBytesGzip, cs.sizeBytesGzip) audits)
+        pushIfSome out (evalSizeCategory tky comp "size_brotli" (ts.sizeBytesBrotli, cs.sizeBytesBrotli) audits)
+      | _ -> ()
+
+fn makeNaKeys : Array @model.NaEntry -> Array String
+fn makeNaKeys entries =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@array.len entries)
+    let _ = makeNaKeysLoop entries 0 (@array.len entries) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn makeNaKeysLoop : Array @model.NaEntry -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn makeNaKeysLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let e = @array.at entries i
+    let _ = @mutableArray.push out (e.suite ++ ":" ++ e.workload ++ ":" ++ e.target)
+    makeNaKeysLoop entries (i + 1) n out
+
+fn pushWkIfNotNa : MutableArray @model.WorkloadResult -> Array String -> @model.WorkloadResult -> String -> Unit with { Mut }
+fn pushWkIfNotNa out naKeys row key =
+  if @model.strArrayContains naKeys key then
+    ()
+  else
+    let _ = @mutableArray.push out row
+    ()
+
+fn filterActiveLoop : Array @model.WorkloadResult -> Array String -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Mut }
+fn filterActiveLoop rows naKeys i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let key = row.suite ++ ":" ++ row.workload ++ ":" ++ row.target
+    let _ = pushWkIfNotNa out naKeys row key
+    filterActiveLoop rows naKeys (i + 1) n out
+
+fn collectCrashItemsLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn collectCrashItemsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @model.isTkyTarget row.target && not row.verified && @str.startsWith row.checksum "CRASH:" then
+        let _ = @mutableArray.push out (@model.TriageItem {
+          severity = "P0",
+          critical10x = true,
+          category = "speed",
+          suite = row.suite,
+          workload = row.workload,
+          target = row.target,
+          competitor = "runtime-crash",
+          ratio = 999.0,
+          reason = "CRITICAL RUNTIME CRASH: " ++ row.checksum,
+          fairnessAudit = None
+        })
+        ()
+      else
+        ()
+    collectCrashItemsLoop rows (i + 1) n out
+
+fn collectMismatchItemsLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn collectMismatchItemsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @model.isTkyTarget row.target && not row.verified && not (@str.startsWith row.checksum "CRASH:") then
+        let _ = @mutableArray.push out (@model.TriageItem {
+          severity = "P0",
+          critical10x = true,
+          category = "speed",
+          suite = row.suite,
+          workload = row.workload,
+          target = row.target,
+          competitor = "checksum-mismatch",
+          ratio = 999.0,
+          reason = "CRITICAL CHECKSUM MISMATCH: got " ++ row.checksum,
+          fairnessAudit = None
+        })
+        ()
+      else
+        ()
+    collectMismatchItemsLoop rows (i + 1) n out
+
+fn collectLeakItemsLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn collectLeakItemsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @model.isTkyTarget row.target then
+        match row.liveAllocations with
+          | Some live ->
+            if live != 0 then
+              let _ = @mutableArray.push out (@model.TriageItem {
+                severity = "P0",
+                critical10x = false,
+                category = "rc_leak",
+                suite = row.suite,
+                workload = row.workload,
+                target = row.target,
+                competitor = "perceus-zero-leak",
+                ratio = @float.fromInt live,
+                reason = "PERCEUS RC LEAK: live_allocations=" ++ @int.toString live,
+                fairnessAudit = None
+              })
+              ()
+            else
+              ()
+          | None -> ()
+      else
+        ()
+    collectLeakItemsLoop rows (i + 1) n out
+
+fn collectGroupKeys : Array @model.WorkloadResult -> Array String
+fn collectGroupKeys rows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectGroupKeysLoop rows 0 (@array.len rows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectGroupKeysLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectGroupKeysLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let key = row.suite ++ ":" ++ row.workload
+    let _ = pushUniqueStr out key
+    collectGroupKeysLoop rows (i + 1) n out
+
+fn pairAgainstCompsLoop : @model.WorkloadResult -> Array @model.WorkloadResult -> String -> Array (String, @model.FairnessAudit) -> Int -> Int -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn pairAgainstCompsLoop tky rows groupKey audits i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let comp = @array.at rows i
+    let compKey = comp.suite ++ ":" ++ comp.workload
+    let _ =
+      if compKey == groupKey && not (@model.isTkyTarget comp.target) then
+        comparePairInto tky comp audits out
+      else
+        ()
+    pairAgainstCompsLoop tky rows groupKey audits (i + 1) n out
+
+fn pairGroupTkyLoop : Array @model.WorkloadResult -> String -> Array (String, @model.FairnessAudit) -> Int -> Int -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn pairGroupTkyLoop rows groupKey audits i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let key = row.suite ++ ":" ++ row.workload
+    let _ =
+      if key == groupKey && @model.isTkyTarget row.target then
+        pairAgainstCompsLoop row rows groupKey audits 0 n out
+      else
+        ()
+    pairGroupTkyLoop rows groupKey audits (i + 1) n out
+
+fn collectPairItemsLoop : Array String -> Array @model.WorkloadResult -> Array (String, @model.FairnessAudit) -> Int -> Int -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn collectPairItemsLoop keys rows audits i n out =
+  if i < 0 || i >= n || i >= @array.len keys then ()
+  else
+    let _ = pairGroupTkyLoop rows (@array.at keys i) audits 0 (@array.len rows) out
+    collectPairItemsLoop keys rows audits (i + 1) n out
+
+fn collectScalingItemsLoop : Array @model.ScalingResult -> Int -> Int -> MutableArray @model.TriageItem -> Unit with { Mut }
+fn collectScalingItemsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @model.isTkyTarget row.target && (row.scalingBreak || row.speedup8t < 1.5) then
+        let sp = round3 row.speedup8t
+        let _ = @mutableArray.push out (@model.TriageItem {
+          severity = "P0",
+          critical10x = false,
+          category = "scaling",
+          suite = row.suite,
+          workload = row.workload,
+          target = row.target,
+          competitor = "1t-baseline",
+          ratio = sp,
+          reason = "Parallel scaling break at 8 threads (speedup=" ++ formatJsNum sp ++ "x)",
+          fairnessAudit = None
+        })
+        ()
+      else
+        ()
+    collectScalingItemsLoop rows (i + 1) n out
+
+pub fn computeTriage : TriageInput -> Array @model.TriageItem
+pub fn computeTriage input =
+  let naKeys = makeNaKeys input.naEntries
+  let active =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.withCapacity (@array.len input.workloads)
+      let _ = filterActiveLoop input.workloads naKeys 0 (@array.len input.workloads) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let groupKeys = collectGroupKeys active
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectCrashItemsLoop active 0 (@array.len active) out
+    let _ = collectMismatchItemsLoop active 0 (@array.len active) out
+    let _ = collectLeakItemsLoop active 0 (@array.len active) out
+    let _ = collectPairItemsLoop groupKeys active input.audits 0 (@array.len groupKeys) out
+    let _ = collectScalingItemsLoop input.scaling 0 (@array.len input.scaling) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+pub fn isUnresolvedTriageItem : @model.TriageItem -> Bool
+pub fn isUnresolvedTriageItem item =
+  if item.severity == "P0" || item.severity == "P1" then
+    true
+  else
+    match item.fairnessAudit with
+      | Some a -> a.auditStatus != "verified_fair"
+      | None -> true

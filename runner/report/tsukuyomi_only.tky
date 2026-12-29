@@ -1,0 +1,222 @@
+-- First-class --tsukuyomi-only merge, CPU check, checksum parity, and baseline inheritance (@report)
+
+pub(all) record TsukuyomiOnlyInput {
+  tkyWorkloads : Array @model.WorkloadResult,
+  tkyCompile : Array @model.CompileMetric,
+  tkyCliCommands : Option (Array @model.CliCommandMetric),
+  tkyScaling : Array @model.ScalingResult,
+  prevReport : @model.BenchmarkV2Report,
+  prevPath : Option String,
+  prevRunId : String,
+  currentHost : @model.HostInfo,
+  allowCpuMismatch : Bool,
+  naEntries : Array @model.NaEntry,
+  audits : Array (String, @model.FairnessAudit),
+  cleanupVerified : Bool,
+  allowedTkyCrashes : Array String,
+  allowedTkyBugs : Array String
+}
+
+pub(all) record TsukuyomiOnlyOutcome {
+  workloads : Array @model.WorkloadResult,
+  compile : Array @model.CompileMetric,
+  cliCommands : Option (Array @model.CliCommandMetric),
+  scaling : Array @model.ScalingResult,
+  inheritedFromRunId : String,
+  inheritedFromPath : Option String,
+  inheritedTargets : Array String,
+  cpuMismatch : Bool,
+  gates : GateOutcome
+}
+
+fn collectTkyWkPairs : Array @model.WorkloadResult -> Array String
+fn collectTkyWkPairs rows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectTkyWkPairsLoop rows 0 (@array.len rows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectTkyWkPairsLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectTkyWkPairsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let _ =
+      if @model.isTkyTarget r.target then
+        pushUniqueStr out (r.suite ++ "::" ++ r.workload)
+      else
+        ()
+    collectTkyWkPairsLoop rows (i + 1) n out
+
+fn pushWkOpt : MutableArray @model.WorkloadResult -> @model.WorkloadResult -> Bool -> Unit with { Mut }
+fn pushWkOpt out r cond =
+  if cond then
+    let _ = @mutableArray.push out r
+    ()
+  else
+    ()
+
+fn collectTkyOnlyWorkloadsLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Mut }
+fn collectTkyOnlyWorkloadsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let _ = pushWkOpt out r (@model.isTkyTarget r.target)
+    collectTkyOnlyWorkloadsLoop rows (i + 1) n out
+
+fn inheritPeerWorkloadsLoop : Array @model.WorkloadResult -> Array String -> Int -> Int -> MutableArray @model.WorkloadResult -> MutableArray String -> Unit with { Mut }
+fn inheritPeerWorkloadsLoop prevRows measuredPairs i n wkOut tgtOut =
+  if i < 0 || i >= n || i >= @array.len prevRows then ()
+  else
+    let r = @array.at prevRows i
+    let key = r.suite ++ "::" ++ r.workload
+    let _ =
+      if not (@model.isTkyTarget r.target) && @model.strArrayContains measuredPairs key then
+        let _ = @mutableArray.push wkOut r
+        pushUniqueStr tgtOut r.target
+      else
+        ()
+    inheritPeerWorkloadsLoop prevRows measuredPairs (i + 1) n wkOut tgtOut
+
+fn collectTkyCompileWorkloads : Array @model.CompileMetric -> Array String
+fn collectTkyCompileWorkloads rows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectTkyCmpWkLoop rows 0 (@array.len rows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectTkyCmpWkLoop : Array @model.CompileMetric -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectTkyCmpWkLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let _ =
+      if @model.isTkyTarget r.target then
+        pushUniqueStr out r.workload
+      else
+        ()
+    collectTkyCmpWkLoop rows (i + 1) n out
+
+fn pushCompileOpt : MutableArray @model.CompileMetric -> @model.CompileMetric -> Bool -> Unit with { Mut }
+fn pushCompileOpt out r cond =
+  if cond then
+    let _ = @mutableArray.push out r
+    ()
+  else
+    ()
+
+fn mergeCompileLoop : Array @model.CompileMetric -> Array String -> Bool -> Int -> Int -> MutableArray @model.CompileMetric -> Unit with { Mut }
+fn mergeCompileLoop rows wkNames wantTky i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let include =
+      if wantTky then @model.isTkyTarget r.target
+      else not (@model.isTkyTarget r.target) && @model.strArrayContains wkNames r.workload
+    let _ = pushCompileOpt out r include
+    mergeCompileLoop rows wkNames wantTky (i + 1) n out
+
+fn collectTkyScalingPairs : Array @model.ScalingResult -> Array String
+fn collectTkyScalingPairs rows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectTkySclPairsLoop rows 0 (@array.len rows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectTkySclPairsLoop : Array @model.ScalingResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectTkySclPairsLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let _ =
+      if @model.isTkyTarget r.target then
+        pushUniqueStr out (r.suite ++ "::" ++ r.workload)
+      else
+        ()
+    collectTkySclPairsLoop rows (i + 1) n out
+
+fn pushScalingOpt : MutableArray @model.ScalingResult -> @model.ScalingResult -> Bool -> Unit with { Mut }
+fn pushScalingOpt out r cond =
+  if cond then
+    let _ = @mutableArray.push out r
+    ()
+  else
+    ()
+
+fn mergeScalingLoop : Array @model.ScalingResult -> Array String -> Bool -> Int -> Int -> MutableArray @model.ScalingResult -> Unit with { Mut }
+fn mergeScalingLoop rows pairs wantTky i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let key = r.suite ++ "::" ++ r.workload
+    let include =
+      if wantTky then @model.isTkyTarget r.target
+      else not (@model.isTkyTarget r.target) && @model.strArrayContains pairs key
+    let _ = pushScalingOpt out r include
+    mergeScalingLoop rows pairs wantTky (i + 1) n out
+
+pub fn mergeTsukuyomiOnly : TsukuyomiOnlyInput -> Result TsukuyomiOnlyOutcome String
+pub fn mergeTsukuyomiOnly input =
+  let prevCpu = @str.trim input.prevReport.host.cpuModel
+  let currCpu = @str.trim input.currentHost.cpuModel
+  let cpuMismatch = prevCpu != currCpu
+  if cpuMismatch && not input.allowCpuMismatch then
+    Err ("CPU model mismatch for --tsukuyomi-only between prev (" ++ prevCpu ++ ") and curr (" ++ currCpu ++ "). Pass --allow-cpu-mismatch to override.")
+  else
+    let measuredPairs = collectTkyWkPairs input.tkyWorkloads
+    let mergedWkRes =
+      @mut.withLocalMut (\() ->
+        let wkOut = @mutableArray.new ()
+        let tgtOut = @mutableArray.new ()
+        let _ = collectTkyOnlyWorkloadsLoop input.tkyWorkloads 0 (@array.len input.tkyWorkloads) wkOut
+        let _ = inheritPeerWorkloadsLoop input.prevReport.workloads measuredPairs 0 (@array.len input.prevReport.workloads) wkOut tgtOut
+        let wks = @mutableArray.toArray wkOut
+        let tgts = @mutableArray.toArray tgtOut
+        let _ = @mutableArray.clear wkOut
+        let _ = @mutableArray.clear tgtOut
+        (wks, tgts))
+    let cmpWks = collectTkyCompileWorkloads input.tkyCompile
+    let mergedCompile =
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = mergeCompileLoop input.tkyCompile cmpWks true 0 (@array.len input.tkyCompile) out
+        let _ = mergeCompileLoop input.prevReport.compile cmpWks false 0 (@array.len input.prevReport.compile) out
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+    let sclPairs = collectTkyScalingPairs input.tkyScaling
+    let mergedScaling =
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = mergeScalingLoop input.tkyScaling sclPairs true 0 (@array.len input.tkyScaling) out
+        let _ = mergeScalingLoop input.prevReport.scaling sclPairs false 0 (@array.len input.prevReport.scaling) out
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+    let inheritedTargets = @model.dedupeSortedStrings mergedWkRes.1
+    let gateOut = evaluatePipelineGates (GateInput {
+      workloads = mergedWkRes.0,
+      scaling = mergedScaling,
+      naEntries = input.naEntries,
+      audits = input.audits,
+      cleanupVerified = input.cleanupVerified,
+      allowedTkyCrashes = input.allowedTkyCrashes,
+      allowedTkyBugs = input.allowedTkyBugs
+    })
+    Ok (TsukuyomiOnlyOutcome {
+      workloads = mergedWkRes.0,
+      compile = mergedCompile,
+      cliCommands = input.tkyCliCommands,
+      scaling = mergedScaling,
+      inheritedFromRunId = input.prevRunId,
+      inheritedFromPath = input.prevPath,
+      inheritedTargets = inheritedTargets,
+      cpuMismatch = cpuMismatch,
+      gates = gateOut
+    })

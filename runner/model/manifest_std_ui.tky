@@ -1,0 +1,235 @@
+-- suite-std and suite-ui workload catalog matching scripts/manifest-std-ui.ts
+
+fn mkNa : String -> String -> String -> String -> NaEntry
+fn mkNa suite workload target reason =
+  NaEntry { suite = suite, workload = workload, target = target, reason = reason }
+
+fn uiRestrictReason : Unit -> String
+fn uiRestrictReason () =
+  "App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938)"
+
+fn devJsReason : Unit -> String
+fn devJsReason () =
+  "Script runtime (Node V8) has no separate --dev vs --release AOT build profile"
+
+fn noStdlibRegexReason : Unit -> String
+fn noStdlibRegexReason () =
+  "No built-in stdlib regex engine without third-party packages"
+
+fn noStdlibSerdeReason : Unit -> String
+fn noStdlibSerdeReason () =
+  "No complete built-in stdlib TOML and XML parser without third-party packages"
+
+fn cryptoCompressReason : Unit -> String
+fn cryptoCompressReason () =
+  "Workload hashes native flate2/aws-lc-rs compressed byte length; Node zlib.gzipSync yields gzLen=327 (219570833116 != 899434236512)"
+
+fn coreAllTargets : Unit -> Array String
+fn coreAllTargets () =
+  [
+    "tky-native",
+    "tky-wasm-jspi",
+    "tky-wasm-cm",
+    "rust-native",
+    "rust-wasm32-wasip2",
+    "go-native",
+    "moonbit-native",
+    "moonbit-wasm-gc",
+    "blood-native",
+    "blood-wasm",
+    "js-node"
+  ]
+
+fn devNativeTargets : Unit -> Array String
+fn devNativeTargets () =
+  ["tky-native", "rust-native", "go-native", "moonbit-native", "blood-native"]
+
+pub fn stdAndUiWorkloads : Unit -> Array WorkloadCatalogEntry
+pub fn stdAndUiWorkloads () =
+  [
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "collections_core",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = @array.empty ()
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "collections_core__dev",
+      tightCompute = true,
+      targets = devNativeTargets (),
+      na = [mkNa "suite-std" "collections_core__dev" "js-node" (devJsReason ())]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "text_unicode_glob_regex",
+      tightCompute = true,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native",
+        "js-node"
+      ],
+      na = [
+        mkNa "suite-std" "text_unicode_glob_regex" "moonbit-native" (noStdlibRegexReason ()),
+        mkNa "suite-std" "text_unicode_glob_regex" "moonbit-wasm-gc" (noStdlibRegexReason ()),
+        mkNa "suite-std" "text_unicode_glob_regex" "blood-native" "No built-in stdlib regex engine in Blood 0.0.22; regex CLI covered via bgrep",
+        mkNa "suite-std" "text_unicode_glob_regex" "blood-wasm" "No built-in stdlib regex engine in Blood 0.0.22"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "serde_schema_formats",
+      tightCompute = false,
+      targets = ["tky-native", "tky-wasm-jspi", "tky-wasm-cm", "rust-native", "rust-wasm32-wasip2"],
+      na = [
+        mkNa "suite-std" "serde_schema_formats" "go-native" (noStdlibSerdeReason ()),
+        mkNa "suite-std" "serde_schema_formats" "moonbit-native" (noStdlibSerdeReason ()),
+        mkNa "suite-std" "serde_schema_formats" "moonbit-wasm-gc" (noStdlibSerdeReason ()),
+        mkNa "suite-std" "serde_schema_formats" "blood-native" "JSON CLI covered via bjq; no built-in XML/TOML parsers in Blood 0.0.22 std",
+        mkNa "suite-std" "serde_schema_formats" "js-node" (noStdlibSerdeReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "value_parsers",
+      tightCompute = false,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native",
+        "moonbit-native",
+        "moonbit-wasm-gc",
+        "js-node"
+      ],
+      na = [
+        mkNa "suite-std" "value_parsers" "blood-native" "No equivalent value parser suite in Blood 0.0.22 std",
+        mkNa "suite-std" "value_parsers" "blood-wasm" "No equivalent value parser suite in Blood 0.0.22 std"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "crypto_compress",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native"],
+      na = [
+        mkNa "suite-std" "crypto_compress" "tky-wasm-cm" "aws-lc-rs bridge is native-only",
+        mkNa "suite-std" "crypto_compress" "go-native" (cryptoCompressReason ()),
+        mkNa "suite-std" "crypto_compress" "moonbit-native" (cryptoCompressReason ()),
+        mkNa "suite-std" "crypto_compress" "moonbit-wasm-gc" (cryptoCompressReason ()),
+        mkNa "suite-std" "crypto_compress" "blood-native" (cryptoCompressReason ()),
+        mkNa "suite-std" "crypto_compress" "js-node" (cryptoCompressReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "cli_tgrep",
+      tightCompute = false,
+      targets = ["tky-native", "blood-native"],
+      na = [mkNa "suite-std" "cli_tgrep" "tky-wasm-cm" "Filesystem CLI benchmark is native-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "cli_tfd",
+      tightCompute = false,
+      targets = ["tky-native", "blood-native"],
+      na = [mkNa "suite-std" "cli_tfd" "tky-wasm-cm" "Filesystem CLI benchmark is native-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "cli_tdu",
+      tightCompute = false,
+      targets = ["tky-native", "blood-native"],
+      na = [mkNa "suite-std" "cli_tdu" "tky-wasm-cm" "Filesystem CLI benchmark is native-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "cli_tjq",
+      tightCompute = false,
+      targets = ["tky-native", "blood-native"],
+      na = [mkNa "suite-std" "cli_tjq" "tky-wasm-cm" "Filesystem CLI benchmark is native-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "cli_tawk",
+      tightCompute = false,
+      targets = ["tky-native", "blood-native"],
+      na = [mkNa "suite-std" "cli_tawk" "tky-wasm-cm" "Filesystem CLI benchmark is native-only"]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "wasm_boundary_arena",
+      tightCompute = true,
+      targets = [
+        "tky-native",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native",
+        "moonbit-native",
+        "moonbit-wasm-gc",
+        "blood-native",
+        "blood-wasm",
+        "js-node"
+      ],
+      na = @array.empty ()
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-ui",
+      workload = "pokedex_ui",
+      tightCompute = false,
+      targets = ["tky-native", "nsh-native"],
+      na = [
+        mkNa "suite-ui" "pokedex_ui" "rust-native" "Rust reactive UI framework peer is nsh-native; pure filter is pokedex_filter",
+        mkNa "suite-ui" "pokedex_ui" "blood-native" "No equivalent 151-item reactive Pokédex app in Blood 0.0.22",
+        mkNa "suite-ui" "pokedex_ui" "go-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "pokedex_ui" "moonbit-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "pokedex_ui" "moonbit-wasm-gc" (uiRestrictReason ()),
+        mkNa "suite-ui" "pokedex_ui" "js-node" (uiRestrictReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-ui",
+      workload = "pokedex_filter",
+      tightCompute = true,
+      targets = ["tky-native", "rust-native"],
+      na = [
+        mkNa "suite-ui" "pokedex_filter" "nsh-native" "Pure filter peer; NSH covered by pokedex_ui",
+        mkNa "suite-ui" "pokedex_filter" "blood-native" "No equivalent JSON Pokédex filter benchmark in Blood 0.0.22",
+        mkNa "suite-ui" "pokedex_filter" "go-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "pokedex_filter" "moonbit-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "pokedex_filter" "js-node" (uiRestrictReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-ui",
+      workload = "heavy_ui_plot_editor_term",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native"],
+      na = [
+        mkNa "suite-ui" "heavy_ui_plot_editor_term" "nsh-native" "NSH 0.6.0 lacks CanvasOp/diff/VT100 modules",
+        mkNa "suite-ui" "heavy_ui_plot_editor_term" "go-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "heavy_ui_plot_editor_term" "moonbit-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "heavy_ui_plot_editor_term" "js-node" (uiRestrictReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-ui",
+      workload = "media_svg_canvas",
+      tightCompute = false,
+      targets = ["tky-native", "tky-wasm-cm", "rust-native"],
+      na = [
+        mkNa "suite-ui" "media_svg_canvas" "nsh-native" "NSH 0.6.0 lacks SVG sanitizer and offscreen CanvasOp",
+        mkNa "suite-ui" "media_svg_canvas" "go-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "media_svg_canvas" "moonbit-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "media_svg_canvas" "js-node" (uiRestrictReason ())
+      ]
+    }
+  ]

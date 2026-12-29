@@ -1,0 +1,115 @@
+-- Highlight extraction for benchmark comparisons (@report)
+
+fn pushMetricHighlight : WorkloadDiffRow -> String -> F64 -> String -> MutableArray HighlightItem -> MutableArray HighlightItem -> Unit with { Mut }
+fn pushMetricHighlight row metric deltaPct summary impOut regOut =
+  if deltaPct <= -5.0 then
+    let _ = @mutableArray.push impOut (HighlightItem {
+      suite = row.suite,
+      workload = row.workload,
+      target = row.target,
+      metric = metric,
+      summary = summary,
+      score = @float.abs deltaPct
+    })
+    ()
+  else if deltaPct >= 5.0 then
+    let _ = @mutableArray.push regOut (HighlightItem {
+      suite = row.suite,
+      workload = row.workload,
+      target = row.target,
+      metric = metric,
+      summary = summary,
+      score = deltaPct
+    })
+    ()
+  else
+    ()
+
+fn collectRowHighlightsInto : WorkloadDiffRow -> MutableArray HighlightItem -> MutableArray HighlightItem -> Unit with { Mut }
+fn collectRowHighlightsInto row impOut regOut =
+  let _ =
+    if row.status == "fixed" then
+      let _ = @mutableArray.push impOut (HighlightItem {
+        suite = row.suite,
+        workload = row.workload,
+        target = row.target,
+        metric = "crash",
+        summary = "Fixed crash -> " ++ formatFixedOpt row.currMs ++ " ms",
+        score = 10000.0
+      })
+      ()
+    else if row.status == "regressed_crash" then
+      let _ = @mutableArray.push regOut (HighlightItem {
+        suite = row.suite,
+        workload = row.workload,
+        target = row.target,
+        metric = "crash",
+        summary = "New crash (was " ++ formatFixedOpt row.prevMs ++ " ms)",
+        score = 10000.0
+      })
+      ()
+    else
+      ()
+  let _ =
+    match (row.deltaPct, row.speedup) with
+      | (Some pct, Some sp) ->
+        let summary = formatFixedOpt row.prevMs ++ " -> " ++ formatFixedOpt row.currMs ++ " ms (" ++ formatFixed2 sp ++ "x, " ++ formatSignedFixed2 pct "%" ++ ")"
+        pushMetricHighlight row "runtime" pct summary impOut regOut
+      | _ -> ()
+  let _ =
+    match row.sizeRaw with
+      | Some sz ->
+        let summary = formatBytesF64 sz.prev ++ " -> " ++ formatBytesF64 sz.curr ++ " B (" ++ formatSignedFixed2 sz.deltaPct "%" ++ ")"
+        pushMetricHighlight row "size_raw" sz.deltaPct summary impOut regOut
+      | None -> ()
+  match row.rssKib with
+    | Some rss ->
+      let summary = formatFixed2 rss.prev ++ " -> " ++ formatFixed2 rss.curr ++ " KiB (" ++ formatSignedFixed2 rss.deltaPct "%" ++ ")"
+      pushMetricHighlight row "rss" rss.deltaPct summary impOut regOut
+    | None -> ()
+
+fn collectAllHighlightsLoop : Array WorkloadDiffRow -> Int -> Int -> MutableArray HighlightItem -> MutableArray HighlightItem -> Unit with { Mut }
+fn collectAllHighlightsLoop diffs i n impOut regOut =
+  if i < 0 || i >= n || i >= @array.len diffs then ()
+  else
+    let row = @array.at diffs i
+    let _ = if @model.isTkyTarget row.target then collectRowHighlightsInto row impOut regOut else ()
+    collectAllHighlightsLoop diffs (i + 1) n impOut regOut
+
+fn cmpHighlightDesc : HighlightItem -> HighlightItem -> Int
+fn cmpHighlightDesc a b =
+  if a.score > b.score then -1
+  else if a.score < b.score then 1
+  else 0
+
+fn takeTop15 : Array HighlightItem -> Array HighlightItem
+fn takeTop15 items =
+  let sorted = @array.sortBy cmpHighlightDesc items
+  let limit = if @array.len sorted > 15 then 15 else @array.len sorted
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity limit
+    let _ = takeTopLoop sorted 0 limit out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn takeTopLoop : Array HighlightItem -> Int -> Int -> MutableArray HighlightItem -> Unit with { Mut }
+fn takeTopLoop xs i limit out =
+  if i < 0 || i >= limit || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    takeTopLoop xs (i + 1) limit out
+
+pub fn buildHighlights : Array WorkloadDiffRow -> (Array HighlightItem, Array HighlightItem)
+pub fn buildHighlights diffs =
+  let pair =
+    @mut.withLocalMut (\() ->
+      let impOut = @mutableArray.new ()
+      let regOut = @mutableArray.new ()
+      let _ = collectAllHighlightsLoop diffs 0 (@array.len diffs) impOut regOut
+      let imps = @mutableArray.toArray impOut
+      let regs = @mutableArray.toArray regOut
+      let _ = @mutableArray.clear impOut
+      let _ = @mutableArray.clear regOut
+      (imps, regs))
+  (takeTop15 pair.0, takeTop15 pair.1)

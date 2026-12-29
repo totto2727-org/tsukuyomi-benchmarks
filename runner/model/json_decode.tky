@@ -1,0 +1,672 @@
+-- Strict v2 benchmark report and fairness manifest JSON decoders (@model)
+
+fn checkSuite : String -> String -> Result String String
+fn checkSuite s ctx =
+  if isValidSuiteId s then Ok s else Err (ctx ++ ": invalid suite id " ++ s)
+
+fn checkTarget : String -> String -> Result String String
+fn checkTarget t ctx =
+  if isValidTargetKind t then Ok t else Err (ctx ++ ": invalid target kind " ++ t)
+
+fn decodeSuiteArray : Array @json.JsonValue -> String -> Result (Array String) String
+fn decodeSuiteArray items ctx =
+  match decodeStrArray items ctx with
+    | Err e -> Err e
+    | Ok strs ->
+      if @array.len (@array.filter (\s -> not (isValidSuiteId s)) strs) > 0 then
+        Err (ctx ++ ": contains invalid suite id")
+      else
+        Ok strs
+
+fn decodeHostInfo : @json.JsonValue -> Result HostInfo String
+fn decodeHostInfo v =
+  match (
+    getStr v "hostname" "host",
+    getStr v "cpu_model" "host",
+    getInt v "logical_cpus" "host",
+    getStr v "arch" "host",
+    getStr v "os" "host",
+    getStr v "kernel" "host",
+    getStr v "load_avg_before" "host"
+  ) with
+    | (Ok hostname, Ok cpuModel, Ok logicalCpus, Ok arch, Ok os, Ok kernel, Ok loadAvg) ->
+      Ok (HostInfo {
+        hostname = hostname,
+        cpuModel = cpuModel,
+        logicalCpus = logicalCpus,
+        arch = arch,
+        os = os,
+        kernel = kernel,
+        loadAvgBefore = loadAvg
+      })
+    | _ -> Err "host: invalid or missing field"
+
+fn decodeArtifactSize : @json.JsonValue -> Result ArtifactSize String
+fn decodeArtifactSize v =
+  match (
+    getInt v "size_bytes_raw" "size",
+    getIntOpt v "size_bytes_stripped" "size",
+    getIntOpt v "size_bytes_zstd" "size",
+    getIntOpt v "size_bytes_gzip" "size",
+    getIntOpt v "size_bytes_brotli" "size",
+    getIntOpt v "wasm_imports_count" "size",
+    getObjOpt v "section_breakdown" "size"
+  ) with
+    | (Ok rawB, Ok stripped, Ok zstdB, Ok gzipB, Ok brotliB, Ok importsCnt, Ok secOpt) ->
+      let secRes =
+        match secOpt with
+          | None -> Ok None
+          | Some secObj ->
+            match decodeIntRecord secObj "size.section_breakdown" with
+              | Ok pairs -> Ok (Some pairs)
+              | Err e -> Err e
+      match secRes with
+        | Err e -> Err e
+        | Ok sectionBreakdown ->
+          Ok (ArtifactSize {
+            sizeBytesRaw = rawB,
+            sizeBytesStripped = stripped,
+            sizeBytesZstd = zstdB,
+            sizeBytesGzip = gzipB,
+            sizeBytesBrotli = brotliB,
+            wasmImportsCount = importsCnt,
+            sectionBreakdown = sectionBreakdown
+          })
+    | _ -> Err "size: invalid or missing field"
+
+fn decodeArtifactSizeOpt : @json.JsonValue -> String -> String -> Result (Option ArtifactSize) String
+fn decodeArtifactSizeOpt obj key ctx =
+  match getObjOpt obj key ctx with
+    | Err e -> Err e
+    | Ok None -> Ok None
+    | Ok (Some sizeObj) ->
+      match decodeArtifactSize sizeObj with
+        | Ok sz -> Ok (Some sz)
+        | Err e -> Err (ctx ++ "." ++ e)
+
+fn decodeToolVersions : @json.JsonValue -> Result ToolVersions String
+fn decodeToolVersions v =
+  match (
+    getStr v "node" "tools",
+    getStr v "rustc" "tools",
+    getStr v "cargo" "tools",
+    getStrOpt v "go" "tools",
+    getStrOpt v "gofmt" "tools",
+    getStrOpt v "rustfmt" "tools",
+    getStrOpt v "moon" "tools",
+    getStr v "blood" "tools",
+    getStr v "nsh" "tools"
+  ) with
+    | (Ok node, Ok rustc, Ok cargo, Ok go, Ok gofmt, Ok rustfmt, Ok moon, Ok blood, Ok nsh) ->
+      match (
+        getStr v "tky" "tools",
+        getStr v "tky_commit" "tools",
+        getStr v "bench_commit" "tools",
+        getStr v "wasm_opt" "tools",
+        getStr v "wasm_tools" "tools",
+        getStrOpt v "wasm_ld" "tools",
+        getStr v "wasmtime" "tools",
+        getStr v "strip" "tools",
+        getStr v "brotli" "tools",
+        getStr v "gzip" "tools"
+      ) with
+        | (Ok tky, Ok tkyCommit, Ok benchCommit, Ok wasmOpt, Ok wasmTools, Ok wasmLd, Ok wasmtime, Ok strip, Ok brotli, Ok gzip) ->
+          Ok (ToolVersions {
+            node = node,
+            rustc = rustc,
+            cargo = cargo,
+            go = go,
+            gofmt = gofmt,
+            rustfmt = rustfmt,
+            moon = moon,
+            blood = blood,
+            nsh = nsh,
+            tky = tky,
+            tkyCommit = tkyCommit,
+            benchCommit = benchCommit,
+            wasmOpt = wasmOpt,
+            wasmTools = wasmTools,
+            wasmLd = wasmLd,
+            wasmtime = wasmtime,
+            strip = strip,
+            brotli = brotli,
+            gzip = gzip
+          })
+        | _ -> Err "tools: invalid or missing field"
+    | _ -> Err "tools: invalid or missing field"
+
+fn decodeCompileMetric : @json.JsonValue -> Result CompileMetric String
+fn decodeCompileMetric v =
+  match (
+    getStr v "workload" "compile",
+    getStr v "target" "compile",
+    getFloatOpt v "cold_release_ms" "compile",
+    getFloatOpt v "warm_leaf_ms" "compile",
+    getFloatOpt v "warm_root_ms" "compile",
+    getFloatOpt v "cold_dev_ms" "compile",
+    getFloatOpt v "warm_leaf_dev_ms" "compile",
+    getFloatOpt v "check_ms" "compile",
+    getFloatOpt v "prove_ms" "compile",
+    decodeArtifactSizeOpt v "size" "compile",
+    getBool v "verified" "compile"
+  ) with
+    | (Ok workload, Ok target, Ok coldRel, Ok warmLeaf, Ok warmRoot, Ok coldDev, Ok warmLeafDev, Ok checkMs, Ok proveMs, Ok sizeOpt, Ok verified) ->
+      match checkTarget target "compile" with
+        | Err e -> Err e
+        | Ok validTarget ->
+          Ok (CompileMetric {
+            workload = workload,
+            target = validTarget,
+            coldReleaseMs = coldRel,
+            warmLeafMs = warmLeaf,
+            warmRootMs = warmRoot,
+            coldDevMs = coldDev,
+            warmLeafDevMs = warmLeafDev,
+            checkMs = checkMs,
+            proveMs = proveMs,
+            size = sizeOpt,
+            verified = verified
+          })
+    | _ -> Err "compile: invalid or missing field"
+
+fn decodeCliCommandMetric : @json.JsonValue -> Result CliCommandMetric String
+fn decodeCliCommandMetric v =
+  match (
+    getStr v "workload" "cli_commands",
+    getStr v "command" "cli_commands",
+    getStr v "target" "cli_commands",
+    getStr v "invocation" "cli_commands",
+    getFloat v "cold_ms" "cli_commands",
+    getFloat v "warm_ms" "cli_commands",
+    getBool v "verified" "cli_commands",
+    getStrOpt v "note" "cli_commands"
+  ) with
+    | (Ok workload, Ok cmd, Ok target, Ok invocation, Ok coldMs, Ok warmMs, Ok verified, Ok note) ->
+      if not (isValidCliCommandKind cmd) then
+        Err ("cli_commands: invalid command " ++ cmd)
+      else if not (isValidTargetKind target) then
+        Err ("cli_commands: invalid target " ++ target)
+      else
+        Ok (CliCommandMetric {
+          workload = workload,
+          command = cmd,
+          target = target,
+          invocation = invocation,
+          coldMs = coldMs,
+          warmMs = warmMs,
+          verified = verified,
+          note = note
+        })
+    | _ -> Err "cli_commands: invalid or missing field"
+
+fn decodeWorkloadResult : @json.JsonValue -> Result WorkloadResult String
+fn decodeWorkloadResult v =
+  match (
+    getStr v "suite" "workloads",
+    getStr v "workload" "workloads",
+    getStr v "target" "workloads",
+    getStrOpt v "build_profile" "workloads",
+    getStrOpt v "runtime" "workloads",
+    getBoolOpt v "tight_compute" "workloads",
+    getFloat v "min_ms" "workloads",
+    getFloat v "median_ms" "workloads",
+    getFloat v "p95_ms" "workloads",
+    getFloatOpt v "max_ms" "workloads",
+    getArr v "samples_ms" "workloads"
+  ) with
+    | (Ok suite, Ok workload, Ok target, Ok buildProfile, Ok runtime, Ok tightCompute, Ok minMs, Ok medianMs, Ok p95Ms, Ok maxMs, Ok samplesRaw) ->
+      match (
+        checkSuite suite "workloads",
+        checkTarget target "workloads",
+        decodeFloatArray samplesRaw "workloads.samples_ms",
+        getFloatOpt v "peak_rss_bytes" "workloads",
+        getFloatOpt v "peak_rss_kib" "workloads",
+        getFloatOpt v "peak_rss_mib" "workloads",
+        getFloatOpt v "compile_ms" "workloads",
+        decodeArtifactSizeOpt v "size" "workloads",
+        getStrOpt v "size_justification" "workloads"
+      ) with
+        | (Ok validSuite, Ok validTarget, Ok samplesMs, Ok rssBytes, Ok rssKib, Ok rssMib, Ok compileMs, Ok sizeOpt, Ok sizeJust) ->
+          match (
+            getStr v "checksum" "workloads",
+            getBool v "verified" "workloads",
+            getIntOpt v "live_allocations" "workloads",
+            getIntOpt v "rc_leak_stderr_hits" "workloads",
+            getArr v "abba_order" "workloads"
+          ) with
+            | (Ok checksum, Ok verified, Ok liveAllocs, Ok leakHits, Ok abbaRaw) ->
+              match decodeStrArray abbaRaw "workloads.abba_order" with
+                | Err e -> Err e
+                | Ok abbaOrder ->
+                  let profileOk =
+                    match buildProfile with
+                      | None -> true
+                      | Some p -> isValidBuildProfile p
+                  if not profileOk then
+                    Err "workloads: invalid build_profile"
+                  else
+                    Ok (WorkloadResult {
+                      suite = validSuite,
+                      workload = workload,
+                      target = validTarget,
+                      buildProfile = buildProfile,
+                      runtime = runtime,
+                      tightCompute = tightCompute,
+                      minMs = minMs,
+                      medianMs = medianMs,
+                      p95Ms = p95Ms,
+                      maxMs = maxMs,
+                      samplesMs = samplesMs,
+                      peakRssBytes = rssBytes,
+                      peakRssKib = rssKib,
+                      peakRssMib = rssMib,
+                      compileMs = compileMs,
+                      size = sizeOpt,
+                      sizeJustification = sizeJust,
+                      checksum = checksum,
+                      verified = verified,
+                      liveAllocations = liveAllocs,
+                      rcLeakStderrHits = leakHits,
+                      abbaOrder = abbaOrder
+                    })
+            | _ -> Err "workloads: invalid or missing tail field"
+        | _ -> Err "workloads: invalid or missing metric field"
+    | _ -> Err "workloads: invalid or missing field"
+
+fn decodeScalingResult : @json.JsonValue -> Result ScalingResult String
+fn decodeScalingResult v =
+  match (
+    getStr v "suite" "scaling",
+    getStr v "workload" "scaling",
+    getStr v "target" "scaling",
+    getFloat v "threads_1_ms" "scaling",
+    getFloat v "threads_2_ms" "scaling",
+    getFloat v "threads_4_ms" "scaling",
+    getFloat v "threads_8_ms" "scaling",
+    getFloat v "speedup_8t" "scaling",
+    getBool v "scaling_break" "scaling"
+  ) with
+    | (Ok suite, Ok workload, Ok target, Ok t1, Ok t2, Ok t4, Ok t8, Ok speedup8t, Ok scalingBreak) ->
+      if not (isValidSuiteId suite) then Err ("scaling: invalid suite " ++ suite)
+      else if not (isValidTargetKind target) then Err ("scaling: invalid target " ++ target)
+      else
+        Ok (ScalingResult {
+          suite = suite,
+          workload = workload,
+          target = target,
+          threads1Ms = t1,
+          threads2Ms = t2,
+          threads4Ms = t4,
+          threads8Ms = t8,
+          speedup8t = speedup8t,
+          scalingBreak = scalingBreak
+        })
+    | _ -> Err "scaling: invalid or missing field"
+
+fn decodeNaEntry : @json.JsonValue -> Result NaEntry String
+fn decodeNaEntry v =
+  match (
+    getStr v "suite" "na_entries",
+    getStr v "workload" "na_entries",
+    getStr v "target" "na_entries",
+    getStr v "reason" "na_entries"
+  ) with
+    | (Ok suite, Ok workload, Ok target, Ok reason) ->
+      if not (isValidSuiteId suite) then Err ("na_entries: invalid suite " ++ suite)
+      else if not (isValidTargetKind target) then Err ("na_entries: invalid target " ++ target)
+      else
+        Ok (NaEntry {
+          suite = suite,
+          workload = workload,
+          target = target,
+          reason = reason
+        })
+    | _ -> Err "na_entries: invalid or missing field"
+
+pub fn decodeFairnessAuditValue : @json.JsonValue -> Result FairnessAudit String
+pub fn decodeFairnessAuditValue v =
+  match (
+    getStr v "impl_alloc_copy" "fairness_audit",
+    getStr v "api_buffering" "fairness_audit",
+    getStr v "algorithm_equivalence" "fairness_audit",
+    getStr v "build_opt_strip_flags" "fairness_audit",
+    getStr v "audit_status" "fairness_audit",
+    getStr v "audit_note" "fairness_audit"
+  ) with
+    | (Ok implAlloc, Ok apiBuf, Ok algEq, Ok buildFlags, Ok status, Ok note) ->
+      if not (isValidAuditStatus status) then
+        Err ("fairness_audit: invalid audit_status " ++ status)
+      else
+        Ok (FairnessAudit {
+          implAllocCopy = implAlloc,
+          apiBuffering = apiBuf,
+          algorithmEquivalence = algEq,
+          buildOptStripFlags = buildFlags,
+          auditStatus = status,
+          auditNote = note
+        })
+    | _ -> Err "fairness_audit: invalid or missing field"
+
+pub fn decodeFairnessManifestValue : @json.JsonValue -> Result (Array (String, FairnessAudit)) String
+pub fn decodeFairnessManifestValue v =
+  match v with
+    | @json.JObject m ->
+      let entries = @map.entries m
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.withCapacity (@array.len entries)
+        let err = decodeAuditEntriesLoop entries 0 (@array.len entries) out
+        if @str.len err > 0 then
+          let _ = @mutableArray.clear out
+          Err err
+        else
+          let res = @mutableArray.toArray out
+          let _ = @mutableArray.clear out
+          Ok res)
+    | _ -> Err "fairness_audits: expected object"
+
+fn decodeAuditEntriesLoop : Array (String, @json.JsonValue) -> Int -> Int -> MutableArray (String, FairnessAudit) -> String with { Mut }
+fn decodeAuditEntriesLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ""
+  else
+    let (k, rawVal) = @array.at entries i
+    match decodeFairnessAuditValue rawVal with
+      | Ok audit ->
+        let _ = @mutableArray.push out (k, audit)
+        decodeAuditEntriesLoop entries (i + 1) n out
+      | Err e -> k ++ ": " ++ e
+
+fn decodeTriageItem : @json.JsonValue -> Result TriageItem String
+fn decodeTriageItem v =
+  match (
+    getStr v "severity" "triage",
+    getBool v "critical_10x" "triage",
+    getStr v "category" "triage",
+    getStr v "suite" "triage",
+    getStr v "workload" "triage",
+    getStr v "target" "triage",
+    getStr v "competitor" "triage",
+    getFloat v "ratio" "triage",
+    getStr v "reason" "triage",
+    getObjOpt v "fairness_audit" "triage"
+  ) with
+    | (Ok severity, Ok crit, Ok category, Ok suite, Ok workload, Ok target, Ok competitor, Ok ratio, Ok reason, Ok auditOpt) ->
+      if not (isValidTriageSeverity severity) then Err ("triage: invalid severity " ++ severity)
+      else if not (isValidTriageCategory category) then Err ("triage: invalid category " ++ category)
+      else if not (isValidSuiteId suite) then Err ("triage: invalid suite " ++ suite)
+      else if not (isValidTargetKind target) then Err ("triage: invalid target " ++ target)
+      else
+        let auditRes =
+          match auditOpt with
+            | None -> Ok None
+            | Some ao ->
+              match decodeFairnessAuditValue ao with
+                | Ok a -> Ok (Some a)
+                | Err e -> Err e
+        match auditRes with
+          | Err e -> Err e
+          | Ok fairnessAudit ->
+            Ok (TriageItem {
+              severity = severity,
+              critical10x = crit,
+              category = category,
+              suite = suite,
+              workload = workload,
+              target = target,
+              competitor = competitor,
+              ratio = ratio,
+              reason = reason,
+              fairnessAudit = fairnessAudit
+            })
+    | _ -> Err "triage: invalid or missing field"
+
+fn decodeCleanupVerification : @json.JsonValue -> Result CleanupVerification String
+fn decodeCleanupVerification v =
+  match (
+    getStr v "staging_dir" "cleanup",
+    getStr v "lock_path" "cleanup",
+    getBool v "staging_removed" "cleanup",
+    getArr v "tmp_tky_bench_entries" "cleanup",
+    getInt v "residual_processes" "cleanup",
+    getBool v "lock_released" "cleanup",
+    getBool v "cleanup_verified" "cleanup"
+  ) with
+    | (Ok stagingDir, Ok lockPath, Ok stagingRemoved, Ok entriesRaw, Ok residual, Ok lockReleased, Ok verified) ->
+      match decodeStrArray entriesRaw "cleanup.tmp_tky_bench_entries" with
+        | Err e -> Err e
+        | Ok entries ->
+          Ok (CleanupVerification {
+            stagingDir = stagingDir,
+            lockPath = lockPath,
+            stagingRemoved = stagingRemoved,
+            tmpTkyBenchEntries = entries,
+            residualProcesses = residual,
+            lockReleased = lockReleased,
+            cleanupVerified = verified
+          })
+    | _ -> Err "cleanup: invalid or missing field"
+
+fn decodePipelineGateResult : @json.JsonValue -> Result PipelineGateResult String
+fn decodePipelineGateResult v =
+  match (
+    getBool v "checksum_passed" "gates",
+    getArr v "checksum_failures" "gates",
+    getBool v "rc_leak_passed" "gates",
+    getArr v "rc_leak_failures" "gates",
+    getBool v "cleanup_passed" "gates",
+    getInt v "fairness_pending_count" "gates",
+    getInt v "fairness_verified_count" "gates",
+    getInt v "p0_count" "gates",
+    getInt v "p0_critical_10x_count" "gates",
+    getInt v "p1_count" "gates",
+    getBool v "submit_allowed" "gates",
+    getArr v "rejection_reasons" "gates"
+  ) with
+    | (Ok csPass, Ok csFailRaw, Ok rcPass, Ok rcFailRaw, Ok clPass, Ok fp, Ok fv, Ok p0, Ok p0c, Ok p1, Ok submitOk, Ok rejRaw) ->
+      match (
+        decodeStrArray csFailRaw "gates.checksum_failures",
+        decodeStrArray rcFailRaw "gates.rc_leak_failures",
+        decodeStrArray rejRaw "gates.rejection_reasons"
+      ) with
+        | (Ok csFail, Ok rcFail, Ok rej) ->
+          Ok (PipelineGateResult {
+            checksumPassed = csPass,
+            checksumFailures = csFail,
+            rcLeakPassed = rcPass,
+            rcLeakFailures = rcFail,
+            cleanupPassed = clPass,
+            fairnessPendingCount = fp,
+            fairnessVerifiedCount = fv,
+            p0Count = p0,
+            p0Critical10xCount = p0c,
+            p1Count = p1,
+            submitAllowed = submitOk,
+            rejectionReasons = rej
+          })
+        | _ -> Err "gates: invalid string array"
+    | _ -> Err "gates: invalid or missing field"
+
+fn decodePipelineMetadata : @json.JsonValue -> Result PipelineMetadata String
+fn decodePipelineMetadata v =
+  match (
+    getStr v "run_id" "pipeline",
+    getStr v "mode" "pipeline",
+    getStrOpt v "ssh_host" "pipeline",
+    getArr v "suites" "pipeline",
+    getStrOpt v "prev_report_path" "pipeline",
+    getStrOpt v "single_report_path" "pipeline",
+    getStrOpt v "comparison_report_path" "pipeline",
+    getBool v "submitted" "pipeline",
+    getBoolOpt v "tsukuyomi_only" "pipeline",
+    getStrOpt v "inherited_from_run_id" "pipeline",
+    getStrOpt v "inherited_from_path" "pipeline",
+    getArrOpt v "inherited_targets" "pipeline"
+  ) with
+    | (Ok runId, Ok mode, Ok sshHost, Ok suitesRaw, Ok prevPath, Ok singlePath, Ok cmpPath, Ok submitted, Ok tkyOnly, Ok inhRunId, Ok inhPath, Ok inhTargetsRaw) ->
+      if mode != "local" && mode != "ssh" then
+        Err ("pipeline: invalid mode " ++ mode)
+      else
+        match decodeSuiteArray suitesRaw "pipeline.suites" with
+          | Err e -> Err e
+          | Ok suites ->
+            let inhRes =
+              match inhTargetsRaw with
+                | None -> Ok None
+                | Some arr ->
+                  match decodeStrArray arr "pipeline.inherited_targets" with
+                    | Ok xs -> Ok (Some xs)
+                    | Err e -> Err e
+            match inhRes with
+              | Err e -> Err e
+              | Ok inhTargets ->
+                Ok (PipelineMetadata {
+                  runId = runId,
+                  mode = mode,
+                  sshHost = sshHost,
+                  suites = suites,
+                  prevReportPath = prevPath,
+                  singleReportPath = singlePath,
+                  comparisonReportPath = cmpPath,
+                  submitted = submitted,
+                  tsukuyomiOnly = tkyOnly,
+                  inheritedFromRunId = inhRunId,
+                  inheritedFromPath = inhPath,
+                  inheritedTargets = inhTargets
+                })
+    | _ -> Err "pipeline: invalid or missing field"
+
+fn decodeList : Array @json.JsonValue -> (@json.JsonValue -> Result a String) -> Result (Array a) String
+fn decodeList items f =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@array.len items)
+    let err = decodeListLoop items 0 (@array.len items) f out
+    if @str.len err > 0 then
+      let _ = @mutableArray.clear out
+      Err err
+    else
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      Ok res)
+
+fn decodeListLoop : Array @json.JsonValue -> Int -> Int -> (@json.JsonValue -> Result a String) -> MutableArray a -> String with { Mut }
+fn decodeListLoop items i n f out =
+  if i < 0 || i >= n || i >= @array.len items then ""
+  else
+    match f (@array.at items i) with
+      | Ok item ->
+        let _ = @mutableArray.push out item
+        decodeListLoop items (i + 1) n f out
+      | Err e -> e
+
+pub fn decodeV2ReportValue : @json.JsonValue -> Result BenchmarkV2Report String
+pub fn decodeV2ReportValue root =
+  match getStr root "schema_version" "report" with
+    | Err e -> Err e
+    | Ok ver ->
+      if ver != "2.0.0" then
+        Err ("report.schema_version: expected 2.0.0, got " ++ ver)
+      else
+        match (
+          getStrOpt root "run_id" "report",
+          getStr root "timestamp" "report",
+          getObj root "host" "report",
+          getObj root "tools" "report",
+          getInt root "iterations" "report",
+          getInt root "warmup" "report",
+          getArr root "compile" "report",
+          getArrOpt root "cli_commands" "report",
+          getArr root "workloads" "report",
+          getArr root "scaling" "report",
+          getArr root "na_entries" "report",
+          getArr root "triage" "report",
+          getObj root "fairness_audits" "report"
+        ) with
+          | (Ok runId, Ok timestamp, Ok hostObj, Ok toolsObj, Ok iterations, Ok warmup, Ok compileRaw, Ok cliRawOpt, Ok wlRaw, Ok scaleRaw, Ok naRaw, Ok triageRaw, Ok auditsObj) ->
+            match (
+              decodeHostInfo hostObj,
+              decodeToolVersions toolsObj,
+              decodeList compileRaw decodeCompileMetric,
+              decodeList wlRaw decodeWorkloadResult,
+              decodeList scaleRaw decodeScalingResult,
+              decodeList naRaw decodeNaEntry,
+              decodeList triageRaw decodeTriageItem,
+              decodeFairnessManifestValue auditsObj
+            ) with
+              | (Ok host, Ok tools, Ok compile, Ok workloads, Ok scaling, Ok naEntries, Ok triage, Ok fairnessAudits) ->
+                let cliRes =
+                  match cliRawOpt with
+                    | None -> Ok None
+                    | Some arr ->
+                      match decodeList arr decodeCliCommandMetric with
+                        | Ok xs -> Ok (Some xs)
+                        | Err e -> Err e
+                let cleanupVerRes = getBoolOpt root "cleanupVerified" "report"
+                let cleanupRes =
+                  match getObjOpt root "cleanup" "report" with
+                    | Ok None -> Ok None
+                    | Ok (Some co) ->
+                      match decodeCleanupVerification co with
+                        | Ok c -> Ok (Some c)
+                        | Err e -> Err e
+                    | Err e -> Err e
+                let gatesRes =
+                  match getObjOpt root "gates" "report" with
+                    | Ok None -> Ok None
+                    | Ok (Some go) ->
+                      match decodePipelineGateResult go with
+                        | Ok g -> Ok (Some g)
+                        | Err e -> Err e
+                    | Err e -> Err e
+                let pipeRes =
+                  match getObjOpt root "pipeline" "report" with
+                    | Ok None -> Ok None
+                    | Ok (Some po) ->
+                      match decodePipelineMetadata po with
+                        | Ok p -> Ok (Some p)
+                        | Err e -> Err e
+                    | Err e -> Err e
+                match (cliRes, cleanupVerRes, cleanupRes, gatesRes, pipeRes) with
+                  | (Ok cliCommands, Ok cleanupVerified, Ok cleanup, Ok gates, Ok pipeline) ->
+                    Ok (BenchmarkV2Report {
+                      schemaVersion = "2.0.0",
+                      runId = runId,
+                      timestamp = timestamp,
+                      host = host,
+                      tools = tools,
+                      iterations = iterations,
+                      warmup = warmup,
+                      compile = compile,
+                      cliCommands = cliCommands,
+                      workloads = workloads,
+                      scaling = scaling,
+                      naEntries = naEntries,
+                      triage = triage,
+                      fairnessAudits = fairnessAudits,
+                      cleanupVerified = cleanupVerified,
+                      cleanup = cleanup,
+                      gates = gates,
+                      pipeline = pipeline
+                    })
+                  | _ -> Err "report: invalid optional section"
+              | _ -> Err "report: invalid core section"
+          | _ -> Err "report: missing required top-level field"
+
+pub fn decodeV2ReportJson : String -> Result BenchmarkV2Report String
+pub fn decodeV2ReportJson raw =
+  match @json.parse raw with
+    | Err e -> Err ("Invalid JSON: " ++ e)
+    | Ok val -> decodeV2ReportValue val
+
+pub fn decodeFairnessManifestJson : String -> Result (Array (String, FairnessAudit)) String
+pub fn decodeFairnessManifestJson raw =
+  match @json.parse raw with
+    | Err e -> Err ("Invalid JSON: " ++ e)
+    | Ok val -> decodeFairnessManifestValue val
+
+pub fn decodeAnyReportJson : String -> Result BenchmarkV2Report String
+pub fn decodeAnyReportJson raw =
+  match @json.parse raw with
+    | Err e -> Err ("Invalid JSON: " ++ e)
+    | Ok val ->
+      match decodeV2ReportValue val with
+        | Ok r -> Ok r
+        | Err _ -> decodeLegacyV1Value val

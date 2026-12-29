@@ -1,0 +1,228 @@
+-- Blackbox unit tests for --tsukuyomi-only merge, gates, and banners (@report)
+
+fn mkOnlyWk : String -> String -> String -> F64 -> String -> Option Int -> @model.WorkloadResult
+fn mkOnlyWk suite workload target medianMs checksum liveOpt =
+  @model.WorkloadResult {
+    suite = suite,
+    workload = workload,
+    target = target,
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = medianMs,
+    medianMs = medianMs,
+    p95Ms = medianMs,
+    maxMs = Some medianMs,
+    samplesMs = [medianMs],
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = None,
+    sizeJustification = None,
+    checksum = checksum,
+    verified = true,
+    liveAllocations = liveOpt,
+    rcLeakStderrHits = if @model.isTkyTarget target then Some 0 else None,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+
+fn mkHost : String -> @model.HostInfo
+fn mkHost cpu =
+  @model.HostInfo {
+    hostname = "nixos",
+    cpuModel = cpu,
+    logicalCpus = 12,
+    arch = "x64",
+    os = "linux",
+    kernel = "6.18.71",
+    loadAvgBefore = "0.50"
+  }
+
+fn mkPrevReport : String -> Array @model.WorkloadResult -> @model.BenchmarkV2Report
+fn mkPrevReport cpu wks =
+  @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "prev-run-001",
+    timestamp = "2026-12-27T00:00:00.000Z",
+    host = mkHost cpu,
+    tools = @model.ToolVersions {
+      node = "v26",
+      rustc = "rustc 1.98",
+      cargo = "cargo 1.98",
+      go = Some "go1.24",
+      gofmt = None,
+      rustfmt = None,
+      moon = None,
+      blood = "blood 0.0.22",
+      nsh = "0.6.0",
+      tky = "tky 0.3.0",
+      tkyCommit = "aaa11111",
+      benchCommit = "bbb22222",
+      wasmOpt = "129",
+      wasmTools = "1.263",
+      wasmLd = None,
+      wasmtime = "50.0",
+      strip = "strip",
+      brotli = "1.2",
+      gzip = "1.15"
+    },
+    iterations = 5,
+    warmup = 1,
+    compile = @array.empty (),
+    cliCommands = None,
+    workloads = wks,
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = None,
+    gates = None,
+    pipeline = None
+  }
+
+test "tsukuyomi-only inherits same-CPU competitors and emits inherited banner" =
+  let prev = mkPrevReport "AMD Ryzen 5 9600X" [
+    mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 100.0 "777" (Some 0),
+    mkOnlyWk "suite-core" "w1_pure_cpu" "rust-native" 50.0 "777" None,
+    mkOnlyWk "suite-core" "w1_pure_cpu" "go-native" 60.0 "777" None
+  ]
+  let res = @report.mergeTsukuyomiOnly (@report.TsukuyomiOnlyInput {
+    tkyWorkloads = [mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 60.0 "777" (Some 0)],
+    tkyCompile = @array.empty (),
+    tkyCliCommands = None,
+    tkyScaling = @array.empty (),
+    prevReport = prev,
+    prevPath = Some "results/runs/prev.json",
+    prevRunId = "prev-run-001",
+    currentHost = mkHost "AMD Ryzen 5 9600X",
+    allowCpuMismatch = false,
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  match res with
+    | Err _ -> @test.assertTrue false
+    | Ok out ->
+      @test.assertEq (@array.len out.workloads) 3
+      @test.assertEq out.inheritedTargets ["go-native", "rust-native"]
+      @test.assertEq out.gates.gates.checksumPassed true
+      @test.assertEq out.gates.gates.rcLeakPassed true
+      let currRep = @model.BenchmarkV2Report {
+        schemaVersion = "2.0.0",
+        runId = Some "curr-run-002",
+        timestamp = "2026-12-28T00:00:00.000Z",
+        host = mkHost "AMD Ryzen 5 9600X",
+        tools = prev.tools,
+        iterations = 5,
+        warmup = 1,
+        compile = out.compile,
+        cliCommands = out.cliCommands,
+        workloads = out.workloads,
+        scaling = out.scaling,
+        naEntries = @array.empty (),
+        triage = out.gates.triage,
+        fairnessAudits = @array.empty (),
+        cleanupVerified = Some true,
+        cleanup = None,
+        gates = Some out.gates.gates,
+        pipeline = Some (@model.PipelineMetadata {
+          runId = "curr-run-002",
+          mode = "local",
+          sshHost = None,
+          suites = ["suite-core"],
+          prevReportPath = out.inheritedFromPath,
+          singleReportPath = None,
+          comparisonReportPath = None,
+          submitted = false,
+          tsukuyomiOnly = Some true,
+          inheritedFromRunId = Some out.inheritedFromRunId,
+          inheritedFromPath = out.inheritedFromPath,
+          inheritedTargets = Some out.inheritedTargets
+        })
+      }
+      let singleMd = @report.renderSingleRunReport currRep out.gates.checksum.rows
+      @test.assertTrue (@str.contains singleMd "Inherited Competitor Baseline")
+      @test.assertTrue (@str.contains singleMd "prev-run-001")
+      match @report.computeRunComparison (@report.CompareInput {
+        prev = prev,
+        curr = currRep,
+        prevId = "prev-run-001",
+        currId = "curr-run-002",
+        prevPath = Some "results/runs/prev.json",
+        currPath = None,
+        allowCpuMismatch = false
+      }) with
+        | Err _ -> @test.assertTrue false
+        | Ok cmp ->
+          let cmpMd = @report.renderComparisonReport cmp
+          @test.assertTrue (@str.contains cmpMd "`--tsukuyomi-only` Current Run")
+
+test "tsukuyomi-only fails closed on CPU mismatch, checksum mismatch, and RC leaks" =
+  let prev = mkPrevReport "AMD Ryzen 5 9600X" [
+    mkOnlyWk "suite-core" "w1_pure_cpu" "rust-native" 50.0 "777" None
+  ]
+  let cpuErr = @report.mergeTsukuyomiOnly (@report.TsukuyomiOnlyInput {
+    tkyWorkloads = [mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 50.0 "777" (Some 0)],
+    tkyCompile = @array.empty (),
+    tkyCliCommands = None,
+    tkyScaling = @array.empty (),
+    prevReport = prev,
+    prevPath = None,
+    prevRunId = "prev-run-001",
+    currentHost = mkHost "Apple M1 Pro",
+    allowCpuMismatch = false,
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  match cpuErr with
+    | Err msg -> @test.assertTrue (@str.contains msg "CPU model mismatch")
+    | Ok _ -> @test.assertTrue false
+  let badSum = @report.mergeTsukuyomiOnly (@report.TsukuyomiOnlyInput {
+    tkyWorkloads = [mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 50.0 "888" (Some 0)],
+    tkyCompile = @array.empty (),
+    tkyCliCommands = None,
+    tkyScaling = @array.empty (),
+    prevReport = prev,
+    prevPath = None,
+    prevRunId = "prev-run-001",
+    currentHost = mkHost "AMD Ryzen 5 9600X",
+    allowCpuMismatch = false,
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  match badSum with
+    | Err _ -> @test.assertTrue false
+    | Ok out ->
+      @test.assertEq out.gates.gates.checksumPassed false
+      @test.assertEq out.gates.gates.submitAllowed false
+  let leaked = @report.mergeTsukuyomiOnly (@report.TsukuyomiOnlyInput {
+    tkyWorkloads = [mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 50.0 "777" (Some 4)],
+    tkyCompile = @array.empty (),
+    tkyCliCommands = None,
+    tkyScaling = @array.empty (),
+    prevReport = prev,
+    prevPath = None,
+    prevRunId = "prev-run-001",
+    currentHost = mkHost "AMD Ryzen 5 9600X",
+    allowCpuMismatch = false,
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  match leaked with
+    | Err _ -> @test.assertTrue false
+    | Ok out ->
+      @test.assertEq out.gates.gates.rcLeakPassed false
+      @test.assertEq out.gates.gates.submitAllowed false

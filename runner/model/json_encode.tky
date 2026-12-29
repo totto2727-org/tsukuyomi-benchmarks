@@ -1,0 +1,290 @@
+-- JSON encoders for v2 benchmark reports, fairness manifests, and suite manifests (@model)
+
+fn encodeHostInfo : HostInfo -> @json.JsonValue
+fn encodeHostInfo h =
+  objFromFields [
+    ("hostname", @json.JString h.hostname),
+    ("cpu_model", @json.JString h.cpuModel),
+    ("logical_cpus", @json.JInt h.logicalCpus),
+    ("arch", @json.JString h.arch),
+    ("os", @json.JString h.os),
+    ("kernel", @json.JString h.kernel),
+    ("load_avg_before", @json.JString h.loadAvgBefore)
+  ]
+
+fn encodeIntPairs : Array (String, Int) -> @json.JsonValue
+fn encodeIntPairs pairs =
+  objFromFields (@array.map (\p ->
+    let (k, v) = p
+    (k, @json.JInt v)) pairs)
+
+fn encodeArtifactSize : ArtifactSize -> @json.JsonValue
+fn encodeArtifactSize s =
+  let f0 = [("size_bytes_raw", @json.JInt s.sizeBytesRaw)]
+  let f1 = setOptInt f0 "size_bytes_stripped" s.sizeBytesStripped
+  let f2 = setOptInt f1 "size_bytes_zstd" s.sizeBytesZstd
+  let f3 = setOptInt f2 "size_bytes_gzip" s.sizeBytesGzip
+  let f4 = setOptInt f3 "size_bytes_brotli" s.sizeBytesBrotli
+  let f5 = setOptInt f4 "wasm_imports_count" s.wasmImportsCount
+  let f6 =
+    match s.sectionBreakdown with
+      | Some pairs -> setField f5 "section_breakdown" (encodeIntPairs pairs)
+      | None -> f5
+  objFromFields f6
+
+fn encodeToolVersions : ToolVersions -> @json.JsonValue
+fn encodeToolVersions t =
+  let f0 = [
+    ("node", @json.JString t.node),
+    ("rustc", @json.JString t.rustc),
+    ("cargo", @json.JString t.cargo)
+  ]
+  let f1 = setOptStr f0 "go" t.go
+  let f2 = setOptStr f1 "gofmt" t.gofmt
+  let f3 = setOptStr f2 "rustfmt" t.rustfmt
+  let f4 = setOptStr f3 "moon" t.moon
+  let f5 = setField f4 "blood" (@json.JString t.blood)
+  let f6 = setField f5 "nsh" (@json.JString t.nsh)
+  let f7 = setField f6 "tky" (@json.JString t.tky)
+  let f8 = setField f7 "tky_commit" (@json.JString t.tkyCommit)
+  let f9 = setField f8 "bench_commit" (@json.JString t.benchCommit)
+  let f10 = setField f9 "wasm_opt" (@json.JString t.wasmOpt)
+  let f11 = setField f10 "wasm_tools" (@json.JString t.wasmTools)
+  let f12 = setOptStr f11 "wasm_ld" t.wasmLd
+  let f13 = setField f12 "wasmtime" (@json.JString t.wasmtime)
+  let f14 = setField f13 "strip" (@json.JString t.strip)
+  let f15 = setField f14 "brotli" (@json.JString t.brotli)
+  let f16 = setField f15 "gzip" (@json.JString t.gzip)
+  objFromFields f16
+
+fn encodeCompileMetric : CompileMetric -> @json.JsonValue
+fn encodeCompileMetric c =
+  let f0 = [("workload", @json.JString c.workload), ("target", @json.JString c.target)]
+  let f1 = setOptFloat f0 "cold_release_ms" c.coldReleaseMs
+  let f2 = setOptFloat f1 "warm_leaf_ms" c.warmLeafMs
+  let f3 = setOptFloat f2 "warm_root_ms" c.warmRootMs
+  let f4 = setOptFloat f3 "cold_dev_ms" c.coldDevMs
+  let f5 = setOptFloat f4 "warm_leaf_dev_ms" c.warmLeafDevMs
+  let f6 = setOptFloat f5 "check_ms" c.checkMs
+  let f7 = setOptFloat f6 "prove_ms" c.proveMs
+  let f8 =
+    match c.size with
+      | Some sz -> setField f7 "size" (encodeArtifactSize sz)
+      | None -> f7
+  let f9 = setField f8 "verified" (@json.JBool c.verified)
+  objFromFields f9
+
+fn encodeCliCommandMetric : CliCommandMetric -> @json.JsonValue
+fn encodeCliCommandMetric c =
+  let f0 = [
+    ("workload", @json.JString c.workload),
+    ("command", @json.JString c.command),
+    ("target", @json.JString c.target),
+    ("invocation", @json.JString c.invocation),
+    ("cold_ms", floatToJson c.coldMs),
+    ("warm_ms", floatToJson c.warmMs),
+    ("verified", @json.JBool c.verified)
+  ]
+  objFromFields (setOptStr f0 "note" c.note)
+
+fn encodeWorkloadResult : WorkloadResult -> @json.JsonValue
+fn encodeWorkloadResult w =
+  let f0 = [
+    ("suite", @json.JString w.suite),
+    ("workload", @json.JString w.workload),
+    ("target", @json.JString w.target)
+  ]
+  let f1 = setOptStr f0 "build_profile" w.buildProfile
+  let f2 = setOptStr f1 "runtime" w.runtime
+  let f3 = setOptBool f2 "tight_compute" w.tightCompute
+  let f4 = setField f3 "min_ms" (floatToJson w.minMs)
+  let f5 = setField f4 "median_ms" (floatToJson w.medianMs)
+  let f6 = setField f5 "p95_ms" (floatToJson w.p95Ms)
+  let f7 = setOptFloat f6 "max_ms" w.maxMs
+  let f8 = setField f7 "samples_ms" (floatArrayToJson w.samplesMs)
+  let f9 = setOptFloat f8 "peak_rss_bytes" w.peakRssBytes
+  let f10 = setOptFloat f9 "peak_rss_kib" w.peakRssKib
+  let f11 = setOptFloat f10 "peak_rss_mib" w.peakRssMib
+  let f12 = setOptFloat f11 "compile_ms" w.compileMs
+  let f13 =
+    match w.size with
+      | Some sz -> setField f12 "size" (encodeArtifactSize sz)
+      | None -> f12
+  let f14 = setOptStr f13 "size_justification" w.sizeJustification
+  let f15 = setField f14 "checksum" (@json.JString w.checksum)
+  let f16 = setField f15 "verified" (@json.JBool w.verified)
+  let f17 = setOptInt f16 "live_allocations" w.liveAllocations
+  let f18 = setOptInt f17 "rc_leak_stderr_hits" w.rcLeakStderrHits
+  let f19 = setField f18 "abba_order" (strArrayToJson w.abbaOrder)
+  objFromFields f19
+
+fn encodeScalingResult : ScalingResult -> @json.JsonValue
+fn encodeScalingResult s =
+  objFromFields [
+    ("suite", @json.JString s.suite),
+    ("workload", @json.JString s.workload),
+    ("target", @json.JString s.target),
+    ("threads_1_ms", floatToJson s.threads1Ms),
+    ("threads_2_ms", floatToJson s.threads2Ms),
+    ("threads_4_ms", floatToJson s.threads4Ms),
+    ("threads_8_ms", floatToJson s.threads8Ms),
+    ("speedup_8t", floatToJson s.speedup8t),
+    ("scaling_break", @json.JBool s.scalingBreak)
+  ]
+
+fn encodeNaEntry : NaEntry -> @json.JsonValue
+fn encodeNaEntry e =
+  objFromFields [
+    ("suite", @json.JString e.suite),
+    ("workload", @json.JString e.workload),
+    ("target", @json.JString e.target),
+    ("reason", @json.JString e.reason)
+  ]
+
+pub fn encodeFairnessAudit : FairnessAudit -> @json.JsonValue
+pub fn encodeFairnessAudit a =
+  objFromFields [
+    ("impl_alloc_copy", @json.JString a.implAllocCopy),
+    ("api_buffering", @json.JString a.apiBuffering),
+    ("algorithm_equivalence", @json.JString a.algorithmEquivalence),
+    ("build_opt_strip_flags", @json.JString a.buildOptStripFlags),
+    ("audit_status", @json.JString a.auditStatus),
+    ("audit_note", @json.JString a.auditNote)
+  ]
+
+pub fn encodeFairnessManifest : Array (String, FairnessAudit) -> @json.JsonValue
+pub fn encodeFairnessManifest entries =
+  objFromFields (@array.map (\p ->
+    let (k, a) = p
+    (k, encodeFairnessAudit a)) entries)
+
+fn encodeTriageItem : TriageItem -> @json.JsonValue
+fn encodeTriageItem item =
+  let f0 = [
+    ("severity", @json.JString item.severity),
+    ("critical_10x", @json.JBool item.critical10x),
+    ("category", @json.JString item.category),
+    ("suite", @json.JString item.suite),
+    ("workload", @json.JString item.workload),
+    ("target", @json.JString item.target),
+    ("competitor", @json.JString item.competitor),
+    ("ratio", floatToJson item.ratio),
+    ("reason", @json.JString item.reason)
+  ]
+  let f1 =
+    match item.fairnessAudit with
+      | Some a -> setField f0 "fairness_audit" (encodeFairnessAudit a)
+      | None -> f0
+  objFromFields f1
+
+fn encodeCleanupVerification : CleanupVerification -> @json.JsonValue
+fn encodeCleanupVerification c =
+  objFromFields [
+    ("staging_dir", @json.JString c.stagingDir),
+    ("lock_path", @json.JString c.lockPath),
+    ("staging_removed", @json.JBool c.stagingRemoved),
+    ("tmp_tky_bench_entries", strArrayToJson c.tmpTkyBenchEntries),
+    ("residual_processes", @json.JInt c.residualProcesses),
+    ("lock_released", @json.JBool c.lockReleased),
+    ("cleanup_verified", @json.JBool c.cleanupVerified)
+  ]
+
+fn encodePipelineGateResult : PipelineGateResult -> @json.JsonValue
+fn encodePipelineGateResult g =
+  objFromFields [
+    ("checksum_passed", @json.JBool g.checksumPassed),
+    ("checksum_failures", strArrayToJson g.checksumFailures),
+    ("rc_leak_passed", @json.JBool g.rcLeakPassed),
+    ("rc_leak_failures", strArrayToJson g.rcLeakFailures),
+    ("cleanup_passed", @json.JBool g.cleanupPassed),
+    ("fairness_pending_count", @json.JInt g.fairnessPendingCount),
+    ("fairness_verified_count", @json.JInt g.fairnessVerifiedCount),
+    ("p0_count", @json.JInt g.p0Count),
+    ("p0_critical_10x_count", @json.JInt g.p0Critical10xCount),
+    ("p1_count", @json.JInt g.p1Count),
+    ("submit_allowed", @json.JBool g.submitAllowed),
+    ("rejection_reasons", strArrayToJson g.rejectionReasons)
+  ]
+
+fn encodePipelineMetadata : PipelineMetadata -> @json.JsonValue
+fn encodePipelineMetadata p =
+  let f0 = [
+    ("run_id", @json.JString p.runId),
+    ("mode", @json.JString p.mode)
+  ]
+  let f1 = setOptStr f0 "ssh_host" p.sshHost
+  let f2 = setField f1 "suites" (strArrayToJson p.suites)
+  let f3 = setOptStr f2 "prev_report_path" p.prevReportPath
+  let f4 = setOptStr f3 "single_report_path" p.singleReportPath
+  let f5 = setOptStr f4 "comparison_report_path" p.comparisonReportPath
+  let f6 = setField f5 "submitted" (@json.JBool p.submitted)
+  let f7 = setOptBool f6 "tsukuyomi_only" p.tsukuyomiOnly
+  let f8 = setOptStr f7 "inherited_from_run_id" p.inheritedFromRunId
+  let f9 = setOptStr f8 "inherited_from_path" p.inheritedFromPath
+  let f10 =
+    match p.inheritedTargets with
+      | Some ts -> setField f9 "inherited_targets" (strArrayToJson ts)
+      | None -> f9
+  objFromFields f10
+
+pub fn encodeV2Report : BenchmarkV2Report -> @json.JsonValue
+pub fn encodeV2Report r =
+  let f0 = [("schema_version", @json.JString r.schemaVersion)]
+  let f1 = setOptStr f0 "run_id" r.runId
+  let f2 = setField f1 "timestamp" (@json.JString r.timestamp)
+  let f3 = setField f2 "host" (encodeHostInfo r.host)
+  let f4 = setField f3 "tools" (encodeToolVersions r.tools)
+  let f5 = setField f4 "iterations" (@json.JInt r.iterations)
+  let f6 = setField f5 "warmup" (@json.JInt r.warmup)
+  let f7 = setField f6 "compile" (@json.JArray (@array.map encodeCompileMetric r.compile))
+  let f8 =
+    match r.cliCommands with
+      | Some cmds -> setField f7 "cli_commands" (@json.JArray (@array.map encodeCliCommandMetric cmds))
+      | None -> f7
+  let f9 = setField f8 "workloads" (@json.JArray (@array.map encodeWorkloadResult r.workloads))
+  let f10 = setField f9 "scaling" (@json.JArray (@array.map encodeScalingResult r.scaling))
+  let f11 = setField f10 "na_entries" (@json.JArray (@array.map encodeNaEntry r.naEntries))
+  let f12 = setField f11 "triage" (@json.JArray (@array.map encodeTriageItem r.triage))
+  let f13 = setField f12 "fairness_audits" (encodeFairnessManifest r.fairnessAudits)
+  let f14 = setOptBool f13 "cleanupVerified" r.cleanupVerified
+  let f15 =
+    match r.cleanup with
+      | Some c -> setField f14 "cleanup" (encodeCleanupVerification c)
+      | None -> f14
+  let f16 =
+    match r.gates with
+      | Some g -> setField f15 "gates" (encodePipelineGateResult g)
+      | None -> f15
+  let f17 =
+    match r.pipeline with
+      | Some p -> setField f16 "pipeline" (encodePipelineMetadata p)
+      | None -> f16
+  objFromFields f17
+
+pub fn encodeV2ReportPretty : BenchmarkV2Report -> String
+pub fn encodeV2ReportPretty r = @json.stringifyPretty2 (encodeV2Report r) ++ "\n"
+
+pub fn encodeFairnessManifestPretty : Array (String, FairnessAudit) -> String
+pub fn encodeFairnessManifestPretty entries = @json.stringifyPretty2 (encodeFairnessManifest entries) ++ "\n"
+
+fn encodeCatalogEntry : WorkloadCatalogEntry -> @json.JsonValue
+fn encodeCatalogEntry w =
+  objFromFields [
+    ("suite", @json.JString w.suite),
+    ("workload", @json.JString w.workload),
+    ("tight_compute", @json.JBool w.tightCompute),
+    ("targets", strArrayToJson w.targets),
+    ("na", @json.JArray (@array.map encodeNaEntry w.na))
+  ]
+
+pub fn encodeSuiteManifestPretty : SuiteManifest -> String
+pub fn encodeSuiteManifestPretty m =
+  let wlJson = @array.map encodeCatalogEntry m.workloads
+  let root =
+    objFromFields [
+      ("schema_version", @json.JString m.schemaVersion),
+      ("cli_layout", @json.JString m.cliLayout),
+      ("remaining_stubs", @json.JInt m.remainingStubs),
+      ("workloads", @json.JArray wlJson)
+    ]
+  @json.stringifyPretty2 root ++ "\n"

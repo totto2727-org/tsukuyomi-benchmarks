@@ -1,0 +1,174 @@
+-- Blackbox unit tests for comparison engine and renderer (@report)
+
+fn mkCmpWk : String -> String -> String -> F64 -> Option F64 -> Option F64 -> Option @model.ArtifactSize -> @model.WorkloadResult
+fn mkCmpWk suite workload target medianMs rssKib compileMs sizeOpt =
+  @model.WorkloadResult {
+    suite = suite,
+    workload = workload,
+    target = target,
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = medianMs,
+    medianMs = medianMs,
+    p95Ms = medianMs,
+    maxMs = Some medianMs,
+    samplesMs = [medianMs],
+    peakRssBytes = None,
+    peakRssKib = rssKib,
+    peakRssMib = None,
+    compileMs = compileMs,
+    size = sizeOpt,
+    sizeJustification = None,
+    checksum = "42",
+    verified = true,
+    liveAllocations = if @model.isTkyTarget target then Some 0 else None,
+    rcLeakStderrHits = None,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+
+fn mkCmpReport : String -> Array @model.WorkloadResult -> @model.BenchmarkV2Report
+fn mkCmpReport cpuModel workloads =
+  @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = None,
+    timestamp = "2026-12-27T04:00:00.000Z",
+    host = @model.HostInfo {
+      hostname = "nixos",
+      cpuModel = cpuModel,
+      logicalCpus = 12,
+      arch = "x64",
+      os = "linux",
+      kernel = "6.18.71",
+      loadAvgBefore = "0.50, 0.50, 0.50"
+    },
+    tools = @model.ToolVersions {
+      node = "v26.15.1",
+      rustc = "rustc 1.98.0",
+      cargo = "cargo 1.98.0",
+      go = None,
+      gofmt = None,
+      rustfmt = None,
+      moon = None,
+      blood = "blood 0.0.22",
+      nsh = "0.6.0",
+      tky = "tky 0.3.0",
+      tkyCommit = "361bed60",
+      benchCommit = "6e9eebc2",
+      wasmOpt = "129",
+      wasmTools = "1.263.0",
+      wasmLd = None,
+      wasmtime = "50.0.1",
+      strip = "GNU strip 2.46.1",
+      brotli = "1.2.1",
+      gzip = "1.15"
+    },
+    iterations = 5,
+    warmup = 1,
+    compile = @array.empty (),
+    cliCommands = None,
+    workloads = workloads,
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = None,
+    cleanup = None,
+    gates = None,
+    pipeline = None
+  }
+
+test "fails closed on CPU mismatch and warns when overridden" =
+  let prev = mkCmpReport "AMD Ryzen 5 9600X" [mkCmpWk "suite-core" "w1_pure_cpu" "tky-native" 100.0 None None None]
+  let curr = mkCmpReport "Apple M1 Pro" [mkCmpWk "suite-core" "w1_pure_cpu" "tky-native" 80.0 None None None]
+  match @report.computeRunComparison (@report.CompareInput {
+    prev = prev,
+    curr = curr,
+    prevId = "prev",
+    currId = "curr",
+    prevPath = None,
+    currPath = None,
+    allowCpuMismatch = false
+  }) with
+    | Err msg -> @test.assertTrue (@str.contains msg "CPU model mismatch")
+    | Ok _ -> @test.assertTrue false
+  match @report.computeRunComparison (@report.CompareInput {
+    prev = prev,
+    curr = curr,
+    prevId = "prev",
+    currId = "curr",
+    prevPath = None,
+    currPath = None,
+    allowCpuMismatch = true
+  }) with
+    | Err _ -> @test.assertTrue false
+    | Ok cmp ->
+      @test.assertTrue cmp.cpuMismatch
+      let md = @report.renderComparisonReport cmp
+      @test.assertTrue (@str.contains md "CPU MISMATCH OVERRIDDEN")
+
+test "computes geomean, ratios, RSS, size, compile deltas, added/removed workloads" =
+  let szPrev = Some (@model.ArtifactSize {
+    sizeBytesRaw = 100000,
+    sizeBytesStripped = Some 90000,
+    sizeBytesZstd = None,
+    sizeBytesGzip = None,
+    sizeBytesBrotli = None,
+    wasmImportsCount = None,
+    sectionBreakdown = None
+  })
+  let szCurr = Some (@model.ArtifactSize {
+    sizeBytesRaw = 80000,
+    sizeBytesStripped = Some 72000,
+    sizeBytesZstd = None,
+    sizeBytesGzip = None,
+    sizeBytesBrotli = None,
+    wasmImportsCount = None,
+    sectionBreakdown = None
+  })
+  let prev = mkCmpReport "AMD Ryzen 5 9600X" [
+    mkCmpWk "suite-core" "w1_pure_cpu" "tky-native" 100.0 (Some 10000.0) (Some 200.0) szPrev,
+    mkCmpWk "suite-core" "w1_pure_cpu" "rust-native" 50.0 (Some 5000.0) None None,
+    mkCmpWk "suite-core" "w2_adt_memory" "tky-native" 20.0 None None None,
+    mkCmpWk "suite-core" "w2_adt_memory" "rust-native" 20.0 None None None,
+    mkCmpWk "suite-std" "removed_task" "tky-native" 15.0 None None None
+  ]
+  let curr = mkCmpReport "AMD Ryzen 5 9600X" [
+    mkCmpWk "suite-core" "w1_pure_cpu" "tky-native" 50.0 (Some 8000.0) (Some 150.0) szCurr,
+    mkCmpWk "suite-core" "w1_pure_cpu" "rust-native" 50.0 (Some 5000.0) None None,
+    mkCmpWk "suite-core" "w2_adt_memory" "tky-native" 40.0 None None None,
+    mkCmpWk "suite-core" "w2_adt_memory" "rust-native" 20.0 None None None,
+    mkCmpWk "suite-mono" "mono_aos_struct_scan" "tky-native" 109.0 None None None
+  ]
+  match @report.computeRunComparison (@report.CompareInput {
+    prev = prev,
+    curr = curr,
+    prevId = "base",
+    currId = "next",
+    prevPath = None,
+    currPath = None,
+    allowCpuMismatch = false
+  }) with
+    | Err _ -> @test.assertTrue false
+    | Ok cmp ->
+      @test.assertEq cmp.summary.commonWorkloads 2
+      @test.assertEq cmp.summary.addedWorkloads 1
+      @test.assertEq cmp.summary.removedWorkloads 1
+      match cmp.summary.tkyGeomeanSpeedup with
+        | Some g -> @test.assertTrue (@float.isApproxEq g 1.0 0.01)
+        | None -> @test.assertTrue false
+      match cmp.summary.nativeRawBytes with
+        | Some d -> @test.assertTrue (@float.isApproxEq d.delta (-20000.0) 0.01)
+        | None -> @test.assertTrue false
+      match cmp.summary.peakRssTotalKib with
+        | Some d -> @test.assertTrue (@float.isApproxEq d.delta (-2000.0) 0.01)
+        | None -> @test.assertTrue false
+      match cmp.summary.compileTotalMs with
+        | Some d -> @test.assertTrue (@float.isApproxEq d.delta (-50.0) 0.01)
+        | None -> @test.assertTrue false
+      let md = @report.renderComparisonReport cmp
+      @test.assertTrue (@str.contains md "Executive Summary")
+      @test.assertTrue (@str.contains md "Key Improvements")
+      @test.assertTrue (@str.contains md "Key Regressions")
+      @test.assertTrue (@str.contains md "mono_aos_struct_scan")
+      @test.assertTrue (@str.contains md "removed_task")

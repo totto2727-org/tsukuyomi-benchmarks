@@ -1,0 +1,54 @@
+-- Blackbox unit tests for CLI argument parsing (@cli)
+
+test "parseCliArgs parses help, version, and empty args" =
+  match @cli.parseCliArgs (@array.empty ()) with
+    | Ok @cli.CmdHelp -> @test.assertTrue true
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["--version"] with
+    | Ok @cli.CmdVersion -> @test.assertTrue true
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["--help"] with
+    | Ok @cli.CmdHelp -> @test.assertTrue true
+    | _ -> @test.assertTrue false
+
+test "parseCliArgs parses compare, triage, generate-dag, and blood subcommands" =
+  match @cli.parseCliArgs ["compare", "--prev", "a.json", "--curr=b.json", "--out", "out.md", "--allow-cpu-mismatch", "--submit"] with
+    | Ok (@cli.CmdCompare a) ->
+      @test.assertEq a.prevPath "a.json"
+      @test.assertEq a.currPath "b.json"
+      @test.assertEq a.outPath (Some "out.md")
+      @test.assertEq a.allowCpuMismatch true
+      @test.assertEq a.submit true
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["triage", "--report", "r.json", "--out", "s.md"] with
+    | Ok (@cli.CmdTriage t) ->
+      @test.assertEq t.reportPath "r.json"
+      @test.assertEq t.outPath (Some "s.md")
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["generate-dag", "--out", "tmp", "--salt", "3"] with
+    | Ok (@cli.CmdGenerateDag d) ->
+      @test.assertEq d.outDir "tmp"
+      @test.assertEq d.salt 3
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["blood", "resolve", "rg", "needle"] with
+    | Ok (@cli.CmdBlood (@cli.BloodResolve refId extras)) ->
+      @test.assertEq refId "rg"
+      @test.assertEq extras ["needle"]
+    | _ -> @test.assertTrue false
+
+test "parseCliArgs parses run --tsukuyomi-only --dry-run and rejects invalid inputs" =
+  match @cli.parseCliArgs ["run", "--tsukuyomi-only", "--suites", "suite-core,suite-mono", "--rounds", "1", "--warmup", "0", "--dry-run", "--no-write"] with
+    | Ok (@cli.CmdRun r) ->
+      @test.assertEq r.tsukuyomiOnly true
+      @test.assertEq r.suitesRaw "suite-core,suite-mono"
+      @test.assertEq r.rounds 1
+      @test.assertEq r.warmup 0
+      @test.assertEq r.dryRun true
+      @test.assertEq r.noWrite true
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["compare", "--prev", "a.json"] with
+    | Err msg -> @test.assertTrue (@str.contains msg "--curr")
+    | Ok _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["bogus"] with
+    | Err msg -> @test.assertTrue (@str.contains msg "Unknown command")
+    | Ok _ -> @test.assertTrue false

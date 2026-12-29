@@ -1,0 +1,146 @@
+-- 65-package DAG Blood source and test generators (@dag_sources)
+
+fn genBloodSteps : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genBloodSteps idx fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let ctor = opName4 ((idx + fnIdx) % 4) "NodeOp.AddOp" "NodeOp.MulOp" "NodeOp.XorOp" "NodeOp.MixOp"
+    let _ = @mutableArray.push out ("fn step_" ++ @int.toString fnIdx ++ "(st: StateRec) -> StateRec { apply_op(" ++ ctor ++ ", st, " ++ @int.toString (idx * 64 + fnIdx + 1) ++ "i64) }")
+    genBloodSteps idx (fnIdx + 1) n out
+
+fn genBloodStepCalls : Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genBloodStepCalls fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let cur = @int.toString fnIdx
+    let nxt = @int.toString (fnIdx + 1)
+    let _ = @mutableArray.push out ("    let s" ++ nxt ++ " = step_" ++ cur ++ "(s" ++ cur ++ ")")
+    genBloodStepCalls (fnIdx + 1) n out
+
+pub fn genBloodLibPkg : Int -> String
+pub fn genBloodLibPkg idx =
+  let name = pkgName idx
+  let deps = depsOf idx
+  let header = [
+    "namespace " ++ name,
+    "",
+    "@derive(Copy)",
+    "enum NodeOp {",
+    "    AddOp,",
+    "    MulOp,",
+    "    XorOp,",
+    "    MixOp,",
+    "}",
+    "",
+    "@derive(Copy)",
+    "struct StateRec {",
+    "    a: i64,",
+    "    b: i64,",
+    "    c: i64,",
+    "    acc: i64,",
+    "}",
+    "",
+    "fn apply_op(op: NodeOp, st: StateRec, k: i64) -> StateRec {",
+    "    let m = 1000000007i64",
+    "    let delta = match op {",
+    "        .AddOp => (st.a + st.b + k * 131i64) % m,",
+    "        .MulOp => (st.a * 37i64 + st.c + k) % m,",
+    "        .XorOp => (st.b * 7i64 + st.c * 13i64 + k * 7i64) % m,",
+    "        .MixOp => (((st.a + k) % 65536i64) * 11i64 + st.b) % m,",
+    "    }",
+    "    let na = (st.b + delta) % m",
+    "    let nb = (st.c + k) % m",
+    "    let nc = (na + 17i64) % m",
+    "    let nacc = (st.acc * 131i64 + delta + nc) % m",
+    "    StateRec { a: na, b: nb, c: nc, acc: nacc }",
+    "}",
+    ""
+  ]
+  let steps =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genBloodSteps idx 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let curLines =
+    if @array.len deps == 2 then
+      [
+        "    let a = " ++ pkgName (@array.getOr deps 0 0) ++ ".eval_pkg((seed + " ++ @int.toString (idx + 1) ++ "i64) % m)",
+        "    let b = " ++ pkgName (@array.getOr deps 1 0) ++ ".eval_pkg((seed + " ++ @int.toString (idx * 3 + 5) ++ "i64) % m)",
+        "    let cur = (a * 37i64 + b + " ++ @int.toString (idx + 17) ++ "i64) % m"
+      ]
+    else
+      ["    let cur = seed"]
+  let calls =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genBloodStepCalls 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let bodyHead = ["", "pub fn eval_pkg(seed: i64) -> i64 {", "    let m = 1000000007i64"]
+  let s0Lines = [
+    "    let a0 = (cur + " ++ @int.toString (idx * 13 + 1) ++ "i64) % m",
+    "    let b0 = (cur * 7i64 + " ++ @int.toString (idx * 5 + 3) ++ "i64) % m",
+    "    let c0 = (a0 + b0 + " ++ @int.toString (idx + 9) ++ "i64) % m",
+    "    let s0 = StateRec { a: a0, b: b0, c: c0, acc: cur % m }"
+  ]
+  let bodyTail = ["    s64.acc", "}", ""]
+  joinLines (@array.concatChunks [header, steps, bodyHead, curLines, s0Lines, calls, bodyTail])
+
+fn genBloodAppFolds : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genBloodAppFolds salt pos n out =
+  if pos >= n then ()
+  else
+    let p = @int.toString pos
+    let p1 = @int.toString (pos + 1)
+    let _ = @mutableArray.push out ("    let v" ++ p ++ " = " ++ pkgName (48 + pos) ++ ".eval_pkg((t" ++ p ++ " + " ++ @int.toString (pos + 1 + salt) ++ "i64) % m)")
+    let _ = @mutableArray.push out ("    let t" ++ p1 ++ " = (t" ++ p ++ " * 131i64 + v" ++ p ++ " + " ++ p1 ++ "i64) % m")
+    genBloodAppFolds salt (pos + 1) n out
+
+pub fn genBloodApp : Int -> String
+pub fn genBloodApp salt =
+  let folds =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genBloodAppFolds salt 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let head = [
+    "namespace p64_app",
+    "",
+    "pub fn run_dag64() -> i64 {",
+    "    let m = 1000000007i64",
+    "    let t0 = (" ++ @int.toString salt ++ "i64 * 131i64 + 17i64) % m"
+  ]
+  let tail = [
+    "    t16",
+    "}",
+    "",
+    "pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {",
+    "    let total = run_dag64()",
+    "    std.sys.Stdio.write_out(\"dag64_checksum=${total}\\n\")?",
+    "}",
+    ""
+  ]
+  joinLines (@array.concatChunks [head, folds, tail])
+
+pub fn genBloodAppTest : String -> String -> String
+pub fn genBloodAppTest expected fnName =
+  let ns = if fnName == "run_dag" then "p11_app" else "p64_app"
+  let checkLine =
+    if @str.len expected == 0 then
+      "    assert got >= 0i64 && got < 1000000000039i64"
+    else
+      "    assert got == " ++ expected ++ "i64"
+  joinLines [
+    "namespace " ++ ns,
+    "",
+    "test \"dag checksum\" {",
+    "    let got = " ++ fnName ++ "()",
+    checkLine,
+    "}",
+    ""
+  ]

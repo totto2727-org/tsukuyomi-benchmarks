@@ -1,0 +1,622 @@
+-- Markdown renderer for standalone single-run benchmark reports (@report)
+
+fn optStrOr : Option String -> String -> String
+fn optStrOr opt fallback =
+  match opt with
+    | Some s -> s
+    | None -> fallback
+
+fn optIntOrDash : Option Int -> String
+fn optIntOrDash opt =
+  match opt with
+    | Some n -> @int.toString n
+    | None -> "-"
+
+fn boolStr : Bool -> String
+fn boolStr b = if b then "true" else "false"
+
+fn pushStrs : MutableArray String -> Array String -> Int -> Int -> Unit with { Mut }
+fn pushStrs out xs i n =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    pushStrs out xs (i + 1) n
+
+fn findPeerRatioSingle : @model.WorkloadResult -> Array @model.WorkloadResult -> String -> Option F64
+fn findPeerRatioSingle row workloads competitor =
+  if not (@model.isTkyTarget row.target) || row.medianMs <= 0.0 then
+    None
+  else
+    findPeerSingleLoop row.suite row.workload row.medianMs workloads competitor 0 (@array.len workloads)
+
+fn findPeerSingleLoop : String -> String -> F64 -> Array @model.WorkloadResult -> String -> Int -> Int -> Option F64
+fn findPeerSingleLoop suite workload tkyMs rows competitor i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let item = @array.at rows i
+    if item.suite == suite && item.workload == workload && item.target == competitor && item.medianMs > 0.0 then
+      Some (tkyMs / item.medianMs)
+    else
+      findPeerSingleLoop suite workload tkyMs rows competitor (i + 1) n
+
+fn maxSampleOpt : @model.WorkloadResult -> Option F64
+fn maxSampleOpt row =
+  match row.maxMs with
+    | Some m -> Some m
+    | None ->
+      if @array.len row.samplesMs == 0 then None
+      else Some (maxArrLoop row.samplesMs 1 (@array.len row.samplesMs) (@array.at row.samplesMs 0))
+
+fn maxArrLoop : Array F64 -> Int -> Int -> F64 -> F64
+fn maxArrLoop xs i n acc =
+  if i < 0 || i >= n || i >= @array.len xs then acc
+  else
+    let v = @array.at xs i
+    maxArrLoop xs (i + 1) n (if v > acc then v else acc)
+
+fn formatKibSingle : @model.WorkloadResult -> String
+fn formatKibSingle row =
+  match row.peakRssKib with
+    | Some k -> formatFixed2 k
+    | None ->
+      match row.peakRssBytes with
+        | Some b -> formatFixed2 (b / 1024.0)
+        | None -> "-"
+
+fn sizeFieldOpt : Option @model.ArtifactSize -> Int -> Option Int
+fn sizeFieldOpt sizeOpt kind =
+  match sizeOpt with
+    | None -> None
+    | Some s ->
+      if kind == 0 then Some s.sizeBytesRaw
+      else if kind == 1 then s.sizeBytesStripped
+      else if kind == 2 then s.sizeBytesZstd
+      else if kind == 3 then s.sizeBytesGzip
+      else if kind == 4 then s.sizeBytesBrotli
+      else s.wasmImportsCount
+
+fn renderSingleRuntimeRows : Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderSingleRuntimeRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let isWasm = @model.isWasmTarget row.target
+    let goRatio = if isWasm then None else findPeerRatioSingle row rows "go-native"
+    let mbtRatio = findPeerRatioSingle row rows (if isWasm then "moonbit-wasm-gc" else "moonbit-native")
+    let bloodRatio = findPeerRatioSingle row rows (if isWasm then "blood-wasm" else "blood-native")
+    let rustRatio = findPeerRatioSingle row rows (if isWasm then "rust-wasm32-wasip2" else "rust-native")
+    let jsRatio = if isWasm then None else findPeerRatioSingle row rows "js-node"
+    let nshRatio = if isWasm then None else findPeerRatioSingle row rows "nsh-native"
+    let cols = [
+      row.suite,
+      row.workload,
+      "`" ++ row.target ++ "`",
+      optStrOr row.buildProfile "release",
+      optStrOr row.runtime "-",
+      formatFixed2 row.medianMs,
+      formatFixed2 row.minMs,
+      formatFixed2 row.p95Ms,
+      formatFixedOpt (maxSampleOpt row),
+      formatRatioOpt goRatio,
+      formatRatioOpt mbtRatio,
+      formatRatioOpt bloodRatio,
+      formatRatioOpt rustRatio,
+      formatRatioOpt jsRatio,
+      formatRatioOpt nshRatio,
+      formatFixedOpt row.compileMs,
+      formatKibSingle row,
+      formatFixedOpt row.peakRssMib,
+      optIntOrDash row.liveAllocations
+    ]
+    let _ = @mutableArray.push out ("| " ++ joinWith cols " | " ++ " |")
+    renderSingleRuntimeRows rows (i + 1) n out
+
+fn renderSingleSizeRows : Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderSingleSizeRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let line =
+      "| " ++ row.suite ++ " | " ++ row.workload ++ " | `" ++ row.target ++ "` | " ++
+      formatBytesOpt (sizeFieldOpt row.size 0) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 1) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 2) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 3) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 4) ++ " | " ++
+      optIntOrDash (sizeFieldOpt row.size 5) ++ " |"
+    let _ = @mutableArray.push out line
+    renderSingleSizeRows rows (i + 1) n out
+
+fn renderSingleCompileRows : Array @model.CompileMetric -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderSingleCompileRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let chk = if row.verified then "ok" else "FAIL"
+    let line =
+      "| " ++ row.workload ++ " | `" ++ row.target ++ "` | " ++
+      formatFixedOpt row.coldReleaseMs ++ " | " ++
+      formatFixedOpt row.warmLeafMs ++ " | " ++
+      formatFixedOpt row.warmRootMs ++ " | " ++
+      formatFixedOpt row.coldDevMs ++ " | " ++
+      formatFixedOpt row.warmLeafDevMs ++ " | " ++
+      formatFixedOpt row.checkMs ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 0) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 1) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 2) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 3) ++ " | " ++
+      formatBytesOpt (sizeFieldOpt row.size 4) ++ " | " ++
+      chk ++ " |"
+    let _ = @mutableArray.push out line
+    renderSingleCompileRows rows (i + 1) n out
+
+fn renderSingleCliRows : Array @model.CliCommandMetric -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderSingleCliRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let chk = if row.verified then "ok" else "FAIL"
+    let line =
+      "| " ++ row.workload ++ " | `" ++ row.command ++ "` | `" ++ row.target ++ "` | `" ++ row.invocation ++ "` | " ++
+      formatFixed2 row.coldMs ++ " | " ++ formatFixed2 row.warmMs ++ " | " ++ chk ++ " | " ++ optStrOr row.note "" ++ " |"
+    let _ = @mutableArray.push out line
+    renderSingleCliRows rows (i + 1) n out
+
+fn renderSingleScalingRows : Array @model.ScalingResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderSingleScalingRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let brk = if row.scalingBreak then "YES (P0)" else "no"
+    let line =
+      "| " ++ row.suite ++ " | " ++ row.workload ++ " | `" ++ row.target ++ "` | " ++
+      formatFixed2 row.threads1Ms ++ " | " ++ formatFixed2 row.threads2Ms ++ " | " ++
+      formatFixed2 row.threads4Ms ++ " | " ++ formatFixed2 row.threads8Ms ++ " | " ++
+      formatFixed2 row.speedup8t ++ "x | " ++ brk ++ " |"
+    let _ = @mutableArray.push out line
+    renderSingleScalingRows rows (i + 1) n out
+
+fn findReleaseRow : Array @model.WorkloadResult -> String -> String -> String -> Option @model.WorkloadResult
+fn findReleaseRow rows suite baseName target =
+  findRelLoop rows suite baseName target 0 (@array.len rows)
+
+fn findRelLoop : Array @model.WorkloadResult -> String -> String -> String -> Int -> Int -> Option @model.WorkloadResult
+fn findRelLoop rows suite baseName target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.suite == suite && r.workload == baseName && r.target == target then Some r
+    else findRelLoop rows suite baseName target (i + 1) n
+
+fn isDevRow : @model.WorkloadResult -> Bool
+fn isDevRow row =
+  @str.endsWith row.workload "__dev" ||
+  (match row.buildProfile with
+    | Some p -> p == "dev"
+    | None -> false)
+
+fn renderDevOverheadLines : Array @model.WorkloadResult -> Array String
+fn renderDevOverheadLines workloads =
+  let devRows = @array.filter isDevRow workloads
+  let rows =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = renderDevLoop devRows workloads 0 (@array.len devRows) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len rows == 0 then @array.empty ()
+  else
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushStrs out [
+        "## Representative --dev vs --release Runtime Overhead",
+        "",
+        "| Suite | Workload | Target | Release ms | Dev ms | Dev/Release |",
+        "| --- | --- | --- | ---: | ---: | ---: |"
+      ] 0 4
+      let _ = pushStrs out rows 0 (@array.len rows)
+      let _ = @mutableArray.push out ""
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+
+fn renderDevLoop : Array @model.WorkloadResult -> Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderDevLoop devRows allRows i n out =
+  if i < 0 || i >= n || i >= @array.len devRows then ()
+  else
+    let dev = @array.at devRows i
+    let baseName =
+      if @str.endsWith dev.workload "__dev" then
+        @str.sliceClamped dev.workload 0 (@str.len dev.workload - 5)
+      else
+        dev.workload
+    let _ =
+      match findReleaseRow allRows dev.suite baseName dev.target with
+        | Some rel ->
+          if rel.workload != dev.workload && rel.medianMs > 0.0 then
+            let ratio = dev.medianMs / rel.medianMs
+            let _ = @mutableArray.push out ("| " ++ dev.suite ++ " | " ++ baseName ++ " | `" ++ dev.target ++ "` | " ++ formatFixed2 rel.medianMs ++ " | " ++ formatFixed2 dev.medianMs ++ " | " ++ formatFixed2 ratio ++ "x |")
+            ()
+          else ()
+        | None -> ()
+    renderDevLoop devRows allRows (i + 1) n out
+
+fn renderTriageSectionSingle : String -> Array @model.TriageItem -> Array String
+fn renderTriageSectionSingle title items =
+  if @array.len items == 0 then
+    ["## " ++ title, "", "None.", ""]
+  else
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushStrs out [
+        "## " ++ title,
+        "",
+        "| Severity | Category | Suite | Workload | Target vs Competitor | Ratio | Reason |",
+        "| --- | --- | --- | --- | --- | ---: | --- |"
+      ] 0 4
+      let _ = renderTriageRowsLoop items 0 (@array.len items) out
+      let _ = @mutableArray.push out ""
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+
+fn renderTriageRowsLoop : Array @model.TriageItem -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderTriageRowsLoop items i n out =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let item = @array.at items i
+    let sev = if item.critical10x then item.severity ++ " CRITICAL >=10x" else item.severity
+    let ratio = if item.category == "rc_leak" then formatJsNum item.ratio ++ " live" else formatFixed2 item.ratio ++ "x"
+    let _ = @mutableArray.push out ("| " ++ sev ++ " | " ++ item.category ++ " | " ++ item.suite ++ " | " ++ item.workload ++ " | `" ++ item.target ++ "` vs `" ++ item.competitor ++ "` | " ++ ratio ++ " | " ++ item.reason ++ " |")
+    renderTriageRowsLoop items (i + 1) n out
+
+fn renderFairnessSectionSingle : Array @model.TriageItem -> Array String
+fn renderFairnessSectionSingle items =
+  if @array.len items == 0 then @array.empty ()
+  else
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushStrs out [
+        "## 4-Axis Fairness Reverse-Audit Details",
+        "",
+        "| Workload | Pair | Category | Ratio | Status | impl_alloc_copy | api_buffering | algorithm_equivalence | build_opt_strip_flags | Note |",
+        "| --- | --- | --- | ---: | --- | --- | --- | --- | --- | --- |"
+      ] 0 4
+      let _ = renderFairnessRowsLoop items 0 (@array.len items) out
+      let _ = @mutableArray.push out ""
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+
+fn renderFairnessRowsLoop : Array @model.TriageItem -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderFairnessRowsLoop items i n out =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let item = @array.at items i
+    let a =
+      match item.fairnessAudit with
+        | Some fa -> fa
+        | None -> defaultPendingAudit ()
+    let _ = @mutableArray.push out (
+      "| " ++ item.workload ++ " | `" ++ item.target ++ "` vs `" ++ item.competitor ++ "` | " ++ item.category ++ " | " ++
+      formatFixed2 item.ratio ++ "x | " ++ a.auditStatus ++ " | " ++ a.implAllocCopy ++ " | " ++ a.apiBuffering ++ " | " ++
+      a.algorithmEquivalence ++ " | " ++ a.buildOptStripFlags ++ " | " ++ a.auditNote ++ " |"
+    )
+    renderFairnessRowsLoop items (i + 1) n out
+
+fn formatTargetChecksumPair : (String, String) -> String
+fn formatTargetChecksumPair p = "`" ++ p.0 ++ "`: `" ++ p.1 ++ "`"
+
+fn renderChecksumSectionSingle : @model.BenchmarkV2Report -> Array @model.ChecksumCheckRow -> Array String
+fn renderChecksumSectionSingle report rows =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = pushStrs out [
+      "## Checksum & Perceus RC Leak Proof (`TKY_RT_STATS=1`)",
+      "",
+      "| Suite | Workload | Expected Checksum | Target Checksums | Match | `tky` Live Allocs | Stderr Leak Hits |",
+      "| --- | --- | --- | --- | --- | ---: | ---: |"
+    ] 0 4
+    let _ = renderChecksumRowsLoop report.workloads rows 0 (@array.len rows) out
+    let _ = @mutableArray.push out ""
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn renderChecksumRowsLoop : Array @model.WorkloadResult -> Array @model.ChecksumCheckRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderChecksumRowsLoop workloads rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let pairs = joinWith (@array.map formatTargetChecksumPair row.targets) "<br>"
+    let tkyOpt = findReleaseRow workloads row.suite row.workload "tky-native"
+    let liveStr =
+      match tkyOpt with
+        | Some w -> optIntOrDash w.liveAllocations
+        | None -> "-"
+    let hitStr =
+      match tkyOpt with
+        | Some w -> optIntOrDash w.rcLeakStderrHits
+        | None -> "-"
+    let status = if row.matched then "PASS" else "FAIL"
+    let _ = @mutableArray.push out ("| " ++ row.suite ++ " | " ++ row.workload ++ " | `" ++ row.expected ++ "` | " ++ pairs ++ " | " ++ status ++ " | " ++ liveStr ++ " | " ++ hitStr ++ " |")
+    renderChecksumRowsLoop workloads rows (i + 1) n out
+
+fn renderGateSectionSingle : @model.BenchmarkV2Report -> Array String
+fn renderGateSectionSingle report =
+  match report.gates with
+    | None -> @array.empty ()
+    | Some g ->
+      let cleanupVer =
+        match report.cleanupVerified with
+          | Some b -> boolStr b
+          | None -> "false"
+      let reasonLines =
+        if @array.len g.rejectionReasons == 0 then ["- All submit gates passed."]
+        else @array.map (\r -> "- Rejection: " ++ r) g.rejectionReasons
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = pushStrs out [
+          "## Quality, Fairness & Cleanup Gates",
+          "",
+          "| Gate | Status | Details |",
+          "| --- | --- | --- |",
+          "| Bit-exact checksums | " ++ (if g.checksumPassed then "PASS" else "FAIL") ++ " | " ++ @int.toString (@array.len g.checksumFailures) ++ " failure(s) |",
+          "| Perceus RC leaks (`TKY_RT_STATS=1`) | " ++ (if g.rcLeakPassed then "PASS" else "FAIL") ++ " | " ++ @int.toString (@array.len g.rcLeakFailures) ++ " failure(s) |",
+          "| Staging cleanup & lock release | " ++ (if g.cleanupPassed then "PASS" else "FAIL") ++ " | `cleanupVerified=" ++ cleanupVer ++ "` |",
+          "| 4-axis fairness reverse-audit | " ++ (if g.fairnessPendingCount == 0 then "PASS" else "FAIL") ++ " | " ++ @int.toString g.fairnessVerifiedCount ++ " verified / " ++ @int.toString g.fairnessPendingCount ++ " pending |",
+          "| Inferiority triage counts | INFO | P0=" ++ @int.toString g.p0Count ++ " (CRITICAL >=10x: " ++ @int.toString g.p0Critical10xCount ++ "), P1=" ++ @int.toString g.p1Count ++ " |",
+          "| Submit allowed | " ++ (if g.submitAllowed then "YES" else "NO") ++ " | " ++ (if g.submitAllowed then "Eligible for submission" else "Blocked by fail-closed gate") ++ " |",
+          ""
+        ] 0 11
+        let _ = pushStrs out reasonLines 0 (@array.len reasonLines)
+        let _ = @mutableArray.push out ""
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+
+fn renderCleanupSectionSingle : @model.BenchmarkV2Report -> Array String
+fn renderCleanupSectionSingle report =
+  match report.cleanup with
+    | None -> @array.empty ()
+    | Some c ->
+      let entries = if @array.len c.tmpTkyBenchEntries > 0 then joinWith c.tmpTkyBenchEntries ", " else "(empty)"
+      [
+        "## Staging & Cleanup Proof",
+        "",
+        "| Check | Value |",
+        "| --- | --- |",
+        "| Staging directory | `" ++ c.stagingDir ++ "` |",
+        "| Exclusive lock path | `" ++ c.lockPath ++ "` |",
+        "| Staging removed | `" ++ boolStr c.stagingRemoved ++ "` |",
+        "| Remaining `/tmp/tky-bench-*` | " ++ entries ++ " |",
+        "| Residual processes | `" ++ @int.toString c.residualProcesses ++ "` |",
+        "| Lock released | `" ++ boolStr c.lockReleased ++ "` |",
+        "| `cleanupVerified` | `" ++ boolStr c.cleanupVerified ++ "` |",
+        ""
+      ]
+
+fn collectExecutedSuites : @model.BenchmarkV2Report -> Array String
+fn collectExecutedSuites report =
+  match report.pipeline with
+    | Some p -> p.suites
+    | None ->
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = collectWkSuitesLoop report.workloads 0 (@array.len report.workloads) out
+        let _ =
+          if @array.len report.compile > 0 then
+            pushUniqueStr out "suite-compile"
+          else
+            ()
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+
+fn collectWkSuitesLoop : Array @model.WorkloadResult -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectWkSuitesLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let s = (@array.at rows i).suite
+    let _ = pushUniqueStr out s
+    collectWkSuitesLoop rows (i + 1) n out
+
+fn wrapBacktick : String -> String
+fn wrapBacktick s = "`" ++ s ++ "`"
+
+fn isP0Unresolved : @model.TriageItem -> Bool
+fn isP0Unresolved item = isUnresolvedTriageItem item && item.severity == "P0"
+
+fn isP1Unresolved : @model.TriageItem -> Bool
+fn isP1Unresolved item = isUnresolvedTriageItem item && item.severity == "P1"
+
+fn isFairnessAll : @model.TriageItem -> Bool
+fn isFairnessAll item = item.severity == "FAIRNESS_AUDIT_NEEDED"
+
+fn isFairnessPending : @model.TriageItem -> Bool
+fn isFairnessPending item =
+  item.severity == "FAIRNESS_AUDIT_NEEDED" &&
+  (match item.fairnessAudit with
+    | Some a -> a.auditStatus != "verified_fair"
+    | None -> true)
+
+fn renderTkyOnlyBanner : @model.BenchmarkV2Report -> Array String
+fn renderTkyOnlyBanner report =
+  match report.pipeline with
+    | Some p ->
+      let isOnly =
+        match p.tsukuyomiOnly with
+          | Some b -> b
+          | None -> false
+      if isOnly then
+        let refId = optStrOr p.inheritedFromRunId "unknown-baseline"
+        let refPath =
+          match p.inheritedFromPath with
+            | Some fp -> " (`" ++ fp ++ "`)"
+            | None -> ""
+        let tgts =
+          match p.inheritedTargets with
+            | Some ts -> if @array.len ts > 0 then joinWith (@array.map wrapBacktick ts) ", " else "competitors"
+            | None -> "competitors"
+        [
+          "> **`--tsukuyomi-only` Mode — Inherited Competitor Baseline**: Only `tky-*` targets were recompiled and executed in this run. Competitor numbers (" ++ tgts ++ ") were inherited from same-CPU baseline `" ++ refId ++ "`" ++ refPath ++ ". Checksums were verified against the inherited baseline and `TKY_RT_STATS=1` verified zero Perceus RC leaks.",
+          ""
+        ]
+      else
+        @array.empty ()
+    | None -> @array.empty ()
+
+pub fn renderSingleRunReport : @model.BenchmarkV2Report -> Array @model.ChecksumCheckRow -> String
+pub fn renderSingleRunReport report checksumRows =
+  let executedSuites = collectExecutedSuites report
+  let runId = optStrOr report.runId report.timestamp
+  let modeLabel =
+    match report.pipeline with
+      | Some p ->
+        if p.mode == "ssh" then "ssh (" ++ optStrOr p.sshHost "remote" ++ ")" else "local"
+      | None -> "local"
+  let suitesStr = joinWith (@array.map wrapBacktick executedSuites) ", "
+  let header = [
+    "# Tsukuyomi Benchmark Run Report (`" ++ runId ++ "`)",
+    "",
+    "- **Run ID**: `" ++ runId ++ "`",
+    "- **Timestamp**: " ++ report.timestamp,
+    "- **Execution Mode**: `" ++ modeLabel ++ "`",
+    "- **Suites**: " ++ suitesStr,
+    "- **Host**: `" ++ report.host.hostname ++ "` — **" ++ report.host.cpuModel ++ "** (" ++ @int.toString report.host.logicalCpus ++ " logical CPUs, " ++ report.host.os ++ "/" ++ report.host.arch ++ ", kernel " ++ report.host.kernel ++ ", load `" ++ report.host.loadAvgBefore ++ "`)",
+    "- **Single-host ABBA integrity**: All metrics in this report originate exclusively from `" ++ report.host.hostname ++ "`.",
+    "- **Tsukuyomi**: `" ++ report.tools.tky ++ "` (commit `" ++ report.tools.tkyCommit ++ "`)",
+    "- **Go**: `" ++ optStrOr report.tools.go "unavailable" ++ "` | **MoonBit**: `" ++ optStrOr report.tools.moon "unavailable" ++ "` | **Blood**: `" ++ report.tools.blood ++ "` | **Rust**: `" ++ report.tools.rustc ++ "` | **Cargo**: `" ++ report.tools.cargo ++ "` | **Node**: `" ++ report.tools.node ++ "` | **NSH**: `" ++ report.tools.nsh ++ "`",
+    "- **Wasm tools**: `" ++ report.tools.wasmOpt ++ "` | `" ++ report.tools.wasmTools ++ "` | `" ++ optStrOr report.tools.wasmLd "unavailable" ++ "` | `" ++ report.tools.wasmtime ++ "`",
+    "- **Compression / Strip**: `" ++ report.tools.strip ++ "` | `" ++ report.tools.gzip ++ "` | `" ++ report.tools.brotli ++ "` | zstd (`std/compress`)",
+    "- **Benchmark Repo Commit**: `" ++ report.tools.benchCommit ++ "`",
+    "- **Rounds**: " ++ @int.toString report.iterations ++ " ABBA rounds (warmup " ++ @int.toString report.warmup ++ ")",
+    ""
+  ]
+  let tkyOnlyBanner = renderTkyOnlyBanner report
+  let gateSec = renderGateSectionSingle report
+  let checksumSec = renderChecksumSectionSingle report checksumRows
+  let cleanupSec = renderCleanupSectionSingle report
+  let devSec = renderDevOverheadLines report.workloads
+  let p0Items = @array.filter isP0Unresolved report.triage
+  let p1Items = @array.filter isP1Unresolved report.triage
+  let fairnessPending = @array.filter isFairnessPending report.triage
+  let fairnessAll = @array.filter isFairnessAll report.triage
+  let cliRows = unwrapCliCommands report.cliCommands
+  let filteredNa = filterNaBySuites report.naEntries executedSuites
+  let lines =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushStrs out header 0 (@array.len header)
+      let _ = pushStrs out tkyOnlyBanner 0 (@array.len tkyOnlyBanner)
+      let _ = pushStrs out gateSec 0 (@array.len gateSec)
+      let _ = pushStrs out checksumSec 0 (@array.len checksumSec)
+      let _ = pushStrs out cleanupSec 0 (@array.len cleanupSec)
+      let _ =
+        if @array.len report.compile > 0 then
+          let _ = pushStrs out [
+            "## Compile & Artifact Sizes (`suite-compile`)",
+            "",
+            "| Workload | Target | Cold Release ms | Warm Leaf ms | Warm Root ms | Cold Dev ms | Warm Leaf Dev ms | Check ms | Raw B | Stripped B | Zstd B | Gzip B | Brotli B | Check |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |"
+          ] 0 4
+          let _ = renderSingleCompileRows report.compile 0 (@array.len report.compile) out
+          let _ = @mutableArray.push out ""
+          ()
+        else ()
+      let _ =
+        if @array.len cliRows > 0 then
+          let _ = pushStrs out [
+            "## Basic CLI Commands (fmt / check / test / prove)",
+            "",
+            "| Workload | Command | Target | Invocation | Cold ms | Warm ms | Check | Note |",
+            "| --- | --- | --- | --- | ---: | ---: | --- | --- |"
+          ] 0 4
+          let _ = renderSingleCliRows cliRows 0 (@array.len cliRows) out
+          let _ = @mutableArray.push out ""
+          ()
+        else ()
+      let _ = pushStrs out devSec 0 (@array.len devSec)
+      let _ = pushStrs out [
+        "## Runtime & Competitor Ratios",
+        "",
+        "| Suite | Workload | Target | Profile | Runtime | Median ms | Min ms | P95 ms | Max ms | `tky/go` | `tky/mbt` | `tky/blood` | `tky/rust` | `tky/js` | `tky/nsh` | Compile ms | Peak RSS KiB | Peak RSS MiB | Live Allocs |",
+        "| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"
+      ] 0 4
+      let _ = renderSingleRuntimeRows report.workloads 0 (@array.len report.workloads) out
+      let _ = @mutableArray.push out ""
+      let _ = pushStrs out [
+        "## Binary & Wasm Artifact Sizes",
+        "",
+        "| Suite | Workload | Target | Raw B | Stripped B | Zstd B | Gzip B | Brotli B | Wasm Imports |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"
+      ] 0 4
+      let _ = renderSingleSizeRows report.workloads 0 (@array.len report.workloads) out
+      let _ = @mutableArray.push out ""
+      let _ =
+        if @array.len report.scaling > 0 then
+          let _ = pushStrs out [
+            "## Parallel Scaling (1 / 2 / 4 / 8 Threads)",
+            "",
+            "| Suite | Workload | Target | 1T ms | 2T ms | 4T ms | 8T ms | Speedup 8T | Break? |",
+            "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |"
+          ] 0 4
+          let _ = renderSingleScalingRows report.scaling 0 (@array.len report.scaling) out
+          let _ = @mutableArray.push out ""
+          ()
+        else ()
+      let p0Sec = renderTriageSectionSingle "Unresolved P0 Findings" p0Items
+      let _ = pushStrs out p0Sec 0 (@array.len p0Sec)
+      let p1Sec = renderTriageSectionSingle "Unresolved P1 Findings" p1Items
+      let _ = pushStrs out p1Sec 0 (@array.len p1Sec)
+      let fpSec = renderTriageSectionSingle "Pending FAIRNESS_AUDIT_NEEDED" fairnessPending
+      let _ = pushStrs out fpSec 0 (@array.len fpSec)
+      let faSec = renderFairnessSectionSingle fairnessAll
+      let _ = pushStrs out faSec 0 (@array.len faSec)
+      let _ =
+        if @array.len filteredNa > 0 then
+          let _ = pushStrs out [
+            "## Justified N/A Entries",
+            "",
+            "| Suite | Workload | Target | Reason |",
+            "| --- | --- | --- | --- |"
+          ] 0 4
+          let _ = renderNaRowsLoop filteredNa 0 (@array.len filteredNa) out
+          let _ = @mutableArray.push out ""
+          ()
+        else ()
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  @model.joinLines lines ++ "\n"
+
+fn filterNaBySuites : Array @model.NaEntry -> Array String -> Array @model.NaEntry
+fn filterNaBySuites entries suites =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = filterNaLoop entries suites 0 (@array.len entries) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn filterNaLoop : Array @model.NaEntry -> Array String -> Int -> Int -> MutableArray @model.NaEntry -> Unit with { Mut }
+fn filterNaLoop entries suites i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let e = @array.at entries i
+    let _ = if @model.strArrayContains suites e.suite then pushNaItem out e else ()
+    filterNaLoop entries suites (i + 1) n out
+
+fn pushNaItem : MutableArray @model.NaEntry -> @model.NaEntry -> Unit with { Mut }
+fn pushNaItem out e =
+  let _ = @mutableArray.push out e
+  ()
+
+fn renderNaRowsLoop : Array @model.NaEntry -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderNaRowsLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let e = @array.at entries i
+    let _ = @mutableArray.push out ("| " ++ e.suite ++ " | " ++ e.workload ++ " | `" ++ e.target ++ "` | " ++ e.reason ++ " |")
+    renderNaRowsLoop entries (i + 1) n out

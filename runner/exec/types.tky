@@ -1,0 +1,63 @@
+-- Execution and measurement domain types (@exec)
+
+pub(all) record ExecRequest {
+  cmd : String,
+  args : Array String,
+  cwd : Option String,
+  env : Array (String, String),
+  stdinText : Option String,
+  checkLeak : Bool,
+  untimed : Bool
+}
+
+pub(all) record ExecResult {
+  exitCode : Int,
+  wallNs : Int,
+  maxRssBytes : Option Int,
+  stdout : String,
+  stderr : String
+}
+
+pub(all) record WorkloadStats {
+  minMs : F64,
+  medianMs : F64,
+  p95Ms : F64,
+  maxMs : F64,
+  samplesMs : Array F64
+}
+
+pub(all) record WasmSizeResult {
+  sizeBytesRaw : Int,
+  sizeBytesZstd : Option Int,
+  sizeBytesGzip : Option Int,
+  sizeBytesBrotli : Option Int,
+  wasmImportsCount : Option Int
+}
+
+pub(all) record ToolPaths {
+  tkyBin : Option String,
+  tkyCommit : Option String,
+  bloodBin : Option String,
+  benchCommit : Option String,
+  wasmOptBin : Option String,
+  wasmToolsBin : Option String,
+  wasmtimeBin : Option String,
+  stripBin : Option String,
+  gzipBin : Option String,
+  brotliBin : Option String
+}
+
+pub(all) record RuntimeGap {
+  api : String,
+  reason : String
+}
+
+pub fn pass2RequiredApis : Unit -> Array RuntimeGap
+pub fn pass2RequiredApis () =
+  [
+    RuntimeGap { api = "@clock.monoNs", reason = "Monotonic nanosecond wall timing without shell date/time wrappers" },
+    RuntimeGap { api = "@proc (structured)", reason = "cwd/env/stdin/pipe capture, process kill, maxRssBytes, wallNs" },
+    RuntimeGap { api = "@fs.mkdir/@fs.cwd/@fs.rename", reason = "Atomic non-recursive lock mkdir, cwd resolution, safe atomic writes" },
+    RuntimeGap { api = "@sys (pid/kill/signals/host)", reason = "Lock PID liveness, emergency cleanup traps, host metadata" },
+    RuntimeGap { api = "std/compress (level)", reason = "Explicit compression levels (gzip -9, zstd -19, brotli -11) for Wasm parity" }
+  ]

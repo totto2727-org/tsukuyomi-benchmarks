@@ -1,0 +1,38 @@
+-- Capability boundaries and unavailable fallback layers for Pass 2 syscall wiring (@exec)
+
+pub(all) type ExecErrorKind =
+  | Unavailable
+  | Failed
+
+pub error ExecError {
+  kind : ExecErrorKind,
+  message : String
+}
+
+pub capability ProcessRunner {
+  run : ExecRequest -> ExecResult ! [ExecError]
+}
+
+pub capability MonotonicClock {
+  monoNs : Unit -> Int ! [ExecError]
+}
+
+pub capability WasmSizeCodec {
+  measureWasm : String -> WasmSizeResult ! [ExecError]
+}
+
+pub fn unavailableGapMessage : Unit -> String
+pub fn unavailableGapMessage () =
+  "Live benchmark execution requires Pass 2 tky runtime APIs (@clock.monoNs, structured @proc, @fs.mkdir/@fs.cwd/@fs.rename, @sys pid/kill/signals/host, std/compress level). Pass 1 avoids shell/Node fallbacks by policy."
+
+pub layer UnavailableProcessRunnerLayer : ProcessRunner = {
+  run = \req -> raise (ExecError { kind = Unavailable, message = unavailableGapMessage () ++ " (" ++ req.cmd ++ ")" })
+}
+
+pub layer ZeroMonotonicClockLayer : MonotonicClock = {
+  monoNs = \() -> 0
+}
+
+pub layer UnavailableWasmSizeCodecLayer : WasmSizeCodec = {
+  measureWasm = \_ -> raise (ExecError { kind = Unavailable, message = unavailableGapMessage () })
+}

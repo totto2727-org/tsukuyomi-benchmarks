@@ -1,0 +1,12 @@
+test "buildDagFileEntries emits all 12 workspaces with deterministic expected checksum" =
+  let res1 = @dag.buildDagFileEntries 1
+  let res2 = @dag.buildDagFileEntries 1
+  @test.assertEq res1.0 res2.0
+  @test.assertTrue (@str.len res1.0 > 0)
+  @test.assertEq (@array.len res1.1) (@array.len res2.1)
+  @test.assertTrue (@array.len res1.1 > 700)
+
+test "buildDagFileEntries changes expected checksum across salts" =
+  let res1 = @dag.buildDagFileEntries 1
+  let res2 = @dag.buildDagFileEntries 2
+  @test.assertTrue (res1.0 != res2.0)

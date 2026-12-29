@@ -1,0 +1,384 @@
+-- Pure Tsukuyomi benchmark v2 schema types and domain predicates (@model)
+
+pub(all) record HostInfo {
+  hostname : String,
+  cpuModel : String,
+  logicalCpus : Int,
+  arch : String,
+  os : String,
+  kernel : String,
+  loadAvgBefore : String
+}
+
+pub(all) record ArtifactSize {
+  sizeBytesRaw : Int,
+  sizeBytesStripped : Option Int,
+  sizeBytesZstd : Option Int,
+  sizeBytesGzip : Option Int,
+  sizeBytesBrotli : Option Int,
+  wasmImportsCount : Option Int,
+  sectionBreakdown : Option (Array (String, Int))
+}
+
+pub(all) record ToolVersions {
+  node : String,
+  rustc : String,
+  cargo : String,
+  go : Option String,
+  gofmt : Option String,
+  rustfmt : Option String,
+  moon : Option String,
+  blood : String,
+  nsh : String,
+  tky : String,
+  tkyCommit : String,
+  benchCommit : String,
+  wasmOpt : String,
+  wasmTools : String,
+  wasmLd : Option String,
+  wasmtime : String,
+  strip : String,
+  brotli : String,
+  gzip : String
+}
+
+pub(all) record CompileMetric {
+  workload : String,
+  target : String,
+  coldReleaseMs : Option F64,
+  warmLeafMs : Option F64,
+  warmRootMs : Option F64,
+  coldDevMs : Option F64,
+  warmLeafDevMs : Option F64,
+  checkMs : Option F64,
+  proveMs : Option F64,
+  size : Option ArtifactSize,
+  verified : Bool
+}
+
+pub(all) record CliCommandMetric {
+  workload : String,
+  command : String,
+  target : String,
+  invocation : String,
+  coldMs : F64,
+  warmMs : F64,
+  verified : Bool,
+  note : Option String
+}
+
+pub(all) record WorkloadResult {
+  suite : String,
+  workload : String,
+  target : String,
+  buildProfile : Option String,
+  runtime : Option String,
+  tightCompute : Option Bool,
+  minMs : F64,
+  medianMs : F64,
+  p95Ms : F64,
+  maxMs : Option F64,
+  samplesMs : Array F64,
+  peakRssBytes : Option F64,
+  peakRssKib : Option F64,
+  peakRssMib : Option F64,
+  compileMs : Option F64,
+  size : Option ArtifactSize,
+  sizeJustification : Option String,
+  checksum : String,
+  verified : Bool,
+  liveAllocations : Option Int,
+  rcLeakStderrHits : Option Int,
+  abbaOrder : Array String
+}
+
+pub(all) record ScalingResult {
+  suite : String,
+  workload : String,
+  target : String,
+  threads1Ms : F64,
+  threads2Ms : F64,
+  threads4Ms : F64,
+  threads8Ms : F64,
+  speedup8t : F64,
+  scalingBreak : Bool
+}
+
+pub(all) record NaEntry {
+  suite : String,
+  workload : String,
+  target : String,
+  reason : String
+}
+
+pub(all) record FairnessAudit {
+  implAllocCopy : String,
+  apiBuffering : String,
+  algorithmEquivalence : String,
+  buildOptStripFlags : String,
+  auditStatus : String,
+  auditNote : String
+}
+
+pub(all) record TriageItem {
+  severity : String,
+  critical10x : Bool,
+  category : String,
+  suite : String,
+  workload : String,
+  target : String,
+  competitor : String,
+  ratio : F64,
+  reason : String,
+  fairnessAudit : Option FairnessAudit
+}
+
+pub(all) record CleanupVerification {
+  stagingDir : String,
+  lockPath : String,
+  stagingRemoved : Bool,
+  tmpTkyBenchEntries : Array String,
+  residualProcesses : Int,
+  lockReleased : Bool,
+  cleanupVerified : Bool
+}
+
+pub(all) record ChecksumCheckRow {
+  suite : String,
+  workload : String,
+  expected : String,
+  targets : Array (String, String),
+  matched : Bool
+}
+
+pub(all) record PipelineGateResult {
+  checksumPassed : Bool,
+  checksumFailures : Array String,
+  rcLeakPassed : Bool,
+  rcLeakFailures : Array String,
+  cleanupPassed : Bool,
+  fairnessPendingCount : Int,
+  fairnessVerifiedCount : Int,
+  p0Count : Int,
+  p0Critical10xCount : Int,
+  p1Count : Int,
+  submitAllowed : Bool,
+  rejectionReasons : Array String
+}
+
+pub(all) record PipelineMetadata {
+  runId : String,
+  mode : String,
+  sshHost : Option String,
+  suites : Array String,
+  prevReportPath : Option String,
+  singleReportPath : Option String,
+  comparisonReportPath : Option String,
+  submitted : Bool,
+  tsukuyomiOnly : Option Bool,
+  inheritedFromRunId : Option String,
+  inheritedFromPath : Option String,
+  inheritedTargets : Option (Array String)
+}
+
+pub(all) record BenchmarkV2Report {
+  schemaVersion : String,
+  runId : Option String,
+  timestamp : String,
+  host : HostInfo,
+  tools : ToolVersions,
+  iterations : Int,
+  warmup : Int,
+  compile : Array CompileMetric,
+  cliCommands : Option (Array CliCommandMetric),
+  workloads : Array WorkloadResult,
+  scaling : Array ScalingResult,
+  naEntries : Array NaEntry,
+  triage : Array TriageItem,
+  fairnessAudits : Array (String, FairnessAudit),
+  cleanupVerified : Option Bool,
+  cleanup : Option CleanupVerification,
+  gates : Option PipelineGateResult,
+  pipeline : Option PipelineMetadata
+}
+
+pub(all) record WorkloadCatalogEntry {
+  suite : String,
+  workload : String,
+  tightCompute : Bool,
+  targets : Array String,
+  na : Array NaEntry
+}
+
+pub(all) record SuiteManifest {
+  schemaVersion : String,
+  cliLayout : String,
+  remainingStubs : Int,
+  workloads : Array WorkloadCatalogEntry
+}
+
+pub(all) record TkyCliConfig {
+  layout : String,
+  defaultReleaseThinLto : Bool
+}
+
+pub fn schemaVersion : Unit -> String
+pub fn schemaVersion () = "2.0.0"
+
+pub fn allSuites : Unit -> Array String
+pub fn allSuites () =
+  [
+    "suite-compile",
+    "suite-core",
+    "suite-mono",
+    "suite-parallel",
+    "suite-std",
+    "suite-ui"
+  ]
+
+pub fn isValidSuiteId : String -> Bool
+pub fn isValidSuiteId s =
+  s == "suite-compile" ||
+  s == "suite-core" ||
+  s == "suite-mono" ||
+  s == "suite-parallel" ||
+  s == "suite-std" ||
+  s == "suite-ui"
+
+pub fn isValidTargetKind : String -> Bool
+pub fn isValidTargetKind t =
+  t == "tky-native" ||
+  t == "tky-wasm-jspi" ||
+  t == "tky-wasm-cm" ||
+  t == "rust-native" ||
+  t == "rust-wasm32-wasip2" ||
+  t == "rust-wasm32-unknown" ||
+  t == "go-native" ||
+  t == "moonbit-native" ||
+  t == "moonbit-wasm-gc" ||
+  t == "blood-native" ||
+  t == "blood-wasm" ||
+  t == "js-node" ||
+  t == "nsh-native"
+
+pub fn isValidBuildProfile : String -> Bool
+pub fn isValidBuildProfile p = p == "release" || p == "dev"
+
+pub fn isValidCliCommandKind : String -> Bool
+pub fn isValidCliCommandKind c =
+  c == "fmt" || c == "check" || c == "test" || c == "prove"
+
+pub fn isValidAuditStatus : String -> Bool
+pub fn isValidAuditStatus s =
+  s == "pending" || s == "fixed_rerun_required" || s == "verified_fair"
+
+pub fn isValidTriageSeverity : String -> Bool
+pub fn isValidTriageSeverity s =
+  s == "P0" || s == "P1" || s == "FAIRNESS_AUDIT_NEEDED"
+
+pub fn isValidTriageCategory : String -> Bool
+pub fn isValidTriageCategory c =
+  c == "speed" ||
+  c == "size_raw" ||
+  c == "size_stripped" ||
+  c == "size_gzip" ||
+  c == "size_brotli" ||
+  c == "scaling" ||
+  c == "rc_leak" ||
+  c == "rss"
+
+pub fn isTkyTarget : String -> Bool
+pub fn isTkyTarget target = @str.startsWith target "tky-"
+
+pub fn isWasmTarget : String -> Bool
+pub fn isWasmTarget target = @str.contains target "wasm"
+
+pub fn isComparablePair : String -> String -> Bool
+pub fn isComparablePair tkyTarget compTarget =
+  not (isTkyTarget compTarget) && isWasmTarget tkyTarget == isWasmTarget compTarget
+
+pub fn isCrashRow : WorkloadResult -> Bool
+pub fn isCrashRow row =
+  not row.verified && @str.startsWith row.checksum "CRASH:"
+
+pub fn joinSep : String -> String -> String -> String
+pub fn joinSep a sep b = a ++ sep ++ b
+
+pub fn joinLines : Array String -> String
+pub fn joinLines lines =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = pushLinesLoop lines 0 (@array.len lines) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+fn pushLinesLoop : Array String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn pushLinesLoop lines i n buf =
+  if i < 0 || i >= n || i >= @array.len lines then
+    ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushByte buf 10 else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at lines i)
+    pushLinesLoop lines (i + 1) n buf
+
+pub fn sortStrings : Array String -> Array String
+pub fn sortStrings xs =
+  @array.sortBy (\a b -> compareStrings a b) xs
+
+pub fn compareStrings : String -> String -> Int
+pub fn compareStrings a b =
+  let na = @str.len a
+  let nb = @str.len b
+  let limit = if na < nb then na else nb
+  compareBytesLoop a b 0 limit na nb
+
+fn compareBytesLoop : String -> String -> Int -> Int -> Int -> Int -> Int
+fn compareBytesLoop a b i limit na nb =
+  if i < 0 || i >= limit then
+    if na < nb then -1 else if na > nb then 1 else 0
+  else
+    let ba = @str.byteAtOr a i (-1)
+    let bb = @str.byteAtOr b i (-1)
+    if ba < bb then -1
+    else if ba > bb then 1
+    else compareBytesLoop a b (i + 1) limit na nb
+
+pub fn strArrayContains : Array String -> String -> Bool
+pub fn strArrayContains xs target =
+  strContainsLoop xs target 0 (@array.len xs)
+
+fn strContainsLoop : Array String -> String -> Int -> Int -> Bool
+fn strContainsLoop xs target i n =
+  if i < 0 || i >= n || i >= @array.len xs then false
+  else if @array.at xs i == target then true
+  else strContainsLoop xs target (i + 1) n
+
+pub fn dedupeSortedStrings : Array String -> Array String
+pub fn dedupeSortedStrings xs =
+  let sorted = sortStrings xs
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = dedupeSortedLoop sorted 0 (@array.len sorted) "" false out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn dedupeSortedLoop : Array String -> Int -> Int -> String -> Bool -> MutableArray String -> Unit with { Mut }
+fn dedupeSortedLoop xs i n prev hasPrev out =
+  if i < 0 || i >= n || i >= @array.len xs then
+    ()
+  else
+    let cur = @array.at xs i
+    if hasPrev && cur == prev then
+      dedupeSortedLoop xs (i + 1) n prev true out
+    else
+      let _ = @mutableArray.push out cur
+      dedupeSortedLoop xs (i + 1) n cur true out
+
+pub fn tkyCliConfig : Unit -> TkyCliConfig
+pub fn tkyCliConfig () =
+  TkyCliConfig {
+    layout = "hierarchical-24",
+    defaultReleaseThinLto = true
+  }

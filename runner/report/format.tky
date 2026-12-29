@@ -1,0 +1,267 @@
+-- Formatting, rounding, and text helpers (@report)
+
+pub(all) record NumericDelta {
+  prev : F64,
+  curr : F64,
+  delta : F64,
+  deltaPct : F64
+}
+
+pub(all) record RatioShift {
+  prev : Option F64,
+  curr : Option F64
+}
+
+pub fn roundScaled : F64 -> F64 -> F64
+pub fn roundScaled val scale =
+  if not (@float.isFinite val) then
+    val
+  else
+    let r = @float.round (val * scale) / scale
+    if @float.isApproxEq r 0.0 1.0e-15 then 0.0 else r
+
+pub fn round2 : F64 -> F64
+pub fn round2 val = roundScaled val 100.0
+
+pub fn round3 : F64 -> F64
+pub fn round3 val = roundScaled val 1000.0
+
+pub fn isPositiveFinite : F64 -> Bool
+pub fn isPositiveFinite x = @float.isFinite x && x > 0.0
+
+pub fn formatJsNum : F64 -> String
+pub fn formatJsNum x =
+  if not (@float.isFinite x) then
+    "0"
+  else
+    let clean = if @float.isApproxEq x 0.0 1.0e-15 then 0.0 else x
+    let absX = @float.abs clean
+    let truncX = @float.trunc clean
+    if absX < 9.0e15 && @float.isApproxEq clean truncX 1.0e-12 then
+      @int.toString (@float.toInt truncX)
+    else
+      @float.toJsonString clean
+
+pub fn formatFixed2 : F64 -> String
+pub fn formatFixed2 x =
+  if not (@float.isFinite x) then
+    "0.00"
+  else
+    let absX = @float.abs x
+    if absX > 9.0e13 then
+      @float.toString x
+    else
+      let scaled = @float.toInt (@float.round (absX * 100.0))
+      let whole = scaled / 100
+      let frac = scaled % 100
+      let fracStr = if frac < 10 then "0" ++ @int.toString frac else @int.toString frac
+      let sign = if x < 0.0 && scaled != 0 then "-" else ""
+      sign ++ @int.toString whole ++ "." ++ fracStr
+
+pub fn formatFixedOpt : Option F64 -> String
+pub fn formatFixedOpt opt =
+  match opt with
+    | Some x -> formatFixed2 x
+    | None -> "-"
+
+pub fn formatRatioOpt : Option F64 -> String
+pub fn formatRatioOpt opt =
+  match opt with
+    | Some x -> formatFixed2 x ++ "x"
+    | None -> "-"
+
+fn insertCommasLoop : String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn insertCommasLoop digits i n buf =
+  if i < 0 || i >= n then ()
+  else
+    let rem = n - i
+    let _ = if i > 0 && rem % 3 == 0 then @mutableBuffer.pushByte buf 44 else ()
+    let ch = @str.byteAtOr digits i 48
+    let _ = @mutableBuffer.pushByte buf ch
+    insertCommasLoop digits (i + 1) n buf
+
+pub fn formatIntCommas : Int -> String
+pub fn formatIntCommas n =
+  let isNeg = n < 0
+  let absN = if isNeg then 0 - n else n
+  let digits = @int.toString absN
+  let body =
+    @mut.withLocalMut (\() ->
+      let buf = @mutableBuffer.new ()
+      let _ = insertCommasLoop digits 0 (@str.len digits) buf
+      let out = @mutableBuffer.toString buf
+      let _ = @mutableBuffer.clear buf
+      out)
+  if isNeg then "-" ++ body else body
+
+pub fn formatBytesOpt : Option Int -> String
+pub fn formatBytesOpt opt =
+  match opt with
+    | Some n -> formatIntCommas n
+    | None -> "-"
+
+pub fn formatBytesF64 : F64 -> String
+pub fn formatBytesF64 x =
+  if @float.isFinite x && @float.abs x < 9.0e15 then
+    formatIntCommas (@float.toInt (@float.round x))
+  else
+    formatFixed2 x
+
+pub fn formatSignedInt : Int -> String
+pub fn formatSignedInt n =
+  if n > 0 then "+" ++ @int.toString n else @int.toString n
+
+pub fn formatSignedFixed2 : F64 -> String -> String
+pub fn formatSignedFixed2 val suffix =
+  let prefix = if val > 0.0 then "+" else ""
+  prefix ++ formatFixed2 val ++ suffix
+
+pub fn formatDelta : Option NumericDelta -> String -> Bool -> String
+pub fn formatDelta deltaOpt unit isBytes =
+  match deltaOpt with
+    | None -> "-"
+    | Some d ->
+      let prevStr = if isBytes then formatBytesF64 d.prev else formatFixed2 d.prev
+      let currStr = if isBytes then formatBytesF64 d.curr else formatFixed2 d.curr
+      let diffStr =
+        if isBytes then
+          let p = if d.delta > 0.0 then "+" else ""
+          p ++ formatBytesF64 d.delta
+        else
+          formatSignedFixed2 d.delta ""
+      prevStr ++ " -> " ++ currStr ++ " " ++ unit ++ " (" ++ diffStr ++ ", " ++ formatSignedFixed2 d.deltaPct "%" ++ ")"
+
+pub fn formatRatioShift : RatioShift -> String
+pub fn formatRatioShift shift =
+  match (shift.prev, shift.curr) with
+    | (None, None) -> "-"
+    | (pOpt, cOpt) ->
+      formatRatioOpt pOpt ++ " -> " ++ formatRatioOpt cOpt
+
+pub fn shortSha : String -> String
+pub fn shortSha sha =
+  if @str.len sha > 8 then @str.sliceClamped sha 0 8 else sha
+
+pub fn joinWith : Array String -> String -> String
+pub fn joinWith parts sep =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = pushWithLoop parts sep 0 (@array.len parts) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+fn pushWithLoop : Array String -> String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn pushWithLoop parts sep i n buf =
+  if i < 0 || i >= n || i >= @array.len parts then ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushStr buf sep else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at parts i)
+    pushWithLoop parts sep (i + 1) n buf
+
+pub fn countLines : String -> Int
+pub fn countLines s = @array.len (@str.split s "\n")
+
+pub fn makeNumericDeltaOpt : Option F64 -> Option F64 -> Option NumericDelta
+pub fn makeNumericDeltaOpt prevOpt currOpt =
+  match (prevOpt, currOpt) with
+    | (Some prev, Some curr) ->
+      if @float.isFinite prev && @float.isFinite curr && prev > 0.0 && curr >= 0.0 then
+        let delta = curr - prev
+        Some (NumericDelta {
+          prev = round2 prev,
+          curr = round2 curr,
+          delta = round2 delta,
+          deltaPct = round2 ((delta / prev) * 100.0)
+        })
+      else
+        None
+    | _ -> None
+
+pub fn makeByteDeltaOpt : Option Int -> Option Int -> Option NumericDelta
+pub fn makeByteDeltaOpt prevOpt currOpt =
+  match (prevOpt, currOpt) with
+    | (Some prev, Some curr) ->
+      if prev > 0 && curr >= 0 then
+        let prevF = @float.fromInt prev
+        let currF = @float.fromInt curr
+        let deltaF = currF - prevF
+        Some (NumericDelta {
+          prev = prevF,
+          curr = currF,
+          delta = deltaF,
+          deltaPct = round2 ((deltaF / prevF) * 100.0)
+        })
+      else
+        None
+    | _ -> None
+
+pub fn lnSafe : F64 -> Option F64
+pub fn lnSafe x =
+  if not (isPositiveFinite x) then None
+  else
+    let bitsRes = @math.f64Ln (@float.toBits x) |> catch | _ -> -1
+    if bitsRes == -1 then None
+    else
+      let val = @float.fromBits bitsRes
+      if @float.isFinite val then Some val else None
+
+pub fn expSafe : F64 -> Option F64
+pub fn expSafe x =
+  if not (@float.isFinite x) then None
+  else
+    let bitsRes = @math.f64Exp (@float.toBits x) |> catch | _ -> -1
+    if bitsRes == -1 then None
+    else
+      let val = @float.fromBits bitsRes
+      if @float.isFinite val then Some val else None
+
+pub fn deriveRssKib : @model.WorkloadResult -> Option F64
+pub fn deriveRssKib row =
+  match row.peakRssKib with
+    | Some k -> Some k
+    | None ->
+      match row.peakRssBytes with
+        | Some b -> Some (round2 (b / 1024.0))
+        | None ->
+          match row.peakRssMib with
+            | Some m -> Some (round2 (m * 1024.0))
+            | None -> None
+
+pub fn getMapStrPair : Array (String, String) -> String -> Option String
+pub fn getMapStrPair entries key =
+  getMapStrLoop entries key 0 (@array.len entries)
+
+fn getMapStrLoop : Array (String, String) -> String -> Int -> Int -> Option String
+fn getMapStrLoop entries key i n =
+  if i < 0 || i >= n || i >= @array.len entries then None
+  else
+    let pair = @array.at entries i
+    if pair.0 == key then Some pair.1
+    else getMapStrLoop entries key (i + 1) n
+
+pub fn dedupePreserveOrder : Array String -> Array String
+pub fn dedupePreserveOrder xs =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = dedupePreserveLoop xs 0 (@array.len xs) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn pushUniqueStr : MutableArray String -> String -> Unit with { Mut }
+fn pushUniqueStr out item =
+  let cur = @mutableArray.toArray out
+  if @model.strArrayContains cur item then
+    ()
+  else
+    let _ = @mutableArray.push out item
+    ()
+
+fn dedupePreserveLoop : Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn dedupePreserveLoop xs i n out =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let item = @array.at xs i
+    let _ = pushUniqueStr out item
+    dedupePreserveLoop xs (i + 1) n out

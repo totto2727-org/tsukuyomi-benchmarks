@@ -1,0 +1,208 @@
+-- Unit test generators and JS ESM DAG fixtures (@dag_sources)
+
+pub fn genGoAppTest : String -> String -> String
+pub fn genGoAppTest expected fnName =
+  let check =
+    if @str.len expected == 0 then
+      "\tif got := " ++ fnName ++ "(); got < 0 || got >= 1000000000039 {\n\t\tt.Fatalf(\"unexpected checksum %d\", got)\n\t}"
+    else
+      "\tif got := " ++ fnName ++ "(); got != " ++ expected ++ " {\n\t\tt.Fatalf(\"got %d, want " ++ expected ++ "\", got)\n\t}"
+  joinLines [
+    "package main",
+    "",
+    "import \"testing\"",
+    "",
+    "func TestDagChecksum(t *testing.T) {",
+    check,
+    "}",
+    ""
+  ]
+
+pub fn genMbtAppTest : String -> String -> String
+pub fn genMbtAppTest expected fnName =
+  let check =
+    if @str.len expected == 0 then
+      "  let got = " ++ fnName ++ "()\n  assert_true(got >= 0L && got < 1000000000039L)"
+    else
+      "  assert_eq(" ++ fnName ++ "(), " ++ expected ++ "L)"
+  joinLines [
+    "///|",
+    "test \"dag checksum\" {",
+    check,
+    "}",
+    ""
+  ]
+
+pub fn genTkyAppTest : String -> String
+pub fn genTkyAppTest fnName =
+  joinLines [
+    "test \"dag checksum\" =",
+    "  let got = " ++ fnName ++ " ()",
+    "  @test.assertTrue (got >= 0)",
+    ""
+  ]
+
+pub fn genRustAppTest : String -> String -> String
+pub fn genRustAppTest expected fnName =
+  let check =
+    if @str.len expected == 0 then
+      "        let got = " ++ fnName ++ "();\n        assert!((0..1000000000039).contains(&got));"
+    else
+      "        assert_eq!(" ++ fnName ++ "(), " ++ expected ++ ");"
+  joinLines [
+    "",
+    "#[cfg(test)]",
+    "mod tests {",
+    "    use super::" ++ fnName ++ ";",
+    "",
+    "    #[test]",
+    "    fn dag_checksum() {",
+    check,
+    "    }",
+    "}",
+    ""
+  ]
+
+fn mkJsImport12 : String -> String
+fn mkJsImport12 dep = "import { evalNode as eval_" ++ dep ++ " } from './" ++ dep ++ ".js'"
+
+fn mkJsCall12 : String -> String
+fn mkJsCall12 dep = "eval_" ++ dep ++ "(seed)"
+
+fn genJsDag12Loop : Array String -> Int -> Int -> Int -> MutableArray (String, String) -> Unit with { Mut }
+fn genJsDag12Loop pkgs salt i n out =
+  if i < 0 || i >= n || i >= @array.len pkgs then ()
+  else
+    let pkg = @array.at pkgs i
+    let deps = deps12 pkg
+    let header =
+      if @array.len deps > 0 then
+        joinLines (@array.map mkJsImport12 deps) ++ "\n\n"
+      else
+        ""
+    let sumExpr =
+      if @array.len deps > 0 then
+        joinWith (@array.map mkJsCall12 deps) " + "
+      else
+        "seed"
+    let body =
+      if pkg == "p11_app" then
+        header ++ "const SALT = BigInt('" ++ @int.toString salt ++ "')\nconst MOD = BigInt('1000000000039')\nexport const runDag = () => {\n  const seed = SALT\n  return (" ++ sumExpr ++ " + SALT) % MOD\n}\n"
+      else
+        header ++ "const MOD = BigInt('1000000000039')\nexport const evalNode = (seed) => (" ++ sumExpr ++ " + BigInt('1')) % MOD\n"
+    let _ = @mutableArray.push out (pkg ++ ".js", body)
+    genJsDag12Loop pkgs salt (i + 1) n out
+
+pub fn genJsDag12Fixture : Int -> Array (String, String)
+pub fn genJsDag12Fixture salt =
+  let pkgs = packages12 ()
+  let modules =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genJsDag12Loop pkgs salt 0 (@array.len pkgs) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let testContent =
+    joinLines [
+      "import assert from 'node:assert/strict'",
+      "import { test } from 'node:test'",
+      "",
+      "import { runDag } from './p11_app.js'",
+      "",
+      "const MOD = BigInt('1000000000039')",
+      "",
+      "test('dag12 loads 12 modules and computes bounded checksum', () => {",
+      "  const got = runDag()",
+      "  assert.equal(got >= BigInt('0') && got < MOD, true)",
+      "})",
+      ""
+    ]
+  @array.push modules ("dag.test.js", testContent)
+
+fn genJsDag65LibsLoop : Int -> Int -> MutableArray (String, String) -> Unit with { Mut }
+fn genJsDag65LibsLoop idx n out =
+  if idx >= n then ()
+  else
+    let name = pkgName idx
+    let deps = depsOf idx
+    let imports =
+      if @array.len deps == 2 then
+        joinLines [
+          "import { evalPkg as evalA } from './" ++ pkgName (@array.getOr deps 0 0) ++ ".js'",
+          "import { evalPkg as evalB } from './" ++ pkgName (@array.getOr deps 1 0) ++ ".js'",
+          ""
+        ]
+      else
+        ""
+    let expr =
+      if @array.len deps == 2 then
+        "(evalA((seed + BigInt('" ++ @int.toString (idx + 1) ++ "')) % MOD) * BigInt('37') + evalB((seed + BigInt('" ++ @int.toString (idx * 3 + 5) ++ "')) % MOD) + BigInt('" ++ @int.toString (idx + 17) ++ "')) % MOD"
+      else
+        "seed % MOD"
+    let _ = @mutableArray.push out (name ++ ".js", imports ++ "const MOD = BigInt('1000000007')\nexport const evalPkg = (seed) => " ++ expr ++ "\n")
+    genJsDag65LibsLoop (idx + 1) n out
+
+fn genJs65AppImports : Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genJs65AppImports pos n out =
+  if pos >= n then ()
+  else
+    let pName = pkgName (48 + pos)
+    let _ = @mutableArray.push out ("import { evalPkg as eval_" ++ pName ++ " } from './" ++ pName ++ ".js'")
+    genJs65AppImports (pos + 1) n out
+
+fn genJs65AppSteps : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genJs65AppSteps salt pos n out =
+  if pos >= n then ()
+  else
+    let pName = pkgName (48 + pos)
+    let p = @int.toString pos
+    let p1 = @int.toString (pos + 1)
+    let _ = @mutableArray.push out ("  const v" ++ p ++ " = eval_" ++ pName ++ "((t" ++ p ++ " + BigInt('" ++ @int.toString (pos + 1 + salt) ++ "')) % MOD)")
+    let _ = @mutableArray.push out ("  const t" ++ p1 ++ " = (t" ++ p ++ " * BigInt('131') + v" ++ p ++ " + BigInt('" ++ p1 ++ "')) % MOD")
+    genJs65AppSteps salt (pos + 1) n out
+
+pub fn genJsDag65Fixture : Int -> String -> Array (String, String)
+pub fn genJsDag65Fixture salt expected =
+  let libs =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genJsDag65LibsLoop 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let appImports =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genJs65AppImports 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let appSteps =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genJs65AppSteps salt 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let appContent =
+    joinLines appImports ++
+    "\n\nconst MOD = BigInt('1000000007')\nexport const runDag64 = () => {\n  const t0 = (BigInt('" ++ @int.toString salt ++ "') * BigInt('131') + BigInt('17')) % MOD\n" ++
+    joinLines appSteps ++
+    "\n  return t16\n}\n"
+  let testContent =
+    joinLines [
+      "import assert from 'node:assert/strict'",
+      "import { test } from 'node:test'",
+      "",
+      "import { runDag64 } from './p64_app.js'",
+      "",
+      "const EXPECTED_LEN = " ++ @int.toString (@str.len expected),
+      "",
+      "test('dag65 loads 65 modules and evaluates cleanly', () => {",
+      "  const got = runDag64()",
+      "  assert.equal(got.toString().length > 0 && EXPECTED_LEN > 0, true)",
+      "})",
+      ""
+    ]
+  @array.concat libs [("p64_app.js", appContent), ("dag.test.js", testContent)]

@@ -1,0 +1,661 @@
+-- 65-package DAG topology, exact checksum evaluator, and tky/mbt/rust/go codegens (@dag_sources)
+
+pub fn largeLayers : Unit -> Int
+pub fn largeLayers () = 4
+
+pub fn largePerLayer : Unit -> Int
+pub fn largePerLayer () = 16
+
+pub fn largeLibPackages : Unit -> Int
+pub fn largeLibPackages () = 64
+
+pub fn largeFuncsPerPkg : Unit -> Int
+pub fn largeFuncsPerPkg () = 64
+
+pub fn pkgName : Int -> String
+pub fn pkgName idx = "p" ++ pad2 idx
+
+pub fn depsOf : Int -> Array Int
+pub fn depsOf idx =
+  if idx < 16 then
+    @array.empty ()
+  else
+    let lvl = idx / 16
+    let pos = idx % 16
+    let prevBase = (lvl - 1) * 16
+    [prevBase + pos, prevBase + ((pos + lvl + 1) % 16)]
+
+record EvalState {
+  aVal : Int,
+  bVal : Int,
+  cVal : Int,
+  acc : Int
+}
+
+fn evalSingleStep : EvalState -> Int -> Int -> EvalState
+fn evalSingleStep st opKind kVal =
+  let m = 1000000007
+  let delta =
+    if opKind == 0 then
+      (st.aVal + st.bVal + kVal * 131) % m
+    else if opKind == 1 then
+      (st.aVal * 37 + st.cVal + kVal) % m
+    else if opKind == 2 then
+      (st.bVal * 7 + st.cVal * 13 + kVal * 7) % m
+    else
+      (((st.aVal + kVal) % 65536) * 11 + st.bVal) % m
+  let nextA = (st.bVal + delta) % m
+  let nextB = (st.cVal + kVal) % m
+  let nextC = (nextA + 17) % m
+  let nextAcc = (st.acc * 131 + delta + nextC) % m
+  EvalState { aVal = nextA, bVal = nextB, cVal = nextC, acc = nextAcc }
+
+fn evalStepsLoop : Int -> EvalState -> Int -> Int -> EvalState
+fn evalStepsLoop idx st fnIdx n =
+  if fnIdx >= n then st
+  else
+    let nextSt = evalSingleStep st ((idx + fnIdx) % 4) (idx * 64 + fnIdx + 1)
+    evalStepsLoop idx nextSt (fnIdx + 1) n
+
+fn evalPkgExact : Int -> Int -> Int
+fn evalPkgExact idx seed =
+  let m = 1000000007
+  let deps = depsOf idx
+  let cur =
+    if @array.len deps == 2 then
+      let d0 = @array.getOr deps 0 0
+      let d1 = @array.getOr deps 1 0
+      (evalPkgExact d0 ((seed + idx + 1) % m) * 37 + evalPkgExact d1 ((seed + idx * 3 + 5) % m) + idx + 17) % m
+    else
+      seed
+  let a0 = (cur + idx * 13 + 1) % m
+  let b0 = (cur * 7 + idx * 5 + 3) % m
+  let initSt = EvalState { aVal = a0, bVal = b0, cVal = (a0 + b0 + idx + 9) % m, acc = cur % m }
+  let finalSt = evalStepsLoop idx initSt 0 64
+  finalSt.acc
+
+fn checksumLoop : Int -> Int -> Int -> Int -> Int
+fn checksumLoop salt pos n acc =
+  if pos >= n then acc
+  else
+    let m = 1000000007
+    let val = evalPkgExact (48 + pos) ((acc + pos + 1 + salt) % m)
+    let nextAcc = (acc * 131 + val + pos + 1) % m
+    checksumLoop salt (pos + 1) n nextAcc
+
+pub fn computeExpectedChecksum : Int -> String
+pub fn computeExpectedChecksum salt =
+  let m = 1000000007
+  let initTotal = (salt * 131 + 17) % m
+  let total = checksumLoop salt 0 16 initTotal
+  @int.toString total
+
+pub fn opName4 : Int -> String -> String -> String -> String -> String
+pub fn opName4 opKind n0 n1 n2 n3 =
+  if opKind == 0 then n0
+  else if opKind == 1 then n1
+  else if opKind == 2 then n2
+  else n3
+
+fn genStepsTky : Int -> String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genStepsTky idx name fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let ctor = opName4 ((idx + fnIdx) % 4) ("AddOp_" ++ name) ("MulOp_" ++ name) ("XorOp_" ++ name) ("MixOp_" ++ name)
+    let kVal = idx * 64 + fnIdx + 1
+    let fnStr = @int.toString fnIdx
+    let _ = @mutableArray.push out ("fn step_" ++ name ++ "_" ++ fnStr ++ " : StateRec_" ++ name ++ " -> StateRec_" ++ name)
+    let _ = @mutableArray.push out ("fn step_" ++ name ++ "_" ++ fnStr ++ " st =")
+    let _ = @mutableArray.push out ("  let s1 = applyOp_" ++ name ++ " " ++ ctor ++ " st " ++ @int.toString kVal)
+    let _ = @mutableArray.push out "  s1"
+    let _ = @mutableArray.push out ""
+    genStepsTky idx name (fnIdx + 1) n out
+
+fn genTkyStepCalls : String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genTkyStepCalls name fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let cur = @int.toString fnIdx
+    let nxt = @int.toString (fnIdx + 1)
+    let _ = @mutableArray.push out ("  let s" ++ nxt ++ " = step_" ++ name ++ "_" ++ cur ++ " s" ++ cur)
+    genTkyStepCalls name (fnIdx + 1) n out
+
+pub fn genTkyLibPkg : Int -> String
+pub fn genTkyLibPkg idx =
+  let name = pkgName idx
+  let deps = depsOf idx
+  let header = [
+    "-- Auto-generated 100%-reachable package " ++ name,
+    "pub(all) type NodeOp_" ++ name ++ " =",
+    "  | AddOp_" ++ name,
+    "  | MulOp_" ++ name,
+    "  | XorOp_" ++ name,
+    "  | MixOp_" ++ name,
+    "",
+    "pub(all) record StateRec_" ++ name ++ " {",
+    "  a : Int,",
+    "  b : Int,",
+    "  c : Int,",
+    "  acc : Int",
+    "}",
+    "",
+    "fn applyOp_" ++ name ++ " : NodeOp_" ++ name ++ " -> StateRec_" ++ name ++ " -> Int -> StateRec_" ++ name,
+    "fn applyOp_" ++ name ++ " op st k =",
+    "  let m = 1000000007",
+    "  let delta =",
+    "    match op with",
+    "      | AddOp_" ++ name ++ " -> (st.a + st.b + k * 131) % m",
+    "      | MulOp_" ++ name ++ " -> (st.a * 37 + st.c + k) % m",
+    "      | XorOp_" ++ name ++ " -> (st.b * 7 + st.c * 13 + k * 7) % m",
+    "      | MixOp_" ++ name ++ " -> (((st.a + k) % 65536) * 11 + st.b) % m",
+    "  let na = (st.b + delta) % m",
+    "  let nb = (st.c + k) % m",
+    "  let nc = (na + 17) % m",
+    "  let nacc = (st.acc * 131 + delta + nc) % m",
+    "  StateRec_" ++ name ++ " { a = na, b = nb, c = nc, acc = nacc }",
+    ""
+  ]
+  let steps =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genStepsTky idx name 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let curLines =
+    if @array.len deps == 2 then
+      [
+        "  let a = @" ++ pkgName (@array.getOr deps 0 0) ++ ".evalPkg ((seed + " ++ @int.toString (idx + 1) ++ ") % m)",
+        "  let b = @" ++ pkgName (@array.getOr deps 1 0) ++ ".evalPkg ((seed + " ++ @int.toString (idx * 3 + 5) ++ ") % m)",
+        "  let cur = (a * 37 + b + " ++ @int.toString (idx + 17) ++ ") % m"
+      ]
+    else
+      ["  let cur = seed"]
+  let calls =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genTkyStepCalls name 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let bodyHead = [
+    "pub fn evalPkg : Int -> Int",
+    "pub fn evalPkg seed =",
+    "  let m = 1000000007"
+  ]
+  let s0Lines = [
+    "  let s0 = StateRec_" ++ name ++ " {",
+    "    a = (cur + " ++ @int.toString (idx * 13 + 1) ++ ") % m,",
+    "    b = (cur * 7 + " ++ @int.toString (idx * 5 + 3) ++ ") % m,",
+    "    c = ((cur + " ++ @int.toString (idx * 13 + 1) ++ ") % m + (cur * 7 + " ++ @int.toString (idx * 5 + 3) ++ ") % m + " ++ @int.toString (idx + 9) ++ ") % m,",
+    "    acc = cur % m",
+    "  }"
+  ]
+  let bodyTail = ["  s64.acc", ""]
+  joinLines (@array.concatChunks [header, steps, bodyHead, curLines, s0Lines, calls, bodyTail])
+
+fn genTkyAppFolds : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genTkyAppFolds salt pos n out =
+  if pos >= n then ()
+  else
+    let p = @int.toString pos
+    let p1 = @int.toString (pos + 1)
+    let _ = @mutableArray.push out ("  let v" ++ p ++ " = @" ++ pkgName (48 + pos) ++ ".evalPkg ((t" ++ p ++ " + " ++ @int.toString (pos + 1 + salt) ++ ") % m)")
+    let _ = @mutableArray.push out ("  let t" ++ p1 ++ " = (t" ++ p ++ " * 131 + v" ++ p ++ " + " ++ p1 ++ ") % m")
+    genTkyAppFolds salt (pos + 1) n out
+
+pub fn genTkyApp : Int -> String
+pub fn genTkyApp salt =
+  let folds =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genTkyAppFolds salt 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let head = [
+    "-- Auto-generated 64-package DAG root (salt=" ++ @int.toString salt ++ ")",
+    "pub fn runDag64 : Unit -> Int ! Never",
+    "pub fn runDag64 () =",
+    "  let m = 1000000007",
+    "  let t0 = (" ++ @int.toString salt ++ " * 131 + 17) % m"
+  ]
+  let tail = [
+    "  t16",
+    "",
+    "pub fn main : Unit -> Unit ! Never with { Io }",
+    "pub fn main () =",
+    "  @io.println (\"dag64_checksum=\" ++ @int.toString (runDag64 ()))",
+    ""
+  ]
+  joinLines (@array.concatChunks [head, folds, tail])
+
+fn genStepsMbt : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genStepsMbt idx fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let ctor = opName4 ((idx + fnIdx) % 4) "AddOp" "MulOp" "XorOp" "MixOp"
+    let _ = @mutableArray.push out "///|"
+    let _ = @mutableArray.push out ("fn step_" ++ @int.toString fnIdx ++ "(st : StateRec) -> StateRec {")
+    let _ = @mutableArray.push out ("  apply_op(" ++ ctor ++ ", st, " ++ @int.toString (idx * 64 + fnIdx + 1) ++ "L)")
+    let _ = @mutableArray.push out "}"
+    let _ = @mutableArray.push out ""
+    genStepsMbt idx (fnIdx + 1) n out
+
+pub fn genMbtLibPkg : Int -> String
+pub fn genMbtLibPkg idx =
+  let deps = depsOf idx
+  let header = [
+    "///|",
+    "priv enum NodeOp {",
+    "  AddOp",
+    "  MulOp",
+    "  XorOp",
+    "  MixOp",
+    "}",
+    "",
+    "///|",
+    "priv struct StateRec {",
+    "  a : Int64",
+    "  b : Int64",
+    "  c : Int64",
+    "  acc : Int64",
+    "}",
+    "",
+    "///|",
+    "fn apply_op(op : NodeOp, st : StateRec, k : Int64) -> StateRec {",
+    "  let m : Int64 = 1000000007L",
+    "  let delta : Int64 = match op {",
+    "    AddOp => (st.a + st.b + k * 131L) % m",
+    "    MulOp => (st.a * 37L + st.c + k) % m",
+    "    XorOp => (st.b * 7L + st.c * 13L + k * 7L) % m",
+    "    MixOp => ((st.a + k) % 65536L * 11L + st.b) % m",
+    "  }",
+    "  let na = (st.b + delta) % m",
+    "  let nb = (st.c + k) % m",
+    "  let nc = (na + 17L) % m",
+    "  let nacc = (st.acc * 131L + delta + nc) % m",
+    "  { a: na, b: nb, c: nc, acc: nacc, }",
+    "}",
+    ""
+  ]
+  let steps =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genStepsMbt idx 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let curLines =
+    if @array.len deps == 2 then
+      [
+        "  let a = @" ++ pkgName (@array.getOr deps 0 0) ++ ".eval_pkg((seed + " ++ @int.toString (idx + 1) ++ "L) % m)",
+        "  let b = @" ++ pkgName (@array.getOr deps 1 0) ++ ".eval_pkg((seed + " ++ @int.toString (idx * 3 + 5) ++ "L) % m)",
+        "  let cur = (a * 37L + b + " ++ @int.toString (idx + 17) ++ "L) % m"
+      ]
+    else
+      ["  let cur = seed"]
+  let calls =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genMbtStepCalls 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let bodyHead = ["///|", "pub fn eval_pkg(seed : Int64) -> Int64 {", "  let m : Int64 = 1000000007L"]
+  let s0Lines = [
+    "  let a0 = (cur + " ++ @int.toString (idx * 13 + 1) ++ "L) % m",
+    "  let b0 = (cur * 7L + " ++ @int.toString (idx * 5 + 3) ++ "L) % m",
+    "  let c0 = (a0 + b0 + " ++ @int.toString (idx + 9) ++ "L) % m",
+    "  let s0 : StateRec = { a: a0, b: b0, c: c0, acc: cur % m, }"
+  ]
+  let bodyTail = ["  s64.acc", "}", ""]
+  joinLines (@array.concatChunks [header, steps, bodyHead, curLines, s0Lines, calls, bodyTail])
+
+fn genMbtStepCalls : Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genMbtStepCalls fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let cur = @int.toString fnIdx
+    let nxt = @int.toString (fnIdx + 1)
+    let _ = @mutableArray.push out ("  let s" ++ nxt ++ " = step_" ++ cur ++ "(s" ++ cur ++ ")")
+    genMbtStepCalls (fnIdx + 1) n out
+
+fn genMbtAppFolds : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genMbtAppFolds salt pos n out =
+  if pos >= n then ()
+  else
+    let p = @int.toString pos
+    let p1 = @int.toString (pos + 1)
+    let _ = @mutableArray.push out ("  let v" ++ p ++ " = @" ++ pkgName (48 + pos) ++ ".eval_pkg((t" ++ p ++ " + " ++ @int.toString (pos + 1 + salt) ++ "L) % m)")
+    let _ = @mutableArray.push out ("  let t" ++ p1 ++ " = (t" ++ p ++ " * 131L + v" ++ p ++ " + " ++ p1 ++ "L) % m")
+    genMbtAppFolds salt (pos + 1) n out
+
+pub fn genMbtApp : Int -> String
+pub fn genMbtApp salt =
+  let folds =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genMbtAppFolds salt 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let head = [
+    "///|",
+    "pub fn run_dag64() -> Int64 {",
+    "  let m : Int64 = 1000000007L",
+    "  let t0 : Int64 = (" ++ @int.toString salt ++ "L * 131L + 17L) % m"
+  ]
+  let tail = [
+    "  t16",
+    "}",
+    "",
+    "///|",
+    "fn main {",
+    "  println(\"dag64_checksum=\" + run_dag64().to_string())",
+    "}",
+    ""
+  ]
+  joinLines (@array.concatChunks [head, folds, tail])
+
+fn genStepsRust : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genStepsRust idx fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let ctor = opName4 ((idx + fnIdx) % 4) "NodeOp::AddOp" "NodeOp::MulOp" "NodeOp::XorOp" "NodeOp::MixOp"
+    let _ = @mutableArray.push out ("fn step_" ++ @int.toString fnIdx ++ "(st: StateRec) -> StateRec {")
+    let _ = @mutableArray.push out ("    apply_op(" ++ ctor ++ ", st, " ++ @int.toString (idx * 64 + fnIdx + 1) ++ ")")
+    let _ = @mutableArray.push out "}"
+    let _ = @mutableArray.push out ""
+    genStepsRust idx (fnIdx + 1) n out
+
+pub fn genRustLibCrate : Int -> String
+pub fn genRustLibCrate idx =
+  let deps = depsOf idx
+  let header = [
+    "enum NodeOp {",
+    "    AddOp,",
+    "    MulOp,",
+    "    XorOp,",
+    "    MixOp,",
+    "}",
+    "",
+    "struct StateRec {",
+    "    a: i64,",
+    "    b: i64,",
+    "    c: i64,",
+    "    acc: i64,",
+    "}",
+    "",
+    "fn apply_op(op: NodeOp, st: StateRec, k: i64) -> StateRec {",
+    "    const M: i64 = 1_000_000_007;",
+    "    let delta = match op {",
+    "        NodeOp::AddOp => (st.a + st.b + k * 131) % M,",
+    "        NodeOp::MulOp => (st.a * 37 + st.c + k) % M,",
+    "        NodeOp::XorOp => (st.b * 7 + st.c * 13 + k * 7) % M,",
+    "        NodeOp::MixOp => (((st.a + k) % 65536) * 11 + st.b) % M,",
+    "    };",
+    "    let na = (st.b + delta) % M;",
+    "    let nb = (st.c + k) % M;",
+    "    let nc = (na + 17) % M;",
+    "    let nacc = (st.acc * 131 + delta + nc) % M;",
+    "    StateRec {",
+    "        a: na,",
+    "        b: nb,",
+    "        c: nc,",
+    "        acc: nacc,",
+    "    }",
+    "}",
+    ""
+  ]
+  let steps =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genStepsRust idx 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let curLines =
+    if @array.len deps == 2 then
+      [
+        "    let a = " ++ pkgName (@array.getOr deps 0 0) ++ "::eval_pkg((seed + " ++ @int.toString (idx + 1) ++ ") % M);",
+        "    let b = " ++ pkgName (@array.getOr deps 1 0) ++ "::eval_pkg((seed + " ++ @int.toString (idx * 3 + 5) ++ ") % M);",
+        "    let cur = (a * 37 + b + " ++ @int.toString (idx + 17) ++ ") % M;"
+      ]
+    else
+      ["    let cur = seed;"]
+  let calls =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genRustStepCalls 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let bodyHead = ["pub fn eval_pkg(seed: i64) -> i64 {", "    const M: i64 = 1_000_000_007;"]
+  let s0Lines = [
+    "    let a0 = (cur + " ++ @int.toString (idx * 13 + 1) ++ ") % M;",
+    "    let b0 = (cur * 7 + " ++ @int.toString (idx * 5 + 3) ++ ") % M;",
+    "    let c0 = (a0 + b0 + " ++ @int.toString (idx + 9) ++ ") % M;",
+    "    let s0 = StateRec {",
+    "        a: a0,",
+    "        b: b0,",
+    "        c: c0,",
+    "        acc: cur % M,",
+    "    };"
+  ]
+  let bodyTail = ["    s64.acc", "}", ""]
+  joinLines (@array.concatChunks [header, steps, bodyHead, curLines, s0Lines, calls, bodyTail])
+
+fn genRustStepCalls : Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genRustStepCalls fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let cur = @int.toString fnIdx
+    let nxt = @int.toString (fnIdx + 1)
+    let _ = @mutableArray.push out ("    let s" ++ nxt ++ " = step_" ++ cur ++ "(s" ++ cur ++ ");")
+    genRustStepCalls (fnIdx + 1) n out
+
+fn genRustAppFolds : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genRustAppFolds salt pos n out =
+  if pos >= n then ()
+  else
+    let p = @int.toString pos
+    let p1 = @int.toString (pos + 1)
+    let _ = @mutableArray.push out ("    let v" ++ p ++ " = " ++ pkgName (48 + pos) ++ "::eval_pkg((t" ++ p ++ " + " ++ @int.toString (pos + 1 + salt) ++ ") % M);")
+    let _ = @mutableArray.push out ("    let t" ++ p1 ++ " = (t" ++ p ++ " * 131 + v" ++ p ++ " + " ++ p1 ++ ") % M;")
+    genRustAppFolds salt (pos + 1) n out
+
+pub fn genRustApp : Int -> String
+pub fn genRustApp salt =
+  let folds =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genRustAppFolds salt 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let expected = computeExpectedChecksum salt
+  let head = [
+    "fn run_dag64() -> i64 {",
+    "    const M: i64 = 1_000_000_007;",
+    "    let t0: i64 = (" ++ @int.toString salt ++ " * 131 + 17) % M;"
+  ]
+  let tail = [
+    "    t16",
+    "}",
+    "",
+    "fn main() {",
+    "    println!(\"dag64_checksum={}\", run_dag64());",
+    "}",
+    "",
+    "#[cfg(test)]",
+    "mod tests {",
+    "    use super::run_dag64;",
+    "",
+    "    #[test]",
+    "    fn dag_checksum() {",
+    "        assert_eq!(run_dag64(), " ++ expected ++ ");",
+    "    }",
+    "}",
+    ""
+  ]
+  joinLines (@array.concatChunks [head, folds, tail])
+
+fn genStepsGo : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genStepsGo idx fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let ctor = opName4 ((idx + fnIdx) % 4) "addOp" "mulOp" "xorOp" "mixOp"
+    let _ = @mutableArray.push out ("func step" ++ @int.toString fnIdx ++ "(st stateRec) stateRec {")
+    let _ = @mutableArray.push out ("\treturn applyOp(" ++ ctor ++ ", st, " ++ @int.toString (idx * 64 + fnIdx + 1) ++ ")")
+    let _ = @mutableArray.push out "}"
+    let _ = @mutableArray.push out ""
+    genStepsGo idx (fnIdx + 1) n out
+
+pub fn genGoLibPkg : Int -> String
+pub fn genGoLibPkg idx =
+  let name = pkgName idx
+  let deps = depsOf idx
+  let sortedDeps = @array.sortBy (\a b -> a - b) deps
+  let imports =
+    if @array.len sortedDeps == 2 then
+      [
+        "import (",
+        "\t\"dag64/" ++ pkgName (@array.getOr sortedDeps 0 0) ++ "\"",
+        "\t\"dag64/" ++ pkgName (@array.getOr sortedDeps 1 0) ++ "\"",
+        ")",
+        ""
+      ]
+    else
+      @array.empty ()
+  let head0 = ["package " ++ name, ""]
+  let head1 = [
+    "type nodeOp int",
+    "",
+    "const (",
+    "\taddOp nodeOp = iota",
+    "\tmulOp",
+    "\txorOp",
+    "\tmixOp",
+    ")",
+    "",
+    "type stateRec struct {",
+    "\ta, b, c, acc int64",
+    "}",
+    "",
+    "func applyOp(op nodeOp, st stateRec, k int64) stateRec {",
+    "\tconst m int64 = 1000000007",
+    "\tvar delta int64",
+    "\tswitch op {",
+    "\tcase addOp:",
+    "\t\tdelta = (st.a + st.b + k*131) % m",
+    "\tcase mulOp:",
+    "\t\tdelta = (st.a*37 + st.c + k) % m",
+    "\tcase xorOp:",
+    "\t\tdelta = (st.b*7 + st.c*13 + k*7) % m",
+    "\tdefault:",
+    "\t\tdelta = (((st.a+k)%65536)*11 + st.b) % m",
+    "\t}",
+    "\tna := (st.b + delta) % m",
+    "\tnb := (st.c + k) % m",
+    "\tnc := (na + 17) % m",
+    "\tnacc := (st.acc*131 + delta + nc) % m",
+    "\treturn stateRec{a: na, b: nb, c: nc, acc: nacc}",
+    "}",
+    ""
+  ]
+  let steps =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genStepsGo idx 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let curLines =
+    if @array.len deps == 2 then
+      [
+        "\ta := " ++ pkgName (@array.getOr deps 0 0) ++ ".EvalPkg((seed + " ++ @int.toString (idx + 1) ++ ") % m)",
+        "\tb := " ++ pkgName (@array.getOr deps 1 0) ++ ".EvalPkg((seed + " ++ @int.toString (idx * 3 + 5) ++ ") % m)",
+        "\tcur := (a*37 + b + " ++ @int.toString (idx + 17) ++ ") % m"
+      ]
+    else
+      ["\tcur := seed"]
+  let goCalls =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genGoStepCalls 0 64 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let bodyHead = ["func EvalPkg(seed int64) int64 {", "\tconst m int64 = 1000000007"]
+  let s0Lines = [
+    "\ta0 := (cur + " ++ @int.toString (idx * 13 + 1) ++ ") % m",
+    "\tb0 := (cur*7 + " ++ @int.toString (idx * 5 + 3) ++ ") % m",
+    "\tc0 := (a0 + b0 + " ++ @int.toString (idx + 9) ++ ") % m",
+    "\ts0 := stateRec{a: a0, b: b0, c: c0, acc: cur % m}"
+  ]
+  let bodyTail = ["\treturn s64.acc", "}", ""]
+  joinLines (@array.concatChunks [head0, imports, head1, steps, bodyHead, curLines, s0Lines, goCalls, bodyTail])
+
+fn genGoStepCalls : Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genGoStepCalls fnIdx n out =
+  if fnIdx >= n then ()
+  else
+    let cur = @int.toString fnIdx
+    let nxt = @int.toString (fnIdx + 1)
+    let _ = @mutableArray.push out ("\ts" ++ nxt ++ " := step" ++ cur ++ "(s" ++ cur ++ ")")
+    genGoStepCalls (fnIdx + 1) n out
+
+fn genGoAppImports : Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genGoAppImports pos n out =
+  if pos >= n then ()
+  else
+    let _ = @mutableArray.push out ("\t\"dag64/" ++ pkgName (48 + pos) ++ "\"")
+    genGoAppImports (pos + 1) n out
+
+fn genGoAppFolds : Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn genGoAppFolds salt pos n out =
+  if pos >= n then ()
+  else
+    let p = @int.toString pos
+    let p1 = @int.toString (pos + 1)
+    let _ = @mutableArray.push out ("\tv" ++ p ++ " := " ++ pkgName (48 + pos) ++ ".EvalPkg((t" ++ p ++ " + " ++ @int.toString (pos + 1 + salt) ++ ") % m)")
+    let _ = @mutableArray.push out ("\tt" ++ p1 ++ " := (t" ++ p ++ "*131 + v" ++ p ++ " + " ++ p1 ++ ") % m")
+    genGoAppFolds salt (pos + 1) n out
+
+pub fn genGoApp : Int -> String
+pub fn genGoApp salt =
+  let imports =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = @mutableArray.push out "\t\"fmt\""
+      let _ = @mutableArray.push out ""
+      let _ = genGoAppImports 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let folds =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = genGoAppFolds salt 0 16 out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let head = ["package main", "", "import ("]
+  let mid = [
+    ")",
+    "",
+    "func runDag64() int64 {",
+    "\tconst m int64 = 1000000007",
+    "\tt0 := int64(" ++ @int.toString salt ++ "*131+17) % m"
+  ]
+  let tail = [
+    "\treturn t16",
+    "}",
+    "",
+    "func main() {",
+    "\tfmt.Printf(\"dag64_checksum=%d\\n\", runDag64())",
+    "}",
+    ""
+  ]
+  joinLines (@array.concatChunks [head, imports, mid, folds, tail])

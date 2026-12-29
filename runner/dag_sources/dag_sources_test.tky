@@ -1,0 +1,21 @@
+-- Blackbox unit tests for @dag_sources
+
+test "packages12 and deps12 match 12-package DAG topology" =
+  let pkgs = @dag_sources.packages12 ()
+  let _ = @test.assertEq (@array.len pkgs) 12
+  let _ = @test.assertEq (@dag_sources.aliasOf "p11_app") "p11"
+  let _ = @test.assertEq (@array.len (@dag_sources.deps12 "p00_base")) 0
+  let _ = @test.assertEq (@array.len (@dag_sources.deps12 "p11_app")) 5
+  @test.assertEq (@array.len (@dag_sources.depsOf 0)) 0
+
+test "12-pkg and 65-pkg template generators produce deterministic sources" =
+  let c1 = @dag_sources.computeExpectedChecksum 1
+  let c2 = @dag_sources.computeExpectedChecksum 2
+  let _ = @test.assertTrue (@str.len c1 > 0 && c1 != c2)
+  let _ = @test.assertTrue (@str.contains (@dag_sources.tkySource12 "p11_app" 1) "dag_checksum=")
+  let _ = @test.assertTrue (@str.contains (@dag_sources.rustSource12 "p11_app" 1) "dag_checksum=")
+  let _ = @test.assertTrue (@str.contains (@dag_sources.bloodSource12 "p11_app" 1) "dag_checksum=")
+  let _ = @test.assertTrue (@str.contains (@dag_sources.genTkyLibPkg 0) "NodeOp_p00")
+  let _ = @test.assertTrue (@str.contains (@dag_sources.genBloodApp 1) "dag64_checksum=")
+  let _ = @test.assertEq (@array.len (@dag_sources.genJsDag12Fixture 1)) 13
+  @test.assertEq (@array.len (@dag_sources.genJsDag65Fixture 1 c1)) 66

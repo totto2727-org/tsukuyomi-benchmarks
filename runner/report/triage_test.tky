@@ -1,0 +1,251 @@
+-- Blackbox unit tests for bidirectional triage (@report)
+
+fn mkWk : String -> String -> String -> F64 -> @model.WorkloadResult
+fn mkWk suite workload target medianMs =
+  @model.WorkloadResult {
+    suite = suite,
+    workload = workload,
+    target = target,
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = medianMs,
+    medianMs = medianMs,
+    p95Ms = medianMs,
+    maxMs = Some medianMs,
+    samplesMs = [medianMs],
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = None,
+    sizeJustification = None,
+    checksum = "123",
+    verified = true,
+    liveAllocations = if @model.isTkyTarget target then Some 0 else None,
+    rcLeakStderrHits = None,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+
+test "flags P0 at 5x, CRITICAL >=10x at 10x, and P1 between 2x and 5x" =
+  let comp = mkWk "suite-std" "sample_task" "rust-native" 10.0
+  let p1 = @report.computeTriage (@report.TriageInput {
+    workloads = [mkWk "suite-std" "sample_task" "tky-native" 20.0, comp],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty ()
+  })
+  let _ =
+    if @array.len p1 == 1 then
+      let item = @array.at p1 0
+      let _ = @test.assertEq item.severity "P1"
+      @test.assertEq item.critical10x false
+    else
+      @test.assertTrue false
+  let p0 = @report.computeTriage (@report.TriageInput {
+    workloads = [mkWk "suite-std" "sample_task" "tky-native" 50.0, comp],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty ()
+  })
+  let _ =
+    if @array.len p0 == 1 then
+      let item = @array.at p0 0
+      let _ = @test.assertEq item.severity "P0"
+      @test.assertEq item.critical10x false
+    else
+      @test.assertTrue false
+  let crit = @report.computeTriage (@report.TriageInput {
+    workloads = [mkWk "suite-std" "sample_task" "tky-native" 100.0, comp],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty ()
+  })
+  if @array.len crit == 1 then
+    let item = @array.at crit 0
+    let _ = @test.assertEq item.severity "P0"
+    @test.assertEq item.critical10x true
+  else
+    @test.assertTrue false
+
+test "flags FAIRNESS_AUDIT_NEEDED at <=0.5x and excludes >0.5x on non-tight tasks" =
+  let comp = mkWk "suite-std" "sample_task" "rust-native" 100.0
+  let half = @report.computeTriage (@report.TriageInput {
+    workloads = [mkWk "suite-std" "sample_task" "tky-native" 50.0, comp],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty ()
+  })
+  let _ =
+    if @array.len half == 1 then
+      let item = @array.at half 0
+      let _ = @test.assertEq item.severity "FAIRNESS_AUDIT_NEEDED"
+      @test.assertTrue (@report.isUnresolvedTriageItem item)
+    else
+      @test.assertTrue false
+  let clean = @report.computeTriage (@report.TriageInput {
+    workloads = [mkWk "suite-std" "sample_task" "tky-native" 51.0, comp],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty ()
+  })
+  @test.assertEq (@array.len clean) 0
+
+test "flags tight compute wins below 0.85x and respects verified_fair vs pending" =
+  let comp = mkWk "suite-core" "w1_pure_cpu" "rust-native" 100.0
+  let baseTky = mkWk "suite-core" "w1_pure_cpu" "tky-native" 80.0
+  let tky = @model.WorkloadResult {
+    suite = baseTky.suite,
+    workload = baseTky.workload,
+    target = baseTky.target,
+    buildProfile = None,
+    runtime = None,
+    tightCompute = Some true,
+    minMs = baseTky.minMs,
+    medianMs = baseTky.medianMs,
+    p95Ms = baseTky.p95Ms,
+    maxMs = baseTky.maxMs,
+    samplesMs = baseTky.samplesMs,
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = None,
+    sizeJustification = None,
+    checksum = baseTky.checksum,
+    verified = true,
+    liveAllocations = Some 0,
+    rcLeakStderrHits = None,
+    abbaOrder = baseTky.abbaOrder
+  }
+  let pending = @report.computeTriage (@report.TriageInput {
+    workloads = [tky, comp],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty ()
+  })
+  let _ =
+    if @array.len pending == 1 then
+      let item = @array.at pending 0
+      let _ = @test.assertEq item.severity "FAIRNESS_AUDIT_NEEDED"
+      @test.assertTrue (@report.isUnresolvedTriageItem item)
+    else
+      @test.assertTrue false
+  let verified = @model.FairnessAudit {
+    implAllocCopy = "ok",
+    apiBuffering = "ok",
+    algorithmEquivalence = "ok",
+    buildOptStripFlags = "ok",
+    auditStatus = "verified_fair",
+    auditNote = "Equivalent implementations and flags."
+  }
+  let resolved = @report.computeTriage (@report.TriageInput {
+    workloads = [tky, comp],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = [("w1_pure_cpu:tky-native:rust-native:speed", verified)]
+  })
+  if @array.len resolved == 1 then
+    @test.assertEq (@report.isUnresolvedTriageItem (@array.at resolved 0)) false
+  else
+    @test.assertTrue false
+
+test "flags size, Perceus leaks, RSS, scaling breaks, and excludes N/A" =
+  let tky = @model.WorkloadResult {
+    suite = "suite-std",
+    workload = "sample_task",
+    target = "tky-native",
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = 10.0,
+    medianMs = 10.0,
+    p95Ms = 10.0,
+    maxMs = Some 10.0,
+    samplesMs = [10.0],
+    peakRssBytes = Some 500.0,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = Some (@model.ArtifactSize {
+      sizeBytesRaw = 1000,
+      sizeBytesStripped = Some 100,
+      sizeBytesZstd = None,
+      sizeBytesGzip = None,
+      sizeBytesBrotli = None,
+      wasmImportsCount = None,
+      sectionBreakdown = None
+    }),
+    sizeJustification = None,
+    checksum = "123",
+    verified = true,
+    liveAllocations = Some 3,
+    rcLeakStderrHits = None,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+  let comp = @model.WorkloadResult {
+    suite = "suite-std",
+    workload = "sample_task",
+    target = "rust-native",
+    buildProfile = None,
+    runtime = None,
+    tightCompute = None,
+    minMs = 10.0,
+    medianMs = 10.0,
+    p95Ms = 10.0,
+    maxMs = Some 10.0,
+    samplesMs = [10.0],
+    peakRssBytes = Some 100.0,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = Some (@model.ArtifactSize {
+      sizeBytesRaw = 200,
+      sizeBytesStripped = Some 200,
+      sizeBytesZstd = None,
+      sizeBytesGzip = None,
+      sizeBytesBrotli = None,
+      wasmImportsCount = None,
+      sectionBreakdown = None
+    }),
+    sizeJustification = None,
+    checksum = "123",
+    verified = true,
+    liveAllocations = None,
+    rcLeakStderrHits = None,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+  let naTask = mkWk "suite-std" "na_task" "tky-native" 999.0
+  let items = @report.computeTriage (@report.TriageInput {
+    workloads = [tky, comp, naTask],
+    scaling = [@model.ScalingResult {
+      suite = "suite-parallel",
+      workload = "work_stealing_scale",
+      target = "tky-native",
+      threads1Ms = 100.0,
+      threads2Ms = 95.0,
+      threads4Ms = 95.0,
+      threads8Ms = 105.0,
+      speedup8t = 0.95,
+      scalingBreak = true
+    }],
+    naEntries = [@model.NaEntry { suite = "suite-std", workload = "na_task", target = "tky-native", reason = "N/A test" }],
+    audits = @array.empty ()
+  })
+  let keys = @array.map itemKey items
+  @test.assertTrue (@model.strArrayContains keys "rc_leak:P0")
+  @test.assertTrue (@model.strArrayContains keys "rss:P0")
+  @test.assertTrue (@model.strArrayContains keys "size_raw:P0")
+  @test.assertTrue (@model.strArrayContains keys "size_stripped:FAIRNESS_AUDIT_NEEDED")
+  @test.assertTrue (@model.strArrayContains keys "scaling:P0")
+  let hasNa = hasNaLoop items 0 (@array.len items)
+  @test.assertEq hasNa false
+
+fn itemKey : @model.TriageItem -> String
+fn itemKey it = it.category ++ ":" ++ it.severity
+
+fn hasNaLoop : Array @model.TriageItem -> Int -> Int -> Bool
+fn hasNaLoop xs i n =
+  if i < 0 || i >= n || i >= @array.len xs then false
+  else if (@array.at xs i).workload == "na_task" then true
+  else hasNaLoop xs (i + 1) n

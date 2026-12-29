@@ -1,86 +1,59 @@
 # tsukuyomi-benchmarks
 
+## Strict pure-Tsukuyomi policy
+
+- All benchmark runner, comparison, triage, DAG generation, and automation scripts MUST be written in Tsukuyomi (`.tky` / `.tkyx`), except minimal bootstrap scripts when required to launch the toolchain.
+- Only comparison benchmark target workloads under `suites/*/{rust,go,moonbit,blood,js,nsh}` remain in comparison languages.
+- When `tky` or `std/` lacks a required runtime or stdlib API, do NOT escape to Node/TS, Python, or shell scripts as a workaround. First verify whether existing `std/` packages solve it cleanly; if the gap is in `tky` or `std/` itself, document and escalate the exact API requirements so they are added to `tsukuyomi-lang`.
+
 ## Repository structure
 
-| Path                      | Maintained content                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `scripts/`                | Effect TypeScript benchmark runner, schemas, tool discovery, summary, and SVG charts. |
-| `compiler_bench/`         | Effect TypeScript 12-package DAG generator (`generate.ts`) and source modules.        |
-| `rust/`                   | Rust native release benchmark (`Cargo.toml`, `src/main.rs`).                          |
-| `go/`                     | Go native release benchmark (`go.mod`, `main.go`) built with `-trimpath`.             |
-| `haskell/`                | GHC native benchmark (`Main.hs`), checked with `-Wall -Werror -fno-code`.             |
-| `moonbit/`                | MoonBit benchmark targets (`moon.mod`, `bench/`, `cmd/`, `run-js.ts`, `run-wasm.ts`). |
-| `tsukuyomi/`              | Tsukuyomi workloads and `run-wasm-js.ts` JSPI + `effect@4.1.5` runner.                |
-| `typescript/`             | Plain and `effect@4.1.5` TypeScript benchmark sources (`src/`).                       |
-| `results/`                | Measured report (`SUMMARY.md`, `latest.json`) and generated charts (`charts/*.svg`).  |
-| `.github/workflows/`      | CI (`check`), actions lockfile check (`verify`), and `actions.lock`.                  |
-| `flake.nix`, `flake.lock` | Nix devShells (`default` and hook-free `ci`) for `ghc`, `go`, `nixfmt`, `just`.       |
+| Path | Maintained content |
+| --- | --- |
+| `runner/tky.mod` | Multi-package pure Tsukuyomi runner workspace (`module "tky_bench"`). |
+| `runner/model/` | v1/v2 report schema, JSON codecs, suite manifest, run ID helpers, and baseline discovery. |
+| `runner/blood/` | Blood CLI tool mapping and release manifest parser. |
+| `runner/dag_sources/` | 12-package (`tky`/`rust`/`blood`) and 65-package DAG topology, checksum evaluator, and templates. |
+| `runner/dag_sources_extra/` | 12-package Go and MoonBit DAG source templates. |
+| `runner/dag/` | Multi-language 12/65-package workspace generator (`generate-dag`). |
+| `runner/report/` | Bidirectional triage, fail-closed gates, `--tsukuyomi-only` merge, comparison engine, and Markdown renderers. |
+| `runner/exec/` | Execution types, capability layers, ABBA/statistics/RSS/RC-leak/checksum parsers, and `tky` arg builders. |
+| `runner/pipeline/` | Exclusive lock metadata, conflict checks, suite CSV parser, and POSIX remote command builder. |
+| `runner/cli/` | Native CLI binary (`compare`, `triage`, `generate-dag`, `blood`, `run --dry-run`). |
+| `suites/` | Benchmark suites (`suite-compile`, `suite-core`, `suite-mono`, `suite-parallel`, `suite-std`, `suite-ui`). |
+| `blood/` | Blood release manifest (`releases.json`) and transitional `cli.ts`. |
+| `results/` | Saved historical benchmark reports, comparisons, and fairness audit manifests (preserve untouched). |
+| `scripts/` | Transitional v2 TypeScript runner kept solely until Pass 2 wires live execution APIs. |
+| `.github/workflows/` | CI workflows and `actions.lock`. |
+| `flake.nix`, `flake.lock` | Nix development shells (`nixfmt`, Go, Git, benchmark tooling). |
+
+> **Migration status (Option B Pass 1):** All pure-`.tky` runner packages under `runner/` are active and verified. Legacy `scripts/*.ts`, `blood/cli.ts`, `suites/suite-compile/dag/*.ts`, `package.json`, and `pnpm-lock.yaml` remain only for differential verification until Pass 2 connects `runner/exec` and `runner/pipeline` to five new `tky` runtime APIs (`@clock.monoNs`, structured `@proc`, `@fs.mkdir`/`@fs.cwd`/`@fs.rename`, `@sys` PID/kill/signals/host metadata, and `std/compress` compression levels), after which legacy TypeScript runner files are removed together.
 
 ## Development commands
 
-### Execution rules
+Run commands from the repository root (`TKY` points to the `tky 0.3.0+` toolchain binary):
 
-- Run all commands from the repository root.
-- Do not modify `/Users/totto2727/.orca/bots/ai/work/repos/tsukuyomi` or any other external repository.
-- Use `nix develop .#ci --command ...` for automated Go, Haskell, and Nix commands to avoid interactive hook prompts.
-- Pass `--no-write` during CI smoke checks to keep `results/` unchanged.
+- `tky fmt --check runner` — verify formatting across all runner packages.
+- `tky check --no-fmt --no-plugins --deny-warn --output-json runner` — verify 0 warnings and 0 diagnostics.
+- `tky prove --no-sync runner` — prove all contract and bounds obligations.
+- `TKY_RT_STATS=1 tky test runner` — run all blackbox unit tests and verify 0 Perceus RC leaks.
+- `tky build --release runner/cli` — build the native `tky-bench` CLI binary.
+- `nixfmt --check flake.nix` — verify Nix formatting.
 
-### Standard tasks
-
-- `vp install --frozen-lockfile` — install locked JavaScript dependencies (`pnpm-lock.yaml`).
-- `vp check` — run formatting (`oxfmt`), `@totto2727/oxlint` lint, and TypeScript type checks without edits.
-- `vp run check` — run `check:js`, `check:nix`, `check:rust`, `check:go`, `check:moon`, and `check:haskell`.
-- `vp run fix` — run `fix:js`, `fix:nix`, `fix:rust`, and `fix:go`.
-- `vp run build` — build TypeScript, Rust, Go (`-trimpath -ldflags="-s -w"`), MoonBit, and Haskell artifacts after checks pass.
-- `vp run test` — run one smoke iteration (`--iterations 1 --skip-compiler --no-write`) and verify 52/52 checksums and 0 Perceus leaks.
-- `vp run charts` — regenerate `results/charts/*.svg` from `results/latest.json`.
-- `vp run bench` — run the 5-iteration rebuild sweep (`--warmup 1`) and write `results/latest.json`, `results/SUMMARY.md`, and `results/charts/*.svg`.
-- `vp run --no-cache ci` — run `check`, `build`, and `test` without task cache hits.
-
-## Architecture
-
-### Task graph and cache boundaries
-
-- `vite.config.ts` declares `dependsOn` edges from `build:*` to the matching `check:*` task to prevent `_build/` and `target/` races.
-- `build:ts` caches `typescript/dist/**` keyed on `typescript/tsconfig.json`, `typescript/src/**`, `package.json`, and `pnpm-lock.yaml`.
-- `check:nix` caches on `flake.nix`.
-- `test`, `charts`, `bench`, and native multi-language builds set `cache: false`.
-- `ci` runs `check`, `build`, and `test`; `bench` stays outside `ci`.
-
-### Naming and toolchain resolution
-
-- Standardize compiler Wasm references on `tky.wasm`; `scripts/tools.ts` checks `_build/wasm/tky.wasm` first with a temporary fallback to `_build/wasm/tsukuyomi.wasm`.
-- Build Tsukuyomi targets with `tky build --release` (C11 `-O3`), `tky build --backend c` (dev), and `tky build --target wasm-jspi --emit-js --release` (Binaryen `wasm-opt -O3`).
-- `scripts/tools.ts` resolves Binaryen `wasm-opt` (`TKY_WASM_OPT`, `PATH`, or Nix store) and exposes it via both `TKY_WASM_OPT` and `PATH` in `buildTkyEnv`.
-- `scripts/runtime-suite.ts` and `scripts/compiler-suite.ts` skip unavailable external toolchains unless `--require-all` is set.
-- `scripts/compiler-suite.ts` probes `tky build --help` for `build-stats` and decodes `--build-stats` JSON via Effect `Schema`.
-- `flake.nix` omits `pkgs.nodejs` so Vite+'s managed `node`, `pnpm`, and `vp` binaries are never shadowed.
-
-## Development tools
-
-- **Vite+ (`vp`)**: Unified formatter, linter, type-check runner, and multi-language task DAG runner.
-- **`@totto2727/oxlint`**: Shared lint preset imported via `@totto2727/oxlint/preset` with zero project-specific rule weakenings.
-- **`@totto2727/gitignore-patterns`**: Supplies root-anchored ignore patterns to `fmt.ignorePatterns` and `lint.ignorePatterns`.
-- **`gh-actions-lock`**: Pins direct and transitive GitHub Actions in `.github/workflows/actions.lock` (`verify-lockfile.yaml`).
-- **Nix (`flake.nix`)**: Supplies `ghc`, `go`, `nixfmt`, `just`, and `git` via `default` and hook-free `ci` devShells.
-
-## Package-specific rules
+## Guardrails and repository rules
 
 - Keep the `@AGENTS.md` import in `CLAUDE.md`.
-- Keep `effect` pinned to `4.1.5` and `typescript` pinned to `6.0.3` for benchmark parity.
-- Do not add `readonly`, `Readonly*`, `Layer.merge`, `Layer.mergeAll`, `Reflect.*`, `JSON.parse`, `allow(`, `#[allow(`, or shell heredocs (`<<`).
-- Use `BigInt('...')` string literals for values other than `0` and `1` and derive immutable data types from Effect `Schema`.
-- Keep functions within `max-params: 3`, avoid magic numbers outside `0` and `1`, and put at most one class per TypeScript file.
-- Use `oxlint-disable-next-line <rule> -- <reason>` only for unavoidable hot benchmark loops, CLI boundaries, or generated-wrapper imports.
-- Keep `go/main.go` clean under `gofmt` and `go vet ./...`; keep `rust/src/main.rs` clean under `cargo fmt --check` and `clippy -D warnings`.
-- Keep `haskell/Main.hs` clean under `ghc -Wall -Werror -fno-code`.
-- Ensure generated files in `compiler_bench/workspaces/`, `compiler_bench/_generated/`, `_build/`, `target/`, `dist/`, `result/`, and `node_modules/` stay gitignored.
+- Keep every non-generated `.tky` file `<= 2,000` lines and each package's production and test totals each `<= 10,000` lines.
+- Use explicit `import` entries in `tky.pkg` (no `using`, no lint-suppression pragmas, no shell heredocs `<<`).
+- Use `@platform.pathJoin` instead of concatenating filesystem paths with `++ "/"`.
+- Never compare computed `F64` values with `==` or `!=`; use `@float.isApproxEq` or ordering comparisons.
+- Do not modify `results/` historical reports during verification runs; direct temporary build/test outputs to `/tmp/tky-bench-*` and delete them when done.
+- Do not introduce Python scripts (`*.py`), ad-hoc `.mjs`/`.sh` helpers, or `vp` tooling references.
+- Do not push when `origin` push URL is `DISABLED_NO_PUSH`; do not modify external repositories such as `tsukuyomi-lang`.
+- Maintain strict public hygiene: omit private host paths, internal IPs, and sensitive internal details.
 
 ## Task-specific documentation
 
-- When verifying target parity, reviewing charts, or adding a language target: [README.md](./README.md).
-- When checking the canonical 514-entry compatibility matrix pointer: [COMPATIBILITY.md](./COMPATIBILITY.md).
-- When updating external revisions, CI action SHAs, or observed toolchains: [REFERENCES.md](./REFERENCES.md).
-- When checking or refreshing `.github/workflows/actions.lock`: [.github/workflows/verify-lockfile.yaml](./.github/workflows/verify-lockfile.yaml).
-
-_This AGENTS.md was generated from the [write-agents-md skill](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/write-agents-md/SKILL.md) and [AGENTS template](https://github.com/totto2727-org/agent/blob/main/plugins/totto2727-documentation/skills/write-agents-md/assets/template.md.jinja)._
+- [README.md](./README.md) — benchmark overview and target parity notes.
+- [COMPATIBILITY.md](./COMPATIBILITY.md) — compatibility matrix pointer.
+- [REFERENCES.md](./REFERENCES.md) — external revisions and toolchains.
