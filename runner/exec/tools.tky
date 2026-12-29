@@ -248,6 +248,10 @@ pub fn resolveTools repoRoot tkyBinOverride bloodBinOverride effectEntryOverride
   let wasmtime = firstNonEmptyOpt (optNonEmptyEnv "TKY_WASMTIME") (findInDirs dirs "wasmtime")
   let stripFound = firstNonEmptyOpt (findInDirs dirs "strip") (findInDirs dirs "llvm-strip")
   let git = findInDirs dirs "git"
+  let taskset =
+    firstNonEmptyOpt
+      (findInDirs dirs "taskset")
+      (findInDirs ["/usr/bin", "/bin"] "taskset")
   ResolvedTools {
     repoRoot = repoRoot,
     tky = tky,
@@ -269,6 +273,7 @@ pub fn resolveTools repoRoot tkyBinOverride bloodBinOverride effectEntryOverride
     wasmtime = wasmtime,
     strip = stripFound,
     git = git,
+    taskset = taskset,
     effectEntry = resolveEffectEntry repoRoot tky effectEntryOverride
   }
 

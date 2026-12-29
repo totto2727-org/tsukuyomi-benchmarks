@@ -485,6 +485,13 @@ fn decodePipelineGateResult v =
         | _ -> Err "gates: invalid string array"
     | _ -> Err "gates: invalid or missing field"
 
+fn getStrOptFallback : @json.JsonValue -> String -> String -> String -> Result (Option String) String
+fn getStrOptFallback obj primary fallback ctx =
+  match getStrOpt obj primary ctx with
+    | Err e -> Err e
+    | Ok (Some v) -> Ok (Some v)
+    | Ok None -> getStrOpt obj fallback ctx
+
 fn decodePipelineMetadata : @json.JsonValue -> Result PipelineMetadata String
 fn decodePipelineMetadata v =
   match (
@@ -499,9 +506,10 @@ fn decodePipelineMetadata v =
     getBoolOpt v "tsukuyomi_only" "pipeline",
     getStrOpt v "inherited_from_run_id" "pipeline",
     getStrOpt v "inherited_from_path" "pipeline",
-    getArrOpt v "inherited_targets" "pipeline"
+    getArrOpt v "inherited_targets" "pipeline",
+    getStrOptFallback v "cpu_pin" "cpuPin" "pipeline"
   ) with
-    | (Ok runId, Ok mode, Ok sshHost, Ok suitesRaw, Ok prevPath, Ok singlePath, Ok cmpPath, Ok submitted, Ok tkyOnly, Ok inhRunId, Ok inhPath, Ok inhTargetsRaw) ->
+    | (Ok runId, Ok mode, Ok sshHost, Ok suitesRaw, Ok prevPath, Ok singlePath, Ok cmpPath, Ok submitted, Ok tkyOnly, Ok inhRunId, Ok inhPath, Ok inhTargetsRaw, Ok cpuPinOpt) ->
       if mode != "local" && mode != "ssh" then
         Err ("pipeline: invalid mode " ++ mode)
       else
@@ -530,7 +538,8 @@ fn decodePipelineMetadata v =
                   tsukuyomiOnly = tkyOnly,
                   inheritedFromRunId = inhRunId,
                   inheritedFromPath = inhPath,
-                  inheritedTargets = inhTargets
+                  inheritedTargets = inhTargets,
+                  cpuPin = cpuPinOpt
                 })
     | _ -> Err "pipeline: invalid or missing field"
 
@@ -624,8 +633,9 @@ pub fn decodeV2ReportValue root =
                         | Ok p -> Ok (Some p)
                         | Err e -> Err e
                     | Err e -> Err e
-                match (cliRes, cleanupVerRes, cleanupRes, gatesRes, pipeRes) with
-                  | (Ok cliCommands, Ok cleanupVerified, Ok cleanup, Ok gates, Ok pipeline) ->
+                let cpuPinRes = getStrOptFallback root "cpuPin" "cpu_pin" "report"
+                match (cliRes, cleanupVerRes, cleanupRes, gatesRes, pipeRes, cpuPinRes) with
+                  | (Ok cliCommands, Ok cleanupVerified, Ok cleanup, Ok gates, Ok pipeline, Ok cpuPin) ->
                     Ok (BenchmarkV2Report {
                       schemaVersion = "2.0.0",
                       runId = runId,
@@ -644,7 +654,8 @@ pub fn decodeV2ReportValue root =
                       cleanupVerified = cleanupVerified,
                       cleanup = cleanup,
                       gates = gates,
-                      pipeline = pipeline
+                      pipeline = pipeline,
+                      cpuPin = cpuPin
                     })
                   | _ -> Err "report: invalid optional section"
               | _ -> Err "report: invalid core section"

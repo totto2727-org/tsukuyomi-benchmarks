@@ -44,44 +44,49 @@ fn runLocalWorkerMode cfg =
       | Some r -> r
       | None -> @platform.pathJoin workDir "raw-report.json"
   let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin cfg.effectEntry
-  let host = @exec.captureHostInfo ()
-  let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
-  let opts = @suites.SuiteExecOptions {
-    tools = tools,
-    workDir = workDir,
-    rounds = cfg.rounds,
-    warmup = cfg.warmup,
-    tsukuyomiOnly = cfg.tsukuyomiOnly,
-    filter = cfg.filter,
-    timeoutMs = cfg.timeoutMs
-  }
-  match @suites.runSuites opts cfg.suites with
+  match @exec.resolveCpuPinForSuites cfg.cpuPin cfg.suites tools.taskset with
     | Err e -> Err e
-    | Ok batch ->
-      let naEntries = collectAllNaEntries ()
-      let rawReport = @model.BenchmarkV2Report {
-        schemaVersion = @model.schemaVersion (),
-        runId = None,
-        timestamp = @exec.wallIsoUtc (),
-        host = host,
-        tools = versions,
-        iterations = cfg.rounds,
+    | Ok cpuPinCfg ->
+      let host = @exec.captureHostInfo ()
+      let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
+      let opts = @suites.SuiteExecOptions {
+        tools = tools,
+        workDir = workDir,
+        rounds = cfg.rounds,
         warmup = cfg.warmup,
-        compile = batch.compile,
-        cliCommands = Some batch.cliCommands,
-        workloads = batch.workloads,
-        scaling = batch.scaling,
-        naEntries = naEntries,
-        triage = @array.empty (),
-        fairnessAudits = @array.empty (),
-        cleanupVerified = None,
-        cleanup = None,
-        gates = None,
-        pipeline = None
+        tsukuyomiOnly = cfg.tsukuyomiOnly,
+        filter = cfg.filter,
+        timeoutMs = cfg.timeoutMs,
+        cpuPin = cpuPinCfg
       }
-      match atomicWriteText rawOut (@model.encodeV2ReportPretty rawReport) with
+      match @suites.runSuites opts cfg.suites with
         | Err e -> Err e
-        | Ok _ -> Ok ("worker ok -> " ++ rawOut)
+        | Ok batch ->
+          let naEntries = collectAllNaEntries ()
+          let rawReport = @model.BenchmarkV2Report {
+            schemaVersion = @model.schemaVersion (),
+            runId = None,
+            timestamp = @exec.wallIsoUtc (),
+            host = host,
+            tools = versions,
+            iterations = cfg.rounds,
+            warmup = cfg.warmup,
+            compile = batch.compile,
+            cliCommands = Some batch.cliCommands,
+            workloads = batch.workloads,
+            scaling = batch.scaling,
+            naEntries = naEntries,
+            triage = @array.empty (),
+            fairnessAudits = @array.empty (),
+            cleanupVerified = None,
+            cleanup = None,
+            gates = None,
+            pipeline = None,
+            cpuPin = Some cpuPinCfg.label
+          }
+          match atomicWriteText rawOut (@model.encodeV2ReportPretty rawReport) with
+            | Err e -> Err e
+            | Ok _ -> Ok ("worker ok -> " ++ rawOut)
 
 fn collectAllNaEntries : Unit -> Array @model.NaEntry
 fn collectAllNaEntries () =
@@ -133,40 +138,45 @@ fn executeLocalStaged cfg repoRoot runId stageDir =
             | Err e -> Err e
             | Ok _ ->
               let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin cfg.effectEntry
-              let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
-              let opts = @suites.SuiteExecOptions {
-                tools = tools,
-                workDir = stageDir,
-                rounds = cfg.rounds,
-                warmup = cfg.warmup,
-                tsukuyomiOnly = cfg.tsukuyomiOnly,
-                filter = cfg.filter,
-                timeoutMs = cfg.timeoutMs
-              }
-              match @suites.runSuites opts cfg.suites with
+              match @exec.resolveCpuPinForSuites cfg.cpuPin cfg.suites tools.taskset with
                 | Err e -> Err e
-                | Ok batch ->
-                  let naEntries = collectAllNaEntries ()
-                  Ok (@model.BenchmarkV2Report {
-                    schemaVersion = @model.schemaVersion (),
-                    runId = Some runId,
-                    timestamp = @exec.wallIsoUtc (),
-                    host = host,
-                    tools = versions,
-                    iterations = cfg.rounds,
+                | Ok cpuPinCfg ->
+                  let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
+                  let opts = @suites.SuiteExecOptions {
+                    tools = tools,
+                    workDir = stageDir,
+                    rounds = cfg.rounds,
                     warmup = cfg.warmup,
-                    compile = batch.compile,
-                    cliCommands = Some batch.cliCommands,
-                    workloads = batch.workloads,
-                    scaling = batch.scaling,
-                    naEntries = naEntries,
-                    triage = @array.empty (),
-                    fairnessAudits = @array.empty (),
-                    cleanupVerified = None,
-                    cleanup = None,
-                    gates = None,
-                    pipeline = None
-                  })
+                    tsukuyomiOnly = cfg.tsukuyomiOnly,
+                    filter = cfg.filter,
+                    timeoutMs = cfg.timeoutMs,
+                    cpuPin = cpuPinCfg
+                  }
+                  match @suites.runSuites opts cfg.suites with
+                    | Err e -> Err e
+                    | Ok batch ->
+                      let naEntries = collectAllNaEntries ()
+                      Ok (@model.BenchmarkV2Report {
+                        schemaVersion = @model.schemaVersion (),
+                        runId = Some runId,
+                        timestamp = @exec.wallIsoUtc (),
+                        host = host,
+                        tools = versions,
+                        iterations = cfg.rounds,
+                        warmup = cfg.warmup,
+                        compile = batch.compile,
+                        cliCommands = Some batch.cliCommands,
+                        workloads = batch.workloads,
+                        scaling = batch.scaling,
+                        naEntries = naEntries,
+                        triage = @array.empty (),
+                        fairnessAudits = @array.empty (),
+                        cleanupVerified = None,
+                        cleanup = None,
+                        gates = None,
+                        pipeline = None,
+                        cpuPin = Some cpuPinCfg.label
+                      })
       let _ = (@fs.removeAll stageDir) |> catch | IoError { message = _ } -> ()
       let _ = releaseOwnedLock cfg.lockPath runId
       let _ = @sys.untrapSignals ()
@@ -193,7 +203,8 @@ fn executeRemoteSsh cfg repoRoot sshHost runId stageDir =
     bloodBin = cfg.bloodBin,
     tsukuyomiOnly = cfg.tsukuyomiOnly,
     timeoutMs = cfg.timeoutMs,
-    effectEntry = cfg.effectEntry
+    effectEntry = cfg.effectEntry,
+    cpuPin = cfg.cpuPin
   })
   let _ = (@sys.trapSignals ()) |> catch | IoError { message = _ } -> ()
   let tarArgs = [
@@ -435,8 +446,10 @@ fn finalizePipeline cfg runId rawReport cleanup =
               tsukuyomiOnly = Some cfg.tsukuyomiOnly,
               inheritedFromRunId = inhId,
               inheritedFromPath = inhPath,
-              inheritedTargets = inhTgts
-            })
+              inheritedTargets = inhTgts,
+              cpuPin = rawReport.cpuPin
+            }),
+            cpuPin = rawReport.cpuPin
           }
           let singleMd = @report.renderSingleRunReport finalReport gateOut.checksum.rows
           let cmpOut =
@@ -482,9 +495,14 @@ fn finalizePipeline cfg runId rawReport cleanup =
                   else if not g.rcLeakPassed then
                     Err ("Perceus RC leak gate failed: " ++ @report.joinWith g.rcLeakFailures "; ")
                   else
+                    let pinLabel =
+                      match rawReport.cpuPin with
+                        | Some s -> s
+                        | None -> "off"
                     Ok (
                       "Pipeline completed runId=" ++ runId ++
                       " suites=" ++ @report.joinWith cfg.suites "," ++
+                      " cpuPin=" ++ pinLabel ++
                       " tsukuyomiOnly=" ++ (if cfg.tsukuyomiOnly then "true" else "false") ++
                       " cleanupVerified=" ++ (if cleanup.cleanupVerified then "true" else "false") ++
                       " checksumPassed=" ++ (if g.checksumPassed then "true" else "false") ++
@@ -499,25 +517,28 @@ pub fn executePipeline cfg =
   if cfg.timeoutMs <= 0 then
     Err "--timeout-ms must be > 0"
   else
-    match @report.parseCompareMode cfg.compareMode with
+    match @exec.parseCpuPinMode cfg.cpuPin with
       | Err e -> Err e
       | Ok _ ->
-        if cfg.localWorker then
-          runLocalWorkerMode cfg
-        else
-          let repoRoot =
-            (@fs.cwd ())
-              |> catch | IoError { message = _ } -> "."
-          let tkyCommit =
-            match cfg.tkyCommit with
-              | Some c -> c
-              | None -> "unknown"
-          let runId = @exec.makeNowRunId tkyCommit
-          let stageDir = @platform.pathJoin (defaultTmpRoot ()) ("tky-bench-auto-" ++ runId)
-          let execRes =
-            match cfg.host with
-              | Some sshHost -> executeRemoteSsh cfg repoRoot sshHost runId stageDir
-              | None -> executeLocalStaged cfg repoRoot runId stageDir
-          match execRes with
-            | Err e -> Err e
-            | Ok (rawReport, cleanup) -> finalizePipeline cfg runId rawReport cleanup
+        match @report.parseCompareMode cfg.compareMode with
+          | Err e -> Err e
+          | Ok _ ->
+            if cfg.localWorker then
+              runLocalWorkerMode cfg
+            else
+              let repoRoot =
+                (@fs.cwd ())
+                  |> catch | IoError { message = _ } -> "."
+              let tkyCommit =
+                match cfg.tkyCommit with
+                  | Some c -> c
+                  | None -> "unknown"
+              let runId = @exec.makeNowRunId tkyCommit
+              let stageDir = @platform.pathJoin (defaultTmpRoot ()) ("tky-bench-auto-" ++ runId)
+              let execRes =
+                match cfg.host with
+                  | Some sshHost -> executeRemoteSsh cfg repoRoot sshHost runId stageDir
+                  | None -> executeLocalStaged cfg repoRoot runId stageDir
+              match execRes with
+                | Err e -> Err e
+                | Ok (rawReport, cleanup) -> finalizePipeline cfg runId rawReport cleanup

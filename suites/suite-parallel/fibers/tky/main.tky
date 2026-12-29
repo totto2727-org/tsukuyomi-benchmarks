@@ -54,24 +54,28 @@ fn benchWorkStealing threads n =
   let out = @parallelism.map (\x -> fibWork 0 120 x) src
   sumArr out 0 n 0
 
-fn drainQueue : Queue Int -> Int -> Int -> Int with { Async }
-fn drainQueue q remaining acc =
+fn drainSubscription : @pubsub.Subscription Int -> Int -> Int -> Int with { Async, Mut }
+fn drainSubscription sub remaining acc =
   if remaining <= 0 then acc
   else
-    let v = @queue.take q
+    let v = @pubsub.take sub
     let nextAcc = if v >= 0 then acc + 1 else acc
-    drainQueue q (remaining - 1) nextAcc
+    drainSubscription sub (remaining - 1) nextAcc
 
 fn benchPubSub : Int -> Int with { Async, Mut }
 fn benchPubSub count =
-  let ps = @pubsub.make ()
-  @pubsub.subscribe ps (\q ->
+  let ps = @pubsub.bounded count
+  @pubsub.subscribe ps (\sub ->
     let items = @parallelism.indices count
-    let (_, received) =
-      @fiber.zip
-        (\() -> @pubsub.publishAll ps items)
-        (\() -> drainQueue q count 0)
-    received)
+    if count <= 65536 then
+      let _ = @pubsub.publishAll ps items
+      drainSubscription sub count 0
+    else
+      let (_, received) =
+        @fiber.zip
+          (\() -> @pubsub.publishAll ps items)
+          (\() -> drainSubscription sub count 0)
+      received)
 
 pub fn main : Unit -> Unit ! Never with { Io, Env, Async, Mut }
 pub fn main () =

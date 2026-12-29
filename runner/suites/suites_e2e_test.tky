@@ -24,7 +24,8 @@ test "buildTkyTargetWithCache isolates TKY_CACHE_DIR inside workDir with 0 RC le
                 warmup = 0,
                 tsukuyomiOnly = true,
                 filter = None,
-                timeoutMs = 120000
+                timeoutMs = 120000,
+                cpuPin = @exec.disabledCpuPinConfig ()
               }
               let cacheDir = @suites.tkyCacheSlotDir opts "hello-rel"
               let outBin = @platform.pathJoin tmp "hello_bin"

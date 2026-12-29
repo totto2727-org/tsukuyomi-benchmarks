@@ -48,7 +48,7 @@ pub fn helpText () =
     "  tky-bench blood list",
     "  tky-bench blood manifest [--path <path>] [--app <name>] [--target <target>]",
     "  tky-bench blood resolve <refId> [args...]",
-    "  tky-bench run [--suites <csv>] [--filter <substr>] [--rounds <n>] [--warmup <n>] [--timeout-ms <ms>] [--effect-entry <path>] [--tsukuyomi-only] [--prev <path>] [--compare-mode <significant|strict>] [--strict] [--all-highlights] [--out-dir <dir>] [--host <user@host>] [--tky-bin <path>] [--lock-path <path>] [--allow-cpu-mismatch] [--submit] [--dry-run] [--no-write]",
+    "  tky-bench run [--suites <csv>] [--filter <substr>] [--rounds <n>] [--warmup <n>] [--timeout-ms <ms>] [--cpu-pin <auto|off|cpulist>] [--effect-entry <path>] [--tsukuyomi-only] [--prev <path>] [--compare-mode <significant|strict>] [--strict] [--all-highlights] [--out-dir <dir>] [--host <user@host>] [--tky-bin <path>] [--lock-path <path>] [--allow-cpu-mismatch] [--submit] [--dry-run] [--no-write]",
     "  tky-bench --version | --help"
   ]
 
@@ -162,7 +162,8 @@ pub fn execTriage args =
               cleanupVerified = Some cleanupVer,
               cleanup = report.cleanup,
               gates = Some gateOut.gates,
-              pipeline = report.pipeline
+              pipeline = report.pipeline,
+              cpuPin = report.cpuPin
             }
             writeTextFile outPath (@report.renderSingleRunReport updated gateOut.checksum.rows)
           | None -> Ok ()
@@ -244,7 +245,7 @@ pub fn execRun args =
         let repoRoot =
           (@fs.cwd ())
             |> catch | IoError { message = _ } -> "."
-        let (mode, cpuLabel, prevInfo, effectInfo) =
+        let dryInfoRes =
           match args.host with
             | Some h ->
               let prevStr = resolveDryRunPrev "results" args.prevPath suites None
@@ -252,7 +253,7 @@ pub fn execRun args =
                 match args.effectEntry with
                   | Some p -> p
                   | None -> "(auto on remote)"
-              ("ssh (" ++ h ++ ")", "(remote)", prevStr, effStr)
+              Ok ("ssh (" ++ h ++ ")", "(remote)", prevStr, effStr, args.cpuPin ++ " (remote)")
             | None ->
               let host = @exec.captureHostInfo ()
               let prevStr = resolveDryRunPrev "results" args.prevPath suites (Some host.cpuModel)
@@ -261,45 +262,52 @@ pub fn execRun args =
                 match tools.effectEntry with
                   | Some p -> p
                   | None -> "(not found)"
-              ("local", host.cpuModel, prevStr, effStr)
-        let remoteNote =
-          match args.host with
-            | Some _ ->
-              let script = @pipeline.buildRemoteShellCommand (@pipeline.RemoteShellOptions {
-                runId = "dry-run",
-                stageDir = "/tmp/tky-bench-auto-dry-run",
-                lockPath = args.lockPath,
-                suites = suites,
-                rounds = args.rounds,
-                warmup = args.warmup,
-                waitLock = not args.noWaitLock,
-                lockPollMs = args.lockPollMs,
-                maxWaitMs = @pipeline.defaultMaxWaitMs (),
-                tkyBin = args.tkyBin,
-                tkyCommit = args.tkyCommit,
-                bloodBin = args.bloodBin,
-                tsukuyomiOnly = args.tsukuyomiOnly,
-                timeoutMs = args.timeoutMs,
-                effectEntry = args.effectEntry
-              })
-              let hasHeredoc = @str.contains script "<<"
-              "remote_script_bytes=" ++ @int.toString (@str.len script) ++ " heredoc=" ++ (if hasHeredoc then "true" else "false")
-            | None -> "remote_script=n/a"
-        Ok (@model.joinLines [
-          "run dry-run ok",
-          "mode=" ++ mode,
-          "cpu_model=" ++ cpuLabel,
-          "compare_mode=" ++ args.compareMode,
-          "suites=" ++ @report.joinWith suites ",",
-          "rounds=" ++ @int.toString args.rounds ++ " warmup=" ++ @int.toString args.warmup,
-          "timeout_ms=" ++ @int.toString args.timeoutMs,
-          "effect_entry=" ++ effectInfo,
-          "tsukuyomi_only=" ++ (if args.tsukuyomiOnly then "true" else "false"),
-          "prev=" ++ prevInfo,
-          "lock_path=" ++ args.lockPath,
-          "no_write=" ++ (if args.noWrite then "true" else "false"),
-          remoteNote
-        ])
+              match @exec.resolveCpuPinForSuites args.cpuPin suites tools.taskset with
+                | Err e -> Err e
+                | Ok pinCfg -> Ok ("local", host.cpuModel, prevStr, effStr, pinCfg.label)
+        match dryInfoRes with
+          | Err e -> Err e
+          | Ok (mode, cpuLabel, prevInfo, effectInfo, cpuPinInfo) ->
+            let remoteNote =
+              match args.host with
+                | Some _ ->
+                  let script = @pipeline.buildRemoteShellCommand (@pipeline.RemoteShellOptions {
+                    runId = "dry-run",
+                    stageDir = "/tmp/tky-bench-auto-dry-run",
+                    lockPath = args.lockPath,
+                    suites = suites,
+                    rounds = args.rounds,
+                    warmup = args.warmup,
+                    waitLock = not args.noWaitLock,
+                    lockPollMs = args.lockPollMs,
+                    maxWaitMs = @pipeline.defaultMaxWaitMs (),
+                    tkyBin = args.tkyBin,
+                    tkyCommit = args.tkyCommit,
+                    bloodBin = args.bloodBin,
+                    tsukuyomiOnly = args.tsukuyomiOnly,
+                    timeoutMs = args.timeoutMs,
+                    effectEntry = args.effectEntry,
+                    cpuPin = args.cpuPin
+                  })
+                  let hasHeredoc = @str.contains script "<<"
+                  "remote_script_bytes=" ++ @int.toString (@str.len script) ++ " heredoc=" ++ (if hasHeredoc then "true" else "false")
+                | None -> "remote_script=n/a"
+            Ok (@model.joinLines [
+              "run dry-run ok",
+              "mode=" ++ mode,
+              "cpu_model=" ++ cpuLabel,
+              "cpu_pin=" ++ cpuPinInfo,
+              "compare_mode=" ++ args.compareMode,
+              "suites=" ++ @report.joinWith suites ",",
+              "rounds=" ++ @int.toString args.rounds ++ " warmup=" ++ @int.toString args.warmup,
+              "timeout_ms=" ++ @int.toString args.timeoutMs,
+              "effect_entry=" ++ effectInfo,
+              "tsukuyomi_only=" ++ (if args.tsukuyomiOnly then "true" else "false"),
+              "prev=" ++ prevInfo,
+              "lock_path=" ++ args.lockPath,
+              "no_write=" ++ (if args.noWrite then "true" else "false"),
+              remoteNote
+            ])
       else
         @pipeline.executePipeline (@pipeline.PipelineRunConfig {
           host = args.host,
@@ -329,7 +337,8 @@ pub fn execRun args =
           rawOut = args.rawOut,
           timeoutMs = args.timeoutMs,
           effectEntry = args.effectEntry,
-          allHighlights = args.allHighlights
+          allHighlights = args.allHighlights,
+          cpuPin = args.cpuPin
         })
 
 pub fn dispatchCommand : CliCommand -> Result String String with { Async, Clock, Env, Fs, Io, Mut, Proc }

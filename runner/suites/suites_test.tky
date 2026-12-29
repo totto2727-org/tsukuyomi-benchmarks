@@ -29,7 +29,8 @@ test "cache path helpers and wasm skip diagnostics work cleanly" =
     warmup = 0,
     tsukuyomiOnly = true,
     filter = None,
-    timeoutMs = 120000
+    timeoutMs = 120000,
+    cpuPin = @exec.disabledCpuPinConfig ()
   }
   @test.assertEq (@suites.defaultTkyCacheDir opts) "/tmp/stage-x/tky-cache"
   @test.assertEq (@suites.tkyCacheSlotDir opts "dag_12pkg-rel") "/tmp/stage-x/tky-cache/dag_12pkg-rel"
@@ -40,3 +41,37 @@ test "cache path helpers and wasm skip diagnostics work cleanly" =
   let genMsg = @suites.formatWasmSkipMessage "w1_pure_cpu" "tky-wasm-cm" 2 "boom\nsecond line"
   @test.assertTrue (@str.contains genMsg "exit 2")
   @test.assertTrue (@str.contains genMsg "boom")
+
+test "applyCpuPinToSpec pins single-thread suites and leaves parallel and compile suites unpinned" =
+  let pin = @exec.CpuPinConfig {
+    tasksetBin = Some "/usr/bin/taskset",
+    cpuList = Some "0-7",
+    label = "auto:0-7"
+  }
+  let baseSpec = @suites.ParticipantSpec {
+    target = "tky-native",
+    cmd = "/tmp/bench_bin",
+    args = ["w1"],
+    cwd = ".",
+    env = @array.empty (),
+    size = None,
+    compileMs = None,
+    checksumKey = Some "w1_pure_cpu",
+    moonNumericChecksum = false,
+    cliChecksumKind = None,
+    checkLeak = true,
+    buildProfile = Some "release",
+    runtime = Some "native"
+  }
+  let coreSpec = @suites.applyCpuPinToSpec pin "suite-core" baseSpec
+  @test.assertEq coreSpec.cmd "/usr/bin/taskset"
+  @test.assertEq coreSpec.args ["-c", "0-7", "/tmp/bench_bin", "w1"]
+  let uiSpec = @suites.applyCpuPinToSpec pin "suite-ui" baseSpec
+  @test.assertEq uiSpec.cmd "/usr/bin/taskset"
+  @test.assertEq uiSpec.args ["-c", "0-7", "/tmp/bench_bin", "w1"]
+  let parSpec = @suites.applyCpuPinToSpec pin "suite-parallel" baseSpec
+  @test.assertEq parSpec.cmd "/tmp/bench_bin"
+  @test.assertEq parSpec.args ["w1"]
+  let cmpSpec = @suites.applyCpuPinToSpec pin "suite-compile" baseSpec
+  @test.assertEq cmpSpec.cmd "/tmp/bench_bin"
+  @test.assertEq cmpSpec.args ["w1"]

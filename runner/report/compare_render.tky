@@ -260,6 +260,20 @@ pub fn renderComparisonReport cmp =
       let _ = @mutableArray.push out ("- **Previous**: `" ++ cmp.prevId ++ "` (tky `" ++ shortSha cmp.prevTkyCommit ++ "`" ++ optPathSuffix cmp.prevPath ++ ")")
       let _ = @mutableArray.push out ("- **Current**: `" ++ cmp.currId ++ "` (tky `" ++ shortSha cmp.currTkyCommit ++ "`" ++ optPathSuffix cmp.currPath ++ ")")
       let _ = @mutableArray.push out ("- **Mode**: `" ++ cmp.compareMode ++ "`")
+      let _ =
+        match (cmp.prevCpuPin, cmp.currCpuPin) with
+          | (None, None) -> ()
+          | (pOpt, cOpt) ->
+            let pStr =
+              match pOpt with
+                | Some s -> s
+                | None -> "off"
+            let cStr =
+              match cOpt with
+                | Some s -> s
+                | None -> "off"
+            let _ = @mutableArray.push out ("- **CPU Pin**: `" ++ pStr ++ "` -> `" ++ cStr ++ "`")
+            ()
       let _ = @mutableArray.push out ""
       let _ = pushStrArr out ["## Executive Summary", "", "| Metric | Value |", "| --- | --- |"] 0 4
       let _ = pushStrArr out execRows 0 (@array.len execRows)

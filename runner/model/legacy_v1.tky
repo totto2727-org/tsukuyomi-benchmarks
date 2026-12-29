@@ -279,6 +279,7 @@ pub fn decodeLegacyV1Value root =
             cleanupVerified = None,
             cleanup = None,
             gates = None,
-            pipeline = None
+            pipeline = None,
+            cpuPin = None
           })
     | _ -> Err "Unsupported report JSON format"

@@ -118,6 +118,8 @@ pub(all) record RunComparison {
   compareMode : String,
   prevHost : @model.HostInfo,
   currHost : @model.HostInfo,
+  prevCpuPin : Option String,
+  currCpuPin : Option String,
   prevTkyCommit : String,
   currTkyCommit : String,
   cpuMismatch : Bool,
@@ -753,6 +755,18 @@ fn unwrapCliCommands opt =
     | Some xs -> xs
     | None -> @array.empty ()
 
+fn extractCpuPinOpt : @model.BenchmarkV2Report -> Option String
+fn extractCpuPinOpt report =
+  match report.cpuPin with
+    | Some s -> if @str.len (@str.trim s) > 0 then Some (@str.trim s) else None
+    | None ->
+      match report.pipeline with
+        | Some p ->
+          match p.cpuPin with
+            | Some s -> if @str.len (@str.trim s) > 0 then Some (@str.trim s) else None
+            | None -> None
+        | None -> None
+
 pub fn computeRunComparisonWithOptions : CompareInput -> Bool -> Result RunComparison String
 pub fn computeRunComparisonWithOptions input allHighlights =
   match parseCompareMode (if @str.len (@str.trim input.compareMode) == 0 then "significant" else input.compareMode) with
@@ -804,6 +818,8 @@ pub fn computeRunComparisonWithOptions input allHighlights =
           compareMode = mode,
           prevHost = input.prev.host,
           currHost = input.curr.host,
+          prevCpuPin = extractCpuPinOpt input.prev,
+          currCpuPin = extractCpuPinOpt input.curr,
           prevTkyCommit = input.prev.tools.tkyCommit,
           currTkyCommit = input.curr.tools.tkyCommit,
           cpuMismatch = cpuMismatch,

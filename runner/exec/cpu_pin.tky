@@ -1,0 +1,359 @@
+-- Linux hybrid CPU P-core auto-detection and taskset wrapper (@exec)
+
+pub(all) type CpuPinMode =
+  | CpuPinAuto
+  | CpuPinOff
+  | CpuPinManual String
+
+pub(all) record CpuPinConfig {
+  tasksetBin : Option String,
+  cpuList : Option String,
+  label : String
+}
+
+pub fn defaultCpuPinArg : Unit -> String
+pub fn defaultCpuPinArg () = "auto"
+
+pub fn disabledCpuPinConfig : Unit -> CpuPinConfig
+pub fn disabledCpuPinConfig () =
+  CpuPinConfig {
+    tasksetBin = None,
+    cpuList = None,
+    label = "off"
+  }
+
+fn cpuPinIsAsciiDigitByte : Int -> Bool
+fn cpuPinIsAsciiDigitByte b = b >= 48 && b <= 57
+
+fn cpuPinIsAllDigits : String -> Bool
+fn cpuPinIsAllDigits s =
+  @str.len s > 0 && cpuPinAllDigitsLoop s 0 (@str.len s)
+
+fn cpuPinAllDigitsLoop : String -> Int -> Int -> Bool
+fn cpuPinAllDigitsLoop s i n =
+  if i < 0 || i >= n then true
+  else if cpuPinIsAsciiDigitByte (@str.byteAtOr s i 0) then cpuPinAllDigitsLoop s (i + 1) n
+  else false
+
+fn cpuPinParseNonNegInt : String -> Option Int
+fn cpuPinParseNonNegInt raw =
+  if not (cpuPinIsAllDigits raw) then None
+  else
+    match @str.parseInt raw with
+      | Some n -> if n >= 0 then Some n else None
+      | None -> None
+
+fn cpuPinIsValidToken : String -> Bool
+fn cpuPinIsValidToken tok =
+  if @str.len tok == 0 then false
+  else
+    let parts = @str.split tok "-"
+    let n = @array.len parts
+    if n == 1 then
+      match cpuPinParseNonNegInt tok with
+        | Some _ -> true
+        | None -> false
+    else if n == 2 then
+      let aRaw = @array.at parts 0
+      let bRaw = @array.at parts 1
+      match (cpuPinParseNonNegInt aRaw, cpuPinParseNonNegInt bRaw) with
+        | (Some a, Some b) -> a <= b
+        | _ -> false
+    else
+      false
+
+fn cpuPinValidListLoop : Array String -> Int -> Int -> Bool
+fn cpuPinValidListLoop parts i n =
+  if i < 0 || i >= n || i >= @array.len parts then true
+  else if cpuPinIsValidToken (@array.at parts i) then cpuPinValidListLoop parts (i + 1) n
+  else false
+
+pub fn isValidCpuList : String -> Bool
+pub fn isValidCpuList raw =
+  if @str.len raw == 0 then false
+  else
+    let parts = @str.split raw ","
+    @array.len parts > 0 && cpuPinValidListLoop parts 0 (@array.len parts)
+
+pub fn parseCpuPinMode : String -> Result CpuPinMode String
+pub fn parseCpuPinMode raw =
+  let trimmed = @str.trim raw
+  if trimmed == "auto" then Ok CpuPinAuto
+  else if trimmed == "off" then Ok CpuPinOff
+  else if isValidCpuList trimmed then Ok (CpuPinManual trimmed)
+  else
+    Err ("Invalid --cpu-pin value '" ++ raw ++ "': expected auto, off, or CPU list like 0 or 0-7")
+
+pub fn parseCpuDirId : String -> Option Int
+pub fn parseCpuDirId name =
+  if not (@str.startsWith name "cpu") then None
+  else
+    let suffix = @str.sliceClamped name 3 (@str.len name)
+    cpuPinParseNonNegInt suffix
+
+fn cpuPinCompareInt : Int -> Int -> Int
+fn cpuPinCompareInt a b =
+  if a < b then -1
+  else if a > b then 1
+  else 0
+
+fn cpuPinComparePairById : (Int, Int) -> (Int, Int) -> Int
+fn cpuPinComparePairById a b =
+  if a.0 < b.0 then -1
+  else if a.0 > b.0 then 1
+  else 0
+
+fn cpuPinDedupeSortedIntsLoop : Array Int -> Int -> Int -> Int -> Bool -> MutableArray Int -> Unit with { Mut }
+fn cpuPinDedupeSortedIntsLoop xs i n prev hasPrev out =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let v = @array.at xs i
+    if hasPrev && v == prev then
+      cpuPinDedupeSortedIntsLoop xs (i + 1) n prev true out
+    else
+      let _ = @mutableArray.push out v
+      cpuPinDedupeSortedIntsLoop xs (i + 1) n v true out
+
+fn cpuPinAppendRange : MutableBuffer -> Bool -> Int -> Int -> Unit with { Mut }
+fn cpuPinAppendRange buf hasPrev startVal endVal =
+  let _ = if hasPrev then @mutableBuffer.pushByte buf 44 else ()
+  let _ = @mutableBuffer.pushStr buf (@int.toString startVal)
+  if endVal > startVal then
+    let _ = @mutableBuffer.pushByte buf 45
+    @mutableBuffer.pushStr buf (@int.toString endVal)
+  else
+    ()
+
+fn cpuPinFormatRunsLoop : Array Int -> Int -> Int -> Int -> Int -> Bool -> MutableBuffer -> Unit with { Mut }
+fn cpuPinFormatRunsLoop xs i n runStart runEnd hasPrev buf =
+  if i < 0 || i >= n || i >= @array.len xs then
+    cpuPinAppendRange buf hasPrev runStart runEnd
+  else
+    let v = @array.at xs i
+    if v == runEnd + 1 then
+      cpuPinFormatRunsLoop xs (i + 1) n runStart v hasPrev buf
+    else
+      let _ = cpuPinAppendRange buf hasPrev runStart runEnd
+      cpuPinFormatRunsLoop xs (i + 1) n v v true buf
+
+pub fn formatCpuList : Array Int -> String
+pub fn formatCpuList cpuIds =
+  let nonNeg = @array.filter (\id -> id >= 0) cpuIds
+  if @array.len nonNeg == 0 then ""
+  else
+    let sorted = @array.sortBy cpuPinCompareInt nonNeg
+    @mut.withLocalMut (\() ->
+      let uniqBuf = @mutableArray.new ()
+      let _ = cpuPinDedupeSortedIntsLoop sorted 0 (@array.len sorted) 0 false uniqBuf
+      let uniq = @mutableArray.toArray uniqBuf
+      let _ = @mutableArray.clear uniqBuf
+      let n = @array.len uniq
+      if n == 0 then ""
+      else
+        let first = @array.at uniq 0
+        let out = @mutableBuffer.new ()
+        let _ = cpuPinFormatRunsLoop uniq 1 n first first false out
+        let res = @mutableBuffer.toString out
+        let _ = @mutableBuffer.clear out
+        res)
+
+fn cpuPinIsValidFreqPair : (Int, Int) -> Bool
+fn cpuPinIsValidFreqPair p = p.0 >= 0 && p.1 > 0
+
+fn cpuPinDedupePairsLoop : Array (Int, Int) -> Int -> Int -> Int -> Bool -> MutableArray (Int, Int) -> Unit with { Mut }
+fn cpuPinDedupePairsLoop pairs i n prevId hasPrev out =
+  if i < 0 || i >= n || i >= @array.len pairs then ()
+  else
+    let p = @array.at pairs i
+    if hasPrev && p.0 == prevId then
+      cpuPinDedupePairsLoop pairs (i + 1) n prevId true out
+    else
+      let _ = @mutableArray.push out p
+      cpuPinDedupePairsLoop pairs (i + 1) n p.0 true out
+
+fn cpuPinMinMaxLoop : Array (Int, Int) -> Int -> Int -> Int -> Int -> (Int, Int)
+fn cpuPinMinMaxLoop pairs i n minF maxF =
+  if i < 0 || i >= n || i >= @array.len pairs then (minF, maxF)
+  else
+    let f = (@array.at pairs i).1
+    let nextMin = if f < minF then f else minF
+    let nextMax = if f > maxF then f else maxF
+    cpuPinMinMaxLoop pairs (i + 1) n nextMin nextMax
+
+fn cpuPinCollectTopLoop : Array (Int, Int) -> Int -> Int -> Int -> MutableArray Int -> Unit with { Mut }
+fn cpuPinCollectTopLoop pairs i n maxF out =
+  if i < 0 || i >= n || i >= @array.len pairs then ()
+  else
+    let p = @array.at pairs i
+    let _ =
+      if p.1 == maxF then
+        let _ = @mutableArray.push out p.0
+        ()
+      else ()
+    cpuPinCollectTopLoop pairs (i + 1) n maxF out
+
+pub fn detectHybridHighFreqCpus : Array (Int, Int) -> Option String
+pub fn detectHybridHighFreqCpus cpuFreqs =
+  let valid = @array.filter cpuPinIsValidFreqPair cpuFreqs
+  if @array.len valid < 2 then None
+  else
+    let sorted = @array.sortBy cpuPinComparePairById valid
+    let uniq =
+      @mut.withLocalMut (\() ->
+        let buf = @mutableArray.new ()
+        let _ = cpuPinDedupePairsLoop sorted 0 (@array.len sorted) 0 false buf
+        let arr = @mutableArray.toArray buf
+        let _ = @mutableArray.clear buf
+        arr)
+    let total = @array.len uniq
+    if total < 2 then None
+    else
+      let firstFreq = (@array.at uniq 0).1
+      let (minFreq, maxFreq) = cpuPinMinMaxLoop uniq 1 total firstFreq firstFreq
+      if minFreq == maxFreq then None
+      else
+        let topIds =
+          @mut.withLocalMut (\() ->
+            let buf = @mutableArray.new ()
+            let _ = cpuPinCollectTopLoop uniq 0 total maxFreq buf
+            let arr = @mutableArray.toArray buf
+            let _ = @mutableArray.clear buf
+            arr)
+        let topLen = @array.len topIds
+        if topLen > 0 && topLen < total then
+          let list = formatCpuList topIds
+          if @str.len list > 0 then Some list else None
+        else
+          None
+
+pub fn shouldApplyCpuPinToSuite : String -> Bool
+pub fn shouldApplyCpuPinToSuite suite =
+  suite == "suite-core" ||
+  suite == "suite-mono" ||
+  suite == "suite-std" ||
+  suite == "suite-ui"
+
+pub fn suitesHasSingleThreadPinTarget : Array String -> Bool
+pub fn suitesHasSingleThreadPinTarget suites =
+  cpuPinSuitesAnyLoop suites 0 (@array.len suites)
+
+fn cpuPinSuitesAnyLoop : Array String -> Int -> Int -> Bool
+fn cpuPinSuitesAnyLoop suites i n =
+  if i < 0 || i >= n || i >= @array.len suites then false
+  else if shouldApplyCpuPinToSuite (@array.at suites i) then true
+  else cpuPinSuitesAnyLoop suites (i + 1) n
+
+pub fn resolveCpuPinFromData : CpuPinMode -> String -> Option String -> Array (Int, Int) -> Result CpuPinConfig String
+pub fn resolveCpuPinFromData mode osName tasksetBinOpt cpuFreqs =
+  match mode with
+    | CpuPinOff -> Ok (disabledCpuPinConfig ())
+    | CpuPinAuto ->
+      if osName != "linux" then
+        Ok (disabledCpuPinConfig ())
+      else
+        match tasksetBinOpt with
+          | None -> Ok (disabledCpuPinConfig ())
+          | Some tb ->
+            match detectHybridHighFreqCpus cpuFreqs with
+              | None -> Ok (disabledCpuPinConfig ())
+              | Some list ->
+                Ok (CpuPinConfig {
+                  tasksetBin = Some tb,
+                  cpuList = Some list,
+                  label = "auto:" ++ list
+                })
+    | CpuPinManual cpuList ->
+      if osName != "linux" then
+        Err ("--cpu-pin '" ++ cpuList ++ "' requires Linux (detected os=" ++ osName ++ ")")
+      else
+        match tasksetBinOpt with
+          | None ->
+            Err ("--cpu-pin '" ++ cpuList ++ "' requires taskset in PATH")
+          | Some tb ->
+            Ok (CpuPinConfig {
+              tasksetBin = Some tb,
+              cpuList = Some cpuList,
+              label = "manual:" ++ cpuList
+            })
+
+fn cpuPinIsOffline : String -> String -> Bool with { Fs }
+fn cpuPinIsOffline sysCpuRoot name =
+  let onlinePath = @platform.pathJoin (@platform.pathJoin sysCpuRoot name) "online"
+  if not (@fs.exists onlinePath) then false
+  else
+    let txtOpt =
+      (Some (@fs.readFile onlinePath))
+        |> catch | IoError { message = _ } -> None
+    match txtOpt with
+      | Some txt -> @str.trim txt == "0"
+      | None -> false
+
+fn cpuPinReadFreqLoop : String -> Array String -> Int -> Int -> MutableArray (Int, Int) -> Unit with { Fs, Mut }
+fn cpuPinReadFreqLoop sysCpuRoot entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let name = @array.at entries i
+    let _ =
+      match parseCpuDirId name with
+        | None -> ()
+        | Some cpuId ->
+          if cpuPinIsOffline sysCpuRoot name then ()
+          else
+            let freqPath = @platform.pathJoin (@platform.pathJoin (@platform.pathJoin sysCpuRoot name) "cpufreq") "cpuinfo_max_freq"
+            let rawOpt =
+              (Some (@fs.readFile freqPath))
+                |> catch | IoError { message = _ } -> None
+            match rawOpt with
+              | None -> ()
+              | Some raw ->
+                match cpuPinParseNonNegInt (@str.trim raw) with
+                  | Some freq ->
+                    if freq > 0 then
+                      let _ = @mutableArray.push out (cpuId, freq)
+                      ()
+                    else ()
+                  | None -> ()
+    cpuPinReadFreqLoop sysCpuRoot entries (i + 1) n out
+
+pub fn readLinuxCpuMaxFreqs : String -> Array (Int, Int) with { Fs, Mut }
+pub fn readLinuxCpuMaxFreqs sysCpuRoot =
+  if not (@fs.exists sysCpuRoot) then @array.empty ()
+  else
+    let entries =
+      (@fs.listDir sysCpuRoot)
+        |> catch | IoError { message = _ } -> @array.empty ()
+    let out = @mutableArray.new ()
+    let _ = cpuPinReadFreqLoop sysCpuRoot entries 0 (@array.len entries) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res
+
+pub fn resolveCpuPinForSuites : String -> Array String -> Option String -> Result CpuPinConfig String with { Fs, Mut }
+pub fn resolveCpuPinForSuites rawArg suites tasksetBinOpt =
+  match parseCpuPinMode rawArg with
+    | Err e -> Err e
+    | Ok mode ->
+      if not (suitesHasSingleThreadPinTarget suites) then
+        Ok (disabledCpuPinConfig ())
+      else
+        let osName = @sys.os ()
+        let freqs =
+          match mode with
+            | CpuPinAuto ->
+              if osName == "linux" then
+                readLinuxCpuMaxFreqs "/sys/devices/system/cpu"
+              else
+                @array.empty ()
+            | _ -> @array.empty ()
+        resolveCpuPinFromData mode osName tasksetBinOpt freqs
+
+pub fn wrapCommandWithCpuPin : CpuPinConfig -> String -> String -> Array String -> (String, Array String)
+pub fn wrapCommandWithCpuPin pin suite cmd args =
+  if not (shouldApplyCpuPinToSuite suite) then
+    (cmd, args)
+  else
+    match (pin.tasksetBin, pin.cpuList) with
+      | (Some tb, Some list) ->
+        (tb, @array.concat ["-c", list, cmd] args)
+      | _ ->
+        (cmd, args)

@@ -23,7 +23,8 @@ pub(all) record RemoteShellOptions {
   bloodBin : Option String,
   tsukuyomiOnly : Bool,
   timeoutMs : Int,
-  effectEntry : Option String
+  effectEntry : Option String,
+  cpuPin : String
 }
 
 pub(all) record PipelineRunConfig {
@@ -54,7 +55,8 @@ pub(all) record PipelineRunConfig {
   rawOut : Option String,
   timeoutMs : Int,
   effectEntry : Option String,
-  allHighlights : Bool
+  allHighlights : Bool,
+  cpuPin : String
 }
 
 pub fn defaultLockPath : Unit -> String

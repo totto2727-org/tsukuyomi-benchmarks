@@ -305,13 +305,15 @@ test "renders standalone single-run report with dev overhead and CLI command tab
       cleanupVerified = true
     }),
     gates = Some ev.gates,
-    pipeline = None
+    pipeline = None,
+    cpuPin = None
   }
   let md = @report.renderSingleRunReport rep ev.checksum.rows
   @test.assertTrue (@str.contains md "Checksum & Perceus RC Leak Proof")
   @test.assertTrue (@str.contains md "Staging & Cleanup Proof")
   @test.assertTrue (@str.contains md "Basic CLI Commands (fmt / check / test / prove)")
   @test.assertTrue (@str.contains md "Representative --dev vs --release Runtime Overhead")
+  @test.assertTrue (@str.contains md "- **CPU Pin**: `off`")
   @test.assertEq (@str.contains md "Key Improvements") false
 
 test "single-run tsukuyomi-only report omits unknown-baseline when inheritedFromRunId is None" =
@@ -383,9 +385,12 @@ test "single-run tsukuyomi-only report omits unknown-baseline when inheritedFrom
       tsukuyomiOnly = Some true,
       inheritedFromRunId = None,
       inheritedFromPath = None,
-      inheritedTargets = None
-    })
+      inheritedTargets = None,
+      cpuPin = Some "auto:0-7"
+    }),
+    cpuPin = Some "auto:0-7"
   }
   let md = @report.renderSingleRunReport rep ev.checksum.rows
   @test.assertEq (@str.contains md "unknown-baseline") false
   @test.assertTrue (@str.contains md "No Inherited Baseline")
+  @test.assertTrue (@str.contains md "- **CPU Pin**: `auto:0-7`")

@@ -225,7 +225,8 @@ fn encodePipelineMetadata p =
     match p.inheritedTargets with
       | Some ts -> setField f9 "inherited_targets" (strArrayToJson ts)
       | None -> f9
-  objFromFields f10
+  let f11 = setOptStr f10 "cpu_pin" p.cpuPin
+  objFromFields f11
 
 pub fn encodeV2Report : BenchmarkV2Report -> @json.JsonValue
 pub fn encodeV2Report r =
@@ -259,7 +260,8 @@ pub fn encodeV2Report r =
     match r.pipeline with
       | Some p -> setField f16 "pipeline" (encodePipelineMetadata p)
       | None -> f16
-  objFromFields f17
+  let f18 = setOptStr f17 "cpuPin" r.cpuPin
+  objFromFields f18
 
 pub fn encodeV2ReportPretty : BenchmarkV2Report -> String
 pub fn encodeV2ReportPretty r = @json.stringifyPretty2 (encodeV2Report r) ++ "\n"

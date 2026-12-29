@@ -169,8 +169,10 @@ test "v2 report JSON encode and decode round-trips including tsukuyomi_only meta
       tsukuyomiOnly = Some true,
       inheritedFromRunId = Some "20261228T092820Z-28de69fa",
       inheritedFromPath = Some "results/runs/20261228T092820Z-28de69fa.json",
-      inheritedTargets = Some ["rust-native", "go-native"]
-    })
+      inheritedTargets = Some ["rust-native", "go-native"],
+      cpuPin = Some "auto:0-7"
+    }),
+    cpuPin = Some "auto:0-7"
   }
   let encoded = @model.encodeV2ReportPretty report
   match @model.decodeV2ReportJson encoded with
@@ -181,9 +183,13 @@ test "v2 report JSON encode and decode round-trips including tsukuyomi_only meta
       let _ = @test.assertEq decoded.cleanupVerified (Some true)
       let _ = @test.assertEq (@array.len decoded.workloads) 1
       let _ = @test.assertEq (@str.contains encoded "\"tsukuyomi_only\": true") true
+      let _ = @test.assertEq (@str.contains encoded "\"cpuPin\": \"auto:0-7\"") true
+      let _ = @test.assertEq (@str.contains encoded "\"cpu_pin\": \"auto:0-7\"") true
+      let _ = @test.assertEq decoded.cpuPin (Some "auto:0-7")
       match decoded.pipeline with
         | Some p ->
           let _ = @test.assertEq p.tsukuyomiOnly (Some true)
+          let _ = @test.assertEq p.cpuPin (Some "auto:0-7")
           @test.assertEq p.inheritedFromRunId (Some "20261228T092820Z-28de69fa")
         | None -> @test.fail "missing pipeline metadata"
 
@@ -225,6 +231,7 @@ test "run id helpers compact timestamps and derive stem" =
     cleanupVerified = None,
     cleanup = None,
     gates = None,
-    pipeline = None
+    pipeline = None,
+    cpuPin = None
   }
   @test.assertEq (@model.deriveRunIdFromReport report (Some "results/nixos-baseline-f403e071.json")) "nixos-baseline-f403e071"

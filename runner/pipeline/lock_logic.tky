@@ -242,10 +242,12 @@ pub fn buildRemoteShellCommand opts =
     match opts.effectEntry with
       | Some e -> if @str.len e > 0 then " --effect-entry " ++ shQuote e else ""
       | None -> ""
+  let cpuPinFlag =
+    if @str.len (@str.trim opts.cpuPin) > 0 then " --cpu-pin " ++ shQuote (@str.trim opts.cpuPin) else ""
   let workerCmd =
     "tky-bench run --local-worker --work-dir \"$STAGE_DIR/work\" --raw-out \"$STAGE_DIR/raw-report.json\" --suites " ++
     suitesArg ++ " --rounds " ++ @int.toString opts.rounds ++ " --warmup " ++ @int.toString opts.warmup ++
-    tkyOnlyFlag ++ tkyBinFlag ++ tkyCommitFlag ++ bloodBinFlag ++ timeoutFlag ++ effectEntryFlag
+    tkyOnlyFlag ++ tkyBinFlag ++ tkyCommitFlag ++ bloodBinFlag ++ timeoutFlag ++ effectEntryFlag ++ cpuPinFlag
   @model.joinLines [
     "set -eu",
     "export PATH=\"$HOME/.moon/bin:$HOME/.local/bin:$HOME/.cargo/bin:/etc/profiles/per-user/$(id -un)/bin:/run/current-system/sw/bin:$PATH\"",

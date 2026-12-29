@@ -79,7 +79,8 @@ fn mkPrevReport cpu wks =
     cleanupVerified = Some true,
     cleanup = None,
     gates = None,
-    pipeline = None
+    pipeline = None,
+    cpuPin = None
   }
 
 test "tsukuyomi-only inherits same-CPU competitors and emits inherited banner" =
@@ -141,8 +142,10 @@ test "tsukuyomi-only inherits same-CPU competitors and emits inherited banner" =
           tsukuyomiOnly = Some true,
           inheritedFromRunId = Some out.inheritedFromRunId,
           inheritedFromPath = out.inheritedFromPath,
-          inheritedTargets = Some out.inheritedTargets
-        })
+          inheritedTargets = Some out.inheritedTargets,
+          cpuPin = None
+        }),
+        cpuPin = None
       }
       let singleMd = @report.renderSingleRunReport currRep out.gates.checksum.rows
       @test.assertTrue (@str.contains singleMd "Inherited Competitor Baseline")
@@ -260,8 +263,10 @@ test "comparison report avoids duplicate baseline baseline text when inheritedFr
       tsukuyomiOnly = Some true,
       inheritedFromRunId = None,
       inheritedFromPath = None,
-      inheritedTargets = None
-    })
+      inheritedTargets = None,
+      cpuPin = None
+    }),
+    cpuPin = None
   }
   let currInherited = @model.BenchmarkV2Report {
     schemaVersion = "2.0.0",
@@ -293,8 +298,10 @@ test "comparison report avoids duplicate baseline baseline text when inheritedFr
       tsukuyomiOnly = Some true,
       inheritedFromRunId = None,
       inheritedFromPath = None,
-      inheritedTargets = Some ["rust-native"]
-    })
+      inheritedTargets = Some ["rust-native"],
+      cpuPin = None
+    }),
+    cpuPin = None
   }
   match (
     @report.computeRunComparison (@report.CompareInput {

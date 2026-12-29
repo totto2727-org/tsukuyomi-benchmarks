@@ -178,7 +178,8 @@ pub(all) record PipelineMetadata {
   tsukuyomiOnly : Option Bool,
   inheritedFromRunId : Option String,
   inheritedFromPath : Option String,
-  inheritedTargets : Option (Array String)
+  inheritedTargets : Option (Array String),
+  cpuPin : Option String
 }
 
 pub(all) record BenchmarkV2Report {
@@ -199,7 +200,8 @@ pub(all) record BenchmarkV2Report {
   cleanupVerified : Option Bool,
   cleanup : Option CleanupVerification,
   gates : Option PipelineGateResult,
-  pipeline : Option PipelineMetadata
+  pipeline : Option PipelineMetadata,
+  cpuPin : Option String
 }
 
 pub(all) record WorkloadCatalogEntry {

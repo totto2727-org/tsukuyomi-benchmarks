@@ -50,13 +50,15 @@ test "buildRemoteShellCommand emits POSIX traps without heredocs and extractRemo
     bloodBin = None,
     tsukuyomiOnly = true,
     timeoutMs = 90000,
-    effectEntry = Some "/nix/store/x/index.js"
+    effectEntry = Some "/nix/store/x/index.js",
+    cpuPin = "auto"
   })
   @test.assertEq (@str.contains script "<<") false
   @test.assertTrue (@str.contains script "trap cleanup EXIT")
   @test.assertTrue (@str.contains script "--tsukuyomi-only")
   @test.assertTrue (@str.contains script "--timeout-ms 90000")
   @test.assertTrue (@str.contains script "--effect-entry")
+  @test.assertTrue (@str.contains script "--cpu-pin 'auto'")
   let stdout = "logs\n" ++ @pipeline.remoteJsonBeginMarker () ++ "\n{\"ok\":true}\n" ++ @pipeline.remoteJsonEndMarker () ++ "\n"
   match @pipeline.extractRemoteJsonPayload stdout with
     | Ok body -> @test.assertEq body "{\"ok\":true}"

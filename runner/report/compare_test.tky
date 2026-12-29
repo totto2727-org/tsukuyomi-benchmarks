@@ -79,7 +79,8 @@ fn mkCmpReport cpuModel workloads =
     cleanupVerified = None,
     cleanup = None,
     gates = None,
-    pipeline = None
+    pipeline = None,
+    cpuPin = None
   }
 
 test "fails closed on CPU mismatch and warns when overridden" =

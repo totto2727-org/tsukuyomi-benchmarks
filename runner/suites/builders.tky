@@ -7,7 +7,8 @@ pub(all) record SuiteExecOptions {
   warmup : Int,
   tsukuyomiOnly : Bool,
   filter : Option String,
-  timeoutMs : Int
+  timeoutMs : Int,
+  cpuPin : @exec.CpuPinConfig
 }
 
 pub(all) record SuiteBatch {
@@ -765,16 +766,36 @@ fn mapSummariesLoop summaries activeSpecs sums suite workload tight reference i 
     })
     mapSummariesLoop summaries activeSpecs sums suite workload tight reference (i + 1) n out
 
+pub fn applyCpuPinToSpec : @exec.CpuPinConfig -> String -> ParticipantSpec -> ParticipantSpec
+pub fn applyCpuPinToSpec pin suite s =
+  let (cmd, args) = @exec.wrapCommandWithCpuPin pin suite s.cmd s.args
+  ParticipantSpec {
+    target = s.target,
+    cmd = cmd,
+    args = args,
+    cwd = s.cwd,
+    env = s.env,
+    size = s.size,
+    compileMs = s.compileMs,
+    checksumKey = s.checksumKey,
+    moonNumericChecksum = s.moonNumericChecksum,
+    cliChecksumKind = s.cliChecksumKind,
+    checkLeak = s.checkLeak,
+    buildProfile = s.buildProfile,
+    runtime = s.runtime
+  }
+
 pub fn runWorkloadSpecs : SuiteExecOptions -> String -> String -> Array ParticipantSpec -> Option String -> Result (Array @model.WorkloadResult) String with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn runWorkloadSpecs opts suite workload specs expectedChecksumOpt =
   if not (matchesFilter opts.filter workload) || @array.len specs == 0 then
     Ok (@array.empty ())
   else
     let tight = isTightCompute suite workload
+    let effSpecs = @array.map (\s -> applyCpuPinToSpec opts.cpuPin suite s) specs
     let activeBuf = @mutableArray.new ()
     let crashBuf = @mutableArray.new ()
     let sumBuf = @mutableArray.new ()
-    let pfRes = preflightSpecsLoop specs 0 (@array.len specs) opts.timeoutMs activeBuf crashBuf sumBuf suite workload tight
+    let pfRes = preflightSpecsLoop effSpecs 0 (@array.len effSpecs) opts.timeoutMs activeBuf crashBuf sumBuf suite workload tight
     let activeSpecs = @mutableArray.toArray activeBuf
     let crashRows = @mutableArray.toArray crashBuf
     let sums = @mutableArray.toArray sumBuf

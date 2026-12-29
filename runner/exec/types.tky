@@ -78,5 +78,6 @@ pub(all) record ResolvedTools {
   wasmtime : Option String,
   strip : Option String,
   git : Option String,
+  taskset : Option String,
   effectEntry : Option String
 }

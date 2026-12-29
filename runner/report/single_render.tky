@@ -479,10 +479,28 @@ fn renderTkyOnlyBanner report =
         @array.empty ()
     | None -> @array.empty ()
 
+fn resolveReportCpuPin : @model.BenchmarkV2Report -> String
+fn resolveReportCpuPin report =
+  match report.cpuPin with
+    | Some s -> if @str.len (@str.trim s) > 0 then @str.trim s else "off"
+    | None ->
+      match report.pipeline with
+        | Some p ->
+          match p.cpuPin with
+            | Some s -> if @str.len (@str.trim s) > 0 then @str.trim s else "off"
+            | None -> "off"
+        | None -> "off"
+
 pub fn renderSingleRunReport : @model.BenchmarkV2Report -> Array @model.ChecksumCheckRow -> String
 pub fn renderSingleRunReport report checksumRows =
   let executedSuites = collectExecutedSuites report
   let runId = optStrOr report.runId report.timestamp
+  let cpuPinStr = resolveReportCpuPin report
+  let cpuPinLine =
+    if cpuPinStr == "off" then
+      "- **CPU Pin**: `off`"
+    else
+      "- **CPU Pin**: `" ++ cpuPinStr ++ "` (single-threaded suites only; `suite-parallel` & `suite-compile` unpinned)"
   let modeLabel =
     match report.pipeline with
       | Some p ->
@@ -497,6 +515,7 @@ pub fn renderSingleRunReport report checksumRows =
     "- **Execution Mode**: `" ++ modeLabel ++ "`",
     "- **Suites**: " ++ suitesStr,
     "- **Host**: `" ++ report.host.hostname ++ "` — **" ++ report.host.cpuModel ++ "** (" ++ @int.toString report.host.logicalCpus ++ " logical CPUs, " ++ report.host.os ++ "/" ++ report.host.arch ++ ", kernel " ++ report.host.kernel ++ ", load `" ++ report.host.loadAvgBefore ++ "`)",
+    cpuPinLine,
     "- **Single-host ABBA integrity**: All metrics in this report originate exclusively from `" ++ report.host.hostname ++ "`.",
     "- **Tsukuyomi**: `" ++ report.tools.tky ++ "` (commit `" ++ report.tools.tkyCommit ++ "`)",
     "- **Go**: `" ++ optStrOr report.tools.go "unavailable" ++ "` | **MoonBit**: `" ++ optStrOr report.tools.moon "unavailable" ++ "` | **Blood**: `" ++ report.tools.blood ++ "` | **Rust**: `" ++ report.tools.rustc ++ "` | **Cargo**: `" ++ report.tools.cargo ++ "` | **Node**: `" ++ report.tools.node ++ "` | **NSH**: `" ++ report.tools.nsh ++ "`",
