@@ -19,3 +19,24 @@ test "buildCliCorpusText and pad4 are deterministic" =
   let txt = @suites.buildCliCorpusText 0
   @test.assertTrue (@str.contains txt "file=0 line=0 worker=0 status=ready")
   @test.assertEq (@suites.countNonEmptyLines txt) 40
+
+test "cache path helpers and wasm skip diagnostics work cleanly" =
+  let tools = @exec.resolveTools "." None None None
+  let opts = @suites.SuiteExecOptions {
+    tools = tools,
+    workDir = "/tmp/stage-x",
+    rounds = 1,
+    warmup = 0,
+    tsukuyomiOnly = true,
+    filter = None,
+    timeoutMs = 120000
+  }
+  @test.assertEq (@suites.defaultTkyCacheDir opts) "/tmp/stage-x/tky-cache"
+  @test.assertEq (@suites.tkyCacheSlotDir opts "dag_12pkg-rel") "/tmp/stage-x/tky-cache/dag_12pkg-rel"
+  @test.assertEq (@suites.makeTkyCacheEnv "/tmp/stage-x/tky-cache") [("TKY_CACHE_DIR", "/tmp/stage-x/tky-cache")]
+  let jspiMsg = @suites.formatWasmSkipMessage "w1_pure_cpu" "tky-wasm-jspi" 1 "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'effect'"
+  @test.assertTrue (@str.contains jspiMsg "--effect-entry")
+  @test.assertTrue (@str.contains jspiMsg "TKY_EFFECT_ENTRY")
+  let genMsg = @suites.formatWasmSkipMessage "w1_pure_cpu" "tky-wasm-cm" 2 "boom\nsecond line"
+  @test.assertTrue (@str.contains genMsg "exit 2")
+  @test.assertTrue (@str.contains genMsg "boom")

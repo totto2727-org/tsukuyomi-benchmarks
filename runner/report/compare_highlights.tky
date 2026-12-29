@@ -3,8 +3,14 @@
 pub(all) record HighlightBuckets {
   correctness : Array HighlightItem,
   improvements : Array HighlightItem,
+  improvementsTotal : Int,
+  improvementsOverflow : Array HighlightItem,
   regressions : Array HighlightItem,
-  inconclusive : Array HighlightItem
+  regressionsTotal : Int,
+  regressionsOverflow : Array HighlightItem,
+  inconclusive : Array HighlightItem,
+  inconclusiveTotal : Int,
+  inconclusiveOverflow : Array HighlightItem
 }
 
 fn routeVerdictHighlight : WorkloadDiffRow -> String -> MetricVerdict -> F64 -> String -> MutableArray HighlightItem -> MutableArray HighlightItem -> MutableArray HighlightItem -> MutableArray HighlightItem -> Unit with { Mut }
@@ -97,27 +103,34 @@ fn cmpHighlightDesc a b =
   else if a.score < b.score then 1
   else 0
 
-fn sortAndCap : Array HighlightItem -> Int -> Array HighlightItem
-fn sortAndCap items maxItems =
-  let sorted = @array.sortBy cmpHighlightDesc items
-  let total = @array.len sorted
-  let limit = if maxItems > 0 && total > maxItems then maxItems else total
-  @mut.withLocalMut (\() ->
-    let out = @mutableArray.withCapacity limit
-    let _ = takeTopLoop sorted 0 limit out
-    let res = @mutableArray.toArray out
-    let _ = @mutableArray.clear out
-    res)
-
-fn takeTopLoop : Array HighlightItem -> Int -> Int -> MutableArray HighlightItem -> Unit with { Mut }
-fn takeTopLoop xs i limit out =
-  if i < 0 || i >= limit || i >= @array.len xs then ()
+fn takeSliceLoop : Array HighlightItem -> Int -> Int -> MutableArray HighlightItem -> Unit with { Mut }
+fn takeSliceLoop xs i endIdx out =
+  if i < 0 || i >= endIdx || i >= @array.len xs then ()
   else
     let _ = @mutableArray.push out (@array.at xs i)
-    takeTopLoop xs (i + 1) limit out
+    takeSliceLoop xs (i + 1) endIdx out
 
-pub fn buildHighlightBuckets : Array WorkloadDiffRow -> String -> HighlightBuckets
-pub fn buildHighlightBuckets diffs compareMode =
+fn sortAndSplit : Array HighlightItem -> Int -> (Array HighlightItem, Int, Array HighlightItem)
+fn sortAndSplit items maxItems =
+  let sorted = @array.sortBy cmpHighlightDesc items
+  let total = @array.len sorted
+  if maxItems > 0 && total > maxItems then
+    @mut.withLocalMut (\() ->
+      let headOut = @mutableArray.withCapacity maxItems
+      let tailOut = @mutableArray.withCapacity (total - maxItems)
+      let _ = takeSliceLoop sorted 0 maxItems headOut
+      let _ = takeSliceLoop sorted maxItems total tailOut
+      let headArr = @mutableArray.toArray headOut
+      let tailArr = @mutableArray.toArray tailOut
+      let _ = @mutableArray.clear headOut
+      let _ = @mutableArray.clear tailOut
+      (headArr, total, tailArr))
+  else
+    (sorted, total, @array.empty ())
+
+pub fn buildHighlightBucketsWithCap : Array WorkloadDiffRow -> String -> Int -> HighlightBuckets
+pub fn buildHighlightBucketsWithCap diffs compareMode cap =
+  let _ = compareMode
   let raw =
     @mut.withLocalMut (\() ->
       let corrOut = @mutableArray.new ()
@@ -134,13 +147,28 @@ pub fn buildHighlightBuckets diffs compareMode =
       let _ = @mutableArray.clear regOut
       let _ = @mutableArray.clear incOut
       (cs, imps, regs, incs))
-  let cap = if compareMode == "strict" then 0 else 15
+  let effCap = if cap <= 0 then 0 else cap
+  let corrSplit = sortAndSplit raw.0 0
+  let impSplit = sortAndSplit raw.1 effCap
+  let regSplit = sortAndSplit raw.2 effCap
+  let incSplit = sortAndSplit raw.3 effCap
   HighlightBuckets {
-    correctness = sortAndCap raw.0 0,
-    improvements = sortAndCap raw.1 cap,
-    regressions = sortAndCap raw.2 cap,
-    inconclusive = sortAndCap raw.3 cap
+    correctness = corrSplit.0,
+    improvements = impSplit.0,
+    improvementsTotal = impSplit.1,
+    improvementsOverflow = impSplit.2,
+    regressions = regSplit.0,
+    regressionsTotal = regSplit.1,
+    regressionsOverflow = regSplit.2,
+    inconclusive = incSplit.0,
+    inconclusiveTotal = incSplit.1,
+    inconclusiveOverflow = incSplit.2
   }
+
+pub fn buildHighlightBuckets : Array WorkloadDiffRow -> String -> HighlightBuckets
+pub fn buildHighlightBuckets diffs compareMode =
+  let cap = if compareMode == "strict" then 0 else 15
+  buildHighlightBucketsWithCap diffs compareMode cap
 
 pub fn buildHighlights : Array WorkloadDiffRow -> (Array HighlightItem, Array HighlightItem)
 pub fn buildHighlights diffs =

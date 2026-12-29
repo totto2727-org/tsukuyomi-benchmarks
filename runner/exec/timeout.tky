@@ -1,0 +1,322 @@
+-- Subprocess timeout watchdog, process-tree discovery, and termination helpers (@exec)
+
+pub fn defaultTimeoutMs : Unit -> Int
+pub fn defaultTimeoutMs () = 120000
+
+fn isWhitespaceByte : Int -> Bool
+fn isWhitespaceByte b = b == 32 || b == 9 || b == 10 || b == 13
+
+fn isAsciiDigitByte : Int -> Bool
+fn isAsciiDigitByte b = b >= 48 && b <= 57
+
+fn isAllAsciiDigits : String -> Bool
+fn isAllAsciiDigits s =
+  @str.len s > 0 && allAsciiDigitsLoop s 0 (@str.len s)
+
+fn allAsciiDigitsLoop : String -> Int -> Int -> Bool
+fn allAsciiDigitsLoop s i n =
+  if i < 0 || i >= n then true
+  else if isAsciiDigitByte (@str.byteAtOr s i 0) then allAsciiDigitsLoop s (i + 1) n
+  else false
+
+fn findLastCloseParen : String -> Int -> Int
+fn findLastCloseParen s i =
+  if i < 0 then -1
+  else if @str.byteAtOr s i 0 == 41 then i
+  else findLastCloseParen s (i - 1)
+
+fn skipWs : String -> Int -> Int -> Int
+fn skipWs s i n =
+  if i < 0 || i >= n then i
+  else if isWhitespaceByte (@str.byteAtOr s i 0) then skipWs s (i + 1) n
+  else i
+
+fn skipNonWs : String -> Int -> Int -> Int
+fn skipNonWs s i n =
+  if i < 0 || i >= n then i
+  else if isWhitespaceByte (@str.byteAtOr s i 0) then i
+  else skipNonWs s (i + 1) n
+
+fn scanDigitEnd : String -> Int -> Int -> Int
+fn scanDigitEnd s i n =
+  if i < 0 || i >= n then i
+  else if isAsciiDigitByte (@str.byteAtOr s i 0) then scanDigitEnd s (i + 1) n
+  else i
+
+pub fn parseLinuxStatPpid : String -> Option Int
+pub fn parseLinuxStatPpid statText =
+  let n = @str.len statText
+  let closeIdx = findLastCloseParen statText (n - 1)
+  if closeIdx < 0 then None
+  else
+    let stateStart = skipWs statText (closeIdx + 1) n
+    let afterState = skipNonWs statText stateStart n
+    let ppidStart = skipWs statText afterState n
+    let ppidEnd = scanDigitEnd statText ppidStart n
+    if ppidEnd <= ppidStart then None
+    else
+      let raw = @str.sliceClamped statText ppidStart ppidEnd
+      match @str.parseInt raw with
+        | Some pid -> if pid > 0 then Some pid else None
+        | None -> None
+
+fn findSubstrFrom : String -> String -> Int -> Int -> Int
+fn findSubstrFrom hay needle start nLen =
+  let hLen = @str.len hay
+  if nLen == 0 then start
+  else if start < 0 || start + nLen > hLen then -1
+  else if @str.sliceClamped hay start (start + nLen) == needle then start
+  else findSubstrFrom hay needle (start + 1) nLen
+
+fn environContainsAt : String -> String -> Int -> Int -> Bool
+fn environContainsAt raw entry start entryLen =
+  let idx = findSubstrFrom raw entry start entryLen
+  if idx < 0 then false
+  else
+    let endIdx = idx + entryLen
+    let leftOk = idx == 0 || @str.byteAtOr raw (idx - 1) 1 == 0
+    let rightOk = endIdx >= @str.len raw || @str.byteAtOr raw endIdx 1 == 0
+    if leftOk && rightOk then true
+    else environContainsAt raw entry (idx + 1) entryLen
+
+pub fn environContainsExecToken : String -> String -> Bool
+pub fn environContainsExecToken raw token =
+  if @str.len token == 0 then false
+  else
+    let entry = "TKY_BENCH_EXEC_ID=" ++ token
+    environContainsAt raw entry 0 (@str.len entry)
+
+fn intArrayContains : Array Int -> Int -> Bool
+fn intArrayContains xs target = intContainsLoop xs target 0 (@array.len xs)
+
+fn intContainsLoop : Array Int -> Int -> Int -> Int -> Bool
+fn intContainsLoop xs target i n =
+  if i < 0 || i >= n || i >= @array.len xs then false
+  else if @array.at xs i == target then true
+  else intContainsLoop xs target (i + 1) n
+
+fn pushUniqueInt : MutableArray Int -> Int -> Bool with { Mut }
+fn pushUniqueInt out val =
+  let cur = @mutableArray.toArray out
+  if intArrayContains cur val then false
+  else
+    let _ = @mutableArray.push out val
+    true
+
+fn expandDescendantsOnce : Array (Int, Int) -> MutableArray Int -> MutableArray Int -> Int -> Int -> Bool -> Bool with { Mut }
+fn expandDescendantsOnce pairs visited out i n changed =
+  if i < 0 || i >= n || i >= @array.len pairs then changed
+  else
+    let pair = @array.at pairs i
+    let pid = pair.0
+    let ppid = pair.1
+    let visCur = @mutableArray.toArray visited
+    let added =
+      if pid > 0 && intArrayContains visCur ppid && not (intArrayContains visCur pid) then
+        let _ = @mutableArray.push visited pid
+        let _ = @mutableArray.push out pid
+        true
+      else
+        false
+    expandDescendantsOnce pairs visited out (i + 1) n (changed || added)
+
+fn collectDescendantsLoop : Array (Int, Int) -> MutableArray Int -> MutableArray Int -> Int -> Unit with { Mut }
+fn collectDescendantsLoop pairs visited out stepsLeft =
+  if stepsLeft <= 0 then ()
+  else
+    let changed = expandDescendantsOnce pairs visited out 0 (@array.len pairs) false
+    if changed then collectDescendantsLoop pairs visited out (stepsLeft - 1)
+    else ()
+
+pub fn collectDescendantPids : Array (Int, Int) -> Array Int -> Array Int
+pub fn collectDescendantPids pairs roots =
+  let total = @array.len pairs
+  if total == 0 || @array.len roots == 0 then @array.empty ()
+  else
+    @mut.withLocalMut (\() ->
+      let visited = @mutableArray.new ()
+      let out = @mutableArray.new ()
+      let _ = initRootsLoop roots 0 (@array.len roots) visited
+      let _ = collectDescendantsLoop pairs visited out total
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear visited
+      let _ = @mutableArray.clear out
+      res)
+
+fn initRootsLoop : Array Int -> Int -> Int -> MutableArray Int -> Unit with { Mut }
+fn initRootsLoop roots i n visited =
+  if i < 0 || i >= n || i >= @array.len roots then ()
+  else
+    let r = @array.at roots i
+    let _ = if r > 0 then pushUniqueInt visited r else false
+    initRootsLoop roots (i + 1) n visited
+
+fn joinArgsPreviewLoop : Array String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn joinArgsPreviewLoop args i limit buf =
+  if i < 0 || i >= limit || i >= @array.len args then ()
+  else
+    let _ = @mutableBuffer.pushByte buf 32
+    let _ = @mutableBuffer.pushStr buf (@array.at args i)
+    joinArgsPreviewLoop args (i + 1) limit buf
+
+pub fn formatTimeoutError : Int -> String -> Array String -> String
+pub fn formatTimeoutError timeoutMs cmd args =
+  let n = @array.len args
+  let limit = if n > 6 then 6 else n
+  let preview =
+    if limit == 0 then ""
+    else
+      @mut.withLocalMut (\() ->
+        let buf = @mutableBuffer.new ()
+        let _ = joinArgsPreviewLoop args 0 limit buf
+        let _ = if n > limit then @mutableBuffer.pushStr buf " ..." else ()
+        let out = @mutableBuffer.toString buf
+        let _ = @mutableBuffer.clear buf
+        out)
+  "command timed out after " ++ @int.toString timeoutMs ++ "ms: " ++ cmd ++ preview
+
+fn readProcStatPpid : Int -> Option Int with { Fs }
+fn readProcStatPpid pid =
+  let path = @platform.pathJoin (@platform.pathJoin "/proc" (@int.toString pid)) "stat"
+  let txtOpt =
+    (Some (@fs.readFile path))
+      |> catch | IoError { message = _ } -> None
+  match txtOpt with
+    | Some txt -> parseLinuxStatPpid txt
+    | None -> None
+
+fn collectProcPairsLoop : Array String -> Int -> Int -> MutableArray (Int, Int) -> Unit with { Fs, Mut }
+fn collectProcPairsLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let name = @array.at entries i
+    let _ =
+      if isAllAsciiDigits name then
+        match @str.parseInt name with
+          | Some pid ->
+            if pid > 0 then
+              match readProcStatPpid pid with
+                | Some ppid ->
+                  let _ = @mutableArray.push out (pid, ppid)
+                  ()
+                | None -> ()
+            else ()
+          | None -> ()
+      else ()
+    collectProcPairsLoop entries (i + 1) n out
+
+fn readProcEnvironMatches : Int -> String -> Bool with { Fs, Mut }
+fn readProcEnvironMatches pid token =
+  let path = @platform.pathJoin (@platform.pathJoin "/proc" (@int.toString pid)) "environ"
+  let bufOpt =
+    (Some (@fs.readBytes path))
+      |> catch | IoError { message = _ } -> None
+  match bufOpt with
+    | None -> false
+    | Some buf ->
+      let raw = @mutableBuffer.toString buf
+      let _ = @mutableBuffer.clear buf
+      environContainsExecToken raw token
+
+fn filterMatchingRootsLoop : Array Int -> String -> Int -> Int -> MutableArray Int -> Unit with { Fs, Mut }
+fn filterMatchingRootsLoop pids token i n out =
+  if i < 0 || i >= n || i >= @array.len pids then ()
+  else
+    let pid = @array.at pids i
+    let _ =
+      if readProcEnvironMatches pid token then
+        let _ = @mutableArray.push out pid
+        ()
+      else ()
+    filterMatchingRootsLoop pids token (i + 1) n out
+
+fn sendSignalToPids : Array Int -> Int -> Int -> Int -> Unit with { Proc }
+fn sendSignalToPids pids sig i n =
+  if i < 0 || i >= n || i >= @array.len pids then ()
+  else
+    let pid = @array.at pids i
+    let _ =
+      if pid > 0 then
+        (@proc.kill pid sig) |> catch | IoError { message = _ } -> ()
+      else ()
+    sendSignalToPids pids sig (i + 1) n
+
+fn parsePgrepPids : String -> Array Int
+fn parsePgrepPids stdout =
+  let lines = @str.split stdout "\n"
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = parsePgrepLoop lines 0 (@array.len lines) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn parsePgrepLoop : Array String -> Int -> Int -> MutableArray Int -> Unit with { Mut }
+fn parsePgrepLoop lines i n out =
+  if i < 0 || i >= n || i >= @array.len lines then ()
+  else
+    let t = @str.trim (@array.at lines i)
+    let _ =
+      if isAllAsciiDigits t then
+        match @str.parseInt t with
+          | Some pid ->
+            if pid > 0 then
+              let _ = @mutableArray.push out pid
+              ()
+            else ()
+          | None -> ()
+      else ()
+    parsePgrepLoop lines (i + 1) n out
+
+fn killTimedOutChildren : Int -> String -> Int -> Unit with { Fs, Mut, Proc }
+fn killTimedOutChildren selfPid token attempt =
+  let sig = if attempt == 0 then 15 else 9
+  if @sys.os () == "linux" then
+    let entries =
+      (@fs.listDir "/proc")
+        |> catch | IoError { message = _ } -> @array.empty ()
+    let pairBuf = @mutableArray.new ()
+    let _ = collectProcPairsLoop entries 0 (@array.len entries) pairBuf
+    let pairs = @mutableArray.toArray pairBuf
+    let _ = @mutableArray.clear pairBuf
+    let allDesc = collectDescendantPids pairs [selfPid]
+    let matchedBuf = @mutableArray.new ()
+    let _ = filterMatchingRootsLoop allDesc token 0 (@array.len allDesc) matchedBuf
+    let matchedRoots = @mutableArray.toArray matchedBuf
+    let _ = @mutableArray.clear matchedBuf
+    let targets =
+      if @array.len matchedRoots > 0 then
+        @array.concat matchedRoots (collectDescendantPids pairs matchedRoots)
+      else if attempt >= 1 then
+        allDesc
+      else
+        @array.empty ()
+    sendSignalToPids targets sig 0 (@array.len targets)
+  else
+    let pgRes =
+      (Ok (@proc.capture "pgrep" ["-P", @int.toString selfPid]))
+        |> catch | IoError { message = _ } -> Err ()
+    match pgRes with
+      | Ok tuple ->
+        if tuple.0 == 0 then
+          let pids = parsePgrepPids tuple.1
+          sendSignalToPids pids sig 0 (@array.len pids)
+        else ()
+      | Err _ -> ()
+
+fn waitKillGrace : Ref -> Int -> Unit with { Clock, Mut }
+fn waitKillGrace doneFlag remainingMs =
+  if remainingMs <= 0 || @ref.get doneFlag != 0 then ()
+  else
+    let step = if remainingMs > 20 then 20 else remainingMs
+    let _ = @clock.sleepMs step
+    waitKillGrace doneFlag (remainingMs - step)
+
+pub fn runWatchdogKillLoop : Int -> String -> Ref -> Int -> Unit with { Clock, Fs, Mut, Proc }
+pub fn runWatchdogKillLoop selfPid token doneFlag attempt =
+  if attempt >= 4 || @ref.get doneFlag != 0 then ()
+  else
+    let _ = killTimedOutChildren selfPid token attempt
+    let graceMs = if attempt == 0 then 200 else 100
+    let _ = waitKillGrace doneFlag graceMs
+    runWatchdogKillLoop selfPid token doneFlag (attempt + 1)

@@ -21,9 +21,13 @@ pub capability WasmSizeCodec {
   measureWasm : String -> WasmSizeResult ! [ExecError]
 }
 
-pub layer LiveProcessRunnerLayer : ProcessRunner with { Clock, Proc } = {
+pub layer LiveProcessRunnerLayer : ProcessRunner with { Async, Clock, Fs, Mut, Proc } = {
   run = \req ->
-    match runCmd req.cmd req.args req.cwd req.env req.stdinText req.checkLeak with
+    let timeoutMs =
+      match req.timeoutMs with
+        | Some ms -> ms
+        | None -> defaultTimeoutMs ()
+    match runCmdWithTimeout req.cmd req.args req.cwd req.env req.stdinText req.checkLeak timeoutMs with
       | Ok res -> res
       | Err msg -> raise (ExecError { kind = Failed, message = msg })
 }
@@ -32,7 +36,7 @@ pub layer LiveMonotonicClockLayer : MonotonicClock with { Clock } = {
   monoNs = \() -> @clock.monoNs ()
 }
 
-pub layer LiveWasmSizeCodecLayer : WasmSizeCodec with { Clock, Fs, Mut, Proc } = {
+pub layer LiveWasmSizeCodecLayer : WasmSizeCodec with { Async, Clock, Fs, Mut, Proc } = {
   measureWasm = \wasmPath ->
     match measureWasmSize wasmPath None with
       | Ok sz ->

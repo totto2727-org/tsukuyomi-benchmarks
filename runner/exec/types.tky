@@ -7,7 +7,8 @@ pub(all) record ExecRequest {
   env : Array (String, String),
   stdinText : Option String,
   checkLeak : Bool,
-  untimed : Bool
+  untimed : Bool,
+  timeoutMs : Option Int
 }
 
 pub(all) record ExecResult {
@@ -76,5 +77,6 @@ pub(all) record ResolvedTools {
   wasmLd : Option String,
   wasmtime : Option String,
   strip : Option String,
-  git : Option String
+  git : Option String,
+  effectEntry : Option String
 }

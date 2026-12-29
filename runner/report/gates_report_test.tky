@@ -313,3 +313,79 @@ test "renders standalone single-run report with dev overhead and CLI command tab
   @test.assertTrue (@str.contains md "Basic CLI Commands (fmt / check / test / prove)")
   @test.assertTrue (@str.contains md "Representative --dev vs --release Runtime Overhead")
   @test.assertEq (@str.contains md "Key Improvements") false
+
+test "single-run tsukuyomi-only report omits unknown-baseline when inheritedFromRunId is None" =
+  let wks = [mkGateWk "suite-core" "w1_pure_cpu" "tky-native" 100.0 "123" true (Some 0) (Some 0)]
+  let ev = @report.evaluatePipelineGates (@report.GateInput {
+    workloads = wks,
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    audits = @array.empty (),
+    cleanupVerified = true,
+    allowedTkyCrashes = @array.empty (),
+    allowedTkyBugs = @array.empty ()
+  })
+  let rep = @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "20261229T000000Z-52936e82",
+    timestamp = "2026-12-29T00:00:00.000Z",
+    host = @model.HostInfo {
+      hostname = "nixos",
+      cpuModel = "AMD Ryzen 5 9600X",
+      logicalCpus = 12,
+      arch = "x64",
+      os = "linux",
+      kernel = "6.18.71",
+      loadAvgBefore = "0.50"
+    },
+    tools = @model.ToolVersions {
+      node = "v26.15.1",
+      rustc = "unavailable",
+      cargo = "unavailable",
+      go = None,
+      gofmt = None,
+      rustfmt = None,
+      moon = None,
+      blood = "unavailable",
+      nsh = "0.6.0",
+      tky = "tky 0.3.0",
+      tkyCommit = "52936e82",
+      benchCommit = "9539585",
+      wasmOpt = "unavailable",
+      wasmTools = "unavailable",
+      wasmLd = None,
+      wasmtime = "unavailable",
+      strip = "strip",
+      brotli = "unavailable",
+      gzip = "gzip"
+    },
+    iterations = 1,
+    warmup = 0,
+    compile = @array.empty (),
+    cliCommands = None,
+    workloads = wks,
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = ev.triage,
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = None,
+    gates = Some ev.gates,
+    pipeline = Some (@model.PipelineMetadata {
+      runId = "20261229T000000Z-52936e82",
+      mode = "local",
+      sshHost = None,
+      suites = ["suite-core"],
+      prevReportPath = None,
+      singleReportPath = None,
+      comparisonReportPath = None,
+      submitted = false,
+      tsukuyomiOnly = Some true,
+      inheritedFromRunId = None,
+      inheritedFromPath = None,
+      inheritedTargets = None
+    })
+  }
+  let md = @report.renderSingleRunReport rep ev.checksum.rows
+  @test.assertEq (@str.contains md "unknown-baseline") false
+  @test.assertTrue (@str.contains md "No Inherited Baseline")

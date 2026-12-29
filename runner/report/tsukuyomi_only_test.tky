@@ -227,3 +227,88 @@ test "tsukuyomi-only fails closed on CPU mismatch, checksum mismatch, and RC lea
     | Ok out ->
       @test.assertEq out.gates.gates.rcLeakPassed false
       @test.assertEq out.gates.gates.submitAllowed false
+
+test "comparison report avoids duplicate baseline baseline text when inheritedFromRunId is None" =
+  let prev = mkPrevReport "AMD Ryzen 5 9600X" [mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 100.0 "777" (Some 0)]
+  let currEmpty = @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "curr-empty",
+    timestamp = "2026-12-29T00:00:00.000Z",
+    host = mkHost "AMD Ryzen 5 9600X",
+    tools = prev.tools,
+    iterations = 1,
+    warmup = 0,
+    compile = @array.empty (),
+    cliCommands = None,
+    workloads = [mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 90.0 "777" (Some 0)],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = None,
+    gates = None,
+    pipeline = Some (@model.PipelineMetadata {
+      runId = "curr-empty",
+      mode = "local",
+      sshHost = None,
+      suites = ["suite-core"],
+      prevReportPath = None,
+      singleReportPath = None,
+      comparisonReportPath = None,
+      submitted = false,
+      tsukuyomiOnly = Some true,
+      inheritedFromRunId = None,
+      inheritedFromPath = None,
+      inheritedTargets = None
+    })
+  }
+  let currInherited = @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "curr-inh",
+    timestamp = "2026-12-29T00:00:00.000Z",
+    host = mkHost "AMD Ryzen 5 9600X",
+    tools = prev.tools,
+    iterations = 1,
+    warmup = 0,
+    compile = @array.empty (),
+    cliCommands = None,
+    workloads = [mkOnlyWk "suite-core" "w1_pure_cpu" "tky-native" 90.0 "777" (Some 0)],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = None,
+    gates = None,
+    pipeline = Some (@model.PipelineMetadata {
+      runId = "curr-inh",
+      mode = "local",
+      sshHost = None,
+      suites = ["suite-core"],
+      prevReportPath = None,
+      singleReportPath = None,
+      comparisonReportPath = None,
+      submitted = false,
+      tsukuyomiOnly = Some true,
+      inheritedFromRunId = None,
+      inheritedFromPath = None,
+      inheritedTargets = Some ["rust-native"]
+    })
+  }
+  match (
+    @report.computeRunComparison (@report.CompareInput {
+      prev = prev, curr = currEmpty, prevId = "p", currId = "c1", prevPath = None, currPath = None, allowCpuMismatch = false, compareMode = "significant"
+    }),
+    @report.computeRunComparison (@report.CompareInput {
+      prev = prev, curr = currInherited, prevId = "p", currId = "c2", prevPath = None, currPath = None, allowCpuMismatch = false, compareMode = "significant"
+    })
+  ) with
+    | (Ok c1, Ok c2) ->
+      let md1 = @report.renderComparisonReport c1
+      let md2 = @report.renderComparisonReport c2
+      @test.assertEq (@str.contains md1 "baseline baseline") false
+      @test.assertTrue (@str.contains md1 "no competitor metrics were inherited")
+      @test.assertEq (@str.contains md2 "baseline baseline") false
+      @test.assertTrue (@str.contains md2 "inherited from a same-CPU baseline.")
+    | _ -> @test.assertTrue false

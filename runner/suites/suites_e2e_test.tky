@@ -1,0 +1,41 @@
+-- E2E test for isolated TKY_CACHE_DIR builds (@suites)
+
+test "buildTkyTargetWithCache isolates TKY_CACHE_DIR inside workDir with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let tmpRes =
+    (Ok (@fs.mkdtemp (@platform.pathJoin (@env.getOr "TMPDIR" "/tmp") "tky-suite-cache-test-XXXXXX")))
+      |> catch | IoError { message } -> Err message
+  match tmpRes with
+    | Err _ -> @test.assertTrue false
+    | Ok tmp ->
+      let relA = @platform.pathJoin "suites" (@platform.pathJoin "suite-compile" (@platform.pathJoin "minimal" "tky_hello"))
+      let relB = @platform.pathJoin ".." relA
+      let projDir = if @fs.exists relA then relA else relB
+      let repoRoot = if @fs.exists relA then "." else ".."
+      let tools = @exec.resolveTools repoRoot None None None
+      let _ =
+        match tools.tky with
+          | Some _ ->
+            if @fs.exists projDir then
+              let opts = @suites.SuiteExecOptions {
+                tools = tools,
+                workDir = tmp,
+                rounds = 1,
+                warmup = 0,
+                tsukuyomiOnly = true,
+                filter = None,
+                timeoutMs = 120000
+              }
+              let cacheDir = @suites.tkyCacheSlotDir opts "hello-rel"
+              let outBin = @platform.pathJoin tmp "hello_bin"
+              match @suites.buildTkyTargetWithCache opts projDir "native" outBin false false cacheDir with
+                | Ok _ ->
+                  let _ = @test.assertTrue (@fs.exists outBin)
+                  @test.assertTrue (@fs.exists (@platform.pathJoin cacheDir "v1"))
+                | Err msg ->
+                  @test.fail msg
+            else ()
+          | None -> ()
+      let _ = (@fs.removeAll tmp) |> catch | IoError { message = _ } -> ()
+      ()
+  @test.assertEq (@rt.liveAllocations () - base) 0

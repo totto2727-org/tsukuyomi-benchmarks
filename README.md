@@ -47,8 +47,8 @@ _build/tky-bench run \
 
 Subcommands:
 
-- `run` — execute suites (`--host`, `--suites`, `--filter`, `--rounds`, `--warmup`, `--tsukuyomi-only`, `--prev`, `--compare-mode <significant|strict>`, `--strict`, `--out-dir`, `--tky-bin`, `--tky-commit`, `--blood-bin`, `--fairness-manifest`, `--lock-path`, `--lock-poll-ms`, `--no-wait-lock`, `--allow-cpu-mismatch`, `--submit`, `--dry-run`, `--no-write`).
-- `compare` — diff any two saved v1/v2 JSON reports (`--prev`, `--curr`, `--out`, `--compare-mode <significant|strict>`, `--strict`, `--allow-cpu-mismatch`, `--submit`).
+- `run` — execute suites (`--host`, `--suites`, `--filter`, `--rounds`, `--warmup`, `--timeout-ms`, `--effect-entry`, `--tsukuyomi-only`, `--prev`, `--compare-mode <significant|strict>`, `--strict`, `--all-highlights`, `--out-dir`, `--tky-bin`, `--tky-commit`, `--blood-bin`, `--fairness-manifest`, `--lock-path`, `--lock-poll-ms`, `--no-wait-lock`, `--allow-cpu-mismatch`, `--submit`, `--dry-run`, `--no-write`).
+- `compare` — diff any two saved v1/v2 JSON reports (`--prev`, `--curr`, `--out`, `--compare-mode <significant|strict>`, `--strict`, `--all-highlights`, `--allow-cpu-mismatch`, `--submit`).
 - `triage` — run bidirectional triage and fail-closed gates (`--report`, `--fairness-manifest`, `--out`).
 - `generate-dag` — generate 12-package and 65-package multi-language DAG workspaces (`--out`, `--salt`).
 - `blood` — inspect reference CLI mappings and `blood/releases.json` (`list`, `manifest`, `resolve`).

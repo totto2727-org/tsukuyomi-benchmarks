@@ -30,7 +30,7 @@ fn collectIgnoreBases cfg =
     let _ = @mutableArray.clear out
     res)
 
-fn runLocalWorkerMode : PipelineRunConfig -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
+fn runLocalWorkerMode : PipelineRunConfig -> Result String String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 fn runLocalWorkerMode cfg =
   let repoRoot =
     (@fs.cwd ())
@@ -43,7 +43,7 @@ fn runLocalWorkerMode cfg =
     match cfg.rawOut with
       | Some r -> r
       | None -> @platform.pathJoin workDir "raw-report.json"
-  let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin
+  let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin cfg.effectEntry
   let host = @exec.captureHostInfo ()
   let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
   let opts = @suites.SuiteExecOptions {
@@ -52,7 +52,8 @@ fn runLocalWorkerMode cfg =
     rounds = cfg.rounds,
     warmup = cfg.warmup,
     tsukuyomiOnly = cfg.tsukuyomiOnly,
-    filter = cfg.filter
+    filter = cfg.filter,
+    timeoutMs = cfg.timeoutMs
   }
   match @suites.runSuites opts cfg.suites with
     | Err e -> Err e
@@ -107,7 +108,7 @@ fn pushAllNaLoop xs i n out =
     let _ = @mutableArray.push out (@array.at xs i)
     pushAllNaLoop xs (i + 1) n out
 
-fn executeLocalStaged : PipelineRunConfig -> String -> String -> String -> Result (@model.BenchmarkV2Report, @model.CleanupVerification) String with { Clock, Env, Fs, Io, Mut, Proc }
+fn executeLocalStaged : PipelineRunConfig -> String -> String -> String -> Result (@model.BenchmarkV2Report, @model.CleanupVerification) String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 fn executeLocalStaged cfg repoRoot runId stageDir =
   let host = @exec.captureHostInfo ()
   let owner = LockOwner {
@@ -131,7 +132,7 @@ fn executeLocalStaged cfg repoRoot runId stageDir =
           match @suites.ensureDir stageDir with
             | Err e -> Err e
             | Ok _ ->
-              let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin
+              let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin cfg.effectEntry
               let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
               let opts = @suites.SuiteExecOptions {
                 tools = tools,
@@ -139,7 +140,8 @@ fn executeLocalStaged cfg repoRoot runId stageDir =
                 rounds = cfg.rounds,
                 warmup = cfg.warmup,
                 tsukuyomiOnly = cfg.tsukuyomiOnly,
-                filter = cfg.filter
+                filter = cfg.filter,
+                timeoutMs = cfg.timeoutMs
               }
               match @suites.runSuites opts cfg.suites with
                 | Err e -> Err e
@@ -170,10 +172,11 @@ fn executeLocalStaged cfg repoRoot runId stageDir =
       let _ = @sys.untrapSignals ()
       let cleanup = verifyLocalCleanup stageDir cfg.lockPath ignoreBases
       match execRes with
-        | Err e -> Err e
+        | Err e ->
+          Err (e ++ " (cleanupVerified=" ++ (if cleanup.cleanupVerified then "true" else "false") ++ ", lockReleased=" ++ (if cleanup.lockReleased then "true" else "false") ++ ")")
         | Ok rawReport -> Ok (rawReport, cleanup)
 
-fn executeRemoteSsh : PipelineRunConfig -> String -> String -> String -> String -> Result (@model.BenchmarkV2Report, @model.CleanupVerification) String with { Clock, Fs, Proc }
+fn executeRemoteSsh : PipelineRunConfig -> String -> String -> String -> String -> Result (@model.BenchmarkV2Report, @model.CleanupVerification) String with { Async, Clock, Fs, Mut, Proc }
 fn executeRemoteSsh cfg repoRoot sshHost runId stageDir =
   let remoteScript = buildRemoteShellCommand (RemoteShellOptions {
     runId = runId,
@@ -188,7 +191,9 @@ fn executeRemoteSsh cfg repoRoot sshHost runId stageDir =
     tkyBin = cfg.tkyBin,
     tkyCommit = cfg.tkyCommit,
     bloodBin = cfg.bloodBin,
-    tsukuyomiOnly = cfg.tsukuyomiOnly
+    tsukuyomiOnly = cfg.tsukuyomiOnly,
+    timeoutMs = cfg.timeoutMs,
+    effectEntry = cfg.effectEntry
   })
   let _ = (@sys.trapSignals ()) |> catch | IoError { message = _ } -> ()
   let tarArgs = [
@@ -437,7 +442,7 @@ fn finalizePipeline cfg runId rawReport cleanup =
           let cmpOut =
             match (prevOpt, prevIdOpt) with
               | (Some pair, Some pid) ->
-                match @report.computeRunComparison (@report.CompareInput {
+                match @report.computeRunComparisonWithOptions (@report.CompareInput {
                   prev = pair.1,
                   curr = finalReport,
                   prevId = pid,
@@ -446,7 +451,7 @@ fn finalizePipeline cfg runId rawReport cleanup =
                   currPath = Some runJsonRel,
                   allowCpuMismatch = cfg.allowCpuMismatch,
                   compareMode = cfg.compareMode
-                }) with
+                }) cfg.allHighlights with
                   | Err e -> Err e
                   | Ok cmp ->
                     Ok (Some (@report.renderComparisonReport cmp, @report.formatVerdictSummaryLine cmp.summary.verdicts))
@@ -489,27 +494,30 @@ fn finalizePipeline cfg runId rawReport cleanup =
                       verdictNote
                     )
 
-pub fn executePipeline : PipelineRunConfig -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
+pub fn executePipeline : PipelineRunConfig -> Result String String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn executePipeline cfg =
-  match @report.parseCompareMode cfg.compareMode with
-    | Err e -> Err e
-    | Ok _ ->
-      if cfg.localWorker then
-        runLocalWorkerMode cfg
-      else
-        let repoRoot =
-          (@fs.cwd ())
-            |> catch | IoError { message = _ } -> "."
-        let tkyCommit =
-          match cfg.tkyCommit with
-            | Some c -> c
-            | None -> "unknown"
-        let runId = @exec.makeNowRunId tkyCommit
-        let stageDir = @platform.pathJoin (defaultTmpRoot ()) ("tky-bench-auto-" ++ runId)
-        let execRes =
-          match cfg.host with
-            | Some sshHost -> executeRemoteSsh cfg repoRoot sshHost runId stageDir
-            | None -> executeLocalStaged cfg repoRoot runId stageDir
-        match execRes with
-          | Err e -> Err e
-          | Ok (rawReport, cleanup) -> finalizePipeline cfg runId rawReport cleanup
+  if cfg.timeoutMs <= 0 then
+    Err "--timeout-ms must be > 0"
+  else
+    match @report.parseCompareMode cfg.compareMode with
+      | Err e -> Err e
+      | Ok _ ->
+        if cfg.localWorker then
+          runLocalWorkerMode cfg
+        else
+          let repoRoot =
+            (@fs.cwd ())
+              |> catch | IoError { message = _ } -> "."
+          let tkyCommit =
+            match cfg.tkyCommit with
+              | Some c -> c
+              | None -> "unknown"
+          let runId = @exec.makeNowRunId tkyCommit
+          let stageDir = @platform.pathJoin (defaultTmpRoot ()) ("tky-bench-auto-" ++ runId)
+          let execRes =
+            match cfg.host with
+              | Some sshHost -> executeRemoteSsh cfg repoRoot sshHost runId stageDir
+              | None -> executeLocalStaged cfg repoRoot runId stageDir
+          match execRes with
+            | Err e -> Err e
+            | Ok (rawReport, cleanup) -> finalizePipeline cfg runId rawReport cleanup

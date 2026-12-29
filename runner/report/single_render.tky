@@ -450,19 +450,31 @@ fn renderTkyOnlyBanner report =
           | Some b -> b
           | None -> false
       if isOnly then
-        let refId = optStrOr p.inheritedFromRunId "unknown-baseline"
-        let refPath =
-          match p.inheritedFromPath with
-            | Some fp -> " (`" ++ fp ++ "`)"
-            | None -> ""
-        let tgts =
-          match p.inheritedTargets with
-            | Some ts -> if @array.len ts > 0 then joinWith (@array.map wrapBacktick ts) ", " else "competitors"
-            | None -> "competitors"
-        [
-          "> **`--tsukuyomi-only` Mode — Inherited Competitor Baseline**: Only `tky-*` targets were recompiled and executed in this run. Competitor numbers (" ++ tgts ++ ") were inherited from same-CPU baseline `" ++ refId ++ "`" ++ refPath ++ ". Checksums were verified against the inherited baseline and `TKY_RT_STATS=1` verified zero Perceus RC leaks.",
-          ""
-        ]
+        let refIdOpt =
+          match p.inheritedFromRunId with
+            | Some r ->
+              let t = @str.trim r
+              if @str.len t > 0 then Some t else None
+            | None -> None
+        match refIdOpt with
+          | Some refId ->
+            let refPath =
+              match p.inheritedFromPath with
+                | Some fp -> " (`" ++ fp ++ "`)"
+                | None -> ""
+            let tgts =
+              match p.inheritedTargets with
+                | Some ts -> if @array.len ts > 0 then joinWith (@array.map wrapBacktick ts) ", " else "competitors"
+                | None -> "competitors"
+            [
+              "> **`--tsukuyomi-only` Mode — Inherited Competitor Baseline**: Only `tky-*` targets were recompiled and executed in this run. Competitor numbers (" ++ tgts ++ ") were inherited from same-CPU baseline `" ++ refId ++ "`" ++ refPath ++ ". Checksums were verified against the inherited baseline and `TKY_RT_STATS=1` verified zero Perceus RC leaks.",
+              ""
+            ]
+          | None ->
+            [
+              "> **`--tsukuyomi-only` Mode — Standalone (No Inherited Baseline)**: Only `tky-*` targets were compiled and executed in this run; no same-CPU competitor baseline was inherited. `TKY_RT_STATS=1` verified zero Perceus RC leaks.",
+              ""
+            ]
       else
         @array.empty ()
     | None -> @array.empty ()

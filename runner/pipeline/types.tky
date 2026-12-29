@@ -21,7 +21,9 @@ pub(all) record RemoteShellOptions {
   tkyBin : Option String,
   tkyCommit : Option String,
   bloodBin : Option String,
-  tsukuyomiOnly : Bool
+  tsukuyomiOnly : Bool,
+  timeoutMs : Int,
+  effectEntry : Option String
 }
 
 pub(all) record PipelineRunConfig {
@@ -49,7 +51,10 @@ pub(all) record PipelineRunConfig {
   benchCommit : Option String,
   localWorker : Bool,
   workDir : Option String,
-  rawOut : Option String
+  rawOut : Option String,
+  timeoutMs : Int,
+  effectEntry : Option String,
+  allHighlights : Bool
 }
 
 pub fn defaultLockPath : Unit -> String

@@ -42,13 +42,13 @@ pub fn helpText () =
     "tky-bench 0.2.0 (pure Tsukuyomi runner)",
     "",
     "Usage:",
-    "  tky-bench compare --prev <path> --curr <path> [--out <path>] [--compare-mode <significant|strict>] [--strict] [--allow-cpu-mismatch] [--submit]",
+    "  tky-bench compare --prev <path> --curr <path> [--out <path>] [--compare-mode <significant|strict>] [--strict] [--all-highlights] [--allow-cpu-mismatch] [--submit]",
     "  tky-bench triage --report <path> [--fairness-manifest <path>] [--out <path>]",
     "  tky-bench generate-dag --out <dir> [--salt <int>]",
     "  tky-bench blood list",
     "  tky-bench blood manifest [--path <path>] [--app <name>] [--target <target>]",
     "  tky-bench blood resolve <refId> [args...]",
-    "  tky-bench run [--suites <csv>] [--filter <substr>] [--rounds <n>] [--warmup <n>] [--tsukuyomi-only] [--prev <path>] [--compare-mode <significant|strict>] [--strict] [--out-dir <dir>] [--host <user@host>] [--tky-bin <path>] [--lock-path <path>] [--allow-cpu-mismatch] [--submit] [--dry-run] [--no-write]",
+    "  tky-bench run [--suites <csv>] [--filter <substr>] [--rounds <n>] [--warmup <n>] [--timeout-ms <ms>] [--effect-entry <path>] [--tsukuyomi-only] [--prev <path>] [--compare-mode <significant|strict>] [--strict] [--all-highlights] [--out-dir <dir>] [--host <user@host>] [--tky-bin <path>] [--lock-path <path>] [--allow-cpu-mismatch] [--submit] [--dry-run] [--no-write]",
     "  tky-bench --version | --help"
   ]
 
@@ -63,7 +63,7 @@ pub fn execCompare args =
     | (Ok prev, Ok curr) ->
       let prevId = @model.deriveRunIdFromReport prev (Some args.prevPath)
       let currId = @model.deriveRunIdFromReport curr (Some args.currPath)
-      match @report.computeRunComparison (@report.CompareInput {
+      match @report.computeRunComparisonWithOptions (@report.CompareInput {
         prev = prev,
         curr = curr,
         prevId = prevId,
@@ -72,7 +72,7 @@ pub fn execCompare args =
         currPath = Some args.currPath,
         allowCpuMismatch = args.allowCpuMismatch,
         compareMode = args.compareMode
-      }) with
+      }) args.allHighlights with
         | Err e -> Err e
         | Ok cmp ->
           let md = @report.renderComparisonReport cmp
@@ -226,23 +226,42 @@ pub fn execBlood action =
           Ok (inv.label ++ " cmd=" ++ inv.cmd ++ " args=" ++ @report.joinWith inv.args " ")
         | None -> Err ("Unknown blood reference tool id: " ++ refId)
 
-pub fn execRun : RunArgs -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
+pub fn resolveDryRunPrev : String -> Option String -> Array String -> Option String -> String with { Fs }
+pub fn resolveDryRunPrev resultsDir prevPathOpt suites cpuModelOpt =
+  match prevPathOpt with
+    | Some p -> p
+    | None ->
+      match @model.findLatestSavedRun resultsDir None suites cpuModelOpt with
+        | Some hit -> hit.0
+        | None -> "(none found)"
+
+pub fn execRun : RunArgs -> Result String String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn execRun args =
   match @pipeline.parseSuitesCsv args.suitesRaw with
     | Err e -> Err e
     | Ok suites ->
       if args.dryRun then
-        let mode =
+        let repoRoot =
+          (@fs.cwd ())
+            |> catch | IoError { message = _ } -> "."
+        let (mode, cpuLabel, prevInfo, effectInfo) =
           match args.host with
-            | Some h -> "ssh (" ++ h ++ ")"
-            | None -> "local"
-        let prevInfo =
-          match args.prevPath with
-            | Some p -> p
+            | Some h ->
+              let prevStr = resolveDryRunPrev "results" args.prevPath suites None
+              let effStr =
+                match args.effectEntry with
+                  | Some p -> p
+                  | None -> "(auto on remote)"
+              ("ssh (" ++ h ++ ")", "(remote)", prevStr, effStr)
             | None ->
-              match @model.findLatestSavedRun "results" None suites None with
-                | Some hit -> hit.0
-                | None -> "(none found)"
+              let host = @exec.captureHostInfo ()
+              let prevStr = resolveDryRunPrev "results" args.prevPath suites (Some host.cpuModel)
+              let tools = @exec.resolveTools repoRoot args.tkyBin args.bloodBin args.effectEntry
+              let effStr =
+                match tools.effectEntry with
+                  | Some p -> p
+                  | None -> "(not found)"
+              ("local", host.cpuModel, prevStr, effStr)
         let remoteNote =
           match args.host with
             | Some _ ->
@@ -259,7 +278,9 @@ pub fn execRun args =
                 tkyBin = args.tkyBin,
                 tkyCommit = args.tkyCommit,
                 bloodBin = args.bloodBin,
-                tsukuyomiOnly = args.tsukuyomiOnly
+                tsukuyomiOnly = args.tsukuyomiOnly,
+                timeoutMs = args.timeoutMs,
+                effectEntry = args.effectEntry
               })
               let hasHeredoc = @str.contains script "<<"
               "remote_script_bytes=" ++ @int.toString (@str.len script) ++ " heredoc=" ++ (if hasHeredoc then "true" else "false")
@@ -267,9 +288,12 @@ pub fn execRun args =
         Ok (@model.joinLines [
           "run dry-run ok",
           "mode=" ++ mode,
+          "cpu_model=" ++ cpuLabel,
           "compare_mode=" ++ args.compareMode,
           "suites=" ++ @report.joinWith suites ",",
           "rounds=" ++ @int.toString args.rounds ++ " warmup=" ++ @int.toString args.warmup,
+          "timeout_ms=" ++ @int.toString args.timeoutMs,
+          "effect_entry=" ++ effectInfo,
           "tsukuyomi_only=" ++ (if args.tsukuyomiOnly then "true" else "false"),
           "prev=" ++ prevInfo,
           "lock_path=" ++ args.lockPath,
@@ -302,10 +326,13 @@ pub fn execRun args =
           benchCommit = args.benchCommit,
           localWorker = args.localWorker,
           workDir = args.workDir,
-          rawOut = args.rawOut
+          rawOut = args.rawOut,
+          timeoutMs = args.timeoutMs,
+          effectEntry = args.effectEntry,
+          allHighlights = args.allHighlights
         })
 
-pub fn dispatchCommand : CliCommand -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
+pub fn dispatchCommand : CliCommand -> Result String String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn dispatchCommand cmd =
   match cmd with
     | CmdHelp -> Ok (helpText ())

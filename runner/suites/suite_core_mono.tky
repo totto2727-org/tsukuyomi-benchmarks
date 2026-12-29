@@ -46,7 +46,7 @@ fn makeOptionalNativePeerSpec opts target artOpt args checksumKey profile =
         runtime = Some "native"
       }]
 
-fn makeOptionalRustNativeSpec : SuiteExecOptions -> String -> String -> Array String -> String -> Bool -> Array ParticipantSpec with { Clock, Fs, Mut, Proc }
+fn makeOptionalRustNativeSpec : SuiteExecOptions -> String -> String -> Array String -> String -> Bool -> Array ParticipantSpec with { Async, Clock, Fs, Mut, Proc }
 fn makeOptionalRustNativeSpec opts crateDir binName args checksumKey isDev =
   if opts.tsukuyomiOnly then @array.empty ()
   else
@@ -142,7 +142,7 @@ fn makeOptionalMoonWasmSpec opts artOpt exportName wid =
       }]
     | _ -> @array.empty ()
 
-fn makeOptionalBloodWasmSpec : SuiteExecOptions -> String -> String -> String -> String -> String -> Array ParticipantSpec with { Clock, Fs, Mut, Proc }
+fn makeOptionalBloodWasmSpec : SuiteExecOptions -> String -> String -> String -> String -> String -> Array ParticipantSpec with { Async, Clock, Fs, Mut, Proc }
 fn makeOptionalBloodWasmSpec opts bloodDir outDir prefix arg bloodEntry =
   if opts.tsukuyomiOnly || @str.len bloodEntry == 0 then @array.empty ()
   else
@@ -212,7 +212,7 @@ fn mapPeersArgLoop peers arg wid i n out =
     let _ = @mutableArray.push out (cloneSpecWithArgs s [arg] wid)
     mapPeersArgLoop peers arg wid (i + 1) n out
 
-fn runDevItemsLoop : SuiteExecOptions -> String -> String -> String -> String -> Array (String, String) -> String -> Option @model.ArtifactSize -> F64 -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Clock, Fs, Io, Mut, Proc }
+fn runDevItemsLoop : SuiteExecOptions -> String -> String -> String -> String -> Array (String, String) -> String -> Option @model.ArtifactSize -> F64 -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runDevItemsLoop opts suite suiteDir outDir rustBinName devItems devBin devSz devMs i n out =
   if i < 0 || i >= n || i >= @array.len devItems then Ok ()
   else
@@ -239,7 +239,7 @@ fn runDevItemsLoop opts suite suiteDir outDir rustBinName devItems devBin devSz 
           let _ = pushAllWorkloadRows out rows 0 (@array.len rows)
           runDevItemsLoop opts suite suiteDir outDir rustBinName devItems devBin devSz devMs (i + 1) n out
 
-fn runMultiArgSuite : SuiteExecOptions -> String -> String -> String -> String -> Array CoreMonoItem -> Array (String, String) -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+fn runMultiArgSuite : SuiteExecOptions -> String -> String -> String -> String -> Array CoreMonoItem -> Array (String, String) -> Result SuiteBatch String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runMultiArgSuite opts suite subName rustBinName bloodMainEntry items devItems =
   let suiteDir = joinPaths [opts.tools.repoRoot, "suites", subName]
   let outDir = @platform.pathJoin opts.workDir subName
@@ -298,7 +298,7 @@ fn runMultiArgSuite opts suite subName rustBinName bloodMainEntry items devItems
             scaling = @array.empty ()
           })
 
-fn runCoreItemsLoop : SuiteExecOptions -> String -> String -> String -> String -> Array CoreMonoItem -> String -> Option @model.ArtifactSize -> F64 -> TkyWasmPair -> Option BuiltArtifact -> Option BuiltArtifact -> Array ParticipantSpec -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Clock, Fs, Io, Mut, Proc }
+fn runCoreItemsLoop : SuiteExecOptions -> String -> String -> String -> String -> Array CoreMonoItem -> String -> Option @model.ArtifactSize -> F64 -> TkyWasmPair -> Option BuiltArtifact -> Option BuiltArtifact -> Array ParticipantSpec -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runCoreItemsLoop opts suite bloodDir outDir prefix items tkyBin tkySize tkyMs tkyWasm rustWasi mbtWasm peerSpecs i n out =
   if i < 0 || i >= n || i >= @array.len items then Ok ()
   else
@@ -319,7 +319,7 @@ fn runCoreItemsLoop opts suite bloodDir outDir prefix items tkyBin tkySize tkyMs
           let _ = pushAllWorkloadRows out rows 0 (@array.len rows)
           runCoreItemsLoop opts suite bloodDir outDir prefix items tkyBin tkySize tkyMs tkyWasm rustWasi mbtWasm peerSpecs (i + 1) n out
 
-pub fn runSuiteCore : SuiteExecOptions -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+pub fn runSuiteCore : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn runSuiteCore opts =
   let items = [
     CoreMonoItem { wid = "w1_pure_cpu", arg = "w1", moonExport = "run_w1", bloodEntry = "suite_core_blood.w1.main" },
@@ -334,7 +334,7 @@ pub fn runSuiteCore opts =
   ]
   runMultiArgSuite opts "suite-core" "suite-core" "suite-core-rust" "" items devItems
 
-pub fn runSuiteMono : SuiteExecOptions -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+pub fn runSuiteMono : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn runSuiteMono opts =
   let items = [
     CoreMonoItem { wid = "mono_aos_struct_scan", arg = "aos", moonExport = "run_aos", bloodEntry = "suite_mono_blood.aos.main" },

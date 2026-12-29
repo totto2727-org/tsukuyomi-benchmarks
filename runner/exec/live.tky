@@ -4,25 +4,70 @@ fn appendRtStatsEnv : Array (String, String) -> Bool -> Array (String, String)
 fn appendRtStatsEnv env checkLeak =
   if checkLeak then @array.push env ("TKY_RT_STATS", "1") else env
 
-pub fn runCmd : String -> Array String -> Option String -> Array (String, String) -> Option String -> Bool -> Result ExecResult String with { Clock, Proc }
+pub fn runCmdWithTimeout : String -> Array String -> Option String -> Array (String, String) -> Option String -> Bool -> Int -> Result ExecResult String with { Async, Clock, Fs, Mut, Proc }
+pub fn runCmdWithTimeout cmd args cwd env stdinText checkLeak timeoutMs =
+  let baseEnv = appendRtStatsEnv env checkLeak
+  if timeoutMs <= 0 then
+    let t0 = @clock.monoNs ()
+    let execRes =
+      (Ok (@proc.exec cmd args { cwd = cwd, env = baseEnv, stdinBytes = stdinText, stdinFile = None }))
+        |> catch | IoError { message } -> Err ("proc.exec failed for " ++ cmd ++ ": " ++ message)
+    let t1 = @clock.monoNs ()
+    match execRes with
+      | Err e -> Err e
+      | Ok r ->
+        let wallNs = if r.wallNs > 0 then r.wallNs else (if t1 >= t0 then t1 - t0 else 0)
+        Ok (ExecResult {
+          exitCode = r.exitCode,
+          wallNs = wallNs,
+          maxRssBytes = r.maxRssBytes,
+          stdout = r.stdout,
+          stderr = r.stderr
+        })
+  else
+    let selfPid = @sys.pid ()
+    let token = @int.toString selfPid ++ "-" ++ @int.toString (@clock.monoNs ())
+    let effEnv = @array.push baseEnv ("TKY_BENCH_EXEC_ID", token)
+    let done : Deferred Unit = @deferred.make ()
+    let doneFlag = @ref.new 0
+    let timedOut = @ref.new 0
+    let watchdog = @fiber.fork (\() ->
+      let outcome =
+        (@clock.timeout timeoutMs (\() ->
+          let _ = @deferred.await done
+          0))
+          |> catch | TimeoutError { message = _ } -> 1
+      if outcome == 1 && @ref.get doneFlag == 0 then
+        let _ = @ref.set timedOut 1
+        runWatchdogKillLoop selfPid token doneFlag 0
+      else
+        ())
+    let t0 = @clock.monoNs ()
+    let execRes =
+      (Ok (@proc.exec cmd args { cwd = cwd, env = effEnv, stdinBytes = stdinText, stdinFile = None }))
+        |> catch | IoError { message } -> Err ("proc.exec failed for " ++ cmd ++ ": " ++ message)
+    let t1 = @clock.monoNs ()
+    let _ = @ref.set doneFlag 1
+    let _ = @deferred.succeed done ()
+    let _ = @fiber.join watchdog
+    if @ref.get timedOut != 0 then
+      Err (formatTimeoutError timeoutMs cmd args)
+    else
+      match execRes with
+        | Err e -> Err e
+        | Ok r ->
+          let wallNs = if r.wallNs > 0 then r.wallNs else (if t1 >= t0 then t1 - t0 else 0)
+          Ok (ExecResult {
+            exitCode = r.exitCode,
+            wallNs = wallNs,
+            maxRssBytes = r.maxRssBytes,
+            stdout = r.stdout,
+            stderr = r.stderr
+          })
+
+pub fn runCmd : String -> Array String -> Option String -> Array (String, String) -> Option String -> Bool -> Result ExecResult String with { Async, Clock, Fs, Mut, Proc }
 pub fn runCmd cmd args cwd env stdinText checkLeak =
-  let effEnv = appendRtStatsEnv env checkLeak
-  let t0 = @clock.monoNs ()
-  let execRes =
-    (Ok (@proc.exec cmd args { cwd = cwd, env = effEnv, stdinBytes = stdinText, stdinFile = None }))
-      |> catch | IoError { message } -> Err ("proc.exec failed for " ++ cmd ++ ": " ++ message)
-  let t1 = @clock.monoNs ()
-  match execRes with
-    | Err e -> Err e
-    | Ok r ->
-      let wallNs = if r.wallNs > 0 then r.wallNs else (if t1 >= t0 then t1 - t0 else 0)
-      Ok (ExecResult {
-        exitCode = r.exitCode,
-        wallNs = wallNs,
-        maxRssBytes = r.maxRssBytes,
-        stdout = r.stdout,
-        stderr = r.stderr
-      })
+  runCmdWithTimeout cmd args cwd env stdinText checkLeak (defaultTimeoutMs ())
 
 fn findParticipantIdx : Array AbbaParticipant -> String -> Int -> Int -> Int
 fn findParticipantIdx xs targetId i n =
@@ -38,17 +83,17 @@ fn maxOptInt a b =
     | (None, Some y) -> Some y
     | (None, None) -> None
 
-fn runWarmupOrderLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Result Unit String with { Clock, Proc }
-fn runWarmupOrderLoop participants order i n =
+fn runWarmupOrderLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Int -> Result Unit String with { Async, Clock, Fs, Mut, Proc }
+fn runWarmupOrderLoop participants order i n timeoutMs =
   if i < 0 || i >= n || i >= @array.len order then Ok ()
   else
     let id = @array.at order i
     let idx = findParticipantIdx participants id 0 (@array.len participants)
     if idx < 0 || idx >= @array.len participants then
-      runWarmupOrderLoop participants order (i + 1) n
+      runWarmupOrderLoop participants order (i + 1) n timeoutMs
     else
       let p = @array.at participants idx
-      match runCmd p.cmd p.args p.cwd p.env None p.checkLeak with
+      match runCmdWithTimeout p.cmd p.args p.cwd p.env None p.checkLeak timeoutMs with
         | Err e -> Err e
         | Ok r ->
           if r.exitCode != 0 then
@@ -56,18 +101,18 @@ fn runWarmupOrderLoop participants order i n =
           else if p.checkLeak then
             match checkPerceusLeak r.stdout r.stderr with
               | Some leak -> Err (p.id ++ ": " ++ leak)
-              | None -> runWarmupOrderLoop participants order (i + 1) n
+              | None -> runWarmupOrderLoop participants order (i + 1) n timeoutMs
           else
-            runWarmupOrderLoop participants order (i + 1) n
+            runWarmupOrderLoop participants order (i + 1) n timeoutMs
 
-fn runWarmupRoundsLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Result Unit String with { Clock, Proc }
-fn runWarmupRoundsLoop participants ids round total =
+fn runWarmupRoundsLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Int -> Result Unit String with { Async, Clock, Fs, Mut, Proc }
+fn runWarmupRoundsLoop participants ids round total timeoutMs =
   if round >= total then Ok ()
   else
     let order = abbaRoundOrder ids round
-    match runWarmupOrderLoop participants order 0 (@array.len order) with
+    match runWarmupOrderLoop participants order 0 (@array.len order) timeoutMs with
       | Err e -> Err e
-      | Ok _ -> runWarmupRoundsLoop participants ids (round + 1) total
+      | Ok _ -> runWarmupRoundsLoop participants ids (round + 1) total timeoutMs
 
 fn recordSampleAt : MutableArray (Array F64) -> Int -> F64 -> Unit with { Mut }
 fn recordSampleAt samplesBuf idx ms =
@@ -121,17 +166,17 @@ fn recordLeakAt liveBuf hitsBuf idx stdout stderr =
     else ()
   else ()
 
-fn runMeasureOrderLoop : Array AbbaParticipant -> Array String -> Int -> Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Result Unit String with { Clock, Mut, Proc }
-fn runMeasureOrderLoop participants order i n samplesBuf rssBuf liveBuf hitsBuf =
+fn runMeasureOrderLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Result Unit String with { Async, Clock, Fs, Mut, Proc }
+fn runMeasureOrderLoop participants order i n timeoutMs samplesBuf rssBuf liveBuf hitsBuf =
   if i < 0 || i >= n || i >= @array.len order then Ok ()
   else
     let id = @array.at order i
     let idx = findParticipantIdx participants id 0 (@array.len participants)
     if idx < 0 || idx >= @array.len participants then
-      runMeasureOrderLoop participants order (i + 1) n samplesBuf rssBuf liveBuf hitsBuf
+      runMeasureOrderLoop participants order (i + 1) n timeoutMs samplesBuf rssBuf liveBuf hitsBuf
     else
       let p = @array.at participants idx
-      match runCmd p.cmd p.args p.cwd p.env None p.checkLeak with
+      match runCmdWithTimeout p.cmd p.args p.cwd p.env None p.checkLeak timeoutMs with
         | Err e -> Err e
         | Ok r ->
           if r.exitCode != 0 then
@@ -143,18 +188,18 @@ fn runMeasureOrderLoop participants order i n samplesBuf rssBuf liveBuf hitsBuf 
             if p.checkLeak then
               match checkPerceusLeak r.stdout r.stderr with
                 | Some leak -> Err (p.id ++ ": " ++ leak)
-                | None -> runMeasureOrderLoop participants order (i + 1) n samplesBuf rssBuf liveBuf hitsBuf
+                | None -> runMeasureOrderLoop participants order (i + 1) n timeoutMs samplesBuf rssBuf liveBuf hitsBuf
             else
-              runMeasureOrderLoop participants order (i + 1) n samplesBuf rssBuf liveBuf hitsBuf
+              runMeasureOrderLoop participants order (i + 1) n timeoutMs samplesBuf rssBuf liveBuf hitsBuf
 
-fn runMeasureRoundsLoop : Array AbbaParticipant -> Array String -> Int -> Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Result Unit String with { Clock, Mut, Proc }
-fn runMeasureRoundsLoop participants ids round total samplesBuf rssBuf liveBuf hitsBuf =
+fn runMeasureRoundsLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Result Unit String with { Async, Clock, Fs, Mut, Proc }
+fn runMeasureRoundsLoop participants ids round total timeoutMs samplesBuf rssBuf liveBuf hitsBuf =
   if round >= total then Ok ()
   else
     let order = abbaRoundOrder ids round
-    match runMeasureOrderLoop participants order 0 (@array.len order) samplesBuf rssBuf liveBuf hitsBuf with
+    match runMeasureOrderLoop participants order 0 (@array.len order) timeoutMs samplesBuf rssBuf liveBuf hitsBuf with
       | Err e -> Err e
-      | Ok _ -> runMeasureRoundsLoop participants ids (round + 1) total samplesBuf rssBuf liveBuf hitsBuf
+      | Ok _ -> runMeasureRoundsLoop participants ids (round + 1) total timeoutMs samplesBuf rssBuf liveBuf hitsBuf
 
 fn initAbbaBuffers : Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Unit with { Mut }
 fn initAbbaBuffers n samplesBuf rssBuf liveBuf hitsBuf =
@@ -187,8 +232,8 @@ fn buildSummariesLoop participants ids i n samplesBuf rssBuf liveBuf hitsBuf out
     })
     buildSummariesLoop participants ids (i + 1) n samplesBuf rssBuf liveBuf hitsBuf out
 
-pub fn runSerialAbba : Array AbbaParticipant -> Int -> Int -> Result (Array AbbaSummary) String with { Clock, Mut, Proc }
-pub fn runSerialAbba participants iterations warmup =
+pub fn runSerialAbbaWithTimeout : Array AbbaParticipant -> Int -> Int -> Int -> Result (Array AbbaSummary) String with { Async, Clock, Fs, Mut, Proc }
+pub fn runSerialAbbaWithTimeout participants iterations warmup timeoutMs =
   let n = @array.len participants
   if n == 0 then
     Ok (@array.empty ())
@@ -196,7 +241,7 @@ pub fn runSerialAbba participants iterations warmup =
     let ids = @array.map participantId participants
     let effWarm = if warmup < 0 then 0 else warmup
     let effIters = if iterations < 1 then 1 else iterations
-    match runWarmupRoundsLoop participants ids 0 effWarm with
+    match runWarmupRoundsLoop participants ids 0 effWarm timeoutMs with
       | Err e -> Err e
       | Ok _ ->
         let samplesBuf = @mutableArray.new ()
@@ -204,7 +249,7 @@ pub fn runSerialAbba participants iterations warmup =
         let liveBuf = @mutableArray.new ()
         let hitsBuf = @mutableArray.new ()
         let _ = initAbbaBuffers n samplesBuf rssBuf liveBuf hitsBuf
-        let mRes = runMeasureRoundsLoop participants ids 0 effIters samplesBuf rssBuf liveBuf hitsBuf
+        let mRes = runMeasureRoundsLoop participants ids 0 effIters timeoutMs samplesBuf rssBuf liveBuf hitsBuf
         let out = @mutableArray.new ()
         let _ =
           match mRes with
@@ -219,6 +264,10 @@ pub fn runSerialAbba participants iterations warmup =
         match mRes with
           | Err e -> Err e
           | Ok _ -> Ok resArr
+
+pub fn runSerialAbba : Array AbbaParticipant -> Int -> Int -> Result (Array AbbaSummary) String with { Async, Clock, Fs, Mut, Proc }
+pub fn runSerialAbba participants iterations warmup =
+  runSerialAbbaWithTimeout participants iterations warmup (defaultTimeoutMs ())
 
 pub fn fileSizeBytes : String -> Result Int String with { Fs, Mut }
 pub fn fileSizeBytes path =
@@ -245,7 +294,7 @@ fn compressBufSize alg buf =
       let _ = @mutableBuffer.clear outBuf
       Ok sz
 
-pub fn measureNativeSize : String -> Option String -> String -> Result @model.ArtifactSize String with { Clock, Fs, Mut, Proc }
+pub fn measureNativeSize : String -> Option String -> String -> Result @model.ArtifactSize String with { Async, Clock, Fs, Mut, Proc }
 pub fn measureNativeSize binPath stripBinOpt workDir =
   let bufRes =
     (Ok (@fs.readBytes binPath))
@@ -312,7 +361,7 @@ fn okIntToOpt res =
     | Ok n -> Some n
     | Err _ -> None
 
-pub fn measureWasmSize : String -> Option String -> Result @model.ArtifactSize String with { Clock, Fs, Mut, Proc }
+pub fn measureWasmSize : String -> Option String -> Result @model.ArtifactSize String with { Async, Clock, Fs, Mut, Proc }
 pub fn measureWasmSize wasmPath wasmToolsBinOpt =
   let bufRes =
     (Ok (@fs.readBytes wasmPath))
@@ -348,7 +397,7 @@ pub fn measureWasmSize wasmPath wasmToolsBinOpt =
 pub fn nowIsoUtc : Unit -> String with { Clock }
 pub fn nowIsoUtc () = @datetime.toIso8601 (@datetime.now ())
 
-pub fn wallIsoUtc : Unit -> String with { Clock, Proc }
+pub fn wallIsoUtc : Unit -> String with { Async, Clock, Fs, Mut, Proc }
 pub fn wallIsoUtc () =
   match runCmd "date" ["-u", "+%Y-%m-%dT%H:%M:%SZ"] None (@array.empty ()) None false with
     | Ok r ->
@@ -356,5 +405,5 @@ pub fn wallIsoUtc () =
       if r.exitCode == 0 && @str.len t >= 19 then t else nowIsoUtc ()
     | Err _ -> nowIsoUtc ()
 
-pub fn makeNowRunId : String -> String with { Clock, Proc }
+pub fn makeNowRunId : String -> String with { Async, Clock, Fs, Mut, Proc }
 pub fn makeNowRunId tkyCommit = @model.makeRunId (wallIsoUtc ()) tkyCommit

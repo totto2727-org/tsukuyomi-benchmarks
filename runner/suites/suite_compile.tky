@@ -16,15 +16,23 @@ fn mkMinMetric target relMs devMsOpt szOpt =
     verified = true
   }
 
-fn measureTkyMinHello : SuiteExecOptions -> String -> String -> Array @model.CompileMetric with { Clock, Fs, Mut, Proc }
+fn measureTkyMinHello : SuiteExecOptions -> String -> String -> Array @model.CompileMetric with { Async, Clock, Fs, Mut, Proc }
 fn measureTkyMinHello opts minRoot outRoot =
   let tkyDir = @platform.pathJoin minRoot "tky_hello"
   let tNat = @platform.pathJoin outRoot "tky_hello"
   let tDev = @platform.pathJoin outRoot "tky_hello_dev"
   let tJspi = @platform.pathJoin outRoot "tky_hello_jspi.wasm"
   let tCm = @platform.pathJoin outRoot "tky_hello_cm.wasm"
+  let relCache = tkyCacheSlotDir opts "minimal-native-rel"
+  let devCache = tkyCacheSlotDir opts "minimal-native-dev"
+  let jspiCache = tkyCacheSlotDir opts "minimal-wasm-jspi"
+  let cmCache = tkyCacheSlotDir opts "minimal-wasm-cm"
+  let _ = resetDir relCache
+  let _ = resetDir devCache
+  let _ = resetDir jspiCache
+  let _ = resetDir cmCache
   let natRow =
-    match buildTkyTarget opts tkyDir "native" tNat true false with
+    match buildTkyTargetWithCache opts tkyDir "native" tNat true false relCache with
       | Err _ -> @array.empty ()
       | Ok relMs ->
         let szOpt =
@@ -32,12 +40,12 @@ fn measureTkyMinHello opts minRoot outRoot =
             | Ok s -> Some s
             | Err _ -> None
         let devMsOpt =
-          match buildTkyTarget opts tkyDir "native" tDev true true with
+          match buildTkyTargetWithCache opts tkyDir "native" tDev true true devCache with
             | Ok ms -> Some (@exec.round2 ms)
             | Err _ -> None
         [mkMinMetric "tky-native" relMs devMsOpt szOpt]
   let jspiRow =
-    match buildTkyTarget opts tkyDir "wasm-jspi" tJspi true false with
+    match buildTkyTargetWithCache opts tkyDir "wasm-jspi" tJspi true false jspiCache with
       | Err _ -> @array.empty ()
       | Ok ms ->
         let szOpt =
@@ -46,7 +54,7 @@ fn measureTkyMinHello opts minRoot outRoot =
             | Err _ -> None
         [mkMinMetric "tky-wasm-jspi" ms None szOpt]
   let cmRow =
-    match buildTkyTarget opts tkyDir "wasm-cm" tCm true false with
+    match buildTkyTargetWithCache opts tkyDir "wasm-cm" tCm true false cmCache with
       | Err _ -> @array.empty ()
       | Ok ms ->
         let szOpt =
@@ -56,7 +64,7 @@ fn measureTkyMinHello opts minRoot outRoot =
         [mkMinMetric "tky-wasm-cm" ms None szOpt]
   @array.concat natRow (@array.concat jspiRow cmRow)
 
-fn measureExtraMinHello : SuiteExecOptions -> String -> String -> Array @model.CompileMetric with { Clock, Fs, Mut, Proc }
+fn measureExtraMinHello : SuiteExecOptions -> String -> String -> Array @model.CompileMetric with { Async, Clock, Fs, Mut, Proc }
 fn measureExtraMinHello opts minRoot outRoot =
   if opts.tsukuyomiOnly then @array.empty ()
   else
@@ -65,7 +73,7 @@ fn measureExtraMinHello opts minRoot outRoot =
       match opts.tools.cargo with
         | None -> @array.empty ()
         | Some cargoBin ->
-          let _ = @exec.runCmd cargoBin ["clean"] (Some rustDir) (@array.empty ()) None false
+          let _ = @exec.runCmdWithTimeout cargoBin ["clean"] (Some rustDir) (@array.empty ()) None false opts.timeoutMs
           let nat =
             match buildRustTarget opts rustDir None true false with
               | Err _ -> @array.empty ()
@@ -75,13 +83,13 @@ fn measureExtraMinHello opts minRoot outRoot =
                   match measureArtifact opts binPath false with
                     | Ok s -> Some s
                     | Err _ -> None
-                let _ = @exec.runCmd cargoBin ["clean"] (Some rustDir) (@array.empty ()) None false
+                let _ = @exec.runCmdWithTimeout cargoBin ["clean"] (Some rustDir) (@array.empty ()) None false opts.timeoutMs
                 let devMsOpt =
                   match buildRustTarget opts rustDir None true true with
                     | Ok ms -> Some (@exec.round2 ms)
                     | Err _ -> None
                 [mkMinMetric "rust-native" relMs devMsOpt szOpt]
-          let _ = @exec.runCmd cargoBin ["clean"] (Some rustDir) (@array.empty ()) None false
+          let _ = @exec.runCmdWithTimeout cargoBin ["clean"] (Some rustDir) (@array.empty ()) None false opts.timeoutMs
           let wasi =
             match buildOptionalRustWasi opts rustDir "rust-hello" outRoot with
               | Some art -> [mkMinMetric "rust-wasm32-wasip2" art.compileMs None art.size]
@@ -114,7 +122,7 @@ fn measureExtraMinHello opts minRoot outRoot =
         | Some moonBin ->
           if not (@fs.exists (@platform.pathJoin mbtDir "moon.mod")) then @array.empty ()
           else
-            let relRes = @exec.runCmd moonBin ["-C", mbtDir, "build", "--target", "native", "--release", "--target-dir", mbtRel] (Some mbtDir) (makeMoonEnv opts) None false
+            let relRes = @exec.runCmdWithTimeout moonBin ["-C", mbtDir, "build", "--target", "native", "--release", "--target-dir", mbtRel] (Some mbtDir) (makeMoonEnv opts) None false opts.timeoutMs
             match relRes with
               | Ok r ->
                 if r.exitCode == 0 then
@@ -124,7 +132,7 @@ fn measureExtraMinHello opts minRoot outRoot =
                       | Ok s -> Some s
                       | Err _ -> None
                   let devOpt =
-                    match @exec.runCmd moonBin ["-C", mbtDir, "build", "--target", "native", "--debug", "--target-dir", mbtDev] (Some mbtDir) (makeMoonEnv opts) None false with
+                    match @exec.runCmdWithTimeout moonBin ["-C", mbtDir, "build", "--target", "native", "--debug", "--target-dir", mbtDev] (Some mbtDir) (makeMoonEnv opts) None false opts.timeoutMs with
                       | Ok dr -> if dr.exitCode == 0 then Some (@exec.round2 (@exec.nsToMs dr.wallNs)) else None
                       | Err _ -> None
                   [mkMinMetric "moonbit-native" (@exec.nsToMs r.wallNs) devOpt szOpt]
@@ -136,7 +144,7 @@ fn measureExtraMinHello opts minRoot outRoot =
         | Some moonBin ->
           if not (@fs.exists (@platform.pathJoin mbtDir "moon.mod")) then @array.empty ()
           else
-            match @exec.runCmd moonBin ["-C", mbtDir, "build", "--target", "wasm-gc", "--release", "--target-dir", mbtWasm] (Some mbtDir) (makeMoonEnv opts) None false with
+            match @exec.runCmdWithTimeout moonBin ["-C", mbtDir, "build", "--target", "wasm-gc", "--release", "--target-dir", mbtWasm] (Some mbtDir) (makeMoonEnv opts) None false opts.timeoutMs with
               | Ok r ->
                 if r.exitCode == 0 then
                   let wp = joinPaths [mbtWasm, "wasm-gc", "release", "build", "mbt_hello.wasm"]
@@ -169,7 +177,7 @@ fn measureExtraMinHello opts minRoot outRoot =
         | None -> @array.empty ()
     @array.concat rustRows (@array.concat goRows (@array.concat mbtNatRows (@array.concat mbtWasmRows (@array.concat bNatRows bWasmRows))))
 
-fn withRootTouch : String -> String -> (Unit -> Result F64 String with { Clock, Fs, Proc }) -> Result F64 String with { Clock, Fs, Proc }
+fn withRootTouch : String -> String -> (Unit -> Result F64 String with { Async, Clock, Fs, Mut, Proc }) -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
 fn withRootTouch rootPath comment body =
   let origRes =
     (Ok (@fs.readFile rootPath))
@@ -187,10 +195,10 @@ fn withRootTouch rootPath comment body =
           let _ = (@fs.writeFile rootPath orig) |> catch | IoError { message = _ } -> ()
           out
 
-fn measureCliPair : String -> String -> String -> String -> String -> Array String -> Array String -> String -> Array (String, String) -> Bool -> @model.CliCommandMetric with { Clock, Proc }
-fn measureCliPair workload cmdKind target invocation bin coldArgs warmArgs cwd env checkEmptyStdout =
-  let cRes = @exec.runCmd bin coldArgs (Some cwd) env None false
-  let wRes = @exec.runCmd bin warmArgs (Some cwd) env None false
+fn measureCliPair : String -> String -> String -> String -> String -> Array String -> Array String -> String -> Array (String, String) -> Bool -> Int -> @model.CliCommandMetric with { Async, Clock, Fs, Mut, Proc }
+fn measureCliPair workload cmdKind target invocation bin coldArgs warmArgs cwd env checkEmptyStdout timeoutMs =
+  let cRes = @exec.runCmdWithTimeout bin coldArgs (Some cwd) env None false timeoutMs
+  let wRes = @exec.runCmdWithTimeout bin warmArgs (Some cwd) env None false timeoutMs
   match (cRes, wRes) with
     | (Ok cr, Ok wr) ->
       let cEmptyOk = not checkEmptyStdout || @str.len (@str.trim cr.stdout) == 0
@@ -205,7 +213,7 @@ fn measureCliPair workload cmdKind target invocation bin coldArgs warmArgs cwd e
         verified = cr.exitCode == 0 && wr.exitCode == 0 && cEmptyOk && wEmptyOk,
         note = None
       }
-    | _ ->
+    | (Err e, _) ->
       @model.CliCommandMetric {
         workload = workload,
         command = cmdKind,
@@ -214,10 +222,27 @@ fn measureCliPair workload cmdKind target invocation bin coldArgs warmArgs cwd e
         coldMs = 0.0,
         warmMs = 0.0,
         verified = false,
-        note = Some "invocation failed"
+        note = Some e
+      }
+    | (_, Err e) ->
+      @model.CliCommandMetric {
+        workload = workload,
+        command = cmdKind,
+        target = target,
+        invocation = invocation,
+        coldMs = 0.0,
+        warmMs = 0.0,
+        verified = false,
+        note = Some e
       }
 
-fn measureExtraDagCli : SuiteExecOptions -> String -> String -> String -> String -> String -> Array @model.CliCommandMetric with { Clock, Fs, Proc }
+fn measureTkyCliPair : SuiteExecOptions -> String -> String -> String -> String -> Array String -> @model.CliCommandMetric with { Async, Clock, Fs, Mut, Proc }
+fn measureTkyCliPair opts workload cmdKind invocation tkyBin args =
+  let cliCache = tkyCacheSlotDir opts (workload ++ "-cli-" ++ cmdKind)
+  let _ = resetDir cliCache
+  measureCliPair workload cmdKind "tky-native" invocation tkyBin args args opts.tools.repoRoot (makeTkyCacheEnv cliCache) false opts.timeoutMs
+
+fn measureExtraDagCli : SuiteExecOptions -> String -> String -> String -> String -> String -> Array @model.CliCommandMetric with { Async, Clock, Fs, Mut, Proc }
 fn measureExtraDagCli opts dagDir workload suffix appPkg scratch =
   if opts.tsukuyomiOnly then @array.empty ()
   else
@@ -235,9 +260,9 @@ fn measureExtraDagCli opts dagDir workload suffix appPkg scratch =
             let _ = resetDir gc
             let env = [("GOCACHE", gc)]
             [
-              measureCliPair workload "fmt" "go-native" "gofmt -l ." gofmtBin ["-l", "."] ["-l", "."] goDir (@array.empty ()) true,
-              measureCliPair workload "check" "go-native" "go vet ./..." goBin ["vet", "./..."] ["vet", "./..."] goDir env false,
-              measureCliPair workload "test" "go-native" "go test -count=1 / go test" goBin ["test", "-count=1", "./..."] ["test", "./..."] goDir env false
+              measureCliPair workload "fmt" "go-native" "gofmt -l ." gofmtBin ["-l", "."] ["-l", "."] goDir (@array.empty ()) true opts.timeoutMs,
+              measureCliPair workload "check" "go-native" "go vet ./..." goBin ["vet", "./..."] ["vet", "./..."] goDir env false opts.timeoutMs,
+              measureCliPair workload "test" "go-native" "go test -count=1 / go test" goBin ["test", "-count=1", "./..."] ["test", "./..."] goDir env false opts.timeoutMs
             ]
         | _ -> @array.empty ()
     let rustRows =
@@ -252,8 +277,8 @@ fn measureExtraDagCli opts dagDir workload suffix appPkg scratch =
                 | Some rc -> [("CARGO_TARGET_DIR", ct), ("RUSTC", rc)]
                 | None -> [("CARGO_TARGET_DIR", ct)]
             [
-              measureCliPair workload "check" "rust-native" "cargo check" cargoBin ["check"] ["check"] rustDir env false,
-              measureCliPair workload "test" "rust-native" "cargo test" cargoBin ["test"] ["test"] rustDir env false
+              measureCliPair workload "check" "rust-native" "cargo check" cargoBin ["check"] ["check"] rustDir env false opts.timeoutMs,
+              measureCliPair workload "test" "rust-native" "cargo test" cargoBin ["test"] ["test"] rustDir env false opts.timeoutMs
             ]
         | None -> @array.empty ()
     let mbtRows =
@@ -267,9 +292,9 @@ fn measureExtraDagCli opts dagDir workload suffix appPkg scratch =
             let _ = resetDir mt
             let env = makeMoonEnv opts
             [
-              measureCliPair workload "fmt" "moonbit-native" "moon fmt --check" moonBin ["-C", mbtDir, "fmt", "--check"] ["-C", mbtDir, "fmt", "--check"] mbtDir env false,
-              measureCliPair workload "check" "moonbit-native" "moon check" moonBin ["-C", mbtDir, "check", "--target-dir", mc] ["-C", mbtDir, "check", "--target-dir", mc] mbtDir env false,
-              measureCliPair workload "test" "moonbit-native" "moon test --target native" moonBin ["-C", mbtDir, "test", "--target", "native", "--target-dir", mt] ["-C", mbtDir, "test", "--target", "native", "--target-dir", mt] mbtDir env false
+              measureCliPair workload "fmt" "moonbit-native" "moon fmt --check" moonBin ["-C", mbtDir, "fmt", "--check"] ["-C", mbtDir, "fmt", "--check"] mbtDir env false opts.timeoutMs,
+              measureCliPair workload "check" "moonbit-native" "moon check" moonBin ["-C", mbtDir, "check", "--target-dir", mc] ["-C", mbtDir, "check", "--target-dir", mc] mbtDir env false opts.timeoutMs,
+              measureCliPair workload "test" "moonbit-native" "moon test --target native" moonBin ["-C", mbtDir, "test", "--target", "native", "--target-dir", mt] ["-C", mbtDir, "test", "--target", "native", "--target-dir", mt] mbtDir env false opts.timeoutMs
             ]
         | None -> @array.empty ()
     let bloodRows =
@@ -287,23 +312,23 @@ fn measureExtraDagCli opts dagDir workload suffix appPkg scratch =
             let coldEnv = @array.push baseEnv ("BLOOD_NO_VERDICT_CACHE", "1")
             let entry = appPkg ++ ".main"
             [
-              measureCliPair workload "check" "blood-native" "blood check" bloodBin ["--db", bc, "check"] ["--db", bc, "check"] bloodDir baseEnv false,
-              measureCliPair workload "test" "blood-native" "blood test" bloodBin ["--db", bt, "test"] ["--db", bt, "test"] bloodDir coldEnv false,
-              measureCliPair workload "prove" "blood-native" ("blood profile " ++ entry ++ " --prove") bloodBin ["--db", bp, "profile", entry, "--prove"] ["--db", bp, "profile", entry, "--prove"] bloodDir baseEnv false
+              measureCliPair workload "check" "blood-native" "blood check" bloodBin ["--db", bc, "check"] ["--db", bc, "check"] bloodDir baseEnv false opts.timeoutMs,
+              measureCliPair workload "test" "blood-native" "blood test" bloodBin ["--db", bt, "test"] ["--db", bt, "test"] bloodDir coldEnv false opts.timeoutMs,
+              measureCliPair workload "prove" "blood-native" ("blood profile " ++ entry ++ " --prove") bloodBin ["--db", bp, "profile", entry, "--prove"] ["--db", bp, "profile", entry, "--prove"] bloodDir baseEnv false opts.timeoutMs
             ]
         | None -> @array.empty ()
     let jsRows =
       match opts.tools.node with
         | Some nodeBin ->
           if @fs.exists jsTest then
-            [measureCliPair workload "test" "js-node" "node --test" nodeBin ["--test", jsTest] ["--test", jsTest] (parentDir jsTest) (@array.empty ()) false]
+            [measureCliPair workload "test" "js-node" "node --test" nodeBin ["--test", jsTest] ["--test", jsTest] (parentDir jsTest) (@array.empty ()) false opts.timeoutMs]
           else @array.empty ()
         | None -> @array.empty ()
     @array.concat goRows (@array.concat rustRows (@array.concat mbtRows (@array.concat bloodRows jsRows)))
 
-fn captureSum : String -> String -> String -> String with { Clock, Proc }
-fn captureSum bin cwd key =
-  match @exec.runCmd bin (@array.empty ()) (Some cwd) (@array.empty ()) None false with
+fn captureSum : String -> String -> String -> Int -> String with { Async, Clock, Fs, Mut, Proc }
+fn captureSum bin cwd key timeoutMs =
+  match @exec.runCmdWithTimeout bin (@array.empty ()) (Some cwd) (@array.empty ()) None false timeoutMs with
     | Ok r ->
       if r.exitCode == 0 then
         match @exec.parseChecksumLine r.stdout key with
@@ -312,7 +337,7 @@ fn captureSum bin cwd key =
       else ""
     | Err _ -> ""
 
-fn measurePeerDags : SuiteExecOptions -> String -> String -> String -> String -> String -> String -> String -> Array @model.CompileMetric with { Clock, Fs, Mut, Proc }
+fn measurePeerDags : SuiteExecOptions -> String -> String -> String -> String -> String -> String -> String -> Array @model.CompileMetric with { Async, Clock, Fs, Mut, Proc }
 fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expectedRef =
   if opts.tsukuyomiOnly then @array.empty ()
   else
@@ -325,12 +350,12 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
           if not (@fs.exists crateDir) then @array.empty ()
           else
             let _ = (@dag.generateAllDags dagDir 1) |> catch | IoError { message = _ } -> ("", 0)
-            let _ = @exec.runCmd cargoBin ["clean"] (Some crateDir) (@array.empty ()) None false
+            let _ = @exec.runCmdWithTimeout cargoBin ["clean"] (Some crateDir) (@array.empty ()) None false opts.timeoutMs
             match buildRustTarget opts crateDir None false false with
               | Err _ -> @array.empty ()
               | Ok coldMs ->
                 let binPath = joinPaths [crateDir, "target", "release", appPkg]
-                let sum = captureSum binPath crateDir checksumKey
+                let sum = captureSum binPath crateDir checksumKey opts.timeoutMs
                 let szOpt =
                   match measureArtifact opts binPath false with
                     | Ok s -> Some s
@@ -356,7 +381,7 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
       match buildOptionalGo opts goDir (@platform.pathJoin workDir "go_app") pkgPath false (Some goRel) with
         | None -> @array.empty ()
         | Some art ->
-          let sum = captureSum art.path goDir checksumKey
+          let sum = captureSum art.path goDir checksumKey opts.timeoutMs
           let devOpt =
             match buildOptionalGo opts goDir (@platform.pathJoin workDir "go_app_dev") pkgPath true (Some goDev) with
               | Some da -> Some (@exec.round2 da.compileMs)
@@ -379,11 +404,11 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
         | Some moonBin ->
           if not (@fs.exists (@platform.pathJoin mbtDir "moon.mod")) then @array.empty ()
           else
-            match @exec.runCmd moonBin ["-C", mbtDir, "build", "--target", "native", "--release", "--target-dir", mbtRel] (Some mbtDir) (makeMoonEnv opts) None false with
+            match @exec.runCmdWithTimeout moonBin ["-C", mbtDir, "build", "--target", "native", "--release", "--target-dir", mbtRel] (Some mbtDir) (makeMoonEnv opts) None false opts.timeoutMs with
               | Ok r ->
                 if r.exitCode == 0 then
                   let exe = joinPaths [mbtRel, "native", "release", "build", appPkg, appPkg ++ ".exe"]
-                  let sum = captureSum exe mbtDir checksumKey
+                  let sum = captureSum exe mbtDir checksumKey opts.timeoutMs
                   let szOpt =
                     match measureArtifact opts exe false with
                       | Ok s -> Some s
@@ -415,7 +440,7 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
       match buildOptionalBloodNative opts bDir (Some entry) (@platform.pathJoin workDir "blood_app") false (Some bRel) with
         | None -> @array.empty ()
         | Some art ->
-          let sum = captureSum art.path bDir checksumKey
+          let sum = captureSum art.path bDir checksumKey opts.timeoutMs
           let ok = @str.len expectedRef == 0 || sum == expectedRef
           [@model.CompileMetric {
             workload = workload, target = "blood-native", coldReleaseMs = Some (@exec.round2 art.compileMs),
@@ -433,7 +458,7 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
         | None -> @array.empty ()
     @array.concat rustRows (@array.concat goRows (@array.concat mbtNatRows (@array.concat mbtWasmRows (@array.concat bNatRows bWasmRows))))
 
-fn measureDag : SuiteExecOptions -> String -> String -> String -> String -> String -> String -> Result (Array @model.CompileMetric, Array @model.CliCommandMetric) String with { Clock, Fs, Mut, Proc }
+fn measureDag : SuiteExecOptions -> String -> String -> String -> String -> String -> String -> Result (Array @model.CompileMetric, Array @model.CliCommandMetric) String with { Async, Clock, Fs, Mut, Proc }
 fn measureDag opts dagDir workload suffix appPkg rootRel checksumKey =
   if not (matchesFilter opts.filter workload) then
     Ok (@array.empty (), @array.empty ())
@@ -450,38 +475,44 @@ fn measureDag opts dagDir workload suffix appPkg rootRel checksumKey =
         let relBin = @platform.pathJoin workDir "tky_app"
         let devBin = @platform.pathJoin workDir "tky_app_dev"
         let rootPath = @platform.pathJoin projectDir rootRel
-        match buildTkyTarget opts projectDir "native" relBin true false with
+        let relCache = tkyCacheSlotDir opts (workload ++ "-rel")
+        let _ = resetDir relCache
+        match buildTkyTargetWithCache opts projectDir "native" relBin false false relCache with
           | Err e -> Err e
           | Ok coldMs ->
-            let refSum = captureSum relBin projectDir checksumKey
+            let refSum = captureSum relBin projectDir checksumKey opts.timeoutMs
             let sizeOpt =
               match measureArtifact opts relBin false with
                 | Ok s -> Some s
                 | Err _ -> None
             let _ = (@dag.generateAllDags dagDir 2) |> catch | IoError { message = _ } -> ("", 0)
             let warmLeafOpt =
-              match buildTkyTarget opts projectDir "native" relBin false false with
+              match buildTkyTargetWithCache opts projectDir "native" relBin false false relCache with
                 | Ok ms -> Some (@exec.round2 ms)
                 | Err _ -> None
             let warmRootOpt =
-              match withRootTouch rootPath "-- root touch" (\() -> buildTkyTarget opts projectDir "native" relBin false false) with
+              match withRootTouch rootPath "-- root touch" (\() -> buildTkyTargetWithCache opts projectDir "native" relBin false false relCache) with
                 | Ok ms -> Some (@exec.round2 ms)
                 | Err _ -> None
+            let chkCache = tkyCacheSlotDir opts (workload ++ "-check")
+            let _ = resetDir chkCache
             let checkMsOpt =
               match opts.tools.tky with
                 | Some tkyBin ->
-                  match @exec.runCmd tkyBin ["check", projectDir] (Some opts.tools.repoRoot) (@array.empty ()) None false with
+                  match @exec.runCmdWithTimeout tkyBin ["check", projectDir] (Some opts.tools.repoRoot) (makeTkyCacheEnv chkCache) None false opts.timeoutMs with
                     | Ok r -> Some (@exec.round2 (@exec.nsToMs r.wallNs))
                     | Err _ -> None
                 | None -> None
             let _ = (@dag.generateAllDags dagDir 1) |> catch | IoError { message = _ } -> ("", 0)
+            let devCache = tkyCacheSlotDir opts (workload ++ "-dev")
+            let _ = resetDir devCache
             let coldDevOpt =
-              match buildTkyTarget opts projectDir "native" devBin true true with
+              match buildTkyTargetWithCache opts projectDir "native" devBin false true devCache with
                 | Ok ms -> Some (@exec.round2 ms)
                 | Err _ -> None
             let _ = (@dag.generateAllDags dagDir 2) |> catch | IoError { message = _ } -> ("", 0)
             let warmDevOpt =
-              match buildTkyTarget opts projectDir "native" devBin false true with
+              match buildTkyTargetWithCache opts projectDir "native" devBin false true devCache with
                 | Ok ms -> Some (@exec.round2 ms)
                 | Err _ -> None
             let cmpRow = @model.CompileMetric {
@@ -502,17 +533,17 @@ fn measureDag opts dagDir workload suffix appPkg rootRel checksumKey =
               match opts.tools.tky with
                 | None -> @array.empty ()
                 | Some tkyBin -> [
-                  measureCliPair workload "fmt" "tky-native" "tky fmt --check" tkyBin ["fmt", "--check", projectDir] ["fmt", "--check", projectDir] opts.tools.repoRoot (@array.empty ()) false,
-                  measureCliPair workload "check" "tky-native" "tky check" tkyBin ["check", projectDir] ["check", projectDir] opts.tools.repoRoot (@array.empty ()) false,
-                  measureCliPair workload "test" "tky-native" "tky test" tkyBin ["test", projectDir] ["test", projectDir] opts.tools.repoRoot (@array.empty ()) false,
-                  measureCliPair workload "prove" "tky-native" "tky prove --no-sync" tkyBin ["prove", "--no-sync", projectDir] ["prove", "--no-sync", projectDir] opts.tools.repoRoot (@array.empty ()) false
+                  measureTkyCliPair opts workload "fmt" "tky fmt --check" tkyBin ["fmt", "--check", projectDir],
+                  measureTkyCliPair opts workload "check" "tky check" tkyBin ["check", projectDir],
+                  measureTkyCliPair opts workload "test" "tky test" tkyBin ["test", projectDir],
+                  measureTkyCliPair opts workload "prove" "tky prove --no-sync" tkyBin ["prove", "--no-sync", projectDir]
                 ]
             let cliScratch = joinPaths [opts.workDir, "cli-commands", workload]
             let _ = resetDir cliScratch
             let peerCliRows = measureExtraDagCli opts dagDir workload suffix appPkg cliScratch
             Ok (@array.concat [cmpRow] peerRows, @array.concat tkyCliRows peerCliRows)
 
-fn measureSelfhost : SuiteExecOptions -> Array @model.CompileMetric with { Clock, Env, Fs, Mut, Proc }
+fn measureSelfhost : SuiteExecOptions -> Array @model.CompileMetric with { Async, Clock, Env, Fs, Mut, Proc }
 fn measureSelfhost opts =
   if not (matchesFilter opts.filter "selfhost_tky") then @array.empty ()
   else
@@ -547,7 +578,7 @@ fn measureSelfhost opts =
         else @array.empty ()
       @array.concat natRow wasmRow
 
-pub fn runSuiteCompile : SuiteExecOptions -> Result SuiteBatch String with { Clock, Env, Fs, Mut, Proc }
+pub fn runSuiteCompile : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Env, Fs, Mut, Proc }
 pub fn runSuiteCompile opts =
   let minRoot = joinPaths [opts.tools.repoRoot, "suites", "suite-compile", "minimal"]
   let minOut = joinPaths [opts.workDir, "compile", "minimal"]

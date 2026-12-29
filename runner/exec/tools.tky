@@ -83,8 +83,148 @@ fn buildStandardBinDirs tkySiblingDir =
       | None -> @array.empty ()
   @array.concat sibling (@array.concat pathDirs (@array.concat homeDirs sysDirs))
 
-pub fn resolveTools : String -> Option String -> Option String -> ResolvedTools with { Env, Fs }
-pub fn resolveTools repoRoot tkyBinOverride bloodBinOverride =
+pub fn isNixEffectStoreEntry : String -> Bool
+pub fn isNixEffectStoreEntry name =
+  @str.contains name "-effect-" &&
+  not (@str.endsWith name ".drv") &&
+  not (@str.endsWith name ".tgz") &&
+  not (@str.endsWith name ".tar.gz") &&
+  not (@str.endsWith name ".lock")
+
+pub fn rankNixEffectStoreEntry : String -> Int
+pub fn rankNixEffectStoreEntry name =
+  if @str.contains name "-effect-4.1.5" then 0
+  else if @str.contains name "-effect-4." then 1
+  else 2
+
+fn cmpNixEffectEntries : String -> String -> Int
+fn cmpNixEffectEntries a b =
+  let ra = rankNixEffectStoreEntry a
+  let rb = rankNixEffectStoreEntry b
+  if ra < rb then -1
+  else if ra > rb then 1
+  else if a < b then -1
+  else if a > b then 1
+  else 0
+
+pub fn sortNixEffectStoreEntries : Array String -> Array String
+pub fn sortNixEffectStoreEntries entries =
+  let filtered = @array.filter isNixEffectStoreEntry entries
+  @array.sortBy cmpNixEffectEntries filtered
+
+fn isRegularFileTools : String -> Bool with { Fs }
+fn isRegularFileTools path =
+  @fs.exists path && not (@fs.isDir path)
+
+fn firstExistingRegularFile : Array String -> Int -> Int -> Option String with { Fs }
+fn firstExistingRegularFile paths i n =
+  if i < 0 || i >= n || i >= @array.len paths then None
+  else
+    let p = @array.at paths i
+    if isRegularFileTools p then Some p
+    else firstExistingRegularFile paths (i + 1) n
+
+fn normalizeEffectEntryCandidate : String -> Option String with { Fs }
+fn normalizeEffectEntryCandidate raw =
+  let p = @str.trim raw
+  if @str.len p == 0 then None
+  else if isRegularFileTools p then Some p
+  else if @fs.exists p && @fs.isDir p then
+    let c1 = @platform.pathJoin (@platform.pathJoin p "dist") "index.js"
+    let c2 = @platform.pathJoin (@platform.pathJoin (@platform.pathJoin p "node_modules") "effect") (@platform.pathJoin "dist" "index.js")
+    let c3 = @platform.pathJoin p "index.js"
+    firstExistingRegularFile [c1, c2, c3] 0 3
+  else
+    None
+
+fn firstEffectCandidateLoop : Array String -> Int -> Int -> Option String with { Fs }
+fn firstEffectCandidateLoop candidates i n =
+  if i < 0 || i >= n || i >= @array.len candidates then None
+  else
+    match normalizeEffectEntryCandidate (@array.at candidates i) with
+      | Some found -> Some found
+      | None -> firstEffectCandidateLoop candidates (i + 1) n
+
+fn appendNodePathEffectCandidates : Array String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn appendNodePathEffectCandidates dirs i n out =
+  if i < 0 || i >= n || i >= @array.len dirs then ()
+  else
+    let _ = @mutableArray.push out (@platform.pathJoin (@array.at dirs i) "effect")
+    appendNodePathEffectCandidates dirs (i + 1) n out
+
+fn resolveNixStoreEffectEntry : Unit -> Option String with { Fs }
+fn resolveNixStoreEffectEntry () =
+  if not (@fs.exists "/nix/store") then None
+  else
+    let entries =
+      (@fs.listDir "/nix/store")
+        |> catch | IoError { message = _ } -> @array.empty ()
+    let sorted = sortNixEffectStoreEntries entries
+    findNixEffectLoop sorted 0 (@array.len sorted)
+
+fn findNixEffectLoop : Array String -> Int -> Int -> Option String with { Fs }
+fn findNixEffectLoop sorted i n =
+  if i < 0 || i >= n || i >= @array.len sorted then None
+  else
+    let full = @platform.pathJoin "/nix/store" (@array.at sorted i)
+    match normalizeEffectEntryCandidate full with
+      | Some found -> Some found
+      | None -> findNixEffectLoop sorted (i + 1) n
+
+pub fn resolveEffectEntry : String -> Option String -> Option String -> Option String with { Env, Fs, Mut }
+pub fn resolveEffectEntry repoRoot tkyBinOpt effectEntryOverride =
+  let overrideHit =
+    match effectEntryOverride with
+      | Some p -> normalizeEffectEntryCandidate p
+      | None -> None
+  match overrideHit with
+    | Some found -> Some found
+    | None ->
+      let envHit =
+        match optNonEmptyEnv "TKY_EFFECT_ENTRY" with
+          | Some p -> normalizeEffectEntryCandidate p
+          | None -> None
+      match envHit with
+        | Some found -> Some found
+        | None ->
+          let cwdOpt =
+            (Some (@fs.cwd ()))
+              |> catch | IoError { message = _ } -> None
+          let tkyRootOpt = optNonEmptyEnv "TKY_ROOT"
+          let nodePathDirs = splitNonEmptyPathDirs (@env.getOr "NODE_PATH" "")
+          let localCandidates =
+            @mut.withLocalMut (\() ->
+              let out = @mutableArray.new ()
+              let _ = @mutableArray.push out (@platform.pathJoin (@platform.pathJoin repoRoot "node_modules") "effect")
+              let _ =
+                match cwdOpt with
+                  | Some cwd ->
+                    let _ = @mutableArray.push out (@platform.pathJoin (@platform.pathJoin cwd "node_modules") "effect")
+                    ()
+                  | None -> ()
+              let _ =
+                match tkyRootOpt with
+                  | Some tr ->
+                    let _ = @mutableArray.push out (@platform.pathJoin (@platform.pathJoin tr "node_modules") "effect")
+                    ()
+                  | None -> ()
+              let _ =
+                match tkyBinOpt with
+                  | Some tb ->
+                    let prefix = dirnameTools (dirnameTools tb)
+                    let _ = @mutableArray.push out (@platform.pathJoin (@platform.pathJoin prefix "share") (@platform.pathJoin "tsukuyomi" (@platform.pathJoin "node_modules" "effect")))
+                    ()
+                  | None -> ()
+              let _ = appendNodePathEffectCandidates nodePathDirs 0 (@array.len nodePathDirs) out
+              let res = @mutableArray.toArray out
+              let _ = @mutableArray.clear out
+              res)
+          match firstEffectCandidateLoop localCandidates 0 (@array.len localCandidates) with
+            | Some found -> Some found
+            | None -> resolveNixStoreEffectEntry ()
+
+pub fn resolveTools : String -> Option String -> Option String -> Option String -> ResolvedTools with { Env, Fs, Mut }
+pub fn resolveTools repoRoot tkyBinOverride bloodBinOverride effectEntryOverride =
   let baseDirs = buildStandardBinDirs None
   let tkyFound = findInDirs baseDirs "tky"
   let tky = firstNonEmptyOpt tkyBinOverride (firstNonEmptyOpt (optNonEmptyEnv "TKY_BIN") tkyFound)
@@ -128,7 +268,8 @@ pub fn resolveTools repoRoot tkyBinOverride bloodBinOverride =
     wasmLd = wasmLd,
     wasmtime = wasmtime,
     strip = stripFound,
-    git = git
+    git = git,
+    effectEntry = resolveEffectEntry repoRoot tky effectEntryOverride
   }
 
 fn firstLineOr : String -> String -> String
@@ -177,7 +318,7 @@ fn readProcFile path =
   (Some (@fs.readFile path))
     |> catch | IoError { message = _ } -> None
 
-fn captureCmdFirstLine : Option String -> Array String -> String with { Clock, Proc }
+fn captureCmdFirstLine : Option String -> Array String -> String with { Async, Clock, Fs, Mut, Proc }
 fn captureCmdFirstLine binOpt args =
   match binOpt with
     | None -> "unavailable"
@@ -186,7 +327,7 @@ fn captureCmdFirstLine binOpt args =
         | Ok r -> if r.exitCode == 0 then firstLineOr r.stdout "unavailable" else "unavailable"
         | Err _ -> "unavailable"
 
-pub fn captureHostInfo : Unit -> @model.HostInfo with { Clock, Fs, Proc }
+pub fn captureHostInfo : Unit -> @model.HostInfo with { Async, Clock, Fs, Mut, Proc }
 pub fn captureHostInfo () =
   let hostName =
     (@sys.hostname ())
@@ -229,12 +370,12 @@ pub fn captureHostInfo () =
     loadAvgBefore = loadAvg
   }
 
-pub fn readLocalGitHead : String -> String with { Clock, Proc }
+pub fn readLocalGitHead : String -> String with { Async, Clock, Fs, Mut, Proc }
 pub fn readLocalGitHead repoRoot =
   let head = captureCmdFirstLine (Some "git") ["-C", repoRoot, "rev-parse", "HEAD"]
   if head == "unavailable" then "unknown" else head
 
-pub fn captureToolVersions : ResolvedTools -> Option String -> Option String -> @model.ToolVersions with { Clock, Env, Proc }
+pub fn captureToolVersions : ResolvedTools -> Option String -> Option String -> @model.ToolVersions with { Async, Clock, Env, Fs, Mut, Proc }
 pub fn captureToolVersions tools tkyCommitOverride benchCommitOverride =
   let goVer = captureCmdFirstLine tools.go ["version"]
   let tkyCommit =

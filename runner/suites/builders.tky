@@ -6,7 +6,8 @@ pub(all) record SuiteExecOptions {
   rounds : Int,
   warmup : Int,
   tsukuyomiOnly : Bool,
-  filter : Option String
+  filter : Option String,
+  timeoutMs : Int
 }
 
 pub(all) record SuiteBatch {
@@ -125,7 +126,7 @@ fn joinPathsLoop parts i n acc =
     let next = if i == 0 then p else @platform.pathJoin acc p
     joinPathsLoop parts (i + 1) n next
 
-pub fn measureArtifact : SuiteExecOptions -> String -> Bool -> Result @model.ArtifactSize String with { Clock, Fs, Mut, Proc }
+pub fn measureArtifact : SuiteExecOptions -> String -> Bool -> Result @model.ArtifactSize String with { Async, Clock, Fs, Mut, Proc }
 pub fn measureArtifact opts artifactPath isWasm =
   if isWasm then
     @exec.measureWasmSize artifactPath opts.tools.wasmTools
@@ -156,22 +157,42 @@ pub fn makeWasmtimeGcArgs : String -> String -> Array String
 pub fn makeWasmtimeGcArgs wasmPath exportName =
   ["run", "-W", "gc=y,function-references=y", "--invoke", exportName, wasmPath]
 
-pub fn buildTkyTarget : SuiteExecOptions -> String -> String -> String -> Bool -> Bool -> Result F64 String with { Clock, Fs, Proc }
-pub fn buildTkyTarget opts projectDir targetKind outputPath noCache isDev =
+pub fn defaultTkyCacheDir : SuiteExecOptions -> String
+pub fn defaultTkyCacheDir opts = @platform.pathJoin opts.workDir "tky-cache"
+
+pub fn tkyCacheSlotDir : SuiteExecOptions -> String -> String
+pub fn tkyCacheSlotDir opts slot = joinPaths [opts.workDir, "tky-cache", slot]
+
+pub fn makeTkyCacheEnv : String -> Array (String, String)
+pub fn makeTkyCacheEnv cacheDir = [("TKY_CACHE_DIR", cacheDir)]
+
+pub fn buildTkyTargetWithCache : SuiteExecOptions -> String -> String -> String -> Bool -> Bool -> String -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
+pub fn buildTkyTargetWithCache opts projectDir targetKind outputPath noCache isDev cacheDir =
   match opts.tools.tky with
     | None -> Err "tky binary not found"
     | Some tkyBin ->
-      match ensureDir (parentDir outputPath) with
-        | Err e -> Err e
-        | Ok _ ->
+      match (ensureDir (parentDir outputPath), ensureDir cacheDir) with
+        | (Err e, _) -> Err e
+        | (_, Err e) -> Err e
+        | (Ok _, Ok _) ->
           let args = @exec.buildTkyBuildArgsFull projectDir targetKind outputPath noCache isDev
-          match @exec.runCmd tkyBin args (Some opts.tools.repoRoot) (@array.empty ()) None false with
+          let env = makeTkyCacheEnv cacheDir
+          match @exec.runCmdWithTimeout tkyBin args (Some opts.tools.repoRoot) env None false opts.timeoutMs with
             | Err e -> Err e
             | Ok r ->
               if r.exitCode == 0 then Ok (@exec.nsToMs r.wallNs)
               else Err ("tky build failed (" ++ @int.toString r.exitCode ++ "): " ++ @str.trim r.stderr)
 
-pub fn optimizeWasm : SuiteExecOptions -> String -> String -> Result String String with { Clock, Fs, Mut, Proc }
+pub fn buildTkyTarget : SuiteExecOptions -> String -> String -> String -> Bool -> Bool -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
+pub fn buildTkyTarget opts projectDir targetKind outputPath noCache isDev =
+  if noCache then
+    let coldDir = tkyCacheSlotDir opts ("cold-" ++ @platform.pathBasename outputPath)
+    let _ = resetDir coldDir
+    buildTkyTargetWithCache opts projectDir targetKind outputPath true isDev coldDir
+  else
+    buildTkyTargetWithCache opts projectDir targetKind outputPath false isDev (defaultTkyCacheDir opts)
+
+pub fn optimizeWasm : SuiteExecOptions -> String -> String -> Result String String with { Async, Clock, Fs, Mut, Proc }
 pub fn optimizeWasm opts inputPath outputPath =
   let optOk =
     match opts.tools.wasmOpt with
@@ -190,7 +211,7 @@ pub fn optimizeWasm opts inputPath outputPath =
           "-o",
           outputPath
         ]
-        match @exec.runCmd wasmOptBin args None (@array.empty ()) None false with
+        match @exec.runCmdWithTimeout wasmOptBin args None (@array.empty ()) None false opts.timeoutMs with
           | Ok r -> r.exitCode == 0
           | Err _ -> false
   if optOk then
@@ -206,7 +227,7 @@ pub fn optimizeWasm opts inputPath outputPath =
         let _ = @mutableBuffer.clear buf
         if wrote then Ok outputPath else Err ("writeBytes failed for " ++ outputPath)
 
-pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> TkyWasmPair with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> TkyWasmPair with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalTkyWasm opts projectDir stem outDir =
   let jspiOut = @platform.pathJoin outDir (stem ++ "_jspi.wasm")
   let cmRawOut = @platform.pathJoin outDir (stem ++ "_cm_raw.wasm")
@@ -243,7 +264,7 @@ pub fn buildOptionalTkyWasm opts projectDir stem outDir =
     cmCompileMs = cmMs
   }
 
-pub fn buildRustTarget : SuiteExecOptions -> String -> Option String -> Bool -> Bool -> Result F64 String with { Clock, Proc }
+pub fn buildRustTarget : SuiteExecOptions -> String -> Option String -> Bool -> Bool -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
 pub fn buildRustTarget opts crateDir targetTriple locked isDev =
   match opts.tools.cargo with
     | None -> Err "cargo binary not found"
@@ -258,13 +279,13 @@ pub fn buildRustTarget opts crateDir targetTriple locked isDev =
         match opts.tools.rustc with
           | Some r -> [("RUSTC", r)]
           | None -> @array.empty ()
-      match @exec.runCmd cargoBin args (Some crateDir) env None false with
+      match @exec.runCmdWithTimeout cargoBin args (Some crateDir) env None false opts.timeoutMs with
         | Err e -> Err e
         | Ok r ->
           if r.exitCode == 0 then Ok (@exec.nsToMs r.wallNs)
           else Err ("cargo build failed: " ++ @str.trim r.stderr)
 
-pub fn measureGoSize : SuiteExecOptions -> String -> String -> String -> Option String -> Option @model.ArtifactSize with { Clock, Fs, Mut, Proc }
+pub fn measureGoSize : SuiteExecOptions -> String -> String -> String -> Option String -> Option @model.ArtifactSize with { Async, Clock, Fs, Mut, Proc }
 pub fn measureGoSize opts projectDir strippedPath pkgPath gocacheOpt =
   match opts.tools.go with
     | None -> None
@@ -278,7 +299,7 @@ pub fn measureGoSize opts projectDir strippedPath pkgPath gocacheOpt =
             match gocacheOpt with
               | Some gc -> [("GOCACHE", gc)]
               | None -> @array.empty ()
-          let rawBuild = @exec.runCmd goBin ["build", "-trimpath", "-o", rawPath, pkgPath] (Some projectDir) env None false
+          let rawBuild = @exec.runCmdWithTimeout goBin ["build", "-trimpath", "-o", rawPath, pkgPath] (Some projectDir) env None false opts.timeoutMs
           let rawSz =
             match rawBuild with
               | Ok r ->
@@ -299,7 +320,7 @@ pub fn measureGoSize opts projectDir strippedPath pkgPath gocacheOpt =
             sectionBreakdown = None
           })
 
-pub fn buildOptionalRustWasi : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalRustWasi : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalRustWasi opts crateDir binName outDir =
   if opts.tsukuyomiOnly then None
   else
@@ -317,7 +338,7 @@ pub fn buildOptionalRustWasi opts crateDir binName outDir =
                 | Err _ -> None
             Some (BuiltArtifact { path = finalWasm, size = szOpt, compileMs = ms })
 
-pub fn buildOptionalMoonWasmGc : SuiteExecOptions -> String -> String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalMoonWasmGc : SuiteExecOptions -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalMoonWasmGc opts projectDir targetDir =
   if opts.tsukuyomiOnly then None
   else
@@ -326,7 +347,7 @@ pub fn buildOptionalMoonWasmGc opts projectDir targetDir =
         if not (@fs.exists (@platform.pathJoin projectDir "moon.mod")) then None
         else
           let args = ["-C", projectDir, "build", "--target", "wasm-gc", "--release", "--target-dir", targetDir]
-          match @exec.runCmd moonBin args (Some projectDir) (makeMoonEnv opts) None false with
+          match @exec.runCmdWithTimeout moonBin args (Some projectDir) (makeMoonEnv opts) None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let wasmPath = joinPaths [targetDir, "wasm-gc", "release", "build", "lib", "lib.wasm"]
@@ -339,7 +360,7 @@ pub fn buildOptionalMoonWasmGc opts projectDir targetDir =
             | Err _ -> None
       | _ -> None
 
-pub fn buildOptionalMoonWasmGcPkg : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalMoonWasmGcPkg : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalMoonWasmGcPkg opts projectDir targetDir pkgName =
   if opts.tsukuyomiOnly then None
   else
@@ -348,7 +369,7 @@ pub fn buildOptionalMoonWasmGcPkg opts projectDir targetDir pkgName =
         if not (@fs.exists (@platform.pathJoin projectDir "moon.mod")) then None
         else
           let args = ["-C", projectDir, "build", "--target", "wasm-gc", "--release", "--target-dir", targetDir]
-          match @exec.runCmd moonBin args (Some projectDir) (makeMoonEnv opts) None false with
+          match @exec.runCmdWithTimeout moonBin args (Some projectDir) (makeMoonEnv opts) None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let wasmPath = joinPaths [targetDir, "wasm-gc", "release", "build", pkgName, pkgName ++ ".wasm"]
@@ -361,7 +382,7 @@ pub fn buildOptionalMoonWasmGcPkg opts projectDir targetDir pkgName =
             | Err _ -> None
       | _ -> None
 
-pub fn buildOptionalBloodWasm : SuiteExecOptions -> String -> Option String -> String -> Option String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodWasm : SuiteExecOptions -> String -> Option String -> String -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
   if opts.tsukuyomiOnly then None
   else
@@ -379,7 +400,7 @@ pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
               | Some e -> [e]
               | None -> @array.empty ()
           let args = @array.concat dbPart (@array.concat ["build"] (@array.concat entryPart ["--release", "--opt", "3", "--lto", "thin", "--target", "wasm32-wasip1", "-o", outputPath]))
-          match @exec.runCmd bloodBin args (Some projectDir) (makeBloodEnv opts) None false with
+          match @exec.runCmdWithTimeout bloodBin args (Some projectDir) (makeBloodEnv opts) None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let szOpt =
@@ -391,7 +412,7 @@ pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
             | Err _ -> None
       | _ -> None
 
-pub fn buildOptionalGo : SuiteExecOptions -> String -> String -> String -> Bool -> Option String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalGo : SuiteExecOptions -> String -> String -> String -> Bool -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalGo opts projectDir outputPath pkgPath isDev gocacheOpt =
   if opts.tsukuyomiOnly then None
   else
@@ -410,7 +431,7 @@ pub fn buildOptionalGo opts projectDir outputPath pkgPath isDev gocacheOpt =
             match gocacheOpt with
               | Some gc -> [("GOCACHE", gc)]
               | None -> @array.empty ()
-          match @exec.runCmd goBin args (Some projectDir) env None false with
+          match @exec.runCmdWithTimeout goBin args (Some projectDir) env None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let szOpt =
@@ -424,7 +445,7 @@ pub fn buildOptionalGo opts projectDir outputPath pkgPath isDev gocacheOpt =
               else None
             | Err _ -> None
 
-pub fn buildOptionalMoonNative : SuiteExecOptions -> String -> String -> Bool -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalMoonNative : SuiteExecOptions -> String -> String -> Bool -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalMoonNative opts projectDir targetDir isDev =
   if opts.tsukuyomiOnly then None
   else
@@ -435,7 +456,7 @@ pub fn buildOptionalMoonNative opts projectDir targetDir isDev =
         else
           let modeFlag = if isDev then "--debug" else "--release"
           let args = ["-C", projectDir, "build", "--target", "native", modeFlag, "--target-dir", targetDir]
-          match @exec.runCmd moonBin args (Some projectDir) (makeMoonEnv opts) None false with
+          match @exec.runCmdWithTimeout moonBin args (Some projectDir) (makeMoonEnv opts) None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let sub = if isDev then "debug" else "release"
@@ -448,7 +469,7 @@ pub fn buildOptionalMoonNative opts projectDir targetDir isDev =
               else None
             | Err _ -> None
 
-pub fn buildOptionalBloodNative : SuiteExecOptions -> String -> Option String -> String -> Bool -> Option String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodNative : SuiteExecOptions -> String -> Option String -> String -> Bool -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirOpt =
   if opts.tsukuyomiOnly then None
   else
@@ -470,7 +491,7 @@ pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirO
             if isDev then ["--dev", "-o", outputPath]
             else ["--release", "--opt", "3", "--lto", "thin", "-o", outputPath]
           let args = @array.concat dbPart (@array.concat ["build"] (@array.concat entryPart modePart))
-          match @exec.runCmd bloodBin args (Some projectDir) (makeBloodEnv opts) None false with
+          match @exec.runCmdWithTimeout bloodBin args (Some projectDir) (makeBloodEnv opts) None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let szOpt =
@@ -551,12 +572,16 @@ pub fn makeTkyWasmSpecs opts pair runArgs checksumKey =
       | (Some p, Some nodeBin) ->
         let jsPath = makeJspiScriptPath p
         if @fs.exists jsPath then
+          let jspiEnv =
+            match opts.tools.effectEntry with
+              | Some entry -> [("TKY_EFFECT_ENTRY", entry)]
+              | None -> @array.empty ()
           [ParticipantSpec {
             target = "tky-wasm-jspi",
             cmd = nodeBin,
             args = @array.concat [jsPath] runArgs,
             cwd = opts.tools.repoRoot,
-            env = @array.empty (),
+            env = jspiEnv,
             size = pair.jspiSize,
             compileMs = pair.jspiCompileMs,
             checksumKey = Some checksumKey,
@@ -601,12 +626,34 @@ fn toAbbaParticipant s =
     checkLeak = s.checkLeak
   }
 
-fn preflightSpecsLoop : Array ParticipantSpec -> Int -> Int -> MutableArray ParticipantSpec -> MutableArray @model.WorkloadResult -> MutableArray (String, String) -> String -> String -> Bool -> Result Unit String with { Clock, Io, Mut, Proc }
-fn preflightSpecsLoop specs i n activeOut crashOut sumOut suite workload tight =
+fn firstNonEmptyLineTrimmed : String -> String
+fn firstNonEmptyLineTrimmed raw =
+  let lines = @str.split raw "\n"
+  firstNonEmptyLineLoop lines 0 (@array.len lines)
+
+fn firstNonEmptyLineLoop : Array String -> Int -> Int -> String
+fn firstNonEmptyLineLoop lines i n =
+  if i < 0 || i >= n || i >= @array.len lines then ""
+  else
+    let t = @str.trim (@array.at lines i)
+    if @str.len t > 0 then t
+    else firstNonEmptyLineLoop lines (i + 1) n
+
+pub fn formatWasmSkipMessage : String -> String -> Int -> String -> String
+pub fn formatWasmSkipMessage workload target exitCode stderr =
+  if target == "tky-wasm-jspi" && (@str.contains stderr "ERR_MODULE_NOT_FOUND" || @str.contains stderr "Cannot find package 'effect'") then
+    "[wasm runtime skip] " ++ workload ++ " target=tky-wasm-jspi: missing Node package 'effect' (pass --effect-entry <path/to/effect/dist/index.js> or set TKY_EFFECT_ENTRY, or install effect@4.1.5 in node_modules/effect)"
+  else
+    let firstLine = firstNonEmptyLineTrimmed stderr
+    let detail = if @str.len firstLine > 0 then ": " ++ firstLine else ""
+    "[wasm runtime skip] " ++ workload ++ " target=" ++ target ++ " (exit " ++ @int.toString exitCode ++ ")" ++ detail
+
+fn preflightSpecsLoop : Array ParticipantSpec -> Int -> Int -> Int -> MutableArray ParticipantSpec -> MutableArray @model.WorkloadResult -> MutableArray (String, String) -> String -> String -> Bool -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
+fn preflightSpecsLoop specs i n timeoutMs activeOut crashOut sumOut suite workload tight =
   if i < 0 || i >= n || i >= @array.len specs then Ok ()
   else
     let s = @array.at specs i
-    match @exec.runCmd s.cmd s.args (Some s.cwd) s.env None s.checkLeak with
+    match @exec.runCmdWithTimeout s.cmd s.args (Some s.cwd) s.env None s.checkLeak timeoutMs with
       | Ok r ->
         let leakOpt = if s.checkLeak then @exec.checkPerceusLeak r.stdout r.stderr else None
         match leakOpt with
@@ -616,10 +663,10 @@ fn preflightSpecsLoop specs i n activeOut crashOut sumOut suite workload tight =
               let sum = resolveSpecChecksum s r.stdout
               let _ = @mutableArray.push activeOut s
               let _ = @mutableArray.push sumOut (s.target, sum)
-              preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+              preflightSpecsLoop specs (i + 1) n timeoutMs activeOut crashOut sumOut suite workload tight
             else if @model.isWasmTarget s.target then
-              let _ = @io.eprintln ("[wasm runtime skip] " ++ workload ++ " target=" ++ s.target)
-              preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+              let _ = @io.eprintln (formatWasmSkipMessage workload s.target r.exitCode r.stderr)
+              preflightSpecsLoop specs (i + 1) n timeoutMs activeOut crashOut sumOut suite workload tight
             else if @model.isTkyTarget s.target then
               let reason = "exit " ++ @int.toString r.exitCode ++ ": " ++ @str.trim r.stderr
               let _ = @io.eprintln ("[runtime crash] " ++ workload ++ " target=" ++ s.target ++ " " ++ reason)
@@ -647,13 +694,13 @@ fn preflightSpecsLoop specs i n activeOut crashOut sumOut suite workload tight =
                 rcLeakStderrHits = None,
                 abbaOrder = @array.empty ()
               })
-              preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+              preflightSpecsLoop specs (i + 1) n timeoutMs activeOut crashOut sumOut suite workload tight
             else
               Err (suite ++ "/" ++ workload ++ "/" ++ s.target ++ " failed preflight: exit " ++ @int.toString r.exitCode ++ " " ++ @str.trim r.stderr)
       | Err msg ->
-        if @model.isWasmTarget s.target then
+        if @model.isWasmTarget s.target && not (@str.contains msg "timed out") then
           let _ = @io.eprintln ("[wasm runtime skip] " ++ workload ++ " target=" ++ s.target ++ ": " ++ msg)
-          preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+          preflightSpecsLoop specs (i + 1) n timeoutMs activeOut crashOut sumOut suite workload tight
         else
           Err msg
 
@@ -718,7 +765,7 @@ fn mapSummariesLoop summaries activeSpecs sums suite workload tight reference i 
     })
     mapSummariesLoop summaries activeSpecs sums suite workload tight reference (i + 1) n out
 
-pub fn runWorkloadSpecs : SuiteExecOptions -> String -> String -> Array ParticipantSpec -> Option String -> Result (Array @model.WorkloadResult) String with { Clock, Io, Mut, Proc }
+pub fn runWorkloadSpecs : SuiteExecOptions -> String -> String -> Array ParticipantSpec -> Option String -> Result (Array @model.WorkloadResult) String with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn runWorkloadSpecs opts suite workload specs expectedChecksumOpt =
   if not (matchesFilter opts.filter workload) || @array.len specs == 0 then
     Ok (@array.empty ())
@@ -727,7 +774,7 @@ pub fn runWorkloadSpecs opts suite workload specs expectedChecksumOpt =
     let activeBuf = @mutableArray.new ()
     let crashBuf = @mutableArray.new ()
     let sumBuf = @mutableArray.new ()
-    let pfRes = preflightSpecsLoop specs 0 (@array.len specs) activeBuf crashBuf sumBuf suite workload tight
+    let pfRes = preflightSpecsLoop specs 0 (@array.len specs) opts.timeoutMs activeBuf crashBuf sumBuf suite workload tight
     let activeSpecs = @mutableArray.toArray activeBuf
     let crashRows = @mutableArray.toArray crashBuf
     let sums = @mutableArray.toArray sumBuf
@@ -741,7 +788,7 @@ pub fn runWorkloadSpecs opts suite workload specs expectedChecksumOpt =
           Ok crashRows
         else
           let parts = @array.map toAbbaParticipant activeSpecs
-          match @exec.runSerialAbba parts opts.rounds opts.warmup with
+          match @exec.runSerialAbbaWithTimeout parts opts.rounds opts.warmup opts.timeoutMs with
             | Err e -> Err e
             | Ok summaries ->
               let reference =

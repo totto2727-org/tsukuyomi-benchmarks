@@ -9,7 +9,7 @@ record ParallelPeer {
   envKey : String
 }
 
-fn measurePeerScaling : SuiteExecOptions -> ParallelPeer -> Result @model.ScalingResult String with { Clock, Io, Mut, Proc }
+fn measurePeerScaling : SuiteExecOptions -> ParallelPeer -> Result @model.ScalingResult String with { Async, Clock, Fs, Io, Mut, Proc }
 fn measurePeerScaling opts peer =
   let t1 = runScaleThread opts peer "1"
   let t2 = runScaleThread opts peer "2"
@@ -34,7 +34,7 @@ fn measurePeerScaling opts peer =
     | (_, _, Err e, _) -> Err e
     | (_, _, _, Err e) -> Err e
 
-fn runScaleThread : SuiteExecOptions -> ParallelPeer -> String -> Result F64 String with { Clock, Io, Mut, Proc }
+fn runScaleThread : SuiteExecOptions -> ParallelPeer -> String -> Result F64 String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runScaleThread opts peer threads =
   let args = if peer.usesEnv then ["scale"] else ["scale", threads]
   let env = if peer.usesEnv then [(peer.envKey, threads)] else @array.empty ()
@@ -99,7 +99,7 @@ fn buildParSpecsLoop opts peers arg useThr wid i n out =
     })
     buildParSpecsLoop opts peers arg useThr wid (i + 1) n out
 
-pub fn runSuiteParallel : SuiteExecOptions -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+pub fn runSuiteParallel : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn runSuiteParallel opts =
   let baseDir = joinPaths [opts.tools.repoRoot, "suites", "suite-parallel", "fibers"]
   let outDir = @platform.pathJoin opts.workDir "parallel"
@@ -149,27 +149,29 @@ pub fn runSuiteParallel opts =
         | Err e -> Err e
         | Ok _ ->
           let sclBuf = @mutableArray.new ()
-          let _ =
+          let sclRes =
             if matchesFilter opts.filter "work_stealing_scale" then
               collectScalingLoop opts peers 0 (@array.len peers) sclBuf
-            else ()
+            else Ok ()
           let scaling = @mutableArray.toArray sclBuf
           let _ = @mutableArray.clear sclBuf
-          Ok (SuiteBatch { compile = @array.empty (), cliCommands = @array.empty (), workloads = rows, scaling = scaling })
+          match sclRes with
+            | Err e -> Err e
+            | Ok _ -> Ok (SuiteBatch { compile = @array.empty (), cliCommands = @array.empty (), workloads = rows, scaling = scaling })
 
-fn collectScalingLoop : SuiteExecOptions -> Array ParallelPeer -> Int -> Int -> MutableArray @model.ScalingResult -> Unit with { Clock, Io, Mut, Proc }
+fn collectScalingLoop : SuiteExecOptions -> Array ParallelPeer -> Int -> Int -> MutableArray @model.ScalingResult -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
 fn collectScalingLoop opts peers i n out =
-  if i < 0 || i >= n || i >= @array.len peers then ()
+  if i < 0 || i >= n || i >= @array.len peers then Ok ()
   else
-    let _ =
-      match measurePeerScaling opts (@array.at peers i) with
-        | Ok sr ->
-          let _ = @mutableArray.push out sr
-          ()
-        | Err _ -> ()
-    collectScalingLoop opts peers (i + 1) n out
+    match measurePeerScaling opts (@array.at peers i) with
+      | Ok sr ->
+        let _ = @mutableArray.push out sr
+        collectScalingLoop opts peers (i + 1) n out
+      | Err e ->
+        if @str.contains e "timed out" then Err e
+        else collectScalingLoop opts peers (i + 1) n out
 
-fn runParallelModesLoop : SuiteExecOptions -> Array (String, String, Bool) -> Array ParallelPeer -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Clock, Fs, Io, Mut, Proc }
+fn runParallelModesLoop : SuiteExecOptions -> Array (String, String, Bool) -> Array ParallelPeer -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runParallelModesLoop opts modes peers i n out =
   if i < 0 || i >= n || i >= @array.len modes then Ok ()
   else
@@ -233,7 +235,7 @@ record StdPairSpec {
   withJs : Bool
 }
 
-fn runStdPair : SuiteExecOptions -> StdPairSpec -> Result (Array @model.WorkloadResult) String with { Clock, Fs, Io, Mut, Proc }
+fn runStdPair : SuiteExecOptions -> StdPairSpec -> Result (Array @model.WorkloadResult) String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runStdPair opts spec =
   if not (matchesFilter opts.filter spec.workload) then Ok (@array.empty ())
   else
@@ -290,7 +292,7 @@ fn runStdPair opts spec =
         let allSpecs = @array.concat [natSpec] (@array.concat wasmSpecs (@array.concat rustSpecs (@array.concat rustWasiSpecs (@array.concat goSpecs (@array.concat moonSpecs (@array.concat bloodSpecs jsSpecs))))))
         runWorkloadSpecs opts spec.suite spec.workload allSpecs None
 
-fn runCollectionsDev : SuiteExecOptions -> Result (Array @model.WorkloadResult) String with { Clock, Fs, Io, Mut, Proc }
+fn runCollectionsDev : SuiteExecOptions -> Result (Array @model.WorkloadResult) String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runCollectionsDev opts =
   if not (matchesFilter opts.filter "collections_core__dev") then Ok (@array.empty ())
   else
@@ -390,7 +392,7 @@ fn fillTsvLoop buf i rows sum =
     let _ = @mutableBuffer.pushStr buf ("row_" ++ @int.toString i ++ "\t" ++ @int.toString v ++ "\t" ++ tag ++ "\n")
     fillTsvLoop buf (i + 1) rows (sum + v)
 
-fn runCliComparisons : SuiteExecOptions -> Array @model.WorkloadResult with { Clock, Env, Fs, Io, Mut, Proc }
+fn runCliComparisons : SuiteExecOptions -> Array @model.WorkloadResult with { Async, Clock, Env, Fs, Io, Mut, Proc }
 fn runCliComparisons opts =
   if opts.tsukuyomiOnly then @array.empty ()
   else
@@ -422,7 +424,7 @@ fn runCliComparisons opts =
               let _ = @mutableArray.clear outBuf
               rows
 
-fn runCliPairsLoop : SuiteExecOptions -> String -> String -> Array (String, String, String, Array String, Array String, String) -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Clock, Fs, Io, Mut, Proc }
+fn runCliPairsLoop : SuiteExecOptions -> String -> String -> Array (String, String, String, Array String, Array String, String) -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Async, Clock, Fs, Io, Mut, Proc }
 fn runCliPairsLoop opts cliDir toolsDir specs i n out =
   if i < 0 || i >= n || i >= @array.len specs then ()
   else
@@ -443,7 +445,7 @@ fn runCliPairsLoop opts cliDir toolsDir specs i n out =
         let expOpt =
           if @str.len sp.5 > 0 then Some sp.5
           else
-            match @exec.runCmd tkyBin sp.3 (Some opts.workDir) (@array.empty ()) None false with
+            match @exec.runCmdWithTimeout tkyBin sp.3 (Some opts.workDir) (@array.empty ()) None false opts.timeoutMs with
               | Ok r -> Some (computeCliFallbackChecksum wid r.stdout)
               | Err _ -> None
         let pSpecs = [
@@ -464,7 +466,7 @@ fn runCliPairsLoop opts cliDir toolsDir specs i n out =
       else ()
     runCliPairsLoop opts cliDir toolsDir specs (i + 1) n out
 
-pub fn runSuiteStd : SuiteExecOptions -> Result SuiteBatch String with { Clock, Env, Fs, Io, Mut, Proc }
+pub fn runSuiteStd : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn runSuiteStd opts =
   let empty = @array.empty ()
   let specs = [
@@ -493,7 +495,7 @@ pub fn runSuiteStd opts =
             scaling = @array.empty ()
           })
 
-fn runStdSpecsLoop : SuiteExecOptions -> Array StdPairSpec -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Clock, Fs, Io, Mut, Proc }
+fn runStdSpecsLoop : SuiteExecOptions -> Array StdPairSpec -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
 fn runStdSpecsLoop opts specs i n out =
   if i < 0 || i >= n || i >= @array.len specs then Ok ()
   else
@@ -503,7 +505,7 @@ fn runStdSpecsLoop opts specs i n out =
         let _ = pushAllWorkloadRows out rows 0 (@array.len rows)
         runStdSpecsLoop opts specs (i + 1) n out
 
-pub fn runSuiteUi : SuiteExecOptions -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+pub fn runSuiteUi : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn runSuiteUi opts =
   let dataPath = joinPaths [opts.tools.repoRoot, "suites", "suite-ui", "pokedex", "data", "pokedex_151.json"]
   let empty = @array.empty ()
@@ -557,11 +559,11 @@ pub fn runSuiteUi opts =
     | (_, _, Err e, _) -> Err e
     | (_, _, _, Err e) -> Err e
 
-pub fn runSuites : SuiteExecOptions -> Array String -> Result SuiteBatch String with { Clock, Env, Fs, Io, Mut, Proc }
+pub fn runSuites : SuiteExecOptions -> Array String -> Result SuiteBatch String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn runSuites opts suiteIds =
   runSuitesLoop opts suiteIds 0 (@array.len suiteIds) (emptyBatch ())
 
-fn runSuitesLoop : SuiteExecOptions -> Array String -> Int -> Int -> SuiteBatch -> Result SuiteBatch String with { Clock, Env, Fs, Io, Mut, Proc }
+fn runSuitesLoop : SuiteExecOptions -> Array String -> Int -> Int -> SuiteBatch -> Result SuiteBatch String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 fn runSuitesLoop opts suiteIds i n acc =
   if i < 0 || i >= n || i >= @array.len suiteIds then Ok acc
   else

@@ -42,3 +42,44 @@ test "live monotonic clock and ISO UTC formatting work with 0 RC leaks" =
   let iso = @exec.nowIsoUtc ()
   let _ = @test.assertTrue (@str.len iso >= 19)
   @test.assertEq (@rt.liveAllocations () - base) 0
+
+test "parseLinuxStatPpid, environContainsExecToken, collectDescendantPids, and Nix effect sorting work" =
+  @test.assertEq (@exec.parseLinuxStatPpid "1234 (my prog (1)) S 567 1234 1234 0 -1") (Some 567)
+  @test.assertEq (@exec.parseLinuxStatPpid "no-parens-here") None
+  let nul = @str.fromByte 0
+  let envStr = "A=1" ++ nul ++ "TKY_BENCH_EXEC_ID=42-99" ++ nul ++ "B=2"
+  @test.assertTrue (@exec.environContainsExecToken envStr "42-99")
+  @test.assertEq (@exec.environContainsExecToken "TKY_BENCH_EXEC_ID=42-990" "42-99") false
+  @test.assertEq (@exec.environContainsExecToken "X_TKY_BENCH_EXEC_ID=42-99" "42-99") false
+  @test.assertEq (@exec.collectDescendantPids [(10, 1), (20, 10), (30, 20), (40, 2)] [10]) [20, 30]
+  let sorted = @exec.sortNixEffectStoreEntries [
+    "abc-effect-4.1.5.drv",
+    "zzz-effect-4.1.5.tgz",
+    "aaa-qtgraphicaleffects-5.15",
+    "bbb-effect-4.2.0",
+    "ccc-effect-4.1.5",
+    "ddd-effect-3.0.0"
+  ]
+  @test.assertEq sorted ["ccc-effect-4.1.5", "bbb-effect-4.2.0", "ddd-effect-3.0.0"]
+
+fn checkResolveEffectEntry : Unit -> Bool with { Env, Fs, Mut, Test }
+fn checkResolveEffectEntry () =
+  let tmpRes =
+    (Ok (@fs.mkdtemp (@platform.pathJoin (@env.getOr "TMPDIR" "/tmp") "tky-effect-test-XXXXXX")))
+      |> catch | IoError { message } -> Err message
+  match tmpRes with
+    | Err _ -> false
+    | Ok tmp ->
+      let distDir = @platform.pathJoin tmp "dist"
+      let idxFile = @platform.pathJoin distDir "index.js"
+      let _ = (@fs.mkdirAll distDir) |> catch | IoError { message = _ } -> ()
+      let _ = (@fs.writeFile idxFile "export const ok = true;\n") |> catch | IoError { message = _ } -> ()
+      let _ = @test.assertEq (@exec.resolveEffectEntry tmp None (Some idxFile)) (Some idxFile)
+      let _ = @test.assertEq (@exec.resolveEffectEntry tmp None (Some tmp)) (Some idxFile)
+      let _ = (@fs.removeAll tmp) |> catch | IoError { message = _ } -> ()
+      true
+
+test "resolveEffectEntry handles explicit file, directory dist/index.js, and auto-discovery with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let _ = @test.assertTrue (checkResolveEffectEntry ())
+  @test.assertEq (@rt.liveAllocations () - base) 0

@@ -59,3 +59,47 @@ test "parseCliArgs parses run --tsukuyomi-only --filter --out-dir --strict --dry
   match @cli.parseCliArgs ["bogus"] with
     | Err msg -> @test.assertTrue (@str.contains msg "Unknown command")
     | Ok _ -> @test.assertTrue false
+
+test "parseCliArgs parses --timeout-ms, --effect-entry, and --all-highlights and rejects non-positive timeout" =
+  match @cli.parseCliArgs ["run", "--timeout-ms", "45000", "--effect-entry", "/path/effect/dist/index.js", "--all-highlights"] with
+    | Ok (@cli.CmdRun r) ->
+      @test.assertEq r.timeoutMs 45000
+      @test.assertEq r.effectEntry (Some "/path/effect/dist/index.js")
+      @test.assertEq r.allHighlights true
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["compare", "--prev", "a.json", "--curr", "b.json", "--all-highlights"] with
+    | Ok (@cli.CmdCompare a) ->
+      @test.assertEq a.allHighlights true
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["run", "--timeout-ms", "0"] with
+    | Err msg -> @test.assertTrue (@str.contains msg "positive")
+    | Ok _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["run", "--timeout-ms", "-5"] with
+    | Err msg -> @test.assertTrue (@str.contains msg "positive")
+    | Ok _ -> @test.assertTrue false
+
+fn checkResolveDryRunPrev : Unit -> Bool with { Env, Fs, Mut, Test }
+fn checkResolveDryRunPrev () =
+  let tmpRes =
+    (Ok (@fs.mkdtemp (@platform.pathJoin (@env.getOr "TMPDIR" "/tmp") "tky-cli-dryrun-test-XXXXXX")))
+      |> catch | IoError { message } -> Err message
+  match tmpRes with
+    | Err _ -> false
+    | Ok tmp ->
+      let runsDir = @platform.pathJoin tmp "runs"
+      let _ = (@fs.mkdirAll runsDir) |> catch | IoError { message = _ } -> ()
+      let ryzenJson = "{\"schema_version\":\"2.0.0\",\"run_id\":\"20261227T000000Z-ryzen\",\"timestamp\":\"2026-12-27T00:00:00Z\",\"host\":{\"hostname\":\"nixos\",\"cpu_model\":\"AMD Ryzen 5 9600X 6-Core Processor\",\"logical_cpus\":12,\"arch\":\"x64\",\"os\":\"linux\",\"kernel\":\"6.18\",\"load_avg_before\":\"0.1\"},\"tools\":{\"node\":\"v26\",\"rustc\":\"r\",\"cargo\":\"c\",\"blood\":\"b\",\"nsh\":\"0.6\",\"tky\":\"0.3\",\"tky_commit\":\"aaa\",\"bench_commit\":\"bbb\",\"wasm_opt\":\"o\",\"wasm_tools\":\"t\",\"wasmtime\":\"w\",\"strip\":\"s\",\"brotli\":\"br\",\"gzip\":\"gz\"},\"iterations\":1,\"warmup\":0,\"compile\":[],\"workloads\":[],\"scaling\":[],\"na_entries\":[],\"triage\":[],\"fairness_audits\":{}}"
+      let m1Json = "{\"schema_version\":\"2.0.0\",\"run_id\":\"20261229T000000Z-m1pro\",\"timestamp\":\"2026-12-29T00:00:00Z\",\"host\":{\"hostname\":\"mac\",\"cpu_model\":\"Apple M1 Pro\",\"logical_cpus\":10,\"arch\":\"arm64\",\"os\":\"darwin\",\"kernel\":\"25\",\"load_avg_before\":\"0.1\"},\"tools\":{\"node\":\"v26\",\"rustc\":\"r\",\"cargo\":\"c\",\"blood\":\"b\",\"nsh\":\"0.6\",\"tky\":\"0.3\",\"tky_commit\":\"ccc\",\"bench_commit\":\"ddd\",\"wasm_opt\":\"o\",\"wasm_tools\":\"t\",\"wasmtime\":\"w\",\"strip\":\"s\",\"brotli\":\"br\",\"gzip\":\"gz\"},\"iterations\":1,\"warmup\":0,\"compile\":[],\"workloads\":[],\"scaling\":[],\"na_entries\":[],\"triage\":[],\"fairness_audits\":{}}"
+      let ryzenPath = @platform.pathJoin runsDir "20261227T000000Z-ryzen.json"
+      let m1Path = @platform.pathJoin runsDir "20261229T000000Z-m1pro.json"
+      let _ = (@fs.writeFile ryzenPath ryzenJson) |> catch | IoError { message = _ } -> ()
+      let _ = (@fs.writeFile m1Path m1Json) |> catch | IoError { message = _ } -> ()
+      let _ = @test.assertEq (@cli.resolveDryRunPrev tmp None ["suite-core"] (Some "AMD Ryzen 5 9600X 6-Core Processor")) (@platform.pathNormalize ryzenPath)
+      let _ = @test.assertEq (@cli.resolveDryRunPrev tmp None ["suite-core"] (Some "Unknown CPU")) "(none found)"
+      let _ = (@fs.removeAll tmp) |> catch | IoError { message = _ } -> ()
+      true
+
+test "resolveDryRunPrev filters saved runs by CPU model with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let _ = @test.assertTrue (checkResolveDryRunPrev ())
+  @test.assertEq (@rt.liveAllocations () - base) 0

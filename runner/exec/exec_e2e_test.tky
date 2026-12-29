@@ -1,6 +1,6 @@
 -- E2E tests for live @proc.exec, host info capture, and compress-backed measureWasmSize (@exec)
 
-fn checkLiveExecApis : Unit -> Bool with { Clock, Env, Fs, Mut, Proc, Test }
+fn checkLiveExecApis : Unit -> Bool with { Async, Clock, Env, Fs, Mut, Proc, Test }
 fn checkLiveExecApis () =
   let host = @exec.captureHostInfo ()
   let _ = @test.assertTrue (@str.len host.hostname > 0 && host.logicalCpus >= 1)
@@ -43,4 +43,21 @@ fn checkLiveExecApis () =
 test "live proc.exec, captureHostInfo, and compress-backed measureWasmSize work with 0 RC leaks" =
   let base = @rt.liveAllocations ()
   let _ = @test.assertTrue (checkLiveExecApis ())
+  @test.assertEq (@rt.liveAllocations () - base) 0
+
+test "runCmdWithTimeout kills hung subprocess and runs fast command cleanly with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let fastOk =
+    match @exec.runCmdWithTimeout "echo" ["fast-ok"] None (@array.empty ()) None false 120000 with
+      | Ok r -> r.exitCode == 0 && @str.trim r.stdout == "fast-ok"
+      | Err _ -> false
+  let _ = @test.assertTrue fastOk
+  let t0 = @clock.monoNs ()
+  let timeoutRes = @exec.runCmdWithTimeout "sleep" ["10"] None (@array.empty ()) None false 150
+  let elapsedMs = @exec.nsToMs (@clock.monoNs () - t0)
+  let _ =
+    match timeoutRes with
+      | Err msg -> @test.assertTrue (@str.contains msg "timed out after 150ms")
+      | Ok _ -> @test.assertTrue false
+  let _ = @test.assertTrue (elapsedMs < 3000.0)
   @test.assertEq (@rt.liveAllocations () - base) 0

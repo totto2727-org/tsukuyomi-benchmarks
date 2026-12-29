@@ -234,3 +234,46 @@ test "3-tier significant mode separates correctness, significant MWU, inconclusi
       let _ = @test.assertTrue (@str.contains sigMd "Significant Improvements")
       @test.assertTrue (@str.contains sigMd "Inconclusive / High-Variance")
     | _ -> @test.assertTrue false
+
+fn mkImpSeries : Int -> Int -> Bool -> Array @model.WorkloadResult
+fn mkImpSeries i n isCurr =
+  if i > n then @array.empty ()
+  else
+    let id = if i < 10 then "w_imp_0" ++ @int.toString i else "w_imp_" ++ @int.toString i
+    let currMed = 50.0 + @float.fromInt i
+    let row =
+      if isCurr then
+        mkCmpWkFull "suite-core" id "tky-native" currMed [currMed, currMed, currMed, currMed, currMed] None None None "1" true (Some 0)
+      else
+        mkCmpWkFull "suite-core" id "tky-native" 100.0 [100.0, 100.0, 100.0, 100.0, 100.0] None None None "1" true (Some 0)
+    @array.concat [row] (mkImpSeries (i + 1) n isCurr)
+
+test "significant highlight capping discloses total and keeps overflow items, with --all-highlights override" =
+  let prev = mkCmpReport "AMD Ryzen 5 9600X" (mkImpSeries 1 18 false)
+  let curr = mkCmpReport "AMD Ryzen 5 9600X" (mkImpSeries 1 18 true)
+  let input = @report.CompareInput {
+    prev = prev,
+    curr = curr,
+    prevId = "p",
+    currId = "c",
+    prevPath = None,
+    currPath = None,
+    allowCpuMismatch = false,
+    compareMode = "significant"
+  }
+  match (@report.computeRunComparison input, @report.computeRunComparisonWithOptions input true) with
+    | (Ok capped, Ok full) ->
+      @test.assertEq (@array.len capped.improvements) 15
+      @test.assertEq capped.improvementsTotal 18
+      @test.assertEq (@array.len capped.improvementsOverflow) 3
+      let capMd = @report.renderComparisonReport capped
+      @test.assertTrue (@str.contains capMd "Showing top 15 of 18")
+      @test.assertTrue (@str.contains capMd "Remaining 3 of 18 items")
+      @test.assertTrue (@str.contains capMd "w_imp_18")
+      @test.assertEq (@array.len full.improvements) 18
+      @test.assertEq full.improvementsTotal 18
+      @test.assertEq (@array.len full.improvementsOverflow) 0
+      let fullMd = @report.renderComparisonReport full
+      @test.assertEq (@str.contains fullMd "Showing top 15 of 18") false
+      @test.assertTrue (@str.contains fullMd "w_imp_18")
+    | _ -> @test.assertTrue false

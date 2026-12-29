@@ -128,8 +128,14 @@ pub(all) record RunComparison {
   summary : ComparisonSummary,
   correctnessSignals : Array HighlightItem,
   improvements : Array HighlightItem,
+  improvementsTotal : Int,
+  improvementsOverflow : Array HighlightItem,
   regressions : Array HighlightItem,
+  regressionsTotal : Int,
+  regressionsOverflow : Array HighlightItem,
   inconclusive : Array HighlightItem,
+  inconclusiveTotal : Int,
+  inconclusiveOverflow : Array HighlightItem,
   workloadDiffs : Array WorkloadDiffRow,
   compileDiffs : Array CompileDiffRow,
   cliCommandDiffs : Array CliCommandDiffRow,
@@ -747,8 +753,8 @@ fn unwrapCliCommands opt =
     | Some xs -> xs
     | None -> @array.empty ()
 
-pub fn computeRunComparison : CompareInput -> Result RunComparison String
-pub fn computeRunComparison input =
+pub fn computeRunComparisonWithOptions : CompareInput -> Bool -> Result RunComparison String
+pub fn computeRunComparisonWithOptions input allHighlights =
   match parseCompareMode (if @str.len (@str.trim input.compareMode) == 0 then "significant" else input.compareMode) with
     | Err e -> Err e
     | Ok mode ->
@@ -774,7 +780,8 @@ pub fn computeRunComparison input =
         let compileDiffs = buildCompileDiffs input.prev.compile input.curr.compile
         let cliDiffs = buildCliDiffs (unwrapCliCommands input.prev.cliCommands) (unwrapCliCommands input.curr.cliCommands)
         let scalingDiffs = buildScalingDiffs input.prev.scaling input.curr.scaling
-        let buckets = buildHighlightBuckets workloadDiffs mode
+        let cap = if mode == "strict" || allHighlights then 0 else 15
+        let buckets = buildHighlightBucketsWithCap workloadDiffs mode cap
         let summary = buildSummary input commonCount (@array.len addedWorkloads) (@array.len removedWorkloads) workloadDiffs compileDiffs
         let pipeInfo =
           match input.curr.pipeline with
@@ -807,8 +814,14 @@ pub fn computeRunComparison input =
           summary = summary,
           correctnessSignals = buckets.correctness,
           improvements = buckets.improvements,
+          improvementsTotal = buckets.improvementsTotal,
+          improvementsOverflow = buckets.improvementsOverflow,
           regressions = buckets.regressions,
+          regressionsTotal = buckets.regressionsTotal,
+          regressionsOverflow = buckets.regressionsOverflow,
           inconclusive = buckets.inconclusive,
+          inconclusiveTotal = buckets.inconclusiveTotal,
+          inconclusiveOverflow = buckets.inconclusiveOverflow,
           workloadDiffs = workloadDiffs,
           compileDiffs = compileDiffs,
           cliCommandDiffs = cliDiffs,
@@ -816,3 +829,7 @@ pub fn computeRunComparison input =
           addedWorkloads = addedWorkloads,
           removedWorkloads = removedWorkloads
         })
+
+pub fn computeRunComparison : CompareInput -> Result RunComparison String
+pub fn computeRunComparison input =
+  computeRunComparisonWithOptions input false

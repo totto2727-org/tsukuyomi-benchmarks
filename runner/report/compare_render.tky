@@ -7,16 +7,37 @@ fn pushStrArr out xs i n =
     let _ = @mutableArray.push out (@array.at xs i)
     pushStrArr out xs (i + 1) n
 
-fn renderHighlightLines : String -> Array HighlightItem -> Array String
-fn renderHighlightLines title items =
+fn renderHighlightSection : String -> Array HighlightItem -> Int -> Array HighlightItem -> Array String
+fn renderHighlightSection title items total overflow =
   if @array.len items == 0 then
     ["## " ++ title, "", "None.", ""]
   else
     @mut.withLocalMut (\() ->
       let out = @mutableArray.new ()
-      let _ = pushStrArr out ["## " ++ title, "", "| Suite | Workload | Target | Metric | Change |", "| --- | --- | --- | --- | --- |"] 0 5
+      let _ = pushStrArr out ["## " ++ title, ""] 0 2
+      let _ =
+        if total > @array.len items then
+          pushStrArr out [
+            "> Showing top " ++ @int.toString (@array.len items) ++ " of " ++ @int.toString total ++ " items (sorted by |delta%|). Pass `--all-highlights` to inline all " ++ @int.toString total ++ " items, or expand the remaining " ++ @int.toString (@array.len overflow) ++ " item(s) below.",
+            ""
+          ] 0 2
+        else ()
+      let _ = pushStrArr out ["| Suite | Workload | Target | Metric | Change |", "| --- | --- | --- | --- | --- |"] 0 2
       let _ = renderHighlightRowsLoop items 0 (@array.len items) out
       let _ = @mutableArray.push out ""
+      let _ =
+        if @array.len overflow > 0 then
+          let _ = pushStrArr out [
+            "<details>",
+            "<summary>Remaining " ++ @int.toString (@array.len overflow) ++ " of " ++ @int.toString total ++ " items</summary>",
+            "",
+            "| Suite | Workload | Target | Metric | Change |",
+            "| --- | --- | --- | --- | --- |"
+          ] 0 5
+          let _ = renderHighlightRowsLoop overflow 0 (@array.len overflow) out
+          let _ = pushStrArr out ["", "</details>", ""] 0 3
+          ()
+        else ()
       let res = @mutableArray.toArray out
       let _ = @mutableArray.clear out
       res)
@@ -183,16 +204,25 @@ pub fn renderComparisonReport cmp =
       ["> **Single-host CPU check passed**: Both `prev` and `curr` ran on **" ++ cmp.currHost.cpuModel ++ "** (`" ++ cmp.prevHost.hostname ++ "` -> `" ++ cmp.currHost.hostname ++ "`, " ++ @int.toString cmp.currHost.logicalCpus ++ " logical CPUs).", ""]
   let tkyOnlyBanner =
     if cmp.currTsukuyomiOnly then
-      let refRun =
-        match cmp.currInheritedFromRunId with
-          | Some r -> "`" ++ r ++ "`"
-          | None -> "baseline"
       let tgts =
         if @array.len cmp.currInheritedTargets > 0 then
           joinWith (@array.map formatBacktickTarget cmp.currInheritedTargets) ", "
         else
           "competitors"
-      ["> **`--tsukuyomi-only` Current Run**: Competitor metrics (" ++ tgts ++ ") in `curr` were inherited from same-CPU baseline " ++ refRun ++ ".", ""]
+      let refRunOpt =
+        match cmp.currInheritedFromRunId with
+          | Some r ->
+            let t = @str.trim r
+            if @str.len t > 0 then Some t else None
+          | None -> None
+      match refRunOpt with
+        | Some r ->
+          ["> **`--tsukuyomi-only` Current Run**: Competitor metrics (" ++ tgts ++ ") in `curr` were inherited from same-CPU baseline `" ++ r ++ "`.", ""]
+        | None ->
+          if @array.len cmp.currInheritedTargets > 0 then
+            ["> **`--tsukuyomi-only` Current Run**: Competitor metrics (" ++ tgts ++ ") in `curr` were inherited from a same-CPU baseline.", ""]
+          else
+            ["> **`--tsukuyomi-only` Current Run**: Only `tky-*` targets were compiled and executed in `curr`; no competitor metrics were inherited.", ""]
     else
       @array.empty ()
   let geoStr =
@@ -234,15 +264,15 @@ pub fn renderComparisonReport cmp =
       let _ = pushStrArr out ["## Executive Summary", "", "| Metric | Value |", "| --- | --- |"] 0 4
       let _ = pushStrArr out execRows 0 (@array.len execRows)
       let _ = @mutableArray.push out ""
-      let corrSec = renderHighlightLines "Correctness Signals" cmp.correctnessSignals
+      let corrSec = renderHighlightSection "Correctness Signals" cmp.correctnessSignals (@array.len cmp.correctnessSignals) (@array.empty ())
       let _ = pushStrArr out corrSec 0 (@array.len corrSec)
-      let impSec = renderHighlightLines impTitle cmp.improvements
+      let impSec = renderHighlightSection impTitle cmp.improvements cmp.improvementsTotal cmp.improvementsOverflow
       let _ = pushStrArr out impSec 0 (@array.len impSec)
-      let regSec = renderHighlightLines regTitle cmp.regressions
+      let regSec = renderHighlightSection regTitle cmp.regressions cmp.regressionsTotal cmp.regressionsOverflow
       let _ = pushStrArr out regSec 0 (@array.len regSec)
       let _ =
         if cmp.compareMode == "significant" || @array.len cmp.inconclusive > 0 then
-          let incSec = renderHighlightLines "Inconclusive / High-Variance" cmp.inconclusive
+          let incSec = renderHighlightSection "Inconclusive / High-Variance" cmp.inconclusive cmp.inconclusiveTotal cmp.inconclusiveOverflow
           pushStrArr out incSec 0 (@array.len incSec)
         else ()
       let _ = pushStrArr out [
