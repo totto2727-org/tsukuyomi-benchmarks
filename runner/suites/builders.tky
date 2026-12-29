@@ -1,0 +1,762 @@
+-- Pure-Tsukuyomi suite execution options, language builders, and ABBA harness (@suites)
+
+pub(all) record SuiteExecOptions {
+  tools : @exec.ResolvedTools,
+  workDir : String,
+  rounds : Int,
+  warmup : Int,
+  tsukuyomiOnly : Bool,
+  filter : Option String
+}
+
+pub(all) record SuiteBatch {
+  compile : Array @model.CompileMetric,
+  cliCommands : Array @model.CliCommandMetric,
+  workloads : Array @model.WorkloadResult,
+  scaling : Array @model.ScalingResult
+}
+
+pub(all) record BuiltArtifact {
+  path : String,
+  size : Option @model.ArtifactSize,
+  compileMs : F64
+}
+
+pub(all) record TkyWasmPair {
+  jspiPath : Option String,
+  jspiSize : Option @model.ArtifactSize,
+  jspiCompileMs : Option F64,
+  cmPath : Option String,
+  cmSize : Option @model.ArtifactSize,
+  cmCompileMs : Option F64
+}
+
+pub(all) record ParticipantSpec {
+  target : String,
+  cmd : String,
+  args : Array String,
+  cwd : String,
+  env : Array (String, String),
+  size : Option @model.ArtifactSize,
+  compileMs : Option F64,
+  checksumKey : Option String,
+  moonNumericChecksum : Bool,
+  cliChecksumKind : Option String,
+  checkLeak : Bool,
+  buildProfile : Option String,
+  runtime : Option String
+}
+
+pub fn emptyBatch : Unit -> SuiteBatch
+pub fn emptyBatch () =
+  SuiteBatch {
+    compile = @array.empty (),
+    cliCommands = @array.empty (),
+    workloads = @array.empty (),
+    scaling = @array.empty ()
+  }
+
+pub fn mergeBatches : SuiteBatch -> SuiteBatch -> SuiteBatch
+pub fn mergeBatches a b =
+  SuiteBatch {
+    compile = @array.concat a.compile b.compile,
+    cliCommands = @array.concat a.cliCommands b.cliCommands,
+    workloads = @array.concat a.workloads b.workloads,
+    scaling = @array.concat a.scaling b.scaling
+  }
+
+pub fn matchesFilter : Option String -> String -> Bool
+pub fn matchesFilter filterOpt name =
+  match filterOpt with
+    | None -> true
+    | Some raw ->
+      let pat = @str.trim raw
+      @str.len pat == 0 || @str.contains name pat
+
+pub fn isTightCompute : String -> String -> Bool
+pub fn isTightCompute suite workload =
+  let m = @model.buildSuiteManifest ()
+  findTightLoop m.workloads suite workload 0 (@array.len m.workloads)
+
+fn findTightLoop : Array @model.WorkloadCatalogEntry -> String -> String -> Int -> Int -> Bool
+fn findTightLoop xs suite workload i n =
+  if i < 0 || i >= n || i >= @array.len xs then false
+  else
+    let e = @array.at xs i
+    if e.suite == suite && e.workload == workload then e.tightCompute
+    else findTightLoop xs suite workload (i + 1) n
+
+fn findLastSlashSuite : String -> Int -> Int
+fn findLastSlashSuite path i =
+  if i < 0 then -1
+  else if @str.byteAtOr path i 0 == 47 then i
+  else findLastSlashSuite path (i - 1)
+
+pub fn parentDir : String -> String
+pub fn parentDir path =
+  let idx = findLastSlashSuite path (@str.len path - 1)
+  if idx < 0 then "."
+  else if idx == 0 then "/"
+  else @str.sliceClamped path 0 idx
+
+pub fn ensureDir : String -> Result Unit String with { Fs }
+pub fn ensureDir dir =
+  (Ok (@fs.mkdirAll dir))
+    |> catch | IoError { message } -> Err ("mkdirAll failed for " ++ dir ++ ": " ++ message)
+
+pub fn resetDir : String -> Result String String with { Fs }
+pub fn resetDir dir =
+  let _ = (@fs.removeAll dir) |> catch | IoError { message = _ } -> ()
+  match ensureDir dir with
+    | Err e -> Err e
+    | Ok _ -> Ok dir
+
+pub fn fileExistsRegular : String -> Bool with { Fs }
+pub fn fileExistsRegular p = @fs.exists p && not (@fs.isDir p)
+
+pub fn joinPaths : Array String -> String
+pub fn joinPaths parts = joinPathsLoop parts 0 (@array.len parts) ""
+
+fn joinPathsLoop : Array String -> Int -> Int -> String -> String
+fn joinPathsLoop parts i n acc =
+  if i < 0 || i >= n || i >= @array.len parts then acc
+  else
+    let p = @array.at parts i
+    let next = if i == 0 then p else @platform.pathJoin acc p
+    joinPathsLoop parts (i + 1) n next
+
+pub fn measureArtifact : SuiteExecOptions -> String -> Bool -> Result @model.ArtifactSize String with { Clock, Fs, Mut, Proc }
+pub fn measureArtifact opts artifactPath isWasm =
+  if isWasm then
+    @exec.measureWasmSize artifactPath opts.tools.wasmTools
+  else
+    @exec.measureNativeSize artifactPath opts.tools.strip opts.workDir
+
+pub fn makeBloodEnv : SuiteExecOptions -> Array (String, String)
+pub fn makeBloodEnv opts =
+  let e1 =
+    match opts.tools.bloodCc with
+      | Some cc -> [("BLOOD_CC", cc)]
+      | None -> @array.empty ()
+  match opts.tools.wasmLd with
+    | Some ld -> @array.push e1 ("BLOOD_WASM_LD", ld)
+    | None -> e1
+
+pub fn makeMoonEnv : SuiteExecOptions -> Array (String, String)
+pub fn makeMoonEnv opts =
+  let ccOpt =
+    match opts.tools.moonCc with
+      | Some c -> Some c
+      | None -> opts.tools.bloodCc
+  match ccOpt with
+    | Some cc -> [("CC", cc), ("MOON_CC", cc)]
+    | None -> @array.empty ()
+
+pub fn makeWasmtimeGcArgs : String -> String -> Array String
+pub fn makeWasmtimeGcArgs wasmPath exportName =
+  ["run", "-W", "gc=y,function-references=y", "--invoke", exportName, wasmPath]
+
+pub fn buildTkyTarget : SuiteExecOptions -> String -> String -> String -> Bool -> Bool -> Result F64 String with { Clock, Fs, Proc }
+pub fn buildTkyTarget opts projectDir targetKind outputPath noCache isDev =
+  match opts.tools.tky with
+    | None -> Err "tky binary not found"
+    | Some tkyBin ->
+      match ensureDir (parentDir outputPath) with
+        | Err e -> Err e
+        | Ok _ ->
+          let args = @exec.buildTkyBuildArgsFull projectDir targetKind outputPath noCache isDev
+          match @exec.runCmd tkyBin args (Some opts.tools.repoRoot) (@array.empty ()) None false with
+            | Err e -> Err e
+            | Ok r ->
+              if r.exitCode == 0 then Ok (@exec.nsToMs r.wallNs)
+              else Err ("tky build failed (" ++ @int.toString r.exitCode ++ "): " ++ @str.trim r.stderr)
+
+pub fn optimizeWasm : SuiteExecOptions -> String -> String -> Result String String with { Clock, Fs, Mut, Proc }
+pub fn optimizeWasm opts inputPath outputPath =
+  let optOk =
+    match opts.tools.wasmOpt with
+      | None -> false
+      | Some wasmOptBin ->
+        let args = [
+          "-O3",
+          "--enable-simd",
+          "--enable-multivalue",
+          "--enable-tail-call",
+          "--enable-nontrapping-float-to-int",
+          "--enable-bulk-memory",
+          "--enable-sign-ext",
+          "--enable-mutable-globals",
+          inputPath,
+          "-o",
+          outputPath
+        ]
+        match @exec.runCmd wasmOptBin args None (@array.empty ()) None false with
+          | Ok r -> r.exitCode == 0
+          | Err _ -> false
+  if optOk then
+    Ok outputPath
+  else
+    let copyRes =
+      (Ok (@fs.readBytes inputPath))
+        |> catch | IoError { message } -> Err ("readBytes failed for " ++ inputPath ++ ": " ++ message)
+    match copyRes with
+      | Err e -> Err e
+      | Ok buf ->
+        let wrote = @fs.writeBytes outputPath buf
+        let _ = @mutableBuffer.clear buf
+        if wrote then Ok outputPath else Err ("writeBytes failed for " ++ outputPath)
+
+pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> TkyWasmPair with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalTkyWasm opts projectDir stem outDir =
+  let jspiOut = @platform.pathJoin outDir (stem ++ "_jspi.wasm")
+  let cmRawOut = @platform.pathJoin outDir (stem ++ "_cm_raw.wasm")
+  let cmOptOut = @platform.pathJoin outDir (stem ++ "_cm.wasm")
+  let jspiRes = buildTkyTarget opts projectDir "wasm-jspi" jspiOut false false
+  let (jspiPath, jspiSize, jspiMs) =
+    match jspiRes with
+      | Ok ms ->
+        let szOpt =
+          match measureArtifact opts jspiOut true with
+            | Ok sz -> Some sz
+            | Err _ -> None
+        (Some jspiOut, szOpt, Some ms)
+      | Err _ -> (None, None, None)
+  let cmRes = buildTkyTarget opts projectDir "wasm-cm" cmRawOut false false
+  let (cmPath, cmSize, cmMs) =
+    match cmRes with
+      | Ok ms ->
+        match optimizeWasm opts cmRawOut cmOptOut with
+          | Ok finalWasm ->
+            let szOpt =
+              match measureArtifact opts finalWasm true with
+                | Ok sz -> Some sz
+                | Err _ -> None
+            (Some finalWasm, szOpt, Some ms)
+          | Err _ -> (None, None, None)
+      | Err _ -> (None, None, None)
+  TkyWasmPair {
+    jspiPath = jspiPath,
+    jspiSize = jspiSize,
+    jspiCompileMs = jspiMs,
+    cmPath = cmPath,
+    cmSize = cmSize,
+    cmCompileMs = cmMs
+  }
+
+pub fn buildRustTarget : SuiteExecOptions -> String -> Option String -> Bool -> Bool -> Result F64 String with { Clock, Proc }
+pub fn buildRustTarget opts crateDir targetTriple locked isDev =
+  match opts.tools.cargo with
+    | None -> Err "cargo binary not found"
+    | Some cargoBin ->
+      let base = if isDev then ["build"] else ["build", "--release"]
+      let withLock = if locked then @array.push base "--locked" else base
+      let args =
+        match targetTriple with
+          | Some tr -> @array.concat withLock ["--target", tr]
+          | None -> withLock
+      let env =
+        match opts.tools.rustc with
+          | Some r -> [("RUSTC", r)]
+          | None -> @array.empty ()
+      match @exec.runCmd cargoBin args (Some crateDir) env None false with
+        | Err e -> Err e
+        | Ok r ->
+          if r.exitCode == 0 then Ok (@exec.nsToMs r.wallNs)
+          else Err ("cargo build failed: " ++ @str.trim r.stderr)
+
+pub fn measureGoSize : SuiteExecOptions -> String -> String -> String -> Option String -> Option @model.ArtifactSize with { Clock, Fs, Mut, Proc }
+pub fn measureGoSize opts projectDir strippedPath pkgPath gocacheOpt =
+  match opts.tools.go with
+    | None -> None
+    | Some goBin ->
+      let strippedRes = @exec.fileSizeBytes strippedPath
+      match strippedRes with
+        | Err _ -> None
+        | Ok strippedSz ->
+          let rawPath = @platform.pathJoin opts.workDir ("go-raw-" ++ @platform.pathBasename strippedPath)
+          let env =
+            match gocacheOpt with
+              | Some gc -> [("GOCACHE", gc)]
+              | None -> @array.empty ()
+          let rawBuild = @exec.runCmd goBin ["build", "-trimpath", "-o", rawPath, pkgPath] (Some projectDir) env None false
+          let rawSz =
+            match rawBuild with
+              | Ok r ->
+                if r.exitCode == 0 then
+                  match @exec.fileSizeBytes rawPath with
+                    | Ok n -> n
+                    | Err _ -> strippedSz
+                else strippedSz
+              | Err _ -> strippedSz
+          let _ = (@fs.removeAll rawPath) |> catch | IoError { message = _ } -> ()
+          Some (@model.ArtifactSize {
+            sizeBytesRaw = rawSz,
+            sizeBytesStripped = Some strippedSz,
+            sizeBytesZstd = None,
+            sizeBytesGzip = None,
+            sizeBytesBrotli = None,
+            wasmImportsCount = None,
+            sectionBreakdown = None
+          })
+
+pub fn buildOptionalRustWasi : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalRustWasi opts crateDir binName outDir =
+  if opts.tsukuyomiOnly then None
+  else
+    match buildRustTarget opts crateDir (Some "wasm32-wasip2") true false with
+      | Err _ -> None
+      | Ok ms ->
+        let rawWasm = joinPaths [crateDir, "target", "wasm32-wasip2", "release", binName ++ ".wasm"]
+        let optWasm = @platform.pathJoin outDir (binName ++ "_wasi_opt.wasm")
+        match optimizeWasm opts rawWasm optWasm with
+          | Err _ -> None
+          | Ok finalWasm ->
+            let szOpt =
+              match measureArtifact opts finalWasm true with
+                | Ok s -> Some s
+                | Err _ -> None
+            Some (BuiltArtifact { path = finalWasm, size = szOpt, compileMs = ms })
+
+pub fn buildOptionalMoonWasmGc : SuiteExecOptions -> String -> String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalMoonWasmGc opts projectDir targetDir =
+  if opts.tsukuyomiOnly then None
+  else
+    match (opts.tools.moon, opts.tools.wasmtime) with
+      | (Some moonBin, Some _) ->
+        if not (@fs.exists (@platform.pathJoin projectDir "moon.mod")) then None
+        else
+          let args = ["-C", projectDir, "build", "--target", "wasm-gc", "--release", "--target-dir", targetDir]
+          match @exec.runCmd moonBin args (Some projectDir) (makeMoonEnv opts) None false with
+            | Ok r ->
+              if r.exitCode == 0 then
+                let wasmPath = joinPaths [targetDir, "wasm-gc", "release", "build", "lib", "lib.wasm"]
+                let szOpt =
+                  match measureArtifact opts wasmPath true with
+                    | Ok s -> Some s
+                    | Err _ -> None
+                Some (BuiltArtifact { path = wasmPath, size = szOpt, compileMs = @exec.nsToMs r.wallNs })
+              else None
+            | Err _ -> None
+      | _ -> None
+
+pub fn buildOptionalMoonWasmGcPkg : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalMoonWasmGcPkg opts projectDir targetDir pkgName =
+  if opts.tsukuyomiOnly then None
+  else
+    match (opts.tools.moon, opts.tools.wasmtime) with
+      | (Some moonBin, Some _) ->
+        if not (@fs.exists (@platform.pathJoin projectDir "moon.mod")) then None
+        else
+          let args = ["-C", projectDir, "build", "--target", "wasm-gc", "--release", "--target-dir", targetDir]
+          match @exec.runCmd moonBin args (Some projectDir) (makeMoonEnv opts) None false with
+            | Ok r ->
+              if r.exitCode == 0 then
+                let wasmPath = joinPaths [targetDir, "wasm-gc", "release", "build", pkgName, pkgName ++ ".wasm"]
+                let szOpt =
+                  match measureArtifact opts wasmPath true with
+                    | Ok s -> Some s
+                    | Err _ -> None
+                Some (BuiltArtifact { path = wasmPath, size = szOpt, compileMs = @exec.nsToMs r.wallNs })
+              else None
+            | Err _ -> None
+      | _ -> None
+
+pub fn buildOptionalBloodWasm : SuiteExecOptions -> String -> Option String -> String -> Option String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
+  if opts.tsukuyomiOnly then None
+  else
+    match (opts.tools.blood, opts.tools.wasmLd) with
+      | (Some bloodBin, Some _) ->
+        if not (@fs.exists (@platform.pathJoin projectDir "package.blood")) then None
+        else
+          let _ = ensureDir (parentDir outputPath)
+          let dbPart =
+            match dbDirOpt with
+              | Some db -> ["--db", db]
+              | None -> @array.empty ()
+          let entryPart =
+            match entryOpt with
+              | Some e -> [e]
+              | None -> @array.empty ()
+          let args = @array.concat dbPart (@array.concat ["build"] (@array.concat entryPart ["--release", "--opt", "3", "--lto", "thin", "--target", "wasm32-wasip1", "-o", outputPath]))
+          match @exec.runCmd bloodBin args (Some projectDir) (makeBloodEnv opts) None false with
+            | Ok r ->
+              if r.exitCode == 0 then
+                let szOpt =
+                  match measureArtifact opts outputPath true with
+                    | Ok s -> Some s
+                    | Err _ -> None
+                Some (BuiltArtifact { path = outputPath, size = szOpt, compileMs = @exec.nsToMs r.wallNs })
+              else None
+            | Err _ -> None
+      | _ -> None
+
+pub fn buildOptionalGo : SuiteExecOptions -> String -> String -> String -> Bool -> Option String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalGo opts projectDir outputPath pkgPath isDev gocacheOpt =
+  if opts.tsukuyomiOnly then None
+  else
+    match opts.tools.go with
+      | None -> None
+      | Some goBin ->
+        if not (@fs.exists (@platform.pathJoin projectDir "go.mod")) then None
+        else
+          let _ = ensureDir (parentDir outputPath)
+          let args =
+            if isDev then
+              ["build", "-gcflags=all=-N -l", "-o", outputPath, pkgPath]
+            else
+              ["build", "-trimpath", "-ldflags=-s -w", "-o", outputPath, pkgPath]
+          let env =
+            match gocacheOpt with
+              | Some gc -> [("GOCACHE", gc)]
+              | None -> @array.empty ()
+          match @exec.runCmd goBin args (Some projectDir) env None false with
+            | Ok r ->
+              if r.exitCode == 0 then
+                let szOpt =
+                  if isDev then
+                    match measureArtifact opts outputPath false with
+                      | Ok s -> Some s
+                      | Err _ -> None
+                  else
+                    measureGoSize opts projectDir outputPath pkgPath gocacheOpt
+                Some (BuiltArtifact { path = outputPath, size = szOpt, compileMs = @exec.nsToMs r.wallNs })
+              else None
+            | Err _ -> None
+
+pub fn buildOptionalMoonNative : SuiteExecOptions -> String -> String -> Bool -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalMoonNative opts projectDir targetDir isDev =
+  if opts.tsukuyomiOnly then None
+  else
+    match opts.tools.moon with
+      | None -> None
+      | Some moonBin ->
+        if not (@fs.exists (@platform.pathJoin projectDir "moon.mod")) then None
+        else
+          let modeFlag = if isDev then "--debug" else "--release"
+          let args = ["-C", projectDir, "build", "--target", "native", modeFlag, "--target-dir", targetDir]
+          match @exec.runCmd moonBin args (Some projectDir) (makeMoonEnv opts) None false with
+            | Ok r ->
+              if r.exitCode == 0 then
+                let sub = if isDev then "debug" else "release"
+                let binPath = joinPaths [targetDir, "native", sub, "build", "cmd", "cmd.exe"]
+                let szOpt =
+                  match measureArtifact opts binPath false with
+                    | Ok s -> Some s
+                    | Err _ -> None
+                Some (BuiltArtifact { path = binPath, size = szOpt, compileMs = @exec.nsToMs r.wallNs })
+              else None
+            | Err _ -> None
+
+pub fn buildOptionalBloodNative : SuiteExecOptions -> String -> Option String -> String -> Bool -> Option String -> Option BuiltArtifact with { Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirOpt =
+  if opts.tsukuyomiOnly then None
+  else
+    match opts.tools.blood with
+      | None -> None
+      | Some bloodBin ->
+        if not (@fs.exists (@platform.pathJoin projectDir "package.blood")) then None
+        else
+          let _ = ensureDir (parentDir outputPath)
+          let dbPart =
+            match dbDirOpt with
+              | Some db -> ["--db", db]
+              | None -> @array.empty ()
+          let entryPart =
+            match entryOpt with
+              | Some e -> [e]
+              | None -> @array.empty ()
+          let modePart =
+            if isDev then ["--dev", "-o", outputPath]
+            else ["--release", "--opt", "3", "--lto", "thin", "-o", outputPath]
+          let args = @array.concat dbPart (@array.concat ["build"] (@array.concat entryPart modePart))
+          match @exec.runCmd bloodBin args (Some projectDir) (makeBloodEnv opts) None false with
+            | Ok r ->
+              if r.exitCode == 0 then
+                let szOpt =
+                  match measureArtifact opts outputPath false with
+                    | Ok s -> Some s
+                    | Err _ -> None
+                Some (BuiltArtifact { path = outputPath, size = szOpt, compileMs = @exec.nsToMs r.wallNs })
+              else None
+            | Err _ -> None
+
+pub fn countNonEmptyLines : String -> Int
+pub fn countNonEmptyLines txt =
+  let lines = @str.split txt "\n"
+  countNonEmptyLoop lines 0 (@array.len lines) 0
+
+fn countNonEmptyLoop : Array String -> Int -> Int -> Int -> Int
+fn countNonEmptyLoop lines i n acc =
+  if i < 0 || i >= n || i >= @array.len lines then acc
+  else
+    let t = @str.trim (@array.at lines i)
+    countNonEmptyLoop lines (i + 1) n (if @str.len t > 0 then acc + 1 else acc)
+
+pub fn computeCliFallbackChecksum : String -> String -> String
+pub fn computeCliFallbackChecksum workload stdout =
+  if workload == "cli_tawk" then
+    @str.trim stdout
+  else if workload == "cli_tdu" then
+    let tokens = @str.split (@str.trim stdout) " "
+    if @array.len tokens > 0 then @str.trim (@array.at tokens 0) else @str.trim stdout
+  else
+    @int.toString (countNonEmptyLines stdout)
+
+fn resolveSpecChecksum : ParticipantSpec -> String -> String
+fn resolveSpecChecksum spec stdout =
+  match spec.cliChecksumKind with
+    | Some kind -> computeCliFallbackChecksum kind stdout
+    | None ->
+      if spec.moonNumericChecksum then
+        @exec.extractLastNumericLine stdout
+      else
+        match spec.checksumKey with
+          | Some k ->
+            match @exec.parseChecksumLine stdout k with
+              | Some v -> v
+              | None -> @str.trim stdout
+          | None -> @str.trim stdout
+
+fn makeJspiScriptPath : String -> String
+fn makeJspiScriptPath wasmPath =
+  if @str.endsWith wasmPath ".wasm" then
+    @str.sliceClamped wasmPath 0 (@str.len wasmPath - 5) ++ ".mjs"
+  else
+    wasmPath ++ ".mjs"
+
+pub fn makeTkyWasmSpecs : SuiteExecOptions -> TkyWasmPair -> Array String -> String -> Array ParticipantSpec with { Fs }
+pub fn makeTkyWasmSpecs opts pair runArgs checksumKey =
+  let cmSpec =
+    match (pair.cmPath, opts.tools.wasmtime) with
+      | (Some p, Some wt) ->
+        [ParticipantSpec {
+          target = "tky-wasm-cm",
+          cmd = wt,
+          args = @array.concat ["run", p] runArgs,
+          cwd = opts.tools.repoRoot,
+          env = @array.empty (),
+          size = pair.cmSize,
+          compileMs = pair.cmCompileMs,
+          checksumKey = Some checksumKey,
+          moonNumericChecksum = false,
+          cliChecksumKind = None,
+          checkLeak = false,
+          buildProfile = Some "release",
+          runtime = Some "wasmtime"
+        }]
+      | _ -> @array.empty ()
+  let jspiSpec =
+    match (pair.jspiPath, opts.tools.node) with
+      | (Some p, Some nodeBin) ->
+        let jsPath = makeJspiScriptPath p
+        if @fs.exists jsPath then
+          [ParticipantSpec {
+            target = "tky-wasm-jspi",
+            cmd = nodeBin,
+            args = @array.concat [jsPath] runArgs,
+            cwd = opts.tools.repoRoot,
+            env = @array.empty (),
+            size = pair.jspiSize,
+            compileMs = pair.jspiCompileMs,
+            checksumKey = Some checksumKey,
+            moonNumericChecksum = false,
+            cliChecksumKind = None,
+            checkLeak = false,
+            buildProfile = Some "release",
+            runtime = Some "node-jspi"
+          }]
+        else @array.empty ()
+      | _ -> @array.empty ()
+  @array.concat cmSpec jspiSpec
+
+fn findSpecByTarget : Array ParticipantSpec -> String -> Option ParticipantSpec
+fn findSpecByTarget specs target = findSpecLoop specs target 0 (@array.len specs)
+
+fn findSpecLoop : Array ParticipantSpec -> String -> Int -> Int -> Option ParticipantSpec
+fn findSpecLoop specs target i n =
+  if i < 0 || i >= n || i >= @array.len specs then None
+  else
+    let s = @array.at specs i
+    if s.target == target then Some s else findSpecLoop specs target (i + 1) n
+
+fn findSumPair : Array (String, String) -> String -> String
+fn findSumPair xs target = findSumPairLoop xs target 0 (@array.len xs)
+
+fn findSumPairLoop : Array (String, String) -> String -> Int -> Int -> String
+fn findSumPairLoop xs target i n =
+  if i < 0 || i >= n || i >= @array.len xs then ""
+  else
+    let p = @array.at xs i
+    if p.0 == target then p.1 else findSumPairLoop xs target (i + 1) n
+
+fn toAbbaParticipant : ParticipantSpec -> @exec.AbbaParticipant
+fn toAbbaParticipant s =
+  @exec.AbbaParticipant {
+    id = s.target,
+    cmd = s.cmd,
+    args = s.args,
+    cwd = Some s.cwd,
+    env = s.env,
+    checkLeak = s.checkLeak
+  }
+
+fn preflightSpecsLoop : Array ParticipantSpec -> Int -> Int -> MutableArray ParticipantSpec -> MutableArray @model.WorkloadResult -> MutableArray (String, String) -> String -> String -> Bool -> Result Unit String with { Clock, Io, Mut, Proc }
+fn preflightSpecsLoop specs i n activeOut crashOut sumOut suite workload tight =
+  if i < 0 || i >= n || i >= @array.len specs then Ok ()
+  else
+    let s = @array.at specs i
+    match @exec.runCmd s.cmd s.args (Some s.cwd) s.env None s.checkLeak with
+      | Ok r ->
+        let leakOpt = if s.checkLeak then @exec.checkPerceusLeak r.stdout r.stderr else None
+        match leakOpt with
+          | Some leakMsg -> Err (suite ++ "/" ++ workload ++ "/" ++ s.target ++ ": " ++ leakMsg)
+          | None ->
+            if r.exitCode == 0 then
+              let sum = resolveSpecChecksum s r.stdout
+              let _ = @mutableArray.push activeOut s
+              let _ = @mutableArray.push sumOut (s.target, sum)
+              preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+            else if @model.isWasmTarget s.target then
+              let _ = @io.eprintln ("[wasm runtime skip] " ++ workload ++ " target=" ++ s.target)
+              preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+            else if @model.isTkyTarget s.target then
+              let reason = "exit " ++ @int.toString r.exitCode ++ ": " ++ @str.trim r.stderr
+              let _ = @io.eprintln ("[runtime crash] " ++ workload ++ " target=" ++ s.target ++ " " ++ reason)
+              let _ = @mutableArray.push crashOut (@model.WorkloadResult {
+                suite = suite,
+                workload = workload,
+                target = s.target,
+                buildProfile = s.buildProfile,
+                runtime = s.runtime,
+                tightCompute = Some tight,
+                minMs = 0.0,
+                medianMs = 0.0,
+                p95Ms = 0.0,
+                maxMs = Some 0.0,
+                samplesMs = @array.empty (),
+                peakRssBytes = None,
+                peakRssKib = None,
+                peakRssMib = None,
+                compileMs = s.compileMs,
+                size = s.size,
+                sizeJustification = None,
+                checksum = "CRASH: " ++ reason,
+                verified = false,
+                liveAllocations = None,
+                rcLeakStderrHits = None,
+                abbaOrder = @array.empty ()
+              })
+              preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+            else
+              Err (suite ++ "/" ++ workload ++ "/" ++ s.target ++ " failed preflight: exit " ++ @int.toString r.exitCode ++ " " ++ @str.trim r.stderr)
+      | Err msg ->
+        if @model.isWasmTarget s.target then
+          let _ = @io.eprintln ("[wasm runtime skip] " ++ workload ++ " target=" ++ s.target ++ ": " ++ msg)
+          preflightSpecsLoop specs (i + 1) n activeOut crashOut sumOut suite workload tight
+        else
+          Err msg
+
+fn mapSummariesLoop : Array @exec.AbbaSummary -> Array ParticipantSpec -> Array (String, String) -> String -> String -> Bool -> String -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Mut }
+fn mapSummariesLoop summaries activeSpecs sums suite workload tight reference i n out =
+  if i < 0 || i >= n || i >= @array.len summaries then ()
+  else
+    let sum = @array.at summaries i
+    let specOpt = findSpecByTarget activeSpecs sum.id
+    let gotChecksum = findSumPair sums sum.id
+    let leakOk =
+      if not (@model.isTkyTarget sum.id) then true
+      else
+        match sum.liveAllocations with
+          | Some live -> live == 0 && sum.rcLeakStderrHits == 0
+          | None -> sum.rcLeakStderrHits == 0
+    let checksumOk = @str.len reference == 0 || gotChecksum == reference
+    let rssBytesOpt =
+      match sum.peakRssBytes with
+        | Some b -> Some (@float.fromInt b)
+        | None -> None
+    let rssKibOpt =
+      match sum.peakRssBytes with
+        | Some b -> Some (@exec.toKib b)
+        | None -> None
+    let rssMibOpt =
+      match sum.peakRssBytes with
+        | Some b -> Some (@exec.toMib b)
+        | None -> None
+    let (profOpt, rtOpt, cmpOpt, szOpt) =
+      match specOpt with
+        | Some s ->
+          let cm =
+            match s.compileMs with
+              | Some m -> Some (@exec.round2 m)
+              | None -> None
+          (s.buildProfile, s.runtime, cm, s.size)
+        | None -> (None, None, None, None)
+    let _ = @mutableArray.push out (@model.WorkloadResult {
+      suite = suite,
+      workload = workload,
+      target = sum.id,
+      buildProfile = profOpt,
+      runtime = rtOpt,
+      tightCompute = Some tight,
+      minMs = sum.minMs,
+      medianMs = sum.medianMs,
+      p95Ms = sum.p95Ms,
+      maxMs = Some sum.maxMs,
+      samplesMs = sum.samplesMs,
+      peakRssBytes = rssBytesOpt,
+      peakRssKib = rssKibOpt,
+      peakRssMib = rssMibOpt,
+      compileMs = cmpOpt,
+      size = szOpt,
+      sizeJustification = None,
+      checksum = gotChecksum,
+      verified = checksumOk && leakOk,
+      liveAllocations = sum.liveAllocations,
+      rcLeakStderrHits = Some sum.rcLeakStderrHits,
+      abbaOrder = sum.abbaOrder
+    })
+    mapSummariesLoop summaries activeSpecs sums suite workload tight reference (i + 1) n out
+
+pub fn runWorkloadSpecs : SuiteExecOptions -> String -> String -> Array ParticipantSpec -> Option String -> Result (Array @model.WorkloadResult) String with { Clock, Io, Mut, Proc }
+pub fn runWorkloadSpecs opts suite workload specs expectedChecksumOpt =
+  if not (matchesFilter opts.filter workload) || @array.len specs == 0 then
+    Ok (@array.empty ())
+  else
+    let tight = isTightCompute suite workload
+    let activeBuf = @mutableArray.new ()
+    let crashBuf = @mutableArray.new ()
+    let sumBuf = @mutableArray.new ()
+    let pfRes = preflightSpecsLoop specs 0 (@array.len specs) activeBuf crashBuf sumBuf suite workload tight
+    let activeSpecs = @mutableArray.toArray activeBuf
+    let crashRows = @mutableArray.toArray crashBuf
+    let sums = @mutableArray.toArray sumBuf
+    let _ = @mutableArray.clear activeBuf
+    let _ = @mutableArray.clear crashBuf
+    let _ = @mutableArray.clear sumBuf
+    match pfRes with
+      | Err e -> Err e
+      | Ok _ ->
+        if @array.len activeSpecs == 0 then
+          Ok crashRows
+        else
+          let parts = @array.map toAbbaParticipant activeSpecs
+          match @exec.runSerialAbba parts opts.rounds opts.warmup with
+            | Err e -> Err e
+            | Ok summaries ->
+              let reference =
+                match expectedChecksumOpt with
+                  | Some exp -> exp
+                  | None ->
+                    if @array.len activeSpecs > 0 then
+                      findSumPair sums (@array.at activeSpecs 0).target
+                    else ""
+              let outBuf = @mutableArray.new ()
+              let _ = mapSummariesLoop summaries activeSpecs sums suite workload tight reference 0 (@array.len summaries) outBuf
+              let passed = @mutableArray.toArray outBuf
+              let _ = @mutableArray.clear outBuf
+              Ok (@array.concat passed crashRows)
+
+pub fn computeScalingSpeedup : F64 -> F64 -> F64
+pub fn computeScalingSpeedup t1Ms t8Ms =
+  if t8Ms > 0.0 then @exec.round2 (t1Ms / t8Ms) else 0.0

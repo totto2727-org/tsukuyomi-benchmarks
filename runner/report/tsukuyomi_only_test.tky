@@ -154,7 +154,8 @@ test "tsukuyomi-only inherits same-CPU competitors and emits inherited banner" =
         currId = "curr-run-002",
         prevPath = Some "results/runs/prev.json",
         currPath = None,
-        allowCpuMismatch = false
+        allowCpuMismatch = false,
+        compareMode = "significant"
       }) with
         | Err _ -> @test.assertTrue false
         | Ok cmp ->

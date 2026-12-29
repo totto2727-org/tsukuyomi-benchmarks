@@ -5,7 +5,8 @@ pub(all) record CompareArgs {
   currPath : String,
   outPath : Option String,
   allowCpuMismatch : Bool,
-  submit : Bool
+  submit : Bool,
+  compareMode : String
 }
 
 pub(all) record TriageArgs {
@@ -34,6 +35,9 @@ pub(all) record RunArgs {
   fairnessManifest : String,
   submit : Bool,
   allowCpuMismatch : Bool,
+  compareMode : String,
+  filter : Option String,
+  outDir : Option String,
   allowTkyCrashesRaw : String,
   allowTkyBugsRaw : String,
   noWaitLock : Bool,
@@ -44,7 +48,10 @@ pub(all) record RunArgs {
   bloodBin : Option String,
   benchCommit : Option String,
   dryRun : Bool,
-  noWrite : Bool
+  noWrite : Bool,
+  localWorker : Bool,
+  workDir : Option String,
+  rawOut : Option String
 }
 
 pub(all) type CliCommand =
@@ -93,19 +100,25 @@ fn parseCompareLoop args i st =
     else if flag == "--prev" then
       match takeFlagVal args i eqOpt flag with
         | Err e -> Err e
-        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = v, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit })
+        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = v, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit, compareMode = st.compareMode })
     else if flag == "--curr" then
       match takeFlagVal args i eqOpt flag with
         | Err e -> Err e
-        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = st.prevPath, currPath = v, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit })
+        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = st.prevPath, currPath = v, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit, compareMode = st.compareMode })
     else if flag == "--out" then
       match takeFlagVal args i eqOpt flag with
         | Err e -> Err e
-        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = Some v, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit })
+        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = Some v, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit, compareMode = st.compareMode })
+    else if flag == "--compare-mode" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseCompareLoop args nxt (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit, compareMode = v })
+    else if flag == "--strict" || flag == "--strict-compare" then
+      parseCompareLoop args (i + 1) (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = st.submit, compareMode = "strict" })
     else if flag == "--allow-cpu-mismatch" then
-      parseCompareLoop args (i + 1) (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = true, submit = st.submit })
+      parseCompareLoop args (i + 1) (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = true, submit = st.submit, compareMode = st.compareMode })
     else if flag == "--submit" then
-      parseCompareLoop args (i + 1) (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = true })
+      parseCompareLoop args (i + 1) (CompareArgs { prevPath = st.prevPath, currPath = st.currPath, outPath = st.outPath, allowCpuMismatch = st.allowCpuMismatch, submit = true, compareMode = st.compareMode })
     else
       Err ("Unknown compare flag: " ++ flag)
 
@@ -222,6 +235,9 @@ fn defaultRunArgs () =
     fairnessManifest = @platform.pathJoin "results" "fairness-audits.json",
     submit = false,
     allowCpuMismatch = false,
+    compareMode = "significant",
+    filter = None,
+    outDir = None,
     allowTkyCrashesRaw = "",
     allowTkyBugsRaw = "",
     noWaitLock = false,
@@ -232,63 +248,82 @@ fn defaultRunArgs () =
     bloodBin = None,
     benchCommit = None,
     dryRun = false,
-    noWrite = false
+    noWrite = false,
+    localWorker = false,
+    workDir = None,
+    rawOut = None
   }
 
 fn setRunStrFlag : RunArgs -> String -> String -> RunArgs
 fn setRunStrFlag st flag v =
   if flag == "--host" then
-    RunArgs { host = Some v, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = Some v, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--suites" then
-    RunArgs { host = st.host, suitesRaw = v, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = v, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--prev" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = Some v, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = Some v, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
+  else if flag == "--compare-mode" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = v, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
+  else if flag == "--filter" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = Some v, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
+  else if flag == "--out-dir" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = Some v, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--fairness-manifest" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = v, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = v, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--allow-tky-crash" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = v, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = v, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--allow-tky-bug" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = v, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = v, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--lock-path" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = v, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = v, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--tky-bin" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = Some v, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = Some v, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--tky-commit" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = Some v, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = Some v, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--blood-bin" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = Some v, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = Some v, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
+  else if flag == "--bench-commit" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = Some v, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
+  else if flag == "--work-dir" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = Some v, rawOut = st.rawOut }
   else
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = Some v, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = Some v }
 
 fn setRunIntFlag : RunArgs -> String -> Int -> RunArgs
 fn setRunIntFlag st flag n =
   if flag == "--rounds" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = n, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = n, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--warmup" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = n, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = n, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = n, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = n, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
 
 fn setRunBoolFlag : RunArgs -> String -> RunArgs
 fn setRunBoolFlag st flag =
   if flag == "--tsukuyomi-only" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = true, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = true, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--submit" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = true, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = true, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--allow-cpu-mismatch" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = true, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = true, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
+  else if flag == "--strict" || flag == "--strict-compare" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = "strict", filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--no-wait-lock" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = true, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = true, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
   else if flag == "--dry-run" then
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = true, noWrite = st.noWrite }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = true, noWrite = st.noWrite, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
+  else if flag == "--local-worker" then
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = st.noWrite, localWorker = true, workDir = st.workDir, rawOut = st.rawOut }
   else
-    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = true }
+    RunArgs { host = st.host, suitesRaw = st.suitesRaw, rounds = st.rounds, warmup = st.warmup, tsukuyomiOnly = st.tsukuyomiOnly, prevPath = st.prevPath, fairnessManifest = st.fairnessManifest, submit = st.submit, allowCpuMismatch = st.allowCpuMismatch, compareMode = st.compareMode, filter = st.filter, outDir = st.outDir, allowTkyCrashesRaw = st.allowTkyCrashesRaw, allowTkyBugsRaw = st.allowTkyBugsRaw, noWaitLock = st.noWaitLock, lockPath = st.lockPath, lockPollMs = st.lockPollMs, tkyBin = st.tkyBin, tkyCommit = st.tkyCommit, bloodBin = st.bloodBin, benchCommit = st.benchCommit, dryRun = st.dryRun, noWrite = true, localWorker = st.localWorker, workDir = st.workDir, rawOut = st.rawOut }
 
 fn isRunStrFlag : String -> Bool
 fn isRunStrFlag f =
-  f == "--host" || f == "--suites" || f == "--prev" || f == "--fairness-manifest" ||
+  f == "--host" || f == "--suites" || f == "--prev" || f == "--compare-mode" ||
+  f == "--filter" || f == "--out-dir" || f == "--fairness-manifest" ||
   f == "--allow-tky-crash" || f == "--allow-tky-bug" || f == "--lock-path" ||
-  f == "--tky-bin" || f == "--tky-commit" || f == "--blood-bin" || f == "--bench-commit"
+  f == "--tky-bin" || f == "--tky-commit" || f == "--blood-bin" ||
+  f == "--bench-commit" || f == "--work-dir" || f == "--raw-out"
 
 fn isRunIntFlag : String -> Bool
 fn isRunIntFlag f = f == "--rounds" || f == "--warmup" || f == "--lock-poll-ms"
@@ -296,7 +331,8 @@ fn isRunIntFlag f = f == "--rounds" || f == "--warmup" || f == "--lock-poll-ms"
 fn isRunBoolFlag : String -> Bool
 fn isRunBoolFlag f =
   f == "--tsukuyomi-only" || f == "--submit" || f == "--allow-cpu-mismatch" ||
-  f == "--no-wait-lock" || f == "--dry-run" || f == "--no-write"
+  f == "--strict" || f == "--strict-compare" || f == "--no-wait-lock" ||
+  f == "--dry-run" || f == "--no-write" || f == "--local-worker"
 
 fn parseRunLoop : Array String -> Int -> RunArgs -> Result CliCommand String
 fn parseRunLoop args i st =
@@ -332,7 +368,7 @@ pub fn parseCliArgs args =
     else if head == "--version" || head == "-V" || head == "version" then
       Ok CmdVersion
     else if head == "compare" then
-      parseCompareLoop args 1 (CompareArgs { prevPath = "", currPath = "", outPath = None, allowCpuMismatch = false, submit = false })
+      parseCompareLoop args 1 (CompareArgs { prevPath = "", currPath = "", outPath = None, allowCpuMismatch = false, submit = false, compareMode = "significant" })
     else if head == "triage" then
       parseTriageLoop args 1 (TriageArgs { reportPath = "", fairnessManifest = @platform.pathJoin "results" "fairness-audits.json", outPath = None })
     else if head == "generate-dag" then

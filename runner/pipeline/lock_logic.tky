@@ -202,6 +202,21 @@ fn ceilDivPositive num denom =
   if num <= 0 || denom <= 0 then 1
   else (num + denom - 1) / denom
 
+pub fn extractRemoteJsonPayload : String -> Result String String
+pub fn extractRemoteJsonPayload stdout =
+  let beginMarker = remoteJsonBeginMarker ()
+  let endMarker = remoteJsonEndMarker ()
+  let beginIdx = @str.indexOf stdout beginMarker
+  let endIdx = @str.indexOf stdout endMarker
+  if beginIdx < 0 || endIdx <= beginIdx then
+    Err "Remote pipeline finished without JSON markers in stdout"
+  else
+    let payload = @str.trim (@str.sliceClamped stdout (beginIdx + @str.len beginMarker) endIdx)
+    if @str.len payload == 0 then
+      Err "Remote pipeline emitted empty JSON payload"
+    else
+      Ok payload
+
 pub fn buildRemoteShellCommand : RemoteShellOptions -> String
 pub fn buildRemoteShellCommand opts =
   let waitFlag = if opts.waitLock then "1" else "0"

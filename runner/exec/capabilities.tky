@@ -1,4 +1,4 @@
--- Capability boundaries and unavailable fallback layers for Pass 2 syscall wiring (@exec)
+-- Capability boundaries and live runtime layers (@exec)
 
 pub(all) type ExecErrorKind =
   | Unavailable
@@ -21,18 +21,31 @@ pub capability WasmSizeCodec {
   measureWasm : String -> WasmSizeResult ! [ExecError]
 }
 
-pub fn unavailableGapMessage : Unit -> String
-pub fn unavailableGapMessage () =
-  "Live benchmark execution requires Pass 2 tky runtime APIs (@clock.monoNs, structured @proc, @fs.mkdir/@fs.cwd/@fs.rename, @sys pid/kill/signals/host, std/compress level). Pass 1 avoids shell/Node fallbacks by policy."
+pub layer LiveProcessRunnerLayer : ProcessRunner with { Clock, Proc } = {
+  run = \req ->
+    match runCmd req.cmd req.args req.cwd req.env req.stdinText req.checkLeak with
+      | Ok res -> res
+      | Err msg -> raise (ExecError { kind = Failed, message = msg })
+}
 
-pub layer UnavailableProcessRunnerLayer : ProcessRunner = {
-  run = \req -> raise (ExecError { kind = Unavailable, message = unavailableGapMessage () ++ " (" ++ req.cmd ++ ")" })
+pub layer LiveMonotonicClockLayer : MonotonicClock with { Clock } = {
+  monoNs = \() -> @clock.monoNs ()
+}
+
+pub layer LiveWasmSizeCodecLayer : WasmSizeCodec with { Clock, Fs, Mut, Proc } = {
+  measureWasm = \wasmPath ->
+    match measureWasmSize wasmPath None with
+      | Ok sz ->
+        WasmSizeResult {
+          sizeBytesRaw = sz.sizeBytesRaw,
+          sizeBytesZstd = sz.sizeBytesZstd,
+          sizeBytesGzip = sz.sizeBytesGzip,
+          sizeBytesBrotli = sz.sizeBytesBrotli,
+          wasmImportsCount = sz.wasmImportsCount
+        }
+      | Err msg -> raise (ExecError { kind = Failed, message = msg })
 }
 
 pub layer ZeroMonotonicClockLayer : MonotonicClock = {
   monoNs = \() -> 0
-}
-
-pub layer UnavailableWasmSizeCodecLayer : WasmSizeCodec = {
-  measureWasm = \_ -> raise (ExecError { kind = Unavailable, message = unavailableGapMessage () })
 }

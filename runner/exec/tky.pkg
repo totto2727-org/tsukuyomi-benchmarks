@@ -1,5 +1,9 @@
 is_main false
 import {
+  "std/compress"
+  "std/datetime"
   "std/float"
+  "std/math/stats"
+  "std/platform"
   "tky_bench/model"
 }

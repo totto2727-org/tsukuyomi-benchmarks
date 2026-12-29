@@ -1,0 +1,360 @@
+-- Live subprocess execution, serial ABBA timing, native/wasm artifact measurement (@exec)
+
+fn appendRtStatsEnv : Array (String, String) -> Bool -> Array (String, String)
+fn appendRtStatsEnv env checkLeak =
+  if checkLeak then @array.push env ("TKY_RT_STATS", "1") else env
+
+pub fn runCmd : String -> Array String -> Option String -> Array (String, String) -> Option String -> Bool -> Result ExecResult String with { Clock, Proc }
+pub fn runCmd cmd args cwd env stdinText checkLeak =
+  let effEnv = appendRtStatsEnv env checkLeak
+  let t0 = @clock.monoNs ()
+  let execRes =
+    (Ok (@proc.exec cmd args { cwd = cwd, env = effEnv, stdinBytes = stdinText, stdinFile = None }))
+      |> catch | IoError { message } -> Err ("proc.exec failed for " ++ cmd ++ ": " ++ message)
+  let t1 = @clock.monoNs ()
+  match execRes with
+    | Err e -> Err e
+    | Ok r ->
+      let wallNs = if r.wallNs > 0 then r.wallNs else (if t1 >= t0 then t1 - t0 else 0)
+      Ok (ExecResult {
+        exitCode = r.exitCode,
+        wallNs = wallNs,
+        maxRssBytes = r.maxRssBytes,
+        stdout = r.stdout,
+        stderr = r.stderr
+      })
+
+fn findParticipantIdx : Array AbbaParticipant -> String -> Int -> Int -> Int
+fn findParticipantIdx xs targetId i n =
+  if i < 0 || i >= n || i >= @array.len xs then -1
+  else if (@array.at xs i).id == targetId then i
+  else findParticipantIdx xs targetId (i + 1) n
+
+fn maxOptInt : Option Int -> Option Int -> Option Int
+fn maxOptInt a b =
+  match (a, b) with
+    | (Some x, Some y) -> Some (if x >= y then x else y)
+    | (Some x, None) -> Some x
+    | (None, Some y) -> Some y
+    | (None, None) -> None
+
+fn runWarmupOrderLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Result Unit String with { Clock, Proc }
+fn runWarmupOrderLoop participants order i n =
+  if i < 0 || i >= n || i >= @array.len order then Ok ()
+  else
+    let id = @array.at order i
+    let idx = findParticipantIdx participants id 0 (@array.len participants)
+    if idx < 0 || idx >= @array.len participants then
+      runWarmupOrderLoop participants order (i + 1) n
+    else
+      let p = @array.at participants idx
+      match runCmd p.cmd p.args p.cwd p.env None p.checkLeak with
+        | Err e -> Err e
+        | Ok r ->
+          if r.exitCode != 0 then
+            Err ("warmup exited " ++ @int.toString r.exitCode ++ " for " ++ p.id ++ ": " ++ @str.trim r.stderr)
+          else if p.checkLeak then
+            match checkPerceusLeak r.stdout r.stderr with
+              | Some leak -> Err (p.id ++ ": " ++ leak)
+              | None -> runWarmupOrderLoop participants order (i + 1) n
+          else
+            runWarmupOrderLoop participants order (i + 1) n
+
+fn runWarmupRoundsLoop : Array AbbaParticipant -> Array String -> Int -> Int -> Result Unit String with { Clock, Proc }
+fn runWarmupRoundsLoop participants ids round total =
+  if round >= total then Ok ()
+  else
+    let order = abbaRoundOrder ids round
+    match runWarmupOrderLoop participants order 0 (@array.len order) with
+      | Err e -> Err e
+      | Ok _ -> runWarmupRoundsLoop participants ids (round + 1) total
+
+fn recordSampleAt : MutableArray (Array F64) -> Int -> F64 -> Unit with { Mut }
+fn recordSampleAt samplesBuf idx ms =
+  if idx < 0 || idx >= @mutableArray.len samplesBuf then ()
+  else
+    let cur = @mutableArray.at samplesBuf idx
+    let next = @array.push cur ms
+    if idx >= 0 && idx < @mutableArray.len samplesBuf then
+      let _ = @mutableArray.setAt samplesBuf idx next
+      ()
+    else ()
+
+fn recordRssAt : MutableArray (Option Int) -> Int -> Option Int -> Unit with { Mut }
+fn recordRssAt rssBuf idx val =
+  if idx < 0 || idx >= @mutableArray.len rssBuf then ()
+  else
+    let cur = @mutableArray.at rssBuf idx
+    let next = maxOptInt cur val
+    if idx >= 0 && idx < @mutableArray.len rssBuf then
+      let _ = @mutableArray.setAt rssBuf idx next
+      ()
+    else ()
+
+fn optIntToSomeZero : Option Int -> Option Int
+fn optIntToSomeZero opt =
+  match opt with
+    | Some v -> Some v
+    | None -> Some 0
+
+fn participantId : AbbaParticipant -> String
+fn participantId p = p.id
+
+fn recordLeakAt : MutableArray (Option Int) -> MutableArray Int -> Int -> String -> String -> Unit with { Mut }
+fn recordLeakAt liveBuf hitsBuf idx stdout stderr =
+  let liveOpt = parseLiveAllocations stdout stderr
+  let hits = countRcLeakStderrHits stderr
+  let _ =
+    if idx >= 0 && idx < @mutableArray.len liveBuf then
+      let prev = @mutableArray.at liveBuf idx
+      let next = maxOptInt prev (optIntToSomeZero liveOpt)
+      if idx >= 0 && idx < @mutableArray.len liveBuf then
+        let _ = @mutableArray.setAt liveBuf idx next
+        ()
+      else ()
+    else ()
+  if idx >= 0 && idx < @mutableArray.len hitsBuf then
+    let prevH = @mutableArray.at hitsBuf idx
+    if idx >= 0 && idx < @mutableArray.len hitsBuf then
+      let _ = @mutableArray.setAt hitsBuf idx (prevH + hits)
+      ()
+    else ()
+  else ()
+
+fn runMeasureOrderLoop : Array AbbaParticipant -> Array String -> Int -> Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Result Unit String with { Clock, Mut, Proc }
+fn runMeasureOrderLoop participants order i n samplesBuf rssBuf liveBuf hitsBuf =
+  if i < 0 || i >= n || i >= @array.len order then Ok ()
+  else
+    let id = @array.at order i
+    let idx = findParticipantIdx participants id 0 (@array.len participants)
+    if idx < 0 || idx >= @array.len participants then
+      runMeasureOrderLoop participants order (i + 1) n samplesBuf rssBuf liveBuf hitsBuf
+    else
+      let p = @array.at participants idx
+      match runCmd p.cmd p.args p.cwd p.env None p.checkLeak with
+        | Err e -> Err e
+        | Ok r ->
+          if r.exitCode != 0 then
+            Err ("run exited " ++ @int.toString r.exitCode ++ " for " ++ p.id ++ ": " ++ @str.trim r.stderr)
+          else
+            let _ = recordSampleAt samplesBuf idx (nsToMs r.wallNs)
+            let _ = recordRssAt rssBuf idx r.maxRssBytes
+            let _ = if p.checkLeak then recordLeakAt liveBuf hitsBuf idx r.stdout r.stderr else ()
+            if p.checkLeak then
+              match checkPerceusLeak r.stdout r.stderr with
+                | Some leak -> Err (p.id ++ ": " ++ leak)
+                | None -> runMeasureOrderLoop participants order (i + 1) n samplesBuf rssBuf liveBuf hitsBuf
+            else
+              runMeasureOrderLoop participants order (i + 1) n samplesBuf rssBuf liveBuf hitsBuf
+
+fn runMeasureRoundsLoop : Array AbbaParticipant -> Array String -> Int -> Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Result Unit String with { Clock, Mut, Proc }
+fn runMeasureRoundsLoop participants ids round total samplesBuf rssBuf liveBuf hitsBuf =
+  if round >= total then Ok ()
+  else
+    let order = abbaRoundOrder ids round
+    match runMeasureOrderLoop participants order 0 (@array.len order) samplesBuf rssBuf liveBuf hitsBuf with
+      | Err e -> Err e
+      | Ok _ -> runMeasureRoundsLoop participants ids (round + 1) total samplesBuf rssBuf liveBuf hitsBuf
+
+fn initAbbaBuffers : Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> Unit with { Mut }
+fn initAbbaBuffers n samplesBuf rssBuf liveBuf hitsBuf =
+  if n <= 0 then ()
+  else
+    let _ = @mutableArray.push samplesBuf (@array.empty ())
+    let _ = @mutableArray.push rssBuf None
+    let _ = @mutableArray.push liveBuf None
+    let _ = @mutableArray.push hitsBuf 0
+    initAbbaBuffers (n - 1) samplesBuf rssBuf liveBuf hitsBuf
+
+fn buildSummariesLoop : Array AbbaParticipant -> Array String -> Int -> Int -> MutableArray (Array F64) -> MutableArray (Option Int) -> MutableArray (Option Int) -> MutableArray Int -> MutableArray AbbaSummary -> Unit with { Mut }
+fn buildSummariesLoop participants ids i n samplesBuf rssBuf liveBuf hitsBuf out =
+  if i < 0 || i >= n || i >= @array.len participants || i >= @mutableArray.len samplesBuf || i >= @mutableArray.len rssBuf || i >= @mutableArray.len liveBuf || i >= @mutableArray.len hitsBuf then ()
+  else
+    let p = @array.at participants i
+    let samples = @mutableArray.at samplesBuf i
+    let st = summarizeMs samples
+    let _ = @mutableArray.push out (AbbaSummary {
+      id = p.id,
+      minMs = st.minMs,
+      medianMs = st.medianMs,
+      p95Ms = st.p95Ms,
+      maxMs = st.maxMs,
+      samplesMs = st.samplesMs,
+      peakRssBytes = @mutableArray.at rssBuf i,
+      liveAllocations = @mutableArray.at liveBuf i,
+      rcLeakStderrHits = @mutableArray.at hitsBuf i,
+      abbaOrder = ids
+    })
+    buildSummariesLoop participants ids (i + 1) n samplesBuf rssBuf liveBuf hitsBuf out
+
+pub fn runSerialAbba : Array AbbaParticipant -> Int -> Int -> Result (Array AbbaSummary) String with { Clock, Mut, Proc }
+pub fn runSerialAbba participants iterations warmup =
+  let n = @array.len participants
+  if n == 0 then
+    Ok (@array.empty ())
+  else
+    let ids = @array.map participantId participants
+    let effWarm = if warmup < 0 then 0 else warmup
+    let effIters = if iterations < 1 then 1 else iterations
+    match runWarmupRoundsLoop participants ids 0 effWarm with
+      | Err e -> Err e
+      | Ok _ ->
+        let samplesBuf = @mutableArray.new ()
+        let rssBuf = @mutableArray.new ()
+        let liveBuf = @mutableArray.new ()
+        let hitsBuf = @mutableArray.new ()
+        let _ = initAbbaBuffers n samplesBuf rssBuf liveBuf hitsBuf
+        let mRes = runMeasureRoundsLoop participants ids 0 effIters samplesBuf rssBuf liveBuf hitsBuf
+        let out = @mutableArray.new ()
+        let _ =
+          match mRes with
+            | Ok _ -> buildSummariesLoop participants ids 0 n samplesBuf rssBuf liveBuf hitsBuf out
+            | Err _ -> ()
+        let resArr = @mutableArray.toArray out
+        let _ = @mutableArray.clear samplesBuf
+        let _ = @mutableArray.clear rssBuf
+        let _ = @mutableArray.clear liveBuf
+        let _ = @mutableArray.clear hitsBuf
+        let _ = @mutableArray.clear out
+        match mRes with
+          | Err e -> Err e
+          | Ok _ -> Ok resArr
+
+pub fn fileSizeBytes : String -> Result Int String with { Fs, Mut }
+pub fn fileSizeBytes path =
+  let bufRes =
+    (Ok (@fs.readBytes path))
+      |> catch | IoError { message } -> Err ("readBytes failed for " ++ path ++ ": " ++ message)
+  match bufRes with
+    | Err e -> Err e
+    | Ok buf ->
+      let sz = @mutableBuffer.len buf
+      let _ = @mutableBuffer.clear buf
+      Ok sz
+
+fn compressBufSize : String -> MutableBuffer -> Result Int String with { Mut }
+fn compressBufSize alg buf =
+  let res =
+    if alg == "zstd" then @compress.zstdCompressBufWithLevel 19 buf
+    else if alg == "gzip" then @compress.gzipCompressBufWithLevel 9 buf
+    else @compress.brotliCompressBufWithLevel 11 buf
+  match res with
+    | Err e -> Err ("compress " ++ alg ++ " failed: " ++ @compress.errorMessage e)
+    | Ok outBuf ->
+      let sz = @mutableBuffer.len outBuf
+      let _ = @mutableBuffer.clear outBuf
+      Ok sz
+
+pub fn measureNativeSize : String -> Option String -> String -> Result @model.ArtifactSize String with { Clock, Fs, Mut, Proc }
+pub fn measureNativeSize binPath stripBinOpt workDir =
+  let bufRes =
+    (Ok (@fs.readBytes binPath))
+      |> catch | IoError { message } -> Err ("readBytes failed for " ++ binPath ++ ": " ++ message)
+  match bufRes with
+    | Err e -> Err e
+    | Ok buf ->
+      let rawSize = @mutableBuffer.len buf
+      match stripBinOpt with
+        | None ->
+          let _ = @mutableBuffer.clear buf
+          Ok (@model.ArtifactSize {
+            sizeBytesRaw = rawSize,
+            sizeBytesStripped = None,
+            sizeBytesZstd = None,
+            sizeBytesGzip = None,
+            sizeBytesBrotli = None,
+            wasmImportsCount = None,
+            sectionBreakdown = None
+          })
+        | Some stripBin ->
+          let mkRes =
+            (Ok (@fs.mkdirAll workDir))
+              |> catch | IoError { message } -> Err ("mkdirAll failed for " ++ workDir ++ ": " ++ message)
+          match mkRes with
+            | Err e ->
+              let _ = @mutableBuffer.clear buf
+              Err e
+            | Ok _ ->
+              let ts = @clock.monoNs ()
+              let tmpCopy = @platform.pathJoin workDir ("strip-" ++ @platform.pathBasename binPath ++ "-" ++ @int.toString ts)
+              let wrote = @fs.writeBytes tmpCopy buf
+              let _ = @mutableBuffer.clear buf
+              if not wrote then
+                Err ("writeBytes failed for " ++ tmpCopy)
+              else
+                let _ = (@fs.chmod tmpCopy 493) |> catch | IoError { message = _ } -> ()
+                let stripRes = runCmd stripBin [tmpCopy] None (@array.empty ()) None false
+                let strippedSizeRes =
+                  match stripRes with
+                    | Ok sr ->
+                      if sr.exitCode == 0 then
+                        fileSizeBytes tmpCopy
+                      else
+                        Err ("strip exited " ++ @int.toString sr.exitCode ++ " for " ++ binPath ++ ": " ++ @str.trim sr.stderr)
+                    | Err e -> Err e
+                let _ = (@fs.removeAll tmpCopy) |> catch | IoError { message = _ } -> ()
+                match strippedSizeRes with
+                  | Err e -> Err e
+                  | Ok strippedSize ->
+                    Ok (@model.ArtifactSize {
+                      sizeBytesRaw = rawSize,
+                      sizeBytesStripped = Some strippedSize,
+                      sizeBytesZstd = None,
+                      sizeBytesGzip = None,
+                      sizeBytesBrotli = None,
+                      wasmImportsCount = None,
+                      sectionBreakdown = None
+                    })
+
+fn okIntToOpt : Result Int String -> Option Int
+fn okIntToOpt res =
+  match res with
+    | Ok n -> Some n
+    | Err _ -> None
+
+pub fn measureWasmSize : String -> Option String -> Result @model.ArtifactSize String with { Clock, Fs, Mut, Proc }
+pub fn measureWasmSize wasmPath wasmToolsBinOpt =
+  let bufRes =
+    (Ok (@fs.readBytes wasmPath))
+      |> catch | IoError { message } -> Err ("readBytes failed for " ++ wasmPath ++ ": " ++ message)
+  match bufRes with
+    | Err e -> Err e
+    | Ok buf ->
+      let rawSize = @mutableBuffer.len buf
+      let zstRes = compressBufSize "zstd" buf
+      let gzRes = compressBufSize "gzip" buf
+      let brRes = compressBufSize "brotli" buf
+      let _ = @mutableBuffer.clear buf
+      let zstOpt = okIntToOpt zstRes
+      let gzOpt = okIntToOpt gzRes
+      let brOpt = okIntToOpt brRes
+      let importsOpt =
+        match wasmToolsBinOpt with
+          | None -> None
+          | Some wt ->
+            match runCmd wt ["dump", wasmPath] None (@array.empty ()) None false with
+              | Ok r -> if r.exitCode == 0 then parseWasmToolsDumpImports r.stdout else None
+              | Err _ -> None
+      Ok (@model.ArtifactSize {
+        sizeBytesRaw = rawSize,
+        sizeBytesStripped = None,
+        sizeBytesZstd = zstOpt,
+        sizeBytesGzip = gzOpt,
+        sizeBytesBrotli = brOpt,
+        wasmImportsCount = importsOpt,
+        sectionBreakdown = None
+      })
+
+pub fn nowIsoUtc : Unit -> String with { Clock }
+pub fn nowIsoUtc () = @datetime.toIso8601 (@datetime.now ())
+
+pub fn wallIsoUtc : Unit -> String with { Clock, Proc }
+pub fn wallIsoUtc () =
+  match runCmd "date" ["-u", "+%Y-%m-%dT%H:%M:%SZ"] None (@array.empty ()) None false with
+    | Ok r ->
+      let t = @str.trim r.stdout
+      if r.exitCode == 0 && @str.len t >= 19 then t else nowIsoUtc ()
+    | Err _ -> nowIsoUtc ()
+
+pub fn makeNowRunId : String -> String with { Clock, Proc }
+pub fn makeNowRunId tkyCommit = @model.makeRunId (wallIsoUtc ()) tkyCommit

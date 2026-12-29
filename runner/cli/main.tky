@@ -1,6 +1,6 @@
 -- Pure Tsukuyomi benchmark runner CLI entry point (@cli)
 
-pub fn main : Unit -> Unit ! Never with { Env, Fs, Io, Proc }
+pub fn main : Unit -> Unit ! Never with { Clock, Env, Fs, Io, Mut, Proc }
 pub fn main () =
   match parseCliArgs (@env.args ()) with
     | Err msg ->

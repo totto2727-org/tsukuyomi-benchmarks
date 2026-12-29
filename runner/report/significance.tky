@@ -1,0 +1,230 @@
+-- 3-tier statistical significance classification aligned with tky RunStore (@report)
+
+pub(all) record CompareThresholds {
+  mode : String,
+  alpha : F64,
+  smallSampleAlpha : F64,
+  benchMinPct : F64,
+  benchMadMult : F64,
+  smallBenchMinPct : F64,
+  smallBenchMadMult : F64,
+  compileMinPct : F64,
+  compileMinMs : F64,
+  rssMinPct : F64,
+  rssMinKib : F64,
+  sizeMinPct : F64,
+  sizeMinBytes : F64
+}
+
+pub(all) record MetricVerdict {
+  verdict : String,
+  method : String,
+  pValue : Option F64,
+  pooledMad : Option F64,
+  note : Option String
+}
+
+pub(all) record VerdictCounts {
+  correctness : Int,
+  regressions : Int,
+  improvements : Int,
+  inconclusive : Int,
+  withinNoise : Int,
+  unchanged : Int
+}
+
+pub fn defaultThresholds : String -> CompareThresholds
+pub fn defaultThresholds mode =
+  CompareThresholds {
+    mode = mode,
+    alpha = 0.05,
+    smallSampleAlpha = 0.10,
+    benchMinPct = 3.0,
+    benchMadMult = 2.0,
+    smallBenchMinPct = 5.0,
+    smallBenchMadMult = 2.5,
+    compileMinPct = 5.0,
+    compileMinMs = 50.0,
+    rssMinPct = 5.0,
+    rssMinKib = 1024.0,
+    sizeMinPct = 1.0,
+    sizeMinBytes = 4096.0
+  }
+
+pub fn parseCompareMode : String -> Result String String
+pub fn parseCompareMode raw =
+  let t = @str.trim raw
+  if t == "significant" || t == "strict" then Ok t
+  else Err ("Invalid compare mode '" ++ raw ++ "'; expected 'significant' or 'strict'")
+
+pub fn mkVerdict : String -> String -> Option F64 -> Option F64 -> Option String -> MetricVerdict
+pub fn mkVerdict verdict method pValue pooledMad note =
+  MetricVerdict {
+    verdict = verdict,
+    method = method,
+    pValue = pValue,
+    pooledMad = pooledMad,
+    note = note
+  }
+
+pub fn hasRcLeak : @model.WorkloadResult -> Bool
+pub fn hasRcLeak row =
+  let liveBad =
+    match row.liveAllocations with
+      | Some n -> n > 0
+      | None -> false
+  let hitsBad =
+    match row.rcLeakStderrHits with
+      | Some h -> h > 0
+      | None -> false
+  liveBad || hitsBad
+
+fn finiteSamples : Array F64 -> Array F64
+fn finiteSamples xs =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectFiniteLoop xs 0 (@array.len xs) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectFiniteLoop : Array F64 -> Int -> Int -> MutableArray F64 -> Unit with { Mut }
+fn collectFiniteLoop xs i n out =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let v = @array.at xs i
+    let _ =
+      if isPositiveFinite v then
+        let _ = @mutableArray.push out v
+        ()
+      else ()
+    collectFiniteLoop xs (i + 1) n out
+
+pub fn classifyRuntimeVerdict : @model.WorkloadResult -> @model.WorkloadResult -> String -> CompareThresholds -> MetricVerdict
+pub fn classifyRuntimeVerdict prevRow currRow status th =
+  if status == "regressed_crash" then
+    mkVerdict "correctness" "correctness" None None (Some "new runtime crash")
+  else if hasRcLeak currRow then
+    mkVerdict "correctness" "correctness" None None (Some "Perceus RC leak detected")
+  else if status == "fixed" then
+    mkVerdict "improvement" "correctness" None None (Some "fixed runtime crash")
+  else if status == "both_failed" then
+    mkVerdict "inconclusive" "crash" None None (Some "both runs crashed")
+  else if not currRow.verified then
+    mkVerdict "correctness" "correctness" None None (Some "verified=false")
+  else if @str.trim prevRow.checksum != @str.trim currRow.checksum && @str.len (@str.trim prevRow.checksum) > 0 then
+    mkVerdict "correctness" "correctness" None None (Some ("checksum mismatch: " ++ prevRow.checksum ++ " -> " ++ currRow.checksum))
+  else
+    let prevSamples = finiteSamples prevRow.samplesMs
+    let currSamples = finiteSamples currRow.samplesMs
+    let n1 = @array.len prevSamples
+    let n2 = @array.len currSamples
+    let prevMed =
+      if n1 > 0 then
+        (@stats.median prevSamples) |> catch | _ -> prevRow.medianMs
+      else
+        prevRow.medianMs
+    let currMed =
+      if n2 > 0 then
+        (@stats.median currSamples) |> catch | _ -> currRow.medianMs
+      else
+        currRow.medianMs
+    if not (isPositiveFinite prevMed) || not (isPositiveFinite currMed) then
+      mkVerdict "unchanged" "none" None None None
+    else
+      let delta = currMed - prevMed
+      let absDelta = @float.abs delta
+      let pct = (delta / prevMed) * 100.0
+      let absPct = @float.abs pct
+      let dir = if delta > 0.0 then "regression" else "improvement"
+      if absPct <= 1.0e-9 then
+        mkVerdict "unchanged" "exact" None None None
+      else if th.mode == "strict" then
+        mkVerdict dir "strict" None None None
+      else
+        let minN = if n1 < n2 then n1 else n2
+        if minN >= 5 then
+          classifyMwu prevSamples currSamples absDelta absPct dir th.alpha th.benchMinPct th.benchMadMult false
+        else if minN >= 3 then
+          classifyMwu prevSamples currSamples absDelta absPct dir th.smallSampleAlpha th.smallBenchMinPct th.smallBenchMadMult true
+        else if absPct >= 20.0 && absDelta >= 50.0 then
+          mkVerdict "inconclusive" "single-sample" None None (Some "under-sampled; re-measure with >=3 samples")
+        else
+          mkVerdict "within_noise" "single-sample" None None None
+
+fn classifyMwu : Array F64 -> Array F64 -> F64 -> F64 -> String -> F64 -> F64 -> F64 -> Bool -> MetricVerdict
+fn classifyMwu prevSamples currSamples absDelta absPct dir alphaLimit minPct madMult isSmall =
+  let mwuRes =
+    (Ok (@stats.mannWhitneyU prevSamples currSamples))
+      |> catch | _ -> Err "mwu failed"
+  let madRes =
+    (Ok (@stats.pooledMad prevSamples currSamples))
+      |> catch | _ -> Err "mad failed"
+  match (mwuRes, madRes) with
+    | (Ok mwu, Ok pMad) ->
+      let method =
+        if isSmall then "small-sample"
+        else if mwu.usedExact then "mwu-exact"
+        else "mwu-normal"
+      let pOk = if isSmall then mwu.pValue <= alphaLimit else mwu.pValue < alphaLimit
+      let madOk = absDelta >= madMult * pMad
+      if pOk && absPct >= minPct && madOk then
+        mkVerdict dir method (Some (round3 mwu.pValue)) (Some (round2 pMad)) None
+      else if absPct >= minPct then
+        mkVerdict "inconclusive" method (Some (round3 mwu.pValue)) (Some (round2 pMad)) (Some "high-variance or weak evidence; re-measure with more samples")
+      else
+        mkVerdict "within_noise" method (Some (round3 mwu.pValue)) (Some (round2 pMad)) None
+    | _ ->
+      mkVerdict "inconclusive" "mwu-error" None None (Some "statistics error; re-measure")
+
+pub fn classifyDualFloorDelta : Option NumericDelta -> String -> F64 -> F64 -> String -> Option MetricVerdict
+pub fn classifyDualFloorDelta deltaOpt mode minPct minAbs method =
+  match deltaOpt with
+    | None -> None
+    | Some d ->
+      let absDelta = @float.abs d.delta
+      let absPct = @float.abs d.deltaPct
+      if absPct <= 1.0e-9 && absDelta <= 1.0e-9 then
+        Some (mkVerdict "unchanged" method None None None)
+      else
+        let dir = if d.delta > 0.0 then "regression" else "improvement"
+        if mode == "strict" then
+          Some (mkVerdict dir "strict" None None None)
+        else if absPct >= minPct && absDelta >= minAbs then
+          Some (mkVerdict dir method None None None)
+        else
+          Some (mkVerdict "within_noise" method None None None)
+
+pub fn emptyVerdictCounts : Unit -> VerdictCounts
+pub fn emptyVerdictCounts () =
+  VerdictCounts {
+    correctness = 0,
+    regressions = 0,
+    improvements = 0,
+    inconclusive = 0,
+    withinNoise = 0,
+    unchanged = 0
+  }
+
+pub fn bumpVerdictCounts : VerdictCounts -> String -> VerdictCounts
+pub fn bumpVerdictCounts c verdict =
+  if verdict == "correctness" then
+    VerdictCounts { correctness = c.correctness + 1, regressions = c.regressions, improvements = c.improvements, inconclusive = c.inconclusive, withinNoise = c.withinNoise, unchanged = c.unchanged }
+  else if verdict == "regression" then
+    VerdictCounts { correctness = c.correctness, regressions = c.regressions + 1, improvements = c.improvements, inconclusive = c.inconclusive, withinNoise = c.withinNoise, unchanged = c.unchanged }
+  else if verdict == "improvement" then
+    VerdictCounts { correctness = c.correctness, regressions = c.regressions, improvements = c.improvements + 1, inconclusive = c.inconclusive, withinNoise = c.withinNoise, unchanged = c.unchanged }
+  else if verdict == "inconclusive" then
+    VerdictCounts { correctness = c.correctness, regressions = c.regressions, improvements = c.improvements, inconclusive = c.inconclusive + 1, withinNoise = c.withinNoise, unchanged = c.unchanged }
+  else if verdict == "within_noise" then
+    VerdictCounts { correctness = c.correctness, regressions = c.regressions, improvements = c.improvements, inconclusive = c.inconclusive, withinNoise = c.withinNoise + 1, unchanged = c.unchanged }
+  else
+    VerdictCounts { correctness = c.correctness, regressions = c.regressions, improvements = c.improvements, inconclusive = c.inconclusive, withinNoise = c.withinNoise, unchanged = c.unchanged + 1 }
+
+pub fn formatVerdictBadge : MetricVerdict -> String
+pub fn formatVerdictBadge v =
+  let pSuffix =
+    match v.pValue with
+      | Some p -> " p=" ++ formatFixed2 p
+      | None -> ""
+  v.verdict ++ " (" ++ v.method ++ pSuffix ++ ")"

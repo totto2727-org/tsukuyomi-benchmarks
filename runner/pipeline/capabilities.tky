@@ -1,4 +1,4 @@
--- Capability boundaries and no-op layers for exclusive locking and OS signal traps (@pipeline)
+-- Capability boundaries and live layers for exclusive locking and OS signal traps (@pipeline)
 
 pub(all) type LockErrorKind =
   | LockBusy
@@ -16,6 +16,15 @@ pub capability ExclusiveLock {
 
 pub capability SignalTrap {
   installCleanup : (Unit -> Unit) -> Unit ! [LockError]
+}
+
+pub layer LiveExclusiveLockLayer : ExclusiveLock with { Clock, Fs, Proc } = {
+  acquire = \lockPath owner ->
+    match acquireExclusiveLock lockPath owner false (defaultLockPollMs ()) (defaultMaxWaitMs ()) with
+      | Ok _ -> true
+      | Err msg -> raise (LockError { kind = LockBusy, message = msg }),
+  releaseIfOwned = \lockPath ownRunId ->
+    releaseOwnedLock lockPath ownRunId
 }
 
 pub layer NoopSignalTrapLayer : SignalTrap = {

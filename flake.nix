@@ -1,5 +1,5 @@
 {
-  description = "Reproducible release-only Native and Wasm benchmark suite for Tsukuyomi vs Blood, Rust, and NSH";
+  description = "Reproducible release-only Native and Wasm benchmark suite for Tsukuyomi vs Blood, Rust, Go, MoonBit, JS, and NSH";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
@@ -27,15 +27,8 @@
             pkgs.nixfmt
             pkgs.time
           ];
-          shellHook = ''
-            if [ -t 0 ] && [ -t 1 ] && command -v vp >/dev/null 2>&1; then
-              vp config --hooks --no-agent
-            fi
-          '';
         };
-        ci = default.overrideAttrs (_: {
-          shellHook = "";
-        });
+        ci = default;
       });
     };
 }

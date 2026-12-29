@@ -16,29 +16,34 @@
 | `runner/dag_sources/` | 12-package (`tky`/`rust`/`blood`) and 65-package DAG topology, checksum evaluator, and templates. |
 | `runner/dag_sources_extra/` | 12-package Go and MoonBit DAG source templates. |
 | `runner/dag/` | Multi-language 12/65-package workspace generator (`generate-dag`). |
-| `runner/report/` | Bidirectional triage, fail-closed gates, `--tsukuyomi-only` merge, comparison engine, and Markdown renderers. |
-| `runner/exec/` | Execution types, capability layers, ABBA/statistics/RSS/RC-leak/checksum parsers, and `tky` arg builders. |
-| `runner/pipeline/` | Exclusive lock metadata, conflict checks, suite CSV parser, and POSIX remote command builder. |
-| `runner/cli/` | Native CLI binary (`compare`, `triage`, `generate-dag`, `blood`, `run --dry-run`). |
-| `suites/` | Benchmark suites (`suite-compile`, `suite-core`, `suite-mono`, `suite-parallel`, `suite-std`, `suite-ui`). |
-| `blood/` | Blood release manifest (`releases.json`) and transitional `cli.ts`. |
+| `runner/report/` | Bidirectional triage, fail-closed gates, `--tsukuyomi-only` merge, 3-tier statistical comparison engine (`std/math/stats`), and Markdown renderers. |
+| `runner/exec/` | Live execution via `@clock.monoNs`, `@proc.exec`, `@sys`, `@fs.readBytes`/`writeBytes`, `std/compress` with levels, ABBA runner, tool discovery, and `tky` arg builders. |
+| `runner/suites/` | Pure `.tky` runners for all 6 suites (`suite-compile`, `suite-core`, `suite-mono`, `suite-parallel`, `suite-std`, `suite-ui`) with `--tsukuyomi-only` and `--filter`. |
+| `runner/pipeline/` | Live atomic directory lock (`@fs.mkdir` + `@sys.isPidAlive`), OS signal traps (`@sys.trapSignals`), SSH streaming (`@proc.pipe`), gates, and auto-comparison. |
+| `runner/cli/` | Native `tky-bench` CLI binary (`run`, `compare`, `triage`, `generate-dag`, `blood`). |
+| `suites/` | Benchmark suites and declarative `tky test --bench --adapter` manifests (`adapter-manifest.json`, `adapter-manifest.tky.json`). |
+| `blood/releases.json` | Blood release manifest metadata. |
 | `results/` | Saved historical benchmark reports, comparisons, and fairness audit manifests (preserve untouched). |
-| `scripts/` | Transitional v2 TypeScript runner kept solely until Pass 2 wires live execution APIs. |
 | `.github/workflows/` | CI workflows and `actions.lock`. |
-| `flake.nix`, `flake.lock` | Nix development shells (`nixfmt`, Go, Git, benchmark tooling). |
-
-> **Migration status (Option B Pass 1):** All pure-`.tky` runner packages under `runner/` are active and verified. Legacy `scripts/*.ts`, `blood/cli.ts`, `suites/suite-compile/dag/*.ts`, `package.json`, and `pnpm-lock.yaml` remain only for differential verification until Pass 2 connects `runner/exec` and `runner/pipeline` to five new `tky` runtime APIs (`@clock.monoNs`, structured `@proc`, `@fs.mkdir`/`@fs.cwd`/`@fs.rename`, `@sys` PID/kill/signals/host metadata, and `std/compress` compression levels), after which legacy TypeScript runner files are removed together.
+| `flake.nix`, `flake.lock` | Nix development shells (`nixfmt`, Git, compression and benchmark tooling). |
 
 ## Development commands
 
-Run commands from the repository root (`TKY` points to the `tky 0.3.0+` toolchain binary):
+Run commands from the repository root (`tky` points to the `tky 0.3.0+` toolchain binary):
 
 - `tky fmt --check runner` — verify formatting across all runner packages.
 - `tky check --no-fmt --no-plugins --deny-warn --output-json runner` — verify 0 warnings and 0 diagnostics.
 - `tky prove --no-sync runner` — prove all contract and bounds obligations.
-- `TKY_RT_STATS=1 tky test runner` — run all blackbox unit tests and verify 0 Perceus RC leaks.
+- `TKY_RT_STATS=1 tky test --no-sync runner` — run all blackbox unit tests and verify 0 Perceus RC leaks.
 - `tky build --release runner/cli` — build the native `tky-bench` CLI binary.
+- `tky test --bench --adapter suites/adapter-manifest.tky.json --record none runner/model` — verify declarative adapter bench integration.
 - `nixfmt --check flake.nix` — verify Nix formatting.
+
+## Runner modes
+
+- `--tsukuyomi-only`: build and run only `tky-*` targets, verify checksums against `--prev` (or latest same-CPU saved run), verify 0 Perceus RC leaks, and inherit competitor metrics transparently.
+- `--compare-mode significant` (default): 3-tier statistical comparison using `std/math/stats` (`MWU` + `pooledMAD` + dual size/RSS/compile floors) with zero tolerance for correctness signals and a dedicated `Inconclusive / High-Variance` bucket.
+- `--strict` / `--compare-mode strict`: report every non-zero diff including noise.
 
 ## Guardrails and repository rules
 
@@ -54,6 +59,6 @@ Run commands from the repository root (`TKY` points to the `tky 0.3.0+` toolchai
 
 ## Task-specific documentation
 
-- [README.md](./README.md) — benchmark overview and target parity notes.
+- [README.md](./README.md) — benchmark overview, `tky-bench` usage, and adapter manifests.
 - [COMPATIBILITY.md](./COMPATIBILITY.md) — compatibility matrix pointer.
 - [REFERENCES.md](./REFERENCES.md) — external revisions and toolchains.

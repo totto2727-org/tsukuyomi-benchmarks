@@ -1,84 +1,88 @@
-# tsukuyomi-benchmarks v2
+# tsukuyomi-benchmarks
 
-Release-only Native and Wasm benchmark harness comparing **Tsukuyomi** against **Blood (`0.0.22`)**, **Rust** (`--release`, `lto = "thin"`), and **NSH (`longbridge/nsh 0.6.0`)** for UI.
+Pure-Tsukuyomi (`.tky`) Native and Wasm benchmark harness comparing **Tsukuyomi** against **Blood (`0.0.22`)**, **Rust** (`--release`, `lto = "thin"`), **Go**, **MoonBit**, **JS (Node)**, and **NSH (`longbridge/nsh 0.6.0`)** for UI.
 
-## Five Suites
+## Six Suites
 
-| Suite                | Path                     | Scope                                                                                                                                 |
-| -------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Suite A — Compile    | `suites/suite-compile/`  | Minimal hello size/compile baselines, 12-pkg & 65-pkg DAG generators, self-host `cmd/tky` & `tky.wasm`                                |
-| Suite B — Core       | `suites/suite-core/`     | `w1_pure_cpu`, `w2_adt_memory`, `w3_buffer_scan`, `w4_effect_handlers`, `w5_simd_math`                                                |
-| Suite C — Parallel   | `suites/suite-parallel/` | Fibers, `parallelism.map`, work-stealing `1/2/4/8T`, PubSub, HTTP/1.1 & HTTP/2 loopback (`rust_http`)                                 |
-| Suite D — `std/`     | `suites/suite-std/`      | Collections, text/glob/regex, serde/schema/xml/toml, value parsers, crypto/compress, CLI tools vs Blood `0.0.22`, Wasm boundary arena |
-| Suite E — UI & Media | `suites/suite-ui/`       | Pokédex (`nsh_app` vs `tky_app` vs `rust_app`), heavy UI (`ui_editor`/`ui_term`/`ui_plot`), SVG/media                                 |
+| Suite | Path | Scope |
+| --- | --- | --- |
+| `suite-compile` | `suites/suite-compile/` | Minimal hello size/compile baselines, 12-pkg & 65-pkg DAG generators (pure `.tky` via `runner/dag`), CLI command timings (`fmt`/`check`/`test`/`prove`), self-host `cmd/tky` & `tky.wasm` |
+| `suite-core` | `suites/suite-core/` | `w1_pure_cpu`, `w2_adt_memory`, `w3_buffer_scan`, `w4_effect_handlers`, `w5_simd_math` (plus `__dev` baselines) |
+| `suite-mono` | `suites/suite-mono/` | `mono_aos_struct_scan`, `mono_narrow_array_i8_f32`, `mono_generic_hof_pipeline`, `mono_generic_container_sort` |
+| `suite-parallel` | `suites/suite-parallel/` | Fibers, `parallelism.map`, work-stealing `1/2/4/8T` scaling, PubSub |
+| `suite-std` | `suites/suite-std/` | Collections, text/glob/regex, serde/schema/xml/toml, value parsers, crypto/compress, CLI comparisons, Wasm boundary arena |
+| `suite-ui` | `suites/suite-ui/` | Pokédex (`nsh_app` vs `tky_app` vs `rust_app`), heavy UI (`ui_editor`/`ui_term`/`ui_plot`), SVG/media |
 
-## Retired Legacy Targets
+## Pure-Tsukuyomi Runner (`tky-bench`)
 
-Removed in v2: Go, Haskell, MoonBit, TypeScript (plain & Effect), UltraLang, Cranelift, `-O0` dev builds, duplicate legacy directories, Python scripts (`*.py`), and custom `.mjs` helpers.
-
-## First-Class Artifact Size & Bidirectional Triage
-
-- **Native `--release`**: `size_bytes_raw` and `size_bytes_stripped`.
-- **Wasm `--release`**: `size_bytes_raw`, `size_bytes_gzip` (`gzip -9`), `size_bytes_brotli` (`brotli -q 11`), and `wasm_imports_count`.
-- **Inferiority flags**: `P0` (`>= 5x`, `CRITICAL >=10x` at `>= 10x`, parallel scaling break, `live_allocations != 0` Perceus RC leak, RSS `>= 5x`), `P1` (`2x <= ratio < 5x`).
-- **Superiority reverse-audit (`FAIRNESS_AUDIT_NEEDED`)**: `ratio <= 0.5x` (speed or same-condition size) or tight compute kernel `< 0.85x`, with mandatory 4-axis audit (`impl_alloc_copy`, `api_buffering`, `algorithm_equivalence`, `build_opt_strip_flags`).
-
-## Single-Host ABBA Integrity
-
-Never mix numbers from different physical CPUs (`nixos` vs `nixos-server`) in the same ratio or scorecard. Every report records exact `hostname`, `cpu_model`, `logical_cpus`, and `load_avg_before`.
-
-## One-Command Automated Pipeline (`bench:run`)
-
-Run the full isolated ABBA pipeline locally or over SSH in one command:
+Build the native runner binary from the repository root:
 
 ```sh
-# Remote SSH execution (nixos) with automatic lock, staging, cleanup, gates, single report, and separate comparison report
-pnpm bench:run -- \
-  --host totto2727@192.168.10.213 \
+tky build --release runner/cli -o _build/tky-bench
+```
+
+Run benchmarks locally, in `--tsukuyomi-only` mode, or over SSH:
+
+```sh
+# Local Tsukuyomi-only run with automatic comparison against the latest same-CPU saved run
+_build/tky-bench run \
+  --tsukuyomi-only \
+  --suites suite-core \
+  --rounds 5 \
+  --warmup 1 \
+  --tky-bin <path/to/tky> \
+  --prev results/latest.json
+
+# Remote SSH execution with atomic lock, isolated staging, cleanup verification, gates, and submit
+_build/tky-bench run \
+  --host <user@host> \
   --suites suite-mono \
   --rounds 5 \
   --warmup 1 \
-  --tky-bin /nix/store/fi4s4vrgjdx3agj5b4p5snyfvvwjhkas-tsukuyomi-0.3.0/bin/tky \
-  --tky-commit 361bed60e3198890402b1afb3b98e569201aa42b \
-  --prev results/monomorphization-361bed60.json \
+  --tky-bin <path/to/tky> \
+  --tky-commit <sha> \
+  --prev results/latest.json \
   --submit
-
-# Local execution (auto-selects latest matching saved run as --prev)
-pnpm bench:run -- --suites suite-core --rounds 5 --warmup 1
 ```
 
-Key pipeline options: `--host <user@host>`, `--suites <csv>`, `--rounds <n>`, `--warmup <n>`, `--tky-bin <path>`, `--tky-commit <sha>`, `--blood-bin <path>`, `--prev <path>`, `--fairness-manifest <path>` (default `results/fairness-audits.json`), `--submit`, `--allow-cpu-mismatch`, `--no-wait-lock`, `--lock-path <path>`, `--lock-poll-ms <ms>`.
+Subcommands:
 
-- **Exclusive Lock & Cleanup**: Acquires atomic directory lock `/tmp/tky-nixos-bench-exclusive.lock` (waits 30s intervals if held by a live PID, fails closed with `--no-wait-lock`), stages under `/tmp/tky-bench-auto-<runId>`, traps `EXIT`/`INT`/`TERM`/`HUP`, and independently verifies `/tmp/tky-bench-*` empty, lock released, and 0 residual processes (`cleanupVerified: true`).
-- **Fail-Closed Gates**: Enforces bit-exact checksum parity across all targets, Perceus RC leak freedom (`TKY_RT_STATS=1`, `live_allocations == 0`, 0 `PERCEUS RC LEAK` stderr hits), verified cleanup, and 0 pending `FAIRNESS_AUDIT_NEEDED` items before allowing `--submit`.
-- **Artifact Compression**: Native records raw and stripped bytes; Wasm records raw, zstd (`node:zlib` `zstdCompressSync`), gzip (`gzip -9` or `node:zlib`), brotli (`brotli -q 11` or `node:zlib`), and Wasm import count.
+- `run` — execute suites (`--host`, `--suites`, `--filter`, `--rounds`, `--warmup`, `--tsukuyomi-only`, `--prev`, `--compare-mode <significant|strict>`, `--strict`, `--out-dir`, `--tky-bin`, `--tky-commit`, `--blood-bin`, `--fairness-manifest`, `--lock-path`, `--lock-poll-ms`, `--no-wait-lock`, `--allow-cpu-mismatch`, `--submit`, `--dry-run`, `--no-write`).
+- `compare` — diff any two saved v1/v2 JSON reports (`--prev`, `--curr`, `--out`, `--compare-mode <significant|strict>`, `--strict`, `--allow-cpu-mismatch`, `--submit`).
+- `triage` — run bidirectional triage and fail-closed gates (`--report`, `--fairness-manifest`, `--out`).
+- `generate-dag` — generate 12-package and 65-package multi-language DAG workspaces (`--out`, `--salt`).
+- `blood` — inspect reference CLI mappings and `blood/releases.json` (`list`, `manifest`, `resolve`).
 
-## Standalone Previous-Run Comparison (`bench:compare`)
-
-Generate a separate diff report between any two saved benchmark JSON files (v2 or legacy v1):
+Declarative adapter manifests for `tky test --bench --adapter`:
 
 ```sh
-pnpm bench:compare -- \
-  --prev results/nixos-baseline-f403e071.json \
-  --curr results/nixos-final-361bed60.json \
-  --out results/comparisons/nixos-baseline-f403e071-vs-nixos-final-361bed60.md
+tky test --bench --adapter suites/adapter-manifest.tky.json --record none runner/model
 ```
 
-Pass `--allow-cpu-mismatch` only when intentionally comparing different physical CPUs (emits a prominent warning banner); otherwise CPU model mismatches fail closed.
+Use `suites/adapter-manifest.json` when external toolchains (`cargo`, `go`, `moon`, `blood`, `node`) are installed.
+
+## Measurement, Locking, and 3-Tier Statistical Comparison
+
+- **Native & Wasm sizes**: Native records `raw` and `stripped` bytes. Wasm records `raw`, `zstd` (level 19), `gzip` (level 9), and `brotli` (level 11) via `std/compress` plus `wasm-tools dump` import count.
+- **Exclusive Lock & Cleanup**: Uses atomic non-recursive `@fs.mkdir` locking (`/tmp/tky-nixos-bench-exclusive.lock`) with `@sys.isPidAlive` stale recovery, `@sys.trapSignals` cleanup traps, isolated staging under `/tmp/tky-bench-auto-<runId>`, and independent cleanup verification (`cleanupVerified: true`).
+- **Fail-Closed Gates**: Enforces bit-exact checksum parity, Perceus RC leak freedom (`TKY_RT_STATS=1`, `live_allocations == 0`, 0 `PERCEUS RC LEAK` stderr hits), verified cleanup, and 0 pending `FAIRNESS_AUDIT_NEEDED` items before `--submit`.
+- **3-Tier Comparison (`std/math/stats`)**:
+  - Default `--compare-mode significant`: Tier 1 correctness signals (crashes, checksum mismatch, RC leak) have zero tolerance. Tier 2 repeated samples use Mann-Whitney U (`p < 0.05`, `>= 3%`, `>= 2 * pooledMAD`; small sample `n=3..4`: `p <= 0.10`, `>= 5%`, `>= 2.5 * pooledMAD`) and place weak/high-variance shifts in `Inconclusive / High-Variance`. Tier 3 applies dual floors (size `>= 1%` and `>= 4 KiB`, RSS `>= 5%` and `>= 1 MiB`, compile `>= 5%` and `>= 50 ms`).
+  - `--strict` / `--compare-mode strict`: reports all non-zero diffs including noise.
+
+## Single-Host ABBA Integrity
+
+Never mix numbers from different physical CPUs in the same ratio or scorecard. Every report records `hostname`, `cpu_model`, `logical_cpus`, and `load_avg_before`. Cross-CPU comparisons and `--tsukuyomi-only` merges fail closed unless `--allow-cpu-mismatch` is passed explicitly.
 
 ## Output Layout
 
-| Path                                          | Contents                                                                      |
-| --------------------------------------------- | ----------------------------------------------------------------------------- |
-| `results/runs/<runId>.json`                   | Structured v2 run JSON with cleanup proof, gate status, and pipeline metadata |
-| `results/reports/<runId>.md`                  | Standalone single-run report (never mixed with previous-run diffs)            |
-| `results/comparisons/<prevId>-vs-<currId>.md` | Separate previous-run comparison report                                       |
-| `results/latest.json`                         | Submitted latest run JSON (`--submit` when all gates pass)                    |
-| `results/reports/latest.md`                   | Submitted latest single-run report (`--submit`)                               |
-| `results/comparisons/latest.md`               | Submitted latest comparison report (`--submit`)                               |
-| `results/LATEST_COMPARISON.md`                | Top-level submitted latest comparison report (`--submit`)                     |
-| `results/fairness-audits.json`                | Canonical 4-axis `verified_fair` manifest reused by gate checks               |
-
-## Integration Policy
-
-Fast-forward push directly to `origin/main` with **no PR** after Phase 2 verification completes. See [MIGRATION_CHECKLIST.md](./MIGRATION_CHECKLIST.md).
+| Path | Contents |
+| --- | --- |
+| `results/runs/<runId>.json` | Structured v2 run JSON with cleanup proof, gate status, and pipeline metadata |
+| `results/reports/<runId>.md` | Standalone single-run report |
+| `results/comparisons/<prevId>-vs-<currId>.md` | Separate previous-run comparison report |
+| `results/latest.json` | Submitted latest run JSON (`--submit` when all gates pass) |
+| `results/reports/latest.md` | Submitted latest single-run report (`--submit`) |
+| `results/comparisons/latest.md` | Submitted latest comparison report (`--submit`) |
+| `results/LATEST_COMPARISON.md` | Top-level submitted latest comparison report (`--submit`) |
+| `results/fairness-audits.json` | Canonical 4-axis `verified_fair` manifest reused by gate checks |

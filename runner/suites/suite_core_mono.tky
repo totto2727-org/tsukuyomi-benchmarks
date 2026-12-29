@@ -1,0 +1,345 @@
+-- suite-core and suite-mono runners with full multi-language parity and --tsukuyomi-only (@suites)
+
+record CoreMonoItem {
+  wid : String,
+  arg : String,
+  moonExport : String,
+  bloodEntry : String
+}
+
+fn makeTkyNativeSpec : SuiteExecOptions -> String -> Array String -> Option @model.ArtifactSize -> Option F64 -> String -> String -> ParticipantSpec
+fn makeTkyNativeSpec opts cmd args sizeOpt cmpMsOpt checksumKey profile =
+  ParticipantSpec {
+    target = "tky-native",
+    cmd = cmd,
+    args = args,
+    cwd = opts.tools.repoRoot,
+    env = @array.empty (),
+    size = sizeOpt,
+    compileMs = cmpMsOpt,
+    checksumKey = Some checksumKey,
+    moonNumericChecksum = false,
+    cliChecksumKind = None,
+    checkLeak = true,
+    buildProfile = Some profile,
+    runtime = Some "native"
+  }
+
+fn makeOptionalNativePeerSpec : SuiteExecOptions -> String -> Option BuiltArtifact -> Array String -> String -> String -> Array ParticipantSpec
+fn makeOptionalNativePeerSpec opts target artOpt args checksumKey profile =
+  match artOpt with
+    | None -> @array.empty ()
+    | Some art ->
+      [ParticipantSpec {
+        target = target,
+        cmd = art.path,
+        args = args,
+        cwd = opts.tools.repoRoot,
+        env = @array.empty (),
+        size = art.size,
+        compileMs = Some art.compileMs,
+        checksumKey = Some checksumKey,
+        moonNumericChecksum = false,
+        cliChecksumKind = None,
+        checkLeak = false,
+        buildProfile = Some profile,
+        runtime = Some "native"
+      }]
+
+fn makeOptionalRustNativeSpec : SuiteExecOptions -> String -> String -> Array String -> String -> Bool -> Array ParticipantSpec with { Clock, Fs, Mut, Proc }
+fn makeOptionalRustNativeSpec opts crateDir binName args checksumKey isDev =
+  if opts.tsukuyomiOnly then @array.empty ()
+  else
+    match buildRustTarget opts crateDir None true isDev with
+      | Err _ -> @array.empty ()
+      | Ok ms ->
+        let sub = if isDev then "debug" else "release"
+        let binPath = joinPaths [crateDir, "target", sub, binName]
+        let szOpt =
+          match measureArtifact opts binPath false with
+            | Ok s -> Some s
+            | Err _ -> None
+        [ParticipantSpec {
+          target = "rust-native",
+          cmd = binPath,
+          args = args,
+          cwd = opts.tools.repoRoot,
+          env = @array.empty (),
+          size = szOpt,
+          compileMs = Some ms,
+          checksumKey = Some checksumKey,
+          moonNumericChecksum = false,
+          cliChecksumKind = None,
+          checkLeak = false,
+          buildProfile = Some (if isDev then "dev" else "release"),
+          runtime = Some "native"
+        }]
+
+fn makeOptionalJsSpec : SuiteExecOptions -> String -> Array String -> String -> Array ParticipantSpec with { Fs }
+fn makeOptionalJsSpec opts jsPath args checksumKey =
+  if opts.tsukuyomiOnly then @array.empty ()
+  else
+    match opts.tools.node with
+      | None -> @array.empty ()
+      | Some nodeBin ->
+        if not (@fs.exists jsPath) then @array.empty ()
+        else
+          [ParticipantSpec {
+            target = "js-node",
+            cmd = nodeBin,
+            args = @array.concat [jsPath] args,
+            cwd = opts.tools.repoRoot,
+            env = @array.empty (),
+            size = None,
+            compileMs = None,
+            checksumKey = Some checksumKey,
+            moonNumericChecksum = false,
+            cliChecksumKind = None,
+            checkLeak = false,
+            buildProfile = None,
+            runtime = Some "node-v8"
+          }]
+
+fn makeOptionalRustWasiSpec : SuiteExecOptions -> Option BuiltArtifact -> Array String -> String -> Array ParticipantSpec
+fn makeOptionalRustWasiSpec opts artOpt args wid =
+  match (artOpt, opts.tools.wasmtime) with
+    | (Some art, Some wt) ->
+      [ParticipantSpec {
+        target = "rust-wasm32-wasip2",
+        cmd = wt,
+        args = @array.concat ["run", art.path] args,
+        cwd = opts.tools.repoRoot,
+        env = @array.empty (),
+        size = art.size,
+        compileMs = Some art.compileMs,
+        checksumKey = Some wid,
+        moonNumericChecksum = false,
+        cliChecksumKind = None,
+        checkLeak = false,
+        buildProfile = Some "release",
+        runtime = Some "wasmtime"
+      }]
+    | _ -> @array.empty ()
+
+fn makeOptionalMoonWasmSpec : SuiteExecOptions -> Option BuiltArtifact -> String -> String -> Array ParticipantSpec
+fn makeOptionalMoonWasmSpec opts artOpt exportName wid =
+  match (artOpt, opts.tools.wasmtime) with
+    | (Some art, Some wt) ->
+      [ParticipantSpec {
+        target = "moonbit-wasm-gc",
+        cmd = wt,
+        args = makeWasmtimeGcArgs art.path exportName,
+        cwd = opts.tools.repoRoot,
+        env = @array.empty (),
+        size = art.size,
+        compileMs = Some art.compileMs,
+        checksumKey = Some wid,
+        moonNumericChecksum = true,
+        cliChecksumKind = None,
+        checkLeak = false,
+        buildProfile = Some "release",
+        runtime = Some "wasmtime-gc"
+      }]
+    | _ -> @array.empty ()
+
+fn makeOptionalBloodWasmSpec : SuiteExecOptions -> String -> String -> String -> String -> String -> Array ParticipantSpec with { Clock, Fs, Mut, Proc }
+fn makeOptionalBloodWasmSpec opts bloodDir outDir prefix arg bloodEntry =
+  if opts.tsukuyomiOnly || @str.len bloodEntry == 0 then @array.empty ()
+  else
+    match opts.tools.wasmtime with
+      | None -> @array.empty ()
+      | Some wt ->
+        let dbDir = @platform.pathJoin outDir (prefix ++ "_blood_wasm_db")
+        let wasmOut = @platform.pathJoin outDir (prefix ++ "_" ++ arg ++ ".wasm")
+        match buildOptionalBloodWasm opts bloodDir (Some bloodEntry) wasmOut (Some dbDir) with
+          | None -> @array.empty ()
+          | Some art ->
+            [ParticipantSpec {
+              target = "blood-wasm",
+              cmd = wt,
+              args = ["run", art.path],
+              cwd = opts.tools.repoRoot,
+              env = @array.empty (),
+              size = art.size,
+              compileMs = Some art.compileMs,
+              checksumKey = None,
+              moonNumericChecksum = false,
+              cliChecksumKind = None,
+              checkLeak = false,
+              buildProfile = Some "release",
+              runtime = Some "wasmtime-wasip1"
+            }]
+
+fn pushAllWorkloadRows : MutableArray @model.WorkloadResult -> Array @model.WorkloadResult -> Int -> Int -> Unit with { Mut }
+fn pushAllWorkloadRows out rows i n =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let _ = @mutableArray.push out (@array.at rows i)
+    pushAllWorkloadRows out rows (i + 1) n
+
+fn cloneSpecWithArgs : ParticipantSpec -> Array String -> String -> ParticipantSpec
+fn cloneSpecWithArgs s newArgs wid =
+  ParticipantSpec {
+    target = s.target,
+    cmd = s.cmd,
+    args = newArgs,
+    cwd = s.cwd,
+    env = s.env,
+    size = s.size,
+    compileMs = s.compileMs,
+    checksumKey = Some wid,
+    moonNumericChecksum = s.moonNumericChecksum,
+    cliChecksumKind = s.cliChecksumKind,
+    checkLeak = s.checkLeak,
+    buildProfile = s.buildProfile,
+    runtime = s.runtime
+  }
+
+fn mapPeersWithArg : Array ParticipantSpec -> String -> String -> Array ParticipantSpec
+fn mapPeersWithArg peers arg wid =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@array.len peers)
+    let _ = mapPeersArgLoop peers arg wid 0 (@array.len peers) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn mapPeersArgLoop : Array ParticipantSpec -> String -> String -> Int -> Int -> MutableArray ParticipantSpec -> Unit with { Mut }
+fn mapPeersArgLoop peers arg wid i n out =
+  if i < 0 || i >= n || i >= @array.len peers then ()
+  else
+    let s = @array.at peers i
+    let _ = @mutableArray.push out (cloneSpecWithArgs s [arg] wid)
+    mapPeersArgLoop peers arg wid (i + 1) n out
+
+fn runDevItemsLoop : SuiteExecOptions -> String -> String -> String -> String -> Array (String, String) -> String -> Option @model.ArtifactSize -> F64 -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Clock, Fs, Io, Mut, Proc }
+fn runDevItemsLoop opts suite suiteDir outDir rustBinName devItems devBin devSz devMs i n out =
+  if i < 0 || i >= n || i >= @array.len devItems then Ok ()
+  else
+    let item = @array.at devItems i
+    let wid = item.0
+    let arg = item.1
+    if not (matchesFilter opts.filter wid) then
+      runDevItemsLoop opts suite suiteDir outDir rustBinName devItems devBin devSz devMs (i + 1) n out
+    else
+      let key =
+        if @str.endsWith wid "__dev" then @str.sliceClamped wid 0 (@str.len wid - 5) else wid
+      let natSpec = makeTkyNativeSpec opts devBin [arg] devSz (Some devMs) key "dev"
+      let rustPeer = makeOptionalRustNativeSpec opts (@platform.pathJoin suiteDir "rust") rustBinName [arg] key true
+      let goArt = buildOptionalGo opts (@platform.pathJoin suiteDir "go") (@platform.pathJoin outDir "core_go_dev") "." true None
+      let goPeer = makeOptionalNativePeerSpec opts "go-native" goArt [arg] key "dev"
+      let mbtArt = buildOptionalMoonNative opts (@platform.pathJoin suiteDir "moonbit") (@platform.pathJoin outDir "moonbit") true
+      let mbtPeer = makeOptionalNativePeerSpec opts "moonbit-native" mbtArt [arg] key "dev"
+      let bArt = buildOptionalBloodNative opts (@platform.pathJoin suiteDir "blood") None (@platform.pathJoin outDir "core_blood_dev") true None
+      let bPeer = makeOptionalNativePeerSpec opts "blood-native" bArt [arg] key "dev"
+      let specs = @array.concat [natSpec] (@array.concat rustPeer (@array.concat goPeer (@array.concat mbtPeer bPeer)))
+      match runWorkloadSpecs opts suite wid specs None with
+        | Err e -> Err e
+        | Ok rows ->
+          let _ = pushAllWorkloadRows out rows 0 (@array.len rows)
+          runDevItemsLoop opts suite suiteDir outDir rustBinName devItems devBin devSz devMs (i + 1) n out
+
+fn runMultiArgSuite : SuiteExecOptions -> String -> String -> String -> String -> Array CoreMonoItem -> Array (String, String) -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+fn runMultiArgSuite opts suite subName rustBinName bloodMainEntry items devItems =
+  let suiteDir = joinPaths [opts.tools.repoRoot, "suites", subName]
+  let outDir = @platform.pathJoin opts.workDir subName
+  let _ = resetDir outDir
+  let tkyDir = @platform.pathJoin suiteDir "tky"
+  let rustDir = @platform.pathJoin suiteDir "rust"
+  let bloodDir = @platform.pathJoin suiteDir "blood"
+  let tkyBin = @platform.pathJoin outDir (subName ++ "_tky")
+  match buildTkyTarget opts tkyDir "native" tkyBin false false with
+    | Err e -> Err e
+    | Ok tkyMs ->
+      let tkySize =
+        match measureArtifact opts tkyBin false with
+          | Ok s -> Some s
+          | Err _ -> None
+      let tkyWasm = buildOptionalTkyWasm opts tkyDir (subName ++ "_tky") outDir
+      let rustPeer = makeOptionalRustNativeSpec opts rustDir rustBinName (@array.empty ()) "" false
+      let rustWasi = buildOptionalRustWasi opts rustDir rustBinName outDir
+      let goArt = buildOptionalGo opts (@platform.pathJoin suiteDir "go") (@platform.pathJoin outDir (subName ++ "_go")) "." false None
+      let goPeer = makeOptionalNativePeerSpec opts "go-native" goArt (@array.empty ()) "" "release"
+      let mbtDir = @platform.pathJoin suiteDir "moonbit"
+      let mbtTargetDir = @platform.pathJoin outDir "moonbit"
+      let mbtArt = buildOptionalMoonNative opts mbtDir mbtTargetDir false
+      let mbtPeer = makeOptionalNativePeerSpec opts "moonbit-native" mbtArt (@array.empty ()) "" "release"
+      let mbtWasm = buildOptionalMoonWasmGc opts mbtDir mbtTargetDir
+      let bloodArt = buildOptionalBloodNative opts bloodDir (if @str.len bloodMainEntry > 0 then Some bloodMainEntry else None) (@platform.pathJoin outDir (subName ++ "_blood")) false None
+      let bloodPeer = makeOptionalNativePeerSpec opts "blood-native" bloodArt (@array.empty ()) "" "release"
+      let jsPeer = makeOptionalJsSpec opts (joinPaths [suiteDir, "js", "main.js"]) (@array.empty ()) ""
+      let peerSpecs = @array.concat rustPeer (@array.concat goPeer (@array.concat mbtPeer (@array.concat bloodPeer jsPeer)))
+      let outBuf = @mutableArray.new ()
+      let r1 = runCoreItemsLoop opts suite bloodDir outDir subName items tkyBin tkySize tkyMs tkyWasm rustWasi mbtWasm peerSpecs 0 (@array.len items) outBuf
+      let r2 =
+        match r1 with
+          | Err e -> Err e
+          | Ok _ ->
+            if @array.len devItems == 0 then Ok ()
+            else
+              let devBin = @platform.pathJoin outDir (subName ++ "_tky_dev")
+              match buildTkyTarget opts tkyDir "native" devBin false true with
+                | Err _ -> Ok ()
+                | Ok devMs ->
+                  let devSz =
+                    match measureArtifact opts devBin false with
+                      | Ok s -> Some s
+                      | Err _ -> None
+                  runDevItemsLoop opts suite suiteDir outDir rustBinName devItems devBin devSz devMs 0 (@array.len devItems) outBuf
+      let allRows = @mutableArray.toArray outBuf
+      let _ = @mutableArray.clear outBuf
+      match r2 with
+        | Err e -> Err e
+        | Ok _ ->
+          Ok (SuiteBatch {
+            compile = @array.empty (),
+            cliCommands = @array.empty (),
+            workloads = allRows,
+            scaling = @array.empty ()
+          })
+
+fn runCoreItemsLoop : SuiteExecOptions -> String -> String -> String -> String -> Array CoreMonoItem -> String -> Option @model.ArtifactSize -> F64 -> TkyWasmPair -> Option BuiltArtifact -> Option BuiltArtifact -> Array ParticipantSpec -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Clock, Fs, Io, Mut, Proc }
+fn runCoreItemsLoop opts suite bloodDir outDir prefix items tkyBin tkySize tkyMs tkyWasm rustWasi mbtWasm peerSpecs i n out =
+  if i < 0 || i >= n || i >= @array.len items then Ok ()
+  else
+    let item = @array.at items i
+    if not (matchesFilter opts.filter item.wid) then
+      runCoreItemsLoop opts suite bloodDir outDir prefix items tkyBin tkySize tkyMs tkyWasm rustWasi mbtWasm peerSpecs (i + 1) n out
+    else
+      let natSpec = makeTkyNativeSpec opts tkyBin [item.arg] tkySize (Some tkyMs) item.wid "release"
+      let wasmSpecs = makeTkyWasmSpecs opts tkyWasm [item.arg] item.wid
+      let rustWasiSpecs = makeOptionalRustWasiSpec opts rustWasi [item.arg] item.wid
+      let mbtWasmSpecs = makeOptionalMoonWasmSpec opts mbtWasm item.moonExport item.wid
+      let bloodWasmSpecs = makeOptionalBloodWasmSpec opts bloodDir outDir prefix item.arg item.bloodEntry
+      let withPeers = mapPeersWithArg peerSpecs item.arg item.wid
+      let specs = @array.concat [natSpec] (@array.concat wasmSpecs (@array.concat rustWasiSpecs (@array.concat mbtWasmSpecs (@array.concat bloodWasmSpecs withPeers))))
+      match runWorkloadSpecs opts suite item.wid specs None with
+        | Err e -> Err e
+        | Ok rows ->
+          let _ = pushAllWorkloadRows out rows 0 (@array.len rows)
+          runCoreItemsLoop opts suite bloodDir outDir prefix items tkyBin tkySize tkyMs tkyWasm rustWasi mbtWasm peerSpecs (i + 1) n out
+
+pub fn runSuiteCore : SuiteExecOptions -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+pub fn runSuiteCore opts =
+  let items = [
+    CoreMonoItem { wid = "w1_pure_cpu", arg = "w1", moonExport = "run_w1", bloodEntry = "suite_core_blood.w1.main" },
+    CoreMonoItem { wid = "w2_adt_memory", arg = "w2", moonExport = "run_w2", bloodEntry = "suite_core_blood.w2.main" },
+    CoreMonoItem { wid = "w3_buffer_scan", arg = "w3", moonExport = "run_w3", bloodEntry = "suite_core_blood.w3.main" },
+    CoreMonoItem { wid = "w4_effect_handlers", arg = "w4", moonExport = "run_w4", bloodEntry = "suite_core_blood.w4.main" },
+    CoreMonoItem { wid = "w5_simd_math", arg = "w5", moonExport = "run_w5", bloodEntry = "suite_core_blood.w5.main" }
+  ]
+  let devItems = [
+    ("w1_pure_cpu__dev", "w1"),
+    ("w2_adt_memory__dev", "w2")
+  ]
+  runMultiArgSuite opts "suite-core" "suite-core" "suite-core-rust" "" items devItems
+
+pub fn runSuiteMono : SuiteExecOptions -> Result SuiteBatch String with { Clock, Fs, Io, Mut, Proc }
+pub fn runSuiteMono opts =
+  let items = [
+    CoreMonoItem { wid = "mono_aos_struct_scan", arg = "aos", moonExport = "run_aos", bloodEntry = "suite_mono_blood.aos.main" },
+    CoreMonoItem { wid = "mono_narrow_array_i8_f32", arg = "narrow", moonExport = "run_narrow", bloodEntry = "suite_mono_blood.narrow.main" },
+    CoreMonoItem { wid = "mono_generic_hof_pipeline", arg = "hof", moonExport = "run_hof", bloodEntry = "suite_mono_blood.hof.main" },
+    CoreMonoItem { wid = "mono_generic_container_sort", arg = "sort", moonExport = "run_sort", bloodEntry = "suite_mono_blood.sort.main" }
+  ]
+  runMultiArgSuite opts "suite-mono" "suite-mono" "suite-mono-rust" "suite_mono_blood.main" items (@array.empty ())

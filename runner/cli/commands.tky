@@ -39,21 +39,21 @@ fn loadReport filePath =
 pub fn helpText : Unit -> String
 pub fn helpText () =
   @model.joinLines [
-    "tky-bench 0.1.0 (pure Tsukuyomi Pass 1 runner)",
+    "tky-bench 0.2.0 (pure Tsukuyomi runner)",
     "",
     "Usage:",
-    "  tky-bench compare --prev <path> --curr <path> [--out <path>] [--allow-cpu-mismatch] [--submit]",
+    "  tky-bench compare --prev <path> --curr <path> [--out <path>] [--compare-mode <significant|strict>] [--strict] [--allow-cpu-mismatch] [--submit]",
     "  tky-bench triage --report <path> [--fairness-manifest <path>] [--out <path>]",
     "  tky-bench generate-dag --out <dir> [--salt <int>]",
     "  tky-bench blood list",
     "  tky-bench blood manifest [--path <path>] [--app <name>] [--target <target>]",
     "  tky-bench blood resolve <refId> [args...]",
-    "  tky-bench run [--suites <csv>] [--rounds <n>] [--warmup <n>] [--tsukuyomi-only] [--prev <path>] [--host <user@host>] [--dry-run] [--no-write]",
+    "  tky-bench run [--suites <csv>] [--filter <substr>] [--rounds <n>] [--warmup <n>] [--tsukuyomi-only] [--prev <path>] [--compare-mode <significant|strict>] [--strict] [--out-dir <dir>] [--host <user@host>] [--tky-bin <path>] [--lock-path <path>] [--allow-cpu-mismatch] [--submit] [--dry-run] [--no-write]",
     "  tky-bench --version | --help"
   ]
 
 pub fn versionText : Unit -> String
-pub fn versionText () = "tky-bench 0.1.0 (schema " ++ @model.schemaVersion () ++ ")"
+pub fn versionText () = "tky-bench 0.2.0 (schema " ++ @model.schemaVersion () ++ ")"
 
 pub fn execCompare : CompareArgs -> Result String String with { Fs }
 pub fn execCompare args =
@@ -70,7 +70,8 @@ pub fn execCompare args =
         currId = currId,
         prevPath = Some args.prevPath,
         currPath = Some args.currPath,
-        allowCpuMismatch = args.allowCpuMismatch
+        allowCpuMismatch = args.allowCpuMismatch,
+        compareMode = args.compareMode
       }) with
         | Err e -> Err e
         | Ok cmp ->
@@ -102,10 +103,13 @@ pub fn execCompare args =
                       | None -> "-"
                   Ok (
                     "Compared " ++ prevId ++ " -> " ++ currId ++
+                    " mode=" ++ cmp.compareMode ++
                     " (common=" ++ @int.toString cmp.summary.commonWorkloads ++
                     ", added=" ++ @int.toString cmp.summary.addedWorkloads ++
                     ", removed=" ++ @int.toString cmp.summary.removedWorkloads ++
-                    ", geomean=" ++ geoStr ++ "x) -> " ++ outPath
+                    ", geomean=" ++ geoStr ++ "x, " ++
+                    @report.formatVerdictSummaryLine cmp.summary.verdicts ++
+                    ") -> " ++ outPath
                   )
 
 fn loadOptionalAudits : String -> Result (Array (String, @model.FairnessAudit)) String with { Fs }
@@ -222,10 +226,7 @@ pub fn execBlood action =
           Ok (inv.label ++ " cmd=" ++ inv.cmd ++ " args=" ++ @report.joinWith inv.args " ")
         | None -> Err ("Unknown blood reference tool id: " ++ refId)
 
-fn formatGapLine : @exec.RuntimeGap -> String
-fn formatGapLine gap = "  - " ++ gap.api ++ ": " ++ gap.reason
-
-pub fn execRun : RunArgs -> Result String String with { Fs }
+pub fn execRun : RunArgs -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
 pub fn execRun args =
   match @pipeline.parseSuitesCsv args.suitesRaw with
     | Err e -> Err e
@@ -266,6 +267,7 @@ pub fn execRun args =
         Ok (@model.joinLines [
           "run dry-run ok",
           "mode=" ++ mode,
+          "compare_mode=" ++ args.compareMode,
           "suites=" ++ @report.joinWith suites ",",
           "rounds=" ++ @int.toString args.rounds ++ " warmup=" ++ @int.toString args.warmup,
           "tsukuyomi_only=" ++ (if args.tsukuyomiOnly then "true" else "false"),
@@ -275,10 +277,35 @@ pub fn execRun args =
           remoteNote
         ])
       else
-        let gapLines = @array.map formatGapLine (@exec.pass2RequiredApis ())
-        Err (@exec.unavailableGapMessage () ++ "\nRequired APIs:\n" ++ @model.joinLines gapLines)
+        @pipeline.executePipeline (@pipeline.PipelineRunConfig {
+          host = args.host,
+          suites = suites,
+          rounds = args.rounds,
+          warmup = args.warmup,
+          tsukuyomiOnly = args.tsukuyomiOnly,
+          prevPath = args.prevPath,
+          fairnessManifest = args.fairnessManifest,
+          submit = args.submit,
+          allowCpuMismatch = args.allowCpuMismatch,
+          compareMode = args.compareMode,
+          filter = args.filter,
+          outDir = args.outDir,
+          noWrite = args.noWrite,
+          allowTkyCrashes = @pipeline.parseCsvList args.allowTkyCrashesRaw,
+          allowTkyBugs = @pipeline.parseCsvList args.allowTkyBugsRaw,
+          waitLock = not args.noWaitLock,
+          lockPath = args.lockPath,
+          lockPollMs = args.lockPollMs,
+          tkyBin = args.tkyBin,
+          tkyCommit = args.tkyCommit,
+          bloodBin = args.bloodBin,
+          benchCommit = args.benchCommit,
+          localWorker = args.localWorker,
+          workDir = args.workDir,
+          rawOut = args.rawOut
+        })
 
-pub fn dispatchCommand : CliCommand -> Result String String with { Fs }
+pub fn dispatchCommand : CliCommand -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
 pub fn dispatchCommand cmd =
   match cmd with
     | CmdHelp -> Ok (helpText ())

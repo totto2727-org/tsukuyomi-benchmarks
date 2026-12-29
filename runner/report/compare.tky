@@ -1,4 +1,4 @@
--- Run-to-run benchmark comparison engine (@report)
+-- Run-to-run benchmark comparison engine with 3-tier statistical significance (@report)
 
 pub(all) record WorkloadDiffRow {
   suite : String,
@@ -9,6 +9,10 @@ pub(all) record WorkloadDiffRow {
   currMs : Option F64,
   speedup : Option F64,
   deltaPct : Option F64,
+  runtimeVerdict : MetricVerdict,
+  sizeRawVerdict : Option MetricVerdict,
+  rssVerdict : Option MetricVerdict,
+  compileVerdict : Option MetricVerdict,
   tkyRustRatio : RatioShift,
   tkyGoRatio : RatioShift,
   tkyMoonbitRatio : RatioShift,
@@ -89,6 +93,7 @@ pub(all) record ComparisonSummary {
   tkyPairedSpeedRows : Int,
   tkyGeomeanSpeedup : Option F64,
   tkyMedianSpeedup : Option F64,
+  verdicts : VerdictCounts,
   p0 : CountDelta,
   p0Critical10x : CountDelta,
   p1 : CountDelta,
@@ -110,6 +115,7 @@ pub(all) record RunComparison {
   currId : String,
   prevPath : Option String,
   currPath : Option String,
+  compareMode : String,
   prevHost : @model.HostInfo,
   currHost : @model.HostInfo,
   prevTkyCommit : String,
@@ -120,8 +126,10 @@ pub(all) record RunComparison {
   currInheritedFromRunId : Option String,
   currInheritedTargets : Array String,
   summary : ComparisonSummary,
+  correctnessSignals : Array HighlightItem,
   improvements : Array HighlightItem,
   regressions : Array HighlightItem,
+  inconclusive : Array HighlightItem,
   workloadDiffs : Array WorkloadDiffRow,
   compileDiffs : Array CompileDiffRow,
   cliCommandDiffs : Array CliCommandDiffRow,
@@ -137,7 +145,8 @@ pub(all) record CompareInput {
   currId : String,
   prevPath : Option String,
   currPath : Option String,
-  allowCpuMismatch : Bool
+  allowCpuMismatch : Bool,
+  compareMode : String
 }
 
 fn collectGroupKeysCmp : Array @model.WorkloadResult -> Array String
@@ -239,10 +248,11 @@ fn pickSizeField sizeOpt kind =
       else if kind == 3 then s.sizeBytesGzip
       else s.sizeBytesBrotli
 
-fn buildWorkloadDiffRow : @model.WorkloadResult -> @model.WorkloadResult -> Array @model.WorkloadResult -> Array @model.WorkloadResult -> WorkloadDiffRow
-fn buildWorkloadDiffRow prevRow currRow prevGroup currGroup =
+fn buildWorkloadDiffRow : @model.WorkloadResult -> @model.WorkloadResult -> Array @model.WorkloadResult -> Array @model.WorkloadResult -> CompareThresholds -> WorkloadDiffRow
+fn buildWorkloadDiffRow prevRow currRow prevGroup currGroup th =
   let prevCrash = @model.isCrashRow prevRow
   let currCrash = @model.isCrashRow currRow
+  let status = resolveDiffStatus prevCrash currCrash
   let prevMs = if prevCrash then None else Some prevRow.medianMs
   let currMs = if currCrash then None else Some currRow.medianMs
   let isWasm = @model.isWasmTarget currRow.target
@@ -257,28 +267,39 @@ fn buildWorkloadDiffRow prevRow currRow prevGroup currGroup =
         else
           (None, None)
       | _ -> (None, None)
+  let rssDelta = makeNumericDeltaOpt (deriveRssKib prevRow) (deriveRssKib currRow)
+  let rawDelta = makeByteDeltaOpt (pickSizeField prevRow.size 0) (pickSizeField currRow.size 0)
+  let cmpDelta = makeNumericDeltaOpt prevRow.compileMs currRow.compileMs
+  let rtVerdict = classifyRuntimeVerdict prevRow currRow status th
+  let szVerdict = classifyDualFloorDelta rawDelta th.mode th.sizeMinPct th.sizeMinBytes "size-floor"
+  let rssVerdict = classifyDualFloorDelta rssDelta th.mode th.rssMinPct th.rssMinKib "rss-floor"
+  let cmpVerdict = classifyDualFloorDelta cmpDelta th.mode th.compileMinPct th.compileMinMs "compile-floor"
   WorkloadDiffRow {
     suite = currRow.suite,
     workload = currRow.workload,
     target = currRow.target,
-    status = resolveDiffStatus prevCrash currCrash,
+    status = status,
     prevMs = prevMs,
     currMs = currMs,
     speedup = speedPair.0,
     deltaPct = speedPair.1,
+    runtimeVerdict = rtVerdict,
+    sizeRawVerdict = szVerdict,
+    rssVerdict = rssVerdict,
+    compileVerdict = cmpVerdict,
     tkyRustRatio = makeRatioShift prevRow currRow prevGroup currGroup rustTarget,
     tkyGoRatio = if isWasm then emptyRatioShift () else makeRatioShift prevRow currRow prevGroup currGroup "go-native",
     tkyMoonbitRatio = makeRatioShift prevRow currRow prevGroup currGroup mbtTarget,
     tkyBloodRatio = makeRatioShift prevRow currRow prevGroup currGroup bloodTarget,
     tkyJsRatio = if isWasm then emptyRatioShift () else makeRatioShift prevRow currRow prevGroup currGroup "js-node",
     tkyNshRatio = if isWasm then emptyRatioShift () else makeRatioShift prevRow currRow prevGroup currGroup "nsh-native",
-    rssKib = makeNumericDeltaOpt (deriveRssKib prevRow) (deriveRssKib currRow),
-    sizeRaw = makeByteDeltaOpt (pickSizeField prevRow.size 0) (pickSizeField currRow.size 0),
+    rssKib = rssDelta,
+    sizeRaw = rawDelta,
     sizeStripped = makeByteDeltaOpt (pickSizeField prevRow.size 1) (pickSizeField currRow.size 1),
     sizeZstd = makeByteDeltaOpt (pickSizeField prevRow.size 2) (pickSizeField currRow.size 2),
     sizeGzip = makeByteDeltaOpt (pickSizeField prevRow.size 3) (pickSizeField currRow.size 3),
     sizeBrotli = makeByteDeltaOpt (pickSizeField prevRow.size 4) (pickSizeField currRow.size 4),
-    compileMs = makeNumericDeltaOpt prevRow.compileMs currRow.compileMs
+    compileMs = cmpDelta
   }
 
 fn findCompilePrev : Array @model.CompileMetric -> String -> String -> Option @model.CompileMetric
@@ -461,6 +482,24 @@ fn countTriageLoop items i n acc =
       rcLeaks = nextLeak
     })
 
+fn bumpOptVerdict : VerdictCounts -> Option MetricVerdict -> VerdictCounts
+fn bumpOptVerdict acc opt =
+  match opt with
+    | Some v -> bumpVerdictCounts acc v.verdict
+    | None -> acc
+
+fn countRowVerdicts : VerdictCounts -> WorkloadDiffRow -> VerdictCounts
+fn countRowVerdicts acc row =
+  let c1 = bumpVerdictCounts acc row.runtimeVerdict.verdict
+  let c2 = bumpOptVerdict c1 row.sizeRawVerdict
+  let c3 = bumpOptVerdict c2 row.rssVerdict
+  bumpOptVerdict c3 row.compileVerdict
+
+fn countVerdictsLoop : Array WorkloadDiffRow -> Int -> Int -> VerdictCounts -> VerdictCounts
+fn countVerdictsLoop rows i n acc =
+  if i < 0 || i >= n || i >= @array.len rows then acc
+  else countVerdictsLoop rows (i + 1) n (countRowVerdicts acc (@array.at rows i))
+
 fn makeCountDelta : Int -> Int -> CountDelta
 fn makeCountDelta prev curr = CountDelta { prev = prev, curr = curr, delta = curr - prev }
 
@@ -491,17 +530,10 @@ fn computeMedian values =
       let res = @mutableArray.toArray out
       let _ = @mutableArray.clear out
       res)
-  let n = @array.len pos
-  if n == 0 then None
+  if @array.len pos == 0 then None
   else
-    let sorted = @float.sortTotalOrder pos
-    let mid = n / 2
-    if n % 2 == 1 then
-      Some (round2 (@array.getOr sorted mid 0.0))
-    else
-      let lo = @array.getOr sorted (mid - 1) 0.0
-      let hi = @array.getOr sorted mid 0.0
-      Some (round2 ((lo + hi) / 2.0))
+    (Some (round2 (@stats.median pos)))
+      |> catch | _ -> None
 
 fn pushPosFloat : MutableArray F64 -> F64 -> Unit with { Mut }
 fn pushPosFloat out v =
@@ -591,8 +623,8 @@ fn countCommonKeys currKeys prevKeys i n =
     let add = if @model.strArrayContains prevKeys (@array.at currKeys i) then 1 else 0
     add + countCommonKeys currKeys prevKeys (i + 1) n
 
-fn buildWorkloadDiffsLoop : Array @model.WorkloadResult -> Array @model.WorkloadResult -> Int -> Int -> MutableArray WorkloadDiffRow -> Unit with { Mut }
-fn buildWorkloadDiffsLoop prevRows currRows i n out =
+fn buildWorkloadDiffsLoop : Array @model.WorkloadResult -> Array @model.WorkloadResult -> CompareThresholds -> Int -> Int -> MutableArray WorkloadDiffRow -> Unit with { Mut }
+fn buildWorkloadDiffsLoop prevRows currRows th i n out =
   if i < 0 || i >= n || i >= @array.len currRows then ()
   else
     let currRow = @array.at currRows i
@@ -602,10 +634,10 @@ fn buildWorkloadDiffsLoop prevRows currRows i n out =
           let key = currRow.suite ++ "::" ++ currRow.workload
           let prevGroup = rowsForKey prevRows key
           let currGroup = rowsForKey currRows key
-          let _ = @mutableArray.push out (buildWorkloadDiffRow prevRow currRow prevGroup currGroup)
+          let _ = @mutableArray.push out (buildWorkloadDiffRow prevRow currRow prevGroup currGroup th)
           ()
         | None -> ()
-    buildWorkloadDiffsLoop prevRows currRows (i + 1) n out
+    buildWorkloadDiffsLoop prevRows currRows th (i + 1) n out
 
 fn isTkyDiff : WorkloadDiffRow -> Bool
 fn isTkyDiff row = @model.isTkyTarget row.target
@@ -676,6 +708,7 @@ fn buildSummary input commonCount addedCount removedCount diffs compileDiffs =
   let tkyWasm = @array.filter isTkyWasmDiff tkyDiffs
   let prevStats = countTriageStats input.prev.triage
   let currStats = countTriageStats input.curr.triage
+  let verdictCounts = countVerdictsLoop tkyDiffs 0 (@array.len tkyDiffs) (emptyVerdictCounts ())
   let tkyCmpDiffs = @array.filter isTkyCompileDiff compileDiffs
   let cmpSuiteTotal = sumNumericDeltas (@array.map pickCompileColdRel tkyCmpDiffs) false
   let fallbackCmpTotal = sumNumericDeltas (@array.map pickDiffCompileMs tkyDiffs) false
@@ -691,6 +724,7 @@ fn buildSummary input commonCount addedCount removedCount diffs compileDiffs =
     tkyPairedSpeedRows = @array.len speedups,
     tkyGeomeanSpeedup = computeGeoMean speedups,
     tkyMedianSpeedup = computeMedian speedups,
+    verdicts = verdictCounts,
     p0 = makeCountDelta prevStats.p0 currStats.p0,
     p0Critical10x = makeCountDelta prevStats.p0Crit currStats.p0Crit,
     p1 = makeCountDelta prevStats.p1 currStats.p1,
@@ -715,63 +749,70 @@ fn unwrapCliCommands opt =
 
 pub fn computeRunComparison : CompareInput -> Result RunComparison String
 pub fn computeRunComparison input =
-  let prevCpu = @str.trim input.prev.host.cpuModel
-  let currCpu = @str.trim input.curr.host.cpuModel
-  let cpuMismatch = prevCpu != currCpu
-  if cpuMismatch && not input.allowCpuMismatch then
-    Err ("CPU model mismatch between prev (" ++ prevCpu ++ ") and curr (" ++ currCpu ++ "). Pass --allow-cpu-mismatch to override.")
-  else
-    let prevKeys = collectGroupKeysCmp input.prev.workloads
-    let currKeys = collectGroupKeysCmp input.curr.workloads
-    let commonCount = countCommonKeys currKeys prevKeys 0 (@array.len currKeys)
-    let addedWorkloads = buildPresenceList currKeys prevKeys input.curr.workloads
-    let removedWorkloads = buildPresenceList prevKeys currKeys input.prev.workloads
-    let workloadDiffs =
-      @mut.withLocalMut (\() ->
-        let out = @mutableArray.new ()
-        let _ = buildWorkloadDiffsLoop input.prev.workloads input.curr.workloads 0 (@array.len input.curr.workloads) out
-        let res = @mutableArray.toArray out
-        let _ = @mutableArray.clear out
-        res)
-    let compileDiffs = buildCompileDiffs input.prev.compile input.curr.compile
-    let cliDiffs = buildCliDiffs (unwrapCliCommands input.prev.cliCommands) (unwrapCliCommands input.curr.cliCommands)
-    let scalingDiffs = buildScalingDiffs input.prev.scaling input.curr.scaling
-    let hl = buildHighlights workloadDiffs
-    let summary = buildSummary input commonCount (@array.len addedWorkloads) (@array.len removedWorkloads) workloadDiffs compileDiffs
-    let pipeInfo =
-      match input.curr.pipeline with
-        | Some p ->
-          let isOnly =
-            match p.tsukuyomiOnly with
-              | Some b -> b
-              | None -> false
-          let inhTgts =
-            match p.inheritedTargets with
-              | Some ts -> ts
-              | None -> @array.empty ()
-          (isOnly, p.inheritedFromRunId, inhTgts)
-        | None -> (false, None, @array.empty ())
-    Ok (RunComparison {
-      prevId = input.prevId,
-      currId = input.currId,
-      prevPath = input.prevPath,
-      currPath = input.currPath,
-      prevHost = input.prev.host,
-      currHost = input.curr.host,
-      prevTkyCommit = input.prev.tools.tkyCommit,
-      currTkyCommit = input.curr.tools.tkyCommit,
-      cpuMismatch = cpuMismatch,
-      allowCpuMismatch = input.allowCpuMismatch,
-      currTsukuyomiOnly = pipeInfo.0,
-      currInheritedFromRunId = pipeInfo.1,
-      currInheritedTargets = pipeInfo.2,
-      summary = summary,
-      improvements = hl.0,
-      regressions = hl.1,
-      workloadDiffs = workloadDiffs,
-      compileDiffs = compileDiffs,
-      cliCommandDiffs = cliDiffs,
-      scalingDiffs = scalingDiffs,
-      addedWorkloads = addedWorkloads,
-      removedWorkloads = removedWorkloads
-    })
+  match parseCompareMode (if @str.len (@str.trim input.compareMode) == 0 then "significant" else input.compareMode) with
+    | Err e -> Err e
+    | Ok mode ->
+      let prevCpu = @str.trim input.prev.host.cpuModel
+      let currCpu = @str.trim input.curr.host.cpuModel
+      let cpuMismatch = prevCpu != currCpu
+      if cpuMismatch && not input.allowCpuMismatch then
+        Err ("CPU model mismatch between prev (" ++ prevCpu ++ ") and curr (" ++ currCpu ++ "). Pass --allow-cpu-mismatch to override.")
+      else
+        let th = defaultThresholds mode
+        let prevKeys = collectGroupKeysCmp input.prev.workloads
+        let currKeys = collectGroupKeysCmp input.curr.workloads
+        let commonCount = countCommonKeys currKeys prevKeys 0 (@array.len currKeys)
+        let addedWorkloads = buildPresenceList currKeys prevKeys input.curr.workloads
+        let removedWorkloads = buildPresenceList prevKeys currKeys input.prev.workloads
+        let workloadDiffs =
+          @mut.withLocalMut (\() ->
+            let out = @mutableArray.new ()
+            let _ = buildWorkloadDiffsLoop input.prev.workloads input.curr.workloads th 0 (@array.len input.curr.workloads) out
+            let res = @mutableArray.toArray out
+            let _ = @mutableArray.clear out
+            res)
+        let compileDiffs = buildCompileDiffs input.prev.compile input.curr.compile
+        let cliDiffs = buildCliDiffs (unwrapCliCommands input.prev.cliCommands) (unwrapCliCommands input.curr.cliCommands)
+        let scalingDiffs = buildScalingDiffs input.prev.scaling input.curr.scaling
+        let buckets = buildHighlightBuckets workloadDiffs mode
+        let summary = buildSummary input commonCount (@array.len addedWorkloads) (@array.len removedWorkloads) workloadDiffs compileDiffs
+        let pipeInfo =
+          match input.curr.pipeline with
+            | Some p ->
+              let isOnly =
+                match p.tsukuyomiOnly with
+                  | Some b -> b
+                  | None -> false
+              let inhTgts =
+                match p.inheritedTargets with
+                  | Some ts -> ts
+                  | None -> @array.empty ()
+              (isOnly, p.inheritedFromRunId, inhTgts)
+            | None -> (false, None, @array.empty ())
+        Ok (RunComparison {
+          prevId = input.prevId,
+          currId = input.currId,
+          prevPath = input.prevPath,
+          currPath = input.currPath,
+          compareMode = mode,
+          prevHost = input.prev.host,
+          currHost = input.curr.host,
+          prevTkyCommit = input.prev.tools.tkyCommit,
+          currTkyCommit = input.curr.tools.tkyCommit,
+          cpuMismatch = cpuMismatch,
+          allowCpuMismatch = input.allowCpuMismatch,
+          currTsukuyomiOnly = pipeInfo.0,
+          currInheritedFromRunId = pipeInfo.1,
+          currInheritedTargets = pipeInfo.2,
+          summary = summary,
+          correctnessSignals = buckets.correctness,
+          improvements = buckets.improvements,
+          regressions = buckets.regressions,
+          inconclusive = buckets.inconclusive,
+          workloadDiffs = workloadDiffs,
+          compileDiffs = compileDiffs,
+          cliCommandDiffs = cliDiffs,
+          scalingDiffs = scalingDiffs,
+          addedWorkloads = addedWorkloads,
+          removedWorkloads = removedWorkloads
+        })

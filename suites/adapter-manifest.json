@@ -1,0 +1,63 @@
+{
+  "baseline_lang": "tky",
+  "adapters": [
+    {
+      "lang": "tky",
+      "build_cmd": ["tky", "build", "--release", "{{src}}", "-o", "{{out}}"],
+      "run_cmd": ["{{bin}}"],
+      "version_cmd": ["tky", "--version"],
+      "uses_rt_stats": true,
+      "is_baseline": true
+    },
+    {
+      "lang": "rust",
+      "build_cmd": ["cargo", "build", "--release", "--locked", "--manifest-path", "{{src}}/Cargo.toml"],
+      "run_cmd": ["{{bin}}"],
+      "version_cmd": ["rustc", "--version"],
+      "uses_rt_stats": false,
+      "is_baseline": false
+    },
+    {
+      "lang": "go",
+      "build_cmd": ["go", "build", "-C", "{{src}}", "-trimpath", "-ldflags=-s -w", "-o", "{{out}}", "."],
+      "run_cmd": ["{{bin}}"],
+      "version_cmd": ["go", "version"],
+      "uses_rt_stats": false,
+      "is_baseline": false
+    },
+    {
+      "lang": "moonbit",
+      "build_cmd": ["moon", "-C", "{{src}}", "build", "--target", "native", "--release"],
+      "run_cmd": ["{{bin}}"],
+      "version_cmd": ["moon", "version"],
+      "uses_rt_stats": false,
+      "is_baseline": false
+    },
+    {
+      "lang": "blood",
+      "build_cmd": ["blood", "build", "--release", "--opt", "3", "--lto", "thin", "-o", "{{out}}"],
+      "run_cmd": ["{{bin}}"],
+      "version_cmd": ["blood", "--version"],
+      "uses_rt_stats": false,
+      "is_baseline": false
+    },
+    {
+      "lang": "js",
+      "build_cmd": ["node", "--check", "{{src}}/main.js"],
+      "run_cmd": ["node", "{{src}}/main.js"],
+      "version_cmd": ["node", "--version"],
+      "uses_rt_stats": false,
+      "is_baseline": false
+    }
+  ],
+  "workloads": [
+    {
+      "suite": "suite-compile",
+      "name": "minimal_hello",
+      "src_path": "suites/suite-compile/minimal/tky_hello",
+      "out_bin": "_build/adapter-bench/tky_hello",
+      "expected_checksum": "hello",
+      "profile": "release"
+    }
+  ]
+}

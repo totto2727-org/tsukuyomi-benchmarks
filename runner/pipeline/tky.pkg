@@ -1,5 +1,9 @@
 is_main false
 import {
   "std/json"
+  "std/platform"
+  "tky_bench/exec"
   "tky_bench/model"
+  "tky_bench/report"
+  "tky_bench/suites"
 }

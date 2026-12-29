@@ -1,4 +1,4 @@
--- Markdown renderer for run-to-run benchmark comparisons (@report)
+-- Markdown renderer for 3-tier run-to-run benchmark comparisons (@report)
 
 fn pushStrArr : MutableArray String -> Array String -> Int -> Int -> Unit with { Mut }
 fn pushStrArr out xs i n =
@@ -101,6 +101,7 @@ fn renderDetailRowsLoop rows i n out =
     let line =
       "| " ++ row.suite ++ " | " ++ row.workload ++ " | `" ++ row.target ++ "` | " ++
       renderRuntimeCell row ++ " | " ++
+      formatVerdictBadge row.runtimeVerdict ++ " | " ++
       formatRatioShift row.tkyGoRatio ++ " | " ++
       formatRatioShift row.tkyMoonbitRatio ++ " | " ++
       formatRatioShift row.tkyBloodRatio ++ " | " ++
@@ -162,9 +163,19 @@ fn optPathSuffix opt =
     | Some p -> ", `" ++ p ++ "`"
     | None -> ""
 
+pub fn formatVerdictSummaryLine : VerdictCounts -> String
+pub fn formatVerdictSummaryLine vc =
+  "correctness=" ++ @int.toString vc.correctness ++
+  ", regressions=" ++ @int.toString vc.regressions ++
+  ", improvements=" ++ @int.toString vc.improvements ++
+  ", inconclusive=" ++ @int.toString vc.inconclusive ++
+  ", within_noise=" ++ @int.toString vc.withinNoise ++
+  ", unchanged=" ++ @int.toString vc.unchanged
+
 pub fn renderComparisonReport : RunComparison -> String
 pub fn renderComparisonReport cmp =
   let s = cmp.summary
+  let vc = s.verdicts
   let cpuBanner =
     if cmp.cpuMismatch then
       ["> **WARNING — CPU MISMATCH OVERRIDDEN (`--allow-cpu-mismatch`)**: `prev` ran on `" ++ cmp.prevHost.cpuModel ++ "` (`" ++ cmp.prevHost.hostname ++ "`) while `curr` ran on `" ++ cmp.currHost.cpuModel ++ "` (`" ++ cmp.currHost.hostname ++ "`). Cross-CPU ratios are informational only.", ""]
@@ -192,7 +203,11 @@ pub fn renderComparisonReport cmp =
     match s.tkyMedianSpeedup with
       | Some m -> "**" ++ formatFixed2 m ++ "x**"
       | None -> "-"
+  let impTitle = if cmp.compareMode == "strict" then "Improvements (strict)" else "Significant Improvements"
+  let regTitle = if cmp.compareMode == "strict" then "Regressions (strict)" else "Significant Regressions"
   let execRows = [
+    "| Compare mode | `" ++ cmp.compareMode ++ "` |",
+    "| Summary | " ++ formatVerdictSummaryLine vc ++ " |",
     "| Common / Added / Removed workloads | " ++ @int.toString s.commonWorkloads ++ " / " ++ @int.toString s.addedWorkloads ++ " / " ++ @int.toString s.removedWorkloads ++ " (" ++ @int.toString s.commonRows ++ " paired rows) |",
     "| `tky-*` runtime geomean speedup | " ++ geoStr ++ " (" ++ @int.toString s.tkyPairedSpeedRows ++ " paired rows) |",
     "| `tky-*` runtime median speedup | " ++ medStr ++ " |",
@@ -214,19 +229,27 @@ pub fn renderComparisonReport cmp =
       let _ = pushStrArr out tkyOnlyBanner 0 (@array.len tkyOnlyBanner)
       let _ = @mutableArray.push out ("- **Previous**: `" ++ cmp.prevId ++ "` (tky `" ++ shortSha cmp.prevTkyCommit ++ "`" ++ optPathSuffix cmp.prevPath ++ ")")
       let _ = @mutableArray.push out ("- **Current**: `" ++ cmp.currId ++ "` (tky `" ++ shortSha cmp.currTkyCommit ++ "`" ++ optPathSuffix cmp.currPath ++ ")")
+      let _ = @mutableArray.push out ("- **Mode**: `" ++ cmp.compareMode ++ "`")
       let _ = @mutableArray.push out ""
       let _ = pushStrArr out ["## Executive Summary", "", "| Metric | Value |", "| --- | --- |"] 0 4
       let _ = pushStrArr out execRows 0 (@array.len execRows)
       let _ = @mutableArray.push out ""
-      let impSec = renderHighlightLines "Key Improvements" cmp.improvements
+      let corrSec = renderHighlightLines "Correctness Signals" cmp.correctnessSignals
+      let _ = pushStrArr out corrSec 0 (@array.len corrSec)
+      let impSec = renderHighlightLines impTitle cmp.improvements
       let _ = pushStrArr out impSec 0 (@array.len impSec)
-      let regSec = renderHighlightLines "Key Regressions" cmp.regressions
+      let regSec = renderHighlightLines regTitle cmp.regressions
       let _ = pushStrArr out regSec 0 (@array.len regSec)
+      let _ =
+        if cmp.compareMode == "significant" || @array.len cmp.inconclusive > 0 then
+          let incSec = renderHighlightLines "Inconclusive / High-Variance" cmp.inconclusive
+          pushStrArr out incSec 0 (@array.len incSec)
+        else ()
       let _ = pushStrArr out [
         "## Per-Workload Detailed Diff",
         "",
-        "| Suite | Workload | Target | Runtime `prev -> curr` | `tky/go` | `tky/mbt` | `tky/blood` | `tky/rust` | `tky/js` | Peak RSS Δ | Binary & Wasm Size Δ | Compile Time Δ |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
+        "| Suite | Workload | Target | Runtime `prev -> curr` | Verdict | `tky/go` | `tky/mbt` | `tky/blood` | `tky/rust` | `tky/js` | Peak RSS Δ | Binary & Wasm Size Δ | Compile Time Δ |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"
       ] 0 4
       let _ = renderDetailRowsLoop cmp.workloadDiffs 0 (@array.len cmp.workloadDiffs) out
       let _ = @mutableArray.push out ""

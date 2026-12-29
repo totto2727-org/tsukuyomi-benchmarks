@@ -1,0 +1,21 @@
+-- Blackbox unit tests for @suites helpers
+
+test "matchesFilter handles None, empty, and substring patterns" =
+  @test.assertTrue (@suites.matchesFilter None "w1_pure_cpu")
+  @test.assertTrue (@suites.matchesFilter (Some "  ") "w1_pure_cpu")
+  @test.assertTrue (@suites.matchesFilter (Some "pure_cpu") "w1_pure_cpu")
+  @test.assertEq (@suites.matchesFilter (Some "mono_") "w1_pure_cpu") false
+
+test "computeCliFallbackChecksum and computeScalingSpeedup match legacy semantics" =
+  @test.assertEq (@suites.computeCliFallbackChecksum "cli_tawk" " 12345 \n") "12345"
+  @test.assertEq (@suites.computeCliFallbackChecksum "cli_tgrep" "a\n\nb\nc\n") "3"
+  @test.assertEq (@suites.computeCliFallbackChecksum "cli_tdu" "42KiB  /tmp/dir\n") "42KiB"
+  @test.assertTrue (@float.isApproxEq (@suites.computeScalingSpeedup 400.0 100.0) 4.0 0.01)
+  @test.assertTrue (@float.isApproxEq (@suites.computeScalingSpeedup 400.0 0.0) 0.0 0.01)
+
+test "buildCliCorpusText and pad4 are deterministic" =
+  @test.assertEq (@suites.pad4 7) "0007"
+  @test.assertEq (@suites.pad4 123) "0123"
+  let txt = @suites.buildCliCorpusText 0
+  @test.assertTrue (@str.contains txt "file=0 line=0 worker=0 status=ready")
+  @test.assertEq (@suites.countNonEmptyLines txt) 40

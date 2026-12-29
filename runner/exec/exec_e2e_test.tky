@@ -1,0 +1,46 @@
+-- E2E tests for live @proc.exec, host info capture, and compress-backed measureWasmSize (@exec)
+
+fn checkLiveExecApis : Unit -> Bool with { Clock, Env, Fs, Mut, Proc, Test }
+fn checkLiveExecApis () =
+  let host = @exec.captureHostInfo ()
+  let _ = @test.assertTrue (@str.len host.hostname > 0 && host.logicalCpus >= 1)
+  let _ =
+    match @exec.runCmd "echo" ["hello-tky-exec"] None (@array.empty ()) None false with
+      | Err _ -> @test.assertTrue false
+      | Ok r ->
+        let _ = @test.assertEq r.exitCode 0
+        let _ = @test.assertEq (@str.trim r.stdout) "hello-tky-exec"
+        @test.assertTrue (r.wallNs > 0)
+  let tmpRes =
+    (Ok (@fs.mkdtemp (@platform.pathJoin (@env.getOr "TMPDIR" "/tmp") "tky-exec-test-XXXXXX")))
+      |> catch | IoError { message } -> Err message
+  match tmpRes with
+    | Err _ -> false
+    | Ok tmp ->
+      let sampleFile = @platform.pathJoin tmp "sample.wasm"
+      let payload = "tsukuyomi-compress-sample-0123456789-tsukuyomi-compress-sample-0123456789"
+      let _ = (@fs.writeFile sampleFile payload) |> catch | IoError { message = _ } -> ()
+      let szRes = @exec.measureWasmSize sampleFile None
+      let _ = (@fs.removeAll tmp) |> catch | IoError { message = _ } -> ()
+      match szRes with
+        | Err _ -> false
+        | Ok sz ->
+          let rawOk = sz.sizeBytesRaw == @str.len payload
+          let hasZst =
+            match sz.sizeBytesZstd with
+              | Some n -> n > 0
+              | None -> false
+          let hasGz =
+            match sz.sizeBytesGzip with
+              | Some n -> n > 0
+              | None -> false
+          let hasBr =
+            match sz.sizeBytesBrotli with
+              | Some n -> n > 0
+              | None -> false
+          rawOk && hasZst && hasGz && hasBr
+
+test "live proc.exec, captureHostInfo, and compress-backed measureWasmSize work with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let _ = @test.assertTrue (checkLiveExecApis ())
+  @test.assertEq (@rt.liveAllocations () - base) 0

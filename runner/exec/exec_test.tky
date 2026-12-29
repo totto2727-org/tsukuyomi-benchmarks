@@ -1,10 +1,10 @@
--- Blackbox unit tests for @exec stats, parsers, capabilities, and CLI arg builders
+-- Blackbox unit tests for @exec stats, parsers, clock, and CLI arg builders
 
-test "summarizeMs computes min, median, p95, max accurately" =
+test "summarizeMs computes min, median, p95, max accurately via std/math/stats" =
   let st = @exec.summarizeMs [14.0, 10.0, 12.0, 11.0, 13.0]
   @test.assertTrue (@float.isApproxEq st.minMs 10.0 0.01)
   @test.assertTrue (@float.isApproxEq st.medianMs 12.0 0.01)
-  @test.assertTrue (@float.isApproxEq st.p95Ms 14.0 0.01)
+  @test.assertTrue (@float.isApproxEq st.p95Ms 13.8 0.05)
   @test.assertTrue (@float.isApproxEq st.maxMs 14.0 0.01)
 
 test "abbaRoundOrder alternates forward and reverse order" =
@@ -22,11 +22,23 @@ test "parses Perceus live_allocations, stderr leak hits, RSS, checksum, and wasm
   @test.assertEq (@exec.parsePeakRssBytes "Maximum resident set size (kbytes): 4096\n" false) (Some (4096 * 1024))
   @test.assertEq (@exec.parsePeakRssBytes "  20480  maximum resident set size\n" true) (Some 20480)
   @test.assertEq (@exec.parseChecksumFromStdout "noise\ndag64_checksum=123456\n") "123456"
+  @test.assertEq (@exec.parseChecksumLine "noise\nw1_pure_cpu=872746227152\n" "w1_pure_cpu") (Some "872746227152")
+  @test.assertEq (@exec.extractLastNumericLine "note\n42\n99\n") "99"
   @test.assertEq (@exec.countWasmImports "(module (import \"env\" \"a\") (import \"env\" \"b\"))") 2
+  @test.assertEq (@exec.parseWasmToolsDumpImports "import [0] func\nimport [1] mem\n") (Some 2)
+  @test.assertEq (@exec.parseWasmToolsDumpImports "section import count 5\n") (Some 5)
 
-test "builds hierarchical-24 tky build args and mock capabilities fail cleanly when unavailable" =
+test "builds hierarchical-24 tky build args" =
   @test.assertEq (@exec.buildTkyBuildArgs "p11_app" "release") ["build", "--release", "p11_app"]
   @test.assertEq (@exec.buildTkyBuildArgs "p11_app" "dev") ["build", "--backend", "c", "p11_app"]
   @test.assertEq (@exec.buildTkyWasmArgs "p11_app" "jspi") ["build", "--target", "wasm-jspi", "--emit-js", "--release", "p11_app"]
-  @test.assertEq (@array.len (@exec.pass2RequiredApis ())) 5
-  @test.assertTrue (@str.contains (@exec.unavailableGapMessage ()) "Pass 2")
+  @test.assertEq (@exec.buildTkyBuildArgsFull "pkg" "wasm-cm" "out.wasm" true false) ["build", "--release", "--no-cache", "--target", "wasm-cm", "-o", "out.wasm", "pkg"]
+
+test "live monotonic clock and ISO UTC formatting work with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let t0 = @clock.monoNs ()
+  let t1 = @clock.monoNs ()
+  let _ = @test.assertTrue (t0 > 0 && t1 >= t0)
+  let iso = @exec.nowIsoUtc ()
+  let _ = @test.assertTrue (@str.len iso >= 19)
+  @test.assertEq (@rt.liveAllocations () - base) 0

@@ -1,10 +1,9 @@
 is_main true
 import {
   "std/platform"
-  "tky_bench/model"
   "tky_bench/blood"
   "tky_bench/dag"
-  "tky_bench/report"
-  "tky_bench/exec"
+  "tky_bench/model"
   "tky_bench/pipeline"
+  "tky_bench/report"
 }

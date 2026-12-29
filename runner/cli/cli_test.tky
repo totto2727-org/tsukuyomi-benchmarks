@@ -11,14 +11,18 @@ test "parseCliArgs parses help, version, and empty args" =
     | Ok @cli.CmdHelp -> @test.assertTrue true
     | _ -> @test.assertTrue false
 
-test "parseCliArgs parses compare, triage, generate-dag, and blood subcommands" =
-  match @cli.parseCliArgs ["compare", "--prev", "a.json", "--curr=b.json", "--out", "out.md", "--allow-cpu-mismatch", "--submit"] with
+test "parseCliArgs parses compare with --strict and --compare-mode, triage, generate-dag, and blood subcommands" =
+  match @cli.parseCliArgs ["compare", "--prev", "a.json", "--curr=b.json", "--out", "out.md", "--strict", "--allow-cpu-mismatch", "--submit"] with
     | Ok (@cli.CmdCompare a) ->
       @test.assertEq a.prevPath "a.json"
       @test.assertEq a.currPath "b.json"
       @test.assertEq a.outPath (Some "out.md")
+      @test.assertEq a.compareMode "strict"
       @test.assertEq a.allowCpuMismatch true
       @test.assertEq a.submit true
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["compare", "--prev", "a.json", "--curr", "b.json", "--compare-mode", "significant"] with
+    | Ok (@cli.CmdCompare a) -> @test.assertEq a.compareMode "significant"
     | _ -> @test.assertTrue false
   match @cli.parseCliArgs ["triage", "--report", "r.json", "--out", "s.md"] with
     | Ok (@cli.CmdTriage t) ->
@@ -36,11 +40,14 @@ test "parseCliArgs parses compare, triage, generate-dag, and blood subcommands" 
       @test.assertEq extras ["needle"]
     | _ -> @test.assertTrue false
 
-test "parseCliArgs parses run --tsukuyomi-only --dry-run and rejects invalid inputs" =
-  match @cli.parseCliArgs ["run", "--tsukuyomi-only", "--suites", "suite-core,suite-mono", "--rounds", "1", "--warmup", "0", "--dry-run", "--no-write"] with
+test "parseCliArgs parses run --tsukuyomi-only --filter --out-dir --strict --dry-run and rejects invalid inputs" =
+  match @cli.parseCliArgs ["run", "--tsukuyomi-only", "--suites", "suite-core,suite-mono", "--filter", "w1_pure_cpu", "--out-dir", "/tmp/out", "--strict", "--rounds", "1", "--warmup", "0", "--dry-run", "--no-write"] with
     | Ok (@cli.CmdRun r) ->
       @test.assertEq r.tsukuyomiOnly true
       @test.assertEq r.suitesRaw "suite-core,suite-mono"
+      @test.assertEq r.filter (Some "w1_pure_cpu")
+      @test.assertEq r.outDir (Some "/tmp/out")
+      @test.assertEq r.compareMode "strict"
       @test.assertEq r.rounds 1
       @test.assertEq r.warmup 0
       @test.assertEq r.dryRun true

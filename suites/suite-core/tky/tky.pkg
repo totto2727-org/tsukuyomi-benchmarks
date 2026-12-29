@@ -1,4 +1,5 @@
 is_main true
 import {
+  "std/float"
   "std/simd"
 }

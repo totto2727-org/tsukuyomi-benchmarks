@@ -1,4 +1,4 @@
--- Pure ABBA ordering, timing statistics, RSS/RC-leak/checksum parsers, and tky CLI arg builders (@exec)
+-- Pure ABBA ordering, timing statistics (via std/math/stats), RSS/RC-leak/checksum parsers, and tky CLI arg builders (@exec)
 
 fn round2Exec : F64 -> F64
 fn round2Exec val =
@@ -7,6 +7,9 @@ fn round2Exec val =
   else
     let r = @float.round (val * 100.0) / 100.0
     if @float.isApproxEq r 0.0 1.0e-15 then 0.0 else r
+
+pub fn round2 : F64 -> F64
+pub fn round2 val = round2Exec val
 
 pub fn toKib : Int -> F64
 pub fn toKib bytes = round2Exec (@float.fromInt bytes / 1024.0)
@@ -24,19 +27,18 @@ pub fn summarizeMs samples =
     WorkloadStats { minMs = 0.0, medianMs = 0.0, p95Ms = 0.0, maxMs = 0.0, samplesMs = @array.empty () }
   else
     let sorted = @float.sortTotalOrder samples
-    let mid = n / 2
-    let lo = @array.getOr sorted (mid - 1) 0.0
-    let hi = @array.getOr sorted mid 0.0
-    let median = if n % 2 == 1 then hi else (lo + hi) / 2.0
-    let rawP95 = @float.toInt (@float.ceil (@float.fromInt n * 0.95)) - 1
-    let p95Idx = if rawP95 < 0 then 0 else if rawP95 >= n then n - 1 else rawP95
+    let median =
+      (@stats.median samples)
+        |> catch | _ -> @array.getOr sorted (n / 2) 0.0
+    let p95 =
+      (@stats.quantile samples 0.95)
+        |> catch | _ -> @array.getOr sorted (n - 1) 0.0
     let minVal = @array.getOr sorted 0 0.0
     let maxVal = @array.getOr sorted (n - 1) 0.0
-    let p95Val = @array.getOr sorted p95Idx 0.0
     WorkloadStats {
       minMs = round2Exec minVal,
       medianMs = round2Exec median,
-      p95Ms = round2Exec p95Val,
+      p95Ms = round2Exec p95,
       maxMs = round2Exec maxVal,
       samplesMs = @array.map round2Exec samples
     }
@@ -112,8 +114,7 @@ pub fn parseLiveAllocations stdout stderr =
 
 pub fn countRcLeakStderrHits : String -> Int
 pub fn countRcLeakStderrHits stderr =
-  let needle = "PERCEUS RC LEAK"
-  countOccurrences stderr needle 0 0
+  countOccurrences stderr "PERCEUS RC LEAK" 0 0
 
 fn countOccurrences : String -> String -> Int -> Int -> Int
 fn countOccurrences hay needle start acc =
@@ -167,12 +168,55 @@ pub fn parseChecksumFromStdout : String -> String
 pub fn parseChecksumFromStdout stdout =
   let lines = @str.split stdout "\n"
   let last = lastNonEmptyLoop lines (@array.len lines - 1)
-  match @str.split last "=" with
-    | parts ->
-      if @array.len parts >= 2 then
-        @str.trim (@array.at parts (@array.len parts - 1))
-      else
-        @str.trim last
+  let parts = @str.split last "="
+  if @array.len parts >= 2 then
+    @str.trim (@array.at parts (@array.len parts - 1))
+  else
+    @str.trim last
+
+pub fn parseChecksumLine : String -> String -> Option String
+pub fn parseChecksumLine stdout key =
+  let lines = @str.split stdout "\n"
+  let prefix = key ++ "="
+  match findKeyLineLoop lines prefix 0 (@array.len lines) with
+    | Some v -> Some v
+    | None ->
+      let trimmed = @str.trim stdout
+      if @str.len trimmed == 0 then None else Some (parseChecksumFromStdout stdout)
+
+fn findKeyLineLoop : Array String -> String -> Int -> Int -> Option String
+fn findKeyLineLoop lines prefix i n =
+  if i < 0 || i >= n || i >= @array.len lines then None
+  else
+    let t = @str.trim (@array.at lines i)
+    if @str.startsWith t prefix then
+      Some (@str.trim (@str.sliceClamped t (@str.len prefix) (@str.len t)))
+    else
+      findKeyLineLoop lines prefix (i + 1) n
+
+fn isAllDigits : String -> Bool
+fn isAllDigits s =
+  @str.len s > 0 && allDigitsLoop s 0 (@str.len s)
+
+fn allDigitsLoop : String -> Int -> Int -> Bool
+fn allDigitsLoop s i n =
+  if i < 0 || i >= n then true
+  else if isAsciiDigit (@str.byteAtOr s i 0) then allDigitsLoop s (i + 1) n
+  else false
+
+pub fn extractLastNumericLine : String -> String
+pub fn extractLastNumericLine stdout =
+  let lines = @str.split stdout "\n"
+  match lastNumericLoop lines (@array.len lines - 1) with
+    | Some d -> d
+    | None -> @str.trim stdout
+
+fn lastNumericLoop : Array String -> Int -> Option String
+fn lastNumericLoop lines i =
+  if i < 0 || i >= @array.len lines then None
+  else
+    let t = @str.trim (@array.at lines i)
+    if isAllDigits t then Some t else lastNumericLoop lines (i - 1)
 
 fn lastNonEmptyLoop : Array String -> Int -> String
 fn lastNonEmptyLoop lines i =
@@ -185,6 +229,42 @@ pub fn countWasmImports : String -> Int
 pub fn countWasmImports watText =
   countOccurrences watText "(import " 0 0
 
+pub fn parseWasmToolsDumpImports : String -> Option Int
+pub fn parseWasmToolsDumpImports dumpText =
+  let lines = @str.split dumpText "\n"
+  let indexed = countIndexedImportsLoop lines 0 (@array.len lines) 0
+  if indexed > 0 then
+    Some indexed
+  else
+    let total = sumImportCountsLoop lines 0 (@array.len lines) 0
+    if total > 0 then Some total else None
+
+fn countIndexedImportsLoop : Array String -> Int -> Int -> Int -> Int
+fn countIndexedImportsLoop lines i n acc =
+  if i < 0 || i >= n || i >= @array.len lines then acc
+  else
+    let line = @array.at lines i
+    let idx = findSubstr line "import [" 0
+    countIndexedImportsLoop lines (i + 1) n (if idx >= 0 then acc + 1 else acc)
+
+fn sumImportCountsLoop : Array String -> Int -> Int -> Int -> Int
+fn sumImportCountsLoop lines i n acc =
+  if i < 0 || i >= n || i >= @array.len lines then acc
+  else
+    let line = @array.at lines i
+    let add =
+      if @str.contains line "import " then
+        let cIdx = findSubstr line "count " 0
+        if cIdx >= 0 then
+          let after = skipSpacesAndEq line (cIdx + 6) (@str.len line)
+          let digits = readDigitsAt line after (@str.len line)
+          match @str.parseInt digits with
+            | Some v -> v
+            | None -> 0
+        else 0
+      else 0
+    sumImportCountsLoop lines (i + 1) n (acc + add)
+
 pub fn buildTkyBuildArgs : String -> String -> Array String
 pub fn buildTkyBuildArgs targetPkg profile =
   let cfg = @model.tkyCliConfig ()
@@ -194,6 +274,23 @@ pub fn buildTkyBuildArgs targetPkg profile =
     ["build", "--release", targetPkg]
   else
     ["build", "--release", "--no-thin-lto", targetPkg]
+
+pub fn buildTkyBuildArgsFull : String -> String -> String -> Bool -> Bool -> Array String
+pub fn buildTkyBuildArgsFull targetPkg targetKind outputPath noCache isDev =
+  let base =
+    if isDev && targetKind == "native" then
+      ["build"]
+    else
+      ["build", "--release"]
+  let withCache = if noCache then @array.push base "--no-cache" else base
+  let withTarget =
+    if targetKind == "wasm-jspi" then
+      @array.concat withCache ["--target", "wasm-jspi", "--emit-js"]
+    else if targetKind == "wasm-cm" then
+      @array.concat withCache ["--target", "wasm-cm"]
+    else
+      withCache
+  @array.concat withTarget ["-o", outputPath, targetPkg]
 
 pub fn buildTkyWasmArgs : String -> String -> Array String
 pub fn buildTkyWasmArgs targetPkg mode =

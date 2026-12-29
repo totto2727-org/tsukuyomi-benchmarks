@@ -1,7 +1,7 @@
--- Blackbox unit tests for comparison engine and renderer (@report)
+-- Blackbox unit tests for 3-tier comparison engine and renderer (@report)
 
-fn mkCmpWk : String -> String -> String -> F64 -> Option F64 -> Option F64 -> Option @model.ArtifactSize -> @model.WorkloadResult
-fn mkCmpWk suite workload target medianMs rssKib compileMs sizeOpt =
+fn mkCmpWkFull : String -> String -> String -> F64 -> Array F64 -> Option F64 -> Option F64 -> Option @model.ArtifactSize -> String -> Bool -> Option Int -> @model.WorkloadResult
+fn mkCmpWkFull suite workload target medianMs samples rssKib compileMs sizeOpt checksum verified liveOpt =
   @model.WorkloadResult {
     suite = suite,
     workload = workload,
@@ -13,19 +13,23 @@ fn mkCmpWk suite workload target medianMs rssKib compileMs sizeOpt =
     medianMs = medianMs,
     p95Ms = medianMs,
     maxMs = Some medianMs,
-    samplesMs = [medianMs],
+    samplesMs = samples,
     peakRssBytes = None,
     peakRssKib = rssKib,
     peakRssMib = None,
     compileMs = compileMs,
     size = sizeOpt,
     sizeJustification = None,
-    checksum = "42",
-    verified = true,
-    liveAllocations = if @model.isTkyTarget target then Some 0 else None,
+    checksum = checksum,
+    verified = verified,
+    liveAllocations = liveOpt,
     rcLeakStderrHits = None,
     abbaOrder = ["tky-native", "rust-native"]
   }
+
+fn mkCmpWk : String -> String -> String -> F64 -> Option F64 -> Option F64 -> Option @model.ArtifactSize -> @model.WorkloadResult
+fn mkCmpWk suite workload target medianMs rssKib compileMs sizeOpt =
+  mkCmpWkFull suite workload target medianMs [medianMs] rssKib compileMs sizeOpt "42" true (if @model.isTkyTarget target then Some 0 else None)
 
 fn mkCmpReport : String -> Array @model.WorkloadResult -> @model.BenchmarkV2Report
 fn mkCmpReport cpuModel workloads =
@@ -88,7 +92,8 @@ test "fails closed on CPU mismatch and warns when overridden" =
     currId = "curr",
     prevPath = None,
     currPath = None,
-    allowCpuMismatch = false
+    allowCpuMismatch = false,
+    compareMode = "significant"
   }) with
     | Err msg -> @test.assertTrue (@str.contains msg "CPU model mismatch")
     | Ok _ -> @test.assertTrue false
@@ -99,7 +104,8 @@ test "fails closed on CPU mismatch and warns when overridden" =
     currId = "curr",
     prevPath = None,
     currPath = None,
-    allowCpuMismatch = true
+    allowCpuMismatch = true,
+    compareMode = "significant"
   }) with
     | Err _ -> @test.assertTrue false
     | Ok cmp ->
@@ -107,7 +113,7 @@ test "fails closed on CPU mismatch and warns when overridden" =
       let md = @report.renderComparisonReport cmp
       @test.assertTrue (@str.contains md "CPU MISMATCH OVERRIDDEN")
 
-test "computes geomean, ratios, RSS, size, compile deltas, added/removed workloads" =
+test "computes geomean, ratios, RSS, size, compile deltas, added/removed workloads in strict mode" =
   let szPrev = Some (@model.ArtifactSize {
     sizeBytesRaw = 100000,
     sizeBytesStripped = Some 90000,
@@ -147,7 +153,8 @@ test "computes geomean, ratios, RSS, size, compile deltas, added/removed workloa
     currId = "next",
     prevPath = None,
     currPath = None,
-    allowCpuMismatch = false
+    allowCpuMismatch = false,
+    compareMode = "strict"
   }) with
     | Err _ -> @test.assertTrue false
     | Ok cmp ->
@@ -168,7 +175,62 @@ test "computes geomean, ratios, RSS, size, compile deltas, added/removed workloa
         | None -> @test.assertTrue false
       let md = @report.renderComparisonReport cmp
       @test.assertTrue (@str.contains md "Executive Summary")
-      @test.assertTrue (@str.contains md "Key Improvements")
-      @test.assertTrue (@str.contains md "Key Regressions")
+      @test.assertTrue (@str.contains md "Improvements (strict)")
+      @test.assertTrue (@str.contains md "Regressions (strict)")
       @test.assertTrue (@str.contains md "mono_aos_struct_scan")
       @test.assertTrue (@str.contains md "removed_task")
+
+test "3-tier significant mode separates correctness, significant MWU, inconclusive, and noise vs strict" =
+  let szPrev = Some (@model.ArtifactSize {
+    sizeBytesRaw = 100000,
+    sizeBytesStripped = None,
+    sizeBytesZstd = None,
+    sizeBytesGzip = None,
+    sizeBytesBrotli = None,
+    wasmImportsCount = None,
+    sectionBreakdown = None
+  })
+  let szTinyCurr = Some (@model.ArtifactSize {
+    sizeBytesRaw = 102000,
+    sizeBytesStripped = None,
+    sizeBytesZstd = None,
+    sizeBytesGzip = None,
+    sizeBytesBrotli = None,
+    wasmImportsCount = None,
+    sectionBreakdown = None
+  })
+  let prev = mkCmpReport "AMD Ryzen 5 9600X" [
+    mkCmpWkFull "suite-core" "w_sig_reg" "tky-native" 100.0 [99.0, 100.0, 100.0, 101.0, 100.0] (Some 4000.0) None szPrev "1" true (Some 0),
+    mkCmpWkFull "suite-core" "w_noise" "tky-native" 100.0 [99.0, 100.0, 100.0, 101.0, 100.0] (Some 4000.0) None szPrev "1" true (Some 0),
+    mkCmpWkFull "suite-core" "w_inconc" "tky-native" 100.0 [80.0, 100.0, 120.0, 95.0, 115.0] None None None "1" true (Some 0),
+    mkCmpWkFull "suite-core" "w_leak" "tky-native" 10.0 [10.0, 10.0, 10.0, 10.0, 10.0] None None None "1" true (Some 0),
+    mkCmpWkFull "suite-core" "w_small_sig" "tky-native" 100.0 [99.0, 100.0, 101.0] None None None "1" true (Some 0)
+  ]
+  let curr = mkCmpReport "AMD Ryzen 5 9600X" [
+    mkCmpWkFull "suite-core" "w_sig_reg" "tky-native" 120.0 [119.0, 120.0, 120.0, 121.0, 120.0] (Some 4500.0) None szTinyCurr "1" true (Some 0),
+    mkCmpWkFull "suite-core" "w_noise" "tky-native" 101.0 [100.0, 101.0, 101.0, 102.0, 101.0] (Some 4050.0) None szTinyCurr "1" true (Some 0),
+    mkCmpWkFull "suite-core" "w_inconc" "tky-native" 110.0 [75.0, 110.0, 130.0, 90.0, 125.0] None None None "1" true (Some 0),
+    mkCmpWkFull "suite-core" "w_leak" "tky-native" 10.0 [10.0, 10.0, 10.0, 10.0, 10.0] None None None "1" true (Some 2),
+    mkCmpWkFull "suite-core" "w_small_sig" "tky-native" 85.0 [84.0, 85.0, 86.0] None None None "1" true (Some 0)
+  ]
+  match (
+    @report.computeRunComparison (@report.CompareInput {
+      prev = prev, curr = curr, prevId = "p", currId = "c", prevPath = None, currPath = None, allowCpuMismatch = false, compareMode = "significant"
+    }),
+    @report.computeRunComparison (@report.CompareInput {
+      prev = prev, curr = curr, prevId = "p", currId = "c", prevPath = None, currPath = None, allowCpuMismatch = false, compareMode = "strict"
+    })
+  ) with
+    | (Ok sigCmp, Ok strictCmp) ->
+      let _ = @test.assertEq sigCmp.summary.verdicts.correctness 1
+      let _ = @test.assertTrue (sigCmp.summary.verdicts.regressions >= 1)
+      let _ = @test.assertTrue (sigCmp.summary.verdicts.improvements >= 1)
+      let _ = @test.assertTrue (sigCmp.summary.verdicts.inconclusive >= 1)
+      let _ = @test.assertTrue (sigCmp.summary.verdicts.withinNoise >= 1)
+      let _ = @test.assertTrue (strictCmp.summary.verdicts.regressions > sigCmp.summary.verdicts.regressions)
+      let sigMd = @report.renderComparisonReport sigCmp
+      let _ = @test.assertTrue (@str.contains sigMd "Correctness Signals")
+      let _ = @test.assertTrue (@str.contains sigMd "Significant Regressions")
+      let _ = @test.assertTrue (@str.contains sigMd "Significant Improvements")
+      @test.assertTrue (@str.contains sigMd "Inconclusive / High-Variance")
+    | _ -> @test.assertTrue false

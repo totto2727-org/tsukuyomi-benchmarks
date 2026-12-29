@@ -1,0 +1,8 @@
+is_main false
+import {
+  "std/float"
+  "std/platform"
+  "tky_bench/dag"
+  "tky_bench/exec"
+  "tky_bench/model"
+}

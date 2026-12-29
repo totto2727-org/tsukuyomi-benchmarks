@@ -34,6 +34,10 @@ pub(all) record PipelineRunConfig {
   fairnessManifest : String,
   submit : Bool,
   allowCpuMismatch : Bool,
+  compareMode : String,
+  filter : Option String,
+  outDir : Option String,
+  noWrite : Bool,
   allowTkyCrashes : Array String,
   allowTkyBugs : Array String,
   waitLock : Bool,
@@ -42,7 +46,10 @@ pub(all) record PipelineRunConfig {
   tkyBin : Option String,
   tkyCommit : Option String,
   bloodBin : Option String,
-  benchCommit : Option String
+  benchCommit : Option String,
+  localWorker : Bool,
+  workDir : Option String,
+  rawOut : Option String
 }
 
 pub fn defaultLockPath : Unit -> String

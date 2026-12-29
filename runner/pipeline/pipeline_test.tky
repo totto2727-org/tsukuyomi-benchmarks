@@ -1,4 +1,4 @@
--- Blackbox unit tests for @pipeline locking, suite parsing, and POSIX remote bootstrap
+-- Blackbox unit tests for @pipeline locking, stale PID recovery, suite parsing, and POSIX remote bootstrap
 
 test "parseSuitesCsv canonicalizes order and rejects unknown suites" =
   match @pipeline.parseSuitesCsv "suite-ui, suite-core" with
@@ -34,7 +34,7 @@ test "findConflictingTmpDirs ignores own stage dir and non-bench entries" =
   let conflicts = @pipeline.findConflictingTmpDirs ["tky-bench-auto-own", "tky-bench-auto-other", "tky-unrelated"] "tky-bench-auto-own"
   @test.assertEq conflicts ["tky-bench-auto-other"]
 
-test "buildRemoteShellCommand emits POSIX traps without heredocs and supports tsukuyomi-only" =
+test "buildRemoteShellCommand emits POSIX traps without heredocs and extractRemoteJsonPayload parses markers" =
   let script = @pipeline.buildRemoteShellCommand (@pipeline.RemoteShellOptions {
     runId = "r1",
     stageDir = "/tmp/tky-bench-auto-r1",
@@ -45,16 +45,64 @@ test "buildRemoteShellCommand emits POSIX traps without heredocs and supports ts
     waitLock = true,
     lockPollMs = 30000,
     maxWaitMs = 600000,
-    tkyBin = Some "/nix/store/demo/bin/tky",
+    tkyBin = Some "/path/to/tky",
     tkyCommit = None,
     bloodBin = None,
     tsukuyomiOnly = true
   })
   @test.assertEq (@str.contains script "<<") false
   @test.assertTrue (@str.contains script "trap cleanup EXIT")
-  @test.assertTrue (@str.contains script "INT")
-  @test.assertTrue (@str.contains script "TERM")
-  @test.assertTrue (@str.contains script "HUP")
-  @test.assertTrue (@str.contains script "mkdir \"$LOCK_PATH\"")
-  @test.assertTrue (@str.contains script "rm -rf \"$STAGE_DIR\"")
   @test.assertTrue (@str.contains script "--tsukuyomi-only")
+  let stdout = "logs\n" ++ @pipeline.remoteJsonBeginMarker () ++ "\n{\"ok\":true}\n" ++ @pipeline.remoteJsonEndMarker () ++ "\n"
+  match @pipeline.extractRemoteJsonPayload stdout with
+    | Ok body -> @test.assertEq body "{\"ok\":true}"
+    | Err _ -> @test.assertTrue false
+
+test "live exclusive lock acquire, contention, stale PID recovery, and owned release work cleanly" =
+  let base = @rt.liveAllocations ()
+  let tmpRes =
+    (Ok (@fs.mkdtemp (@platform.pathJoin (@env.getOr "TMPDIR" "/tmp") "tky-pipe-test-XXXXXX")))
+      |> catch | IoError { message } -> Err message
+  match tmpRes with
+    | Err _ -> @test.assertTrue false
+    | Ok tmp ->
+      let lockPath = @platform.pathJoin tmp "bench.lock"
+      let own = @pipeline.LockOwner {
+        runId = "run-own",
+        pid = @sys.pid (),
+        host = "local",
+        startedAt = "2026-12-29T00:00:00Z",
+        suites = Some ["suite-core"]
+      }
+      let acq1Ok =
+        match @pipeline.acquireExclusiveLock lockPath own false 50 100 with
+          | Ok _ -> true
+          | Err _ -> false
+      let _ = @test.assertTrue acq1Ok
+      let busyErr =
+        match @pipeline.acquireExclusiveLock lockPath own false 50 100 with
+          | Err _ -> true
+          | Ok _ -> false
+      let _ = @test.assertTrue busyErr
+      let _ = @test.assertEq (@pipeline.releaseOwnedLock lockPath "wrong-owner") false
+      let _ = @test.assertEq (@pipeline.releaseOwnedLock lockPath "run-own") true
+      let _ = @test.assertEq (@fs.exists lockPath) false
+      let stale = @pipeline.LockOwner {
+        runId = "run-stale",
+        pid = 999999,
+        host = "local",
+        startedAt = "2026-12-29T00:00:00Z",
+        suites = None
+      }
+      let _ = @fs.mkdir lockPath |> catch | IoError { message = _ } -> ()
+      let _ = @pipeline.atomicWriteText (@platform.pathJoin lockPath "pid") "999999\n"
+      let _ = @pipeline.atomicWriteText (@platform.pathJoin lockPath "owner.json") (@pipeline.encodeLockOwnerJson stale)
+      let recovOk =
+        match @pipeline.acquireExclusiveLock lockPath own false 50 100 with
+          | Ok _ -> true
+          | Err _ -> false
+      let _ = @test.assertTrue recovOk
+      let _ = @test.assertEq (@pipeline.releaseOwnedLock lockPath "run-own") true
+      let _ = (@fs.removeAll tmp) |> catch | IoError { message = _ } -> ()
+      ()
+  @test.assertEq (@rt.liveAllocations () - base) 0

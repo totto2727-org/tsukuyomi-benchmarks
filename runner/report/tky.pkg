@@ -2,6 +2,7 @@ is_main false
 import {
   "std/float"
   "std/math"
+  "std/math/stats"
   "std/platform"
   "tky_bench/model"
 }

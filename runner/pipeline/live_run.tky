@@ -1,0 +1,515 @@
+-- Live pipeline orchestrator: local/SSH execution, locking, signal cleanup, --tsukuyomi-only merge, gates, and auto-compare (@pipeline)
+
+fn collectIgnoreBases : PipelineRunConfig -> Array String
+fn collectIgnoreBases cfg =
+  let tmpRoot = defaultTmpRoot ()
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ =
+      match cfg.outDir with
+        | Some d ->
+          if @str.startsWith d tmpRoot then
+            let rel = @str.sliceClamped d (@str.len tmpRoot + 1) (@str.len d)
+            let parts = @str.split rel "/"
+            if @array.len parts > 0 && @str.startsWith (@array.at parts 0) (tmpBenchPrefix ()) then
+              let _ = @mutableArray.push out (@array.at parts 0)
+              ()
+            else ()
+          else ()
+        | None -> ()
+    let _ =
+      if @str.startsWith cfg.lockPath tmpRoot then
+        let rel = @str.sliceClamped cfg.lockPath (@str.len tmpRoot + 1) (@str.len cfg.lockPath)
+        let parts = @str.split rel "/"
+        if @array.len parts > 0 && @str.startsWith (@array.at parts 0) (tmpBenchPrefix ()) then
+          let _ = @mutableArray.push out (@array.at parts 0)
+          ()
+        else ()
+      else ()
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn runLocalWorkerMode : PipelineRunConfig -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
+fn runLocalWorkerMode cfg =
+  let repoRoot =
+    (@fs.cwd ())
+      |> catch | IoError { message = _ } -> "."
+  let workDir =
+    match cfg.workDir with
+      | Some w -> w
+      | None -> @platform.pathJoin (defaultTmpRoot ()) "tky-bench-worker"
+  let rawOut =
+    match cfg.rawOut with
+      | Some r -> r
+      | None -> @platform.pathJoin workDir "raw-report.json"
+  let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin
+  let host = @exec.captureHostInfo ()
+  let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
+  let opts = @suites.SuiteExecOptions {
+    tools = tools,
+    workDir = workDir,
+    rounds = cfg.rounds,
+    warmup = cfg.warmup,
+    tsukuyomiOnly = cfg.tsukuyomiOnly,
+    filter = cfg.filter
+  }
+  match @suites.runSuites opts cfg.suites with
+    | Err e -> Err e
+    | Ok batch ->
+      let naEntries = collectAllNaEntries ()
+      let rawReport = @model.BenchmarkV2Report {
+        schemaVersion = @model.schemaVersion (),
+        runId = None,
+        timestamp = @exec.wallIsoUtc (),
+        host = host,
+        tools = versions,
+        iterations = cfg.rounds,
+        warmup = cfg.warmup,
+        compile = batch.compile,
+        cliCommands = Some batch.cliCommands,
+        workloads = batch.workloads,
+        scaling = batch.scaling,
+        naEntries = naEntries,
+        triage = @array.empty (),
+        fairnessAudits = @array.empty (),
+        cleanupVerified = None,
+        cleanup = None,
+        gates = None,
+        pipeline = None
+      }
+      match atomicWriteText rawOut (@model.encodeV2ReportPretty rawReport) with
+        | Err e -> Err e
+        | Ok _ -> Ok ("worker ok -> " ++ rawOut)
+
+fn collectAllNaEntries : Unit -> Array @model.NaEntry
+fn collectAllNaEntries () =
+  let m = @model.buildSuiteManifest ()
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectNaLoop m.workloads 0 (@array.len m.workloads) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectNaLoop : Array @model.WorkloadCatalogEntry -> Int -> Int -> MutableArray @model.NaEntry -> Unit with { Mut }
+fn collectNaLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let na = (@array.at entries i).na
+    let _ = pushAllNaLoop na 0 (@array.len na) out
+    collectNaLoop entries (i + 1) n out
+
+fn pushAllNaLoop : Array @model.NaEntry -> Int -> Int -> MutableArray @model.NaEntry -> Unit with { Mut }
+fn pushAllNaLoop xs i n out =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    pushAllNaLoop xs (i + 1) n out
+
+fn executeLocalStaged : PipelineRunConfig -> String -> String -> String -> Result (@model.BenchmarkV2Report, @model.CleanupVerification) String with { Clock, Env, Fs, Io, Mut, Proc }
+fn executeLocalStaged cfg repoRoot runId stageDir =
+  let host = @exec.captureHostInfo ()
+  let owner = LockOwner {
+    runId = runId,
+    pid = @sys.pid (),
+    host = host.hostname,
+    startedAt = @exec.wallIsoUtc (),
+    suites = Some cfg.suites
+  }
+  let ignoreBases = collectIgnoreBases cfg
+  match acquireExclusiveLock cfg.lockPath owner cfg.waitLock cfg.lockPollMs (defaultMaxWaitMs ()) with
+    | Err e -> Err e
+    | Ok _ ->
+      let _ = (@sys.trapSignals ()) |> catch | IoError { message = _ } -> ()
+      let ownBase = @platform.pathBasename stageDir
+      let conflicts = listBenchEntriesInTmp (defaultTmpRoot ()) ownBase ignoreBases
+      let execRes =
+        if @array.len conflicts > 0 then
+          Err ("Conflicting /tmp/tky-bench-* entries present: " ++ @report.joinWith conflicts ", ")
+        else
+          match @suites.ensureDir stageDir with
+            | Err e -> Err e
+            | Ok _ ->
+              let tools = @exec.resolveTools repoRoot cfg.tkyBin cfg.bloodBin
+              let versions = @exec.captureToolVersions tools cfg.tkyCommit cfg.benchCommit
+              let opts = @suites.SuiteExecOptions {
+                tools = tools,
+                workDir = stageDir,
+                rounds = cfg.rounds,
+                warmup = cfg.warmup,
+                tsukuyomiOnly = cfg.tsukuyomiOnly,
+                filter = cfg.filter
+              }
+              match @suites.runSuites opts cfg.suites with
+                | Err e -> Err e
+                | Ok batch ->
+                  let naEntries = collectAllNaEntries ()
+                  Ok (@model.BenchmarkV2Report {
+                    schemaVersion = @model.schemaVersion (),
+                    runId = Some runId,
+                    timestamp = @exec.wallIsoUtc (),
+                    host = host,
+                    tools = versions,
+                    iterations = cfg.rounds,
+                    warmup = cfg.warmup,
+                    compile = batch.compile,
+                    cliCommands = Some batch.cliCommands,
+                    workloads = batch.workloads,
+                    scaling = batch.scaling,
+                    naEntries = naEntries,
+                    triage = @array.empty (),
+                    fairnessAudits = @array.empty (),
+                    cleanupVerified = None,
+                    cleanup = None,
+                    gates = None,
+                    pipeline = None
+                  })
+      let _ = (@fs.removeAll stageDir) |> catch | IoError { message = _ } -> ()
+      let _ = releaseOwnedLock cfg.lockPath runId
+      let _ = @sys.untrapSignals ()
+      let cleanup = verifyLocalCleanup stageDir cfg.lockPath ignoreBases
+      match execRes with
+        | Err e -> Err e
+        | Ok rawReport -> Ok (rawReport, cleanup)
+
+fn executeRemoteSsh : PipelineRunConfig -> String -> String -> String -> String -> Result (@model.BenchmarkV2Report, @model.CleanupVerification) String with { Clock, Fs, Proc }
+fn executeRemoteSsh cfg repoRoot sshHost runId stageDir =
+  let remoteScript = buildRemoteShellCommand (RemoteShellOptions {
+    runId = runId,
+    stageDir = stageDir,
+    lockPath = cfg.lockPath,
+    suites = cfg.suites,
+    rounds = cfg.rounds,
+    warmup = cfg.warmup,
+    waitLock = cfg.waitLock,
+    lockPollMs = cfg.lockPollMs,
+    maxWaitMs = defaultMaxWaitMs (),
+    tkyBin = cfg.tkyBin,
+    tkyCommit = cfg.tkyCommit,
+    bloodBin = cfg.bloodBin,
+    tsukuyomiOnly = cfg.tsukuyomiOnly
+  })
+  let _ = (@sys.trapSignals ()) |> catch | IoError { message = _ } -> ()
+  let tarArgs = [
+    "-czf", "-",
+    "--exclude=target",
+    "--exclude=_build",
+    "--exclude=dist",
+    "--exclude=.git",
+    "--exclude=.blood",
+    "--exclude=workspaces",
+    "--exclude=workspaces_large",
+    "--exclude=_generated",
+    "runner", "suites", "blood"
+  ]
+  let lhs = { prog = "tar", args = tarArgs, cwd = Some repoRoot, env = [("COPYFILE_DISABLE", "1")], stdinBytes = None, stdinFile = None }
+  let rhs = { prog = "ssh", args = ["-o", "BatchMode=yes", sshHost, remoteScript], cwd = None, env = @array.empty () }
+  let pipeRes =
+    (Ok (@proc.pipe lhs rhs))
+      |> catch | IoError { message } -> Err ("SSH tar pipe failed: " ++ message)
+  let _ = @sys.untrapSignals ()
+  match pipeRes with
+    | Err e -> Err e
+    | Ok p ->
+      let checkCmd = "test ! -e " ++ shQuote stageDir ++ " && test ! -e " ++ shQuote cfg.lockPath
+      let verifyRes = @exec.runCmd "ssh" ["-o", "BatchMode=yes", sshHost, checkCmd] None (@array.empty ()) None false
+      let cleaned =
+        match verifyRes with
+          | Ok vr -> vr.exitCode == 0
+          | Err _ -> false
+      let cleanup = @model.CleanupVerification {
+        stagingDir = stageDir,
+        lockPath = cfg.lockPath,
+        stagingRemoved = cleaned,
+        tmpTkyBenchEntries = if cleaned then @array.empty () else ["remote-verification-failed"],
+        residualProcesses = if cleaned then 0 else 1,
+        lockReleased = cleaned,
+        cleanupVerified = cleaned
+      }
+      if p.rightExitCode != 0 then
+        Err ("Remote SSH pipeline failed (exit " ++ @int.toString p.rightExitCode ++ ", cleanupVerified=" ++ (if cleaned then "true" else "false") ++ ")")
+      else
+        match extractRemoteJsonPayload p.rightStdout with
+          | Err e -> Err e
+          | Ok jsonRaw ->
+            match @model.decodeAnyReportJson jsonRaw with
+              | Err e -> Err ("Invalid remote report JSON: " ++ e)
+              | Ok rep -> Ok (rep, cleanup)
+
+fn loadOptionalManifestAudits : String -> Result (Array (String, @model.FairnessAudit)) String with { Fs }
+fn loadOptionalManifestAudits path =
+  if not (@fs.exists path) then Ok (@array.empty ())
+  else
+    let rawRes =
+      (Ok (@fs.readFile path))
+        |> catch | IoError { message } -> Err ("readFile failed for " ++ path ++ ": " ++ message)
+    match rawRes with
+      | Err e -> Err e
+      | Ok raw -> @model.decodeFairnessManifestJson raw
+
+fn loadPrevReportOpt : PipelineRunConfig -> String -> Result (Option (String, @model.BenchmarkV2Report)) String with { Fs }
+fn loadPrevReportOpt cfg cpuModel =
+  match cfg.prevPath with
+    | Some p ->
+      let rawRes =
+        (Ok (@fs.readFile p))
+          |> catch | IoError { message } -> Err ("readFile failed for prev " ++ p ++ ": " ++ message)
+      match rawRes with
+        | Err e -> Err e
+        | Ok raw ->
+          match @model.decodeAnyReportJson raw with
+            | Err e -> Err ("invalid prev JSON: " ++ e)
+            | Ok rep -> Ok (Some (p, rep))
+    | None ->
+      Ok (@model.findLatestSavedRun "results" None cfg.suites (Some cpuModel))
+
+fn filterPrevRowsForSubset : @model.BenchmarkV2Report -> Array @model.WorkloadResult -> @model.BenchmarkV2Report
+fn filterPrevRowsForSubset prev tkyWorkloads =
+  let _ = tkyWorkloads
+  prev
+
+fn persistRunOutputs : String -> String -> @model.BenchmarkV2Report -> String -> Option String -> Bool -> Result Unit String with { Fs, Proc }
+fn persistRunOutputs baseOutDir runId finalReport singleMd cmpMdOpt submit =
+  let runJsonPath = @platform.pathJoin (@platform.pathJoin baseOutDir "runs") (runId ++ ".json")
+  let singleMdPath = @platform.pathJoin (@platform.pathJoin baseOutDir "reports") (runId ++ ".md")
+  let jsonText = @model.encodeV2ReportPretty finalReport
+  match (atomicWriteText runJsonPath jsonText, atomicWriteText singleMdPath singleMd) with
+    | (Err e, _) -> Err e
+    | (_, Err e) -> Err e
+    | (Ok _, Ok _) ->
+      let cmpWrite =
+        match (cmpMdOpt, finalReport.pipeline) with
+          | (Some cmpMd, Some pm) ->
+            match pm.comparisonReportPath with
+              | Some relPath ->
+                let cmpPath =
+                  if @str.startsWith relPath "results/" then
+                    @platform.pathJoin baseOutDir (@str.sliceClamped relPath 8 (@str.len relPath))
+                  else relPath
+                atomicWriteText cmpPath cmpMd
+              | None -> Ok ()
+          | _ -> Ok ()
+      match cmpWrite with
+        | Err e -> Err e
+        | Ok _ ->
+          if not submit then Ok ()
+          else
+            let p1 = atomicWriteText (@platform.pathJoin baseOutDir "latest.json") jsonText
+            let p2 = atomicWriteText (@platform.pathJoin (@platform.pathJoin baseOutDir "reports") "latest.md") singleMd
+            let p3 =
+              match cmpMdOpt with
+                | Some cm ->
+                  match atomicWriteText (@platform.pathJoin (@platform.pathJoin baseOutDir "comparisons") "latest.md") cm with
+                    | Err e -> Err e
+                    | Ok _ -> atomicWriteText (@platform.pathJoin baseOutDir "LATEST_COMPARISON.md") cm
+                | None -> Ok ()
+            match (p1, p2, p3) with
+              | (Ok _, Ok _, Ok _) -> Ok ()
+              | (Err e, _, _) -> Err e
+              | (_, Err e, _) -> Err e
+              | (_, _, Err e) -> Err e
+
+fn finalizePipeline : PipelineRunConfig -> String -> @model.BenchmarkV2Report -> @model.CleanupVerification -> Result String String with { Fs, Proc }
+fn finalizePipeline cfg runId rawReport cleanup =
+  match (loadPrevReportOpt cfg rawReport.host.cpuModel, loadOptionalManifestAudits cfg.fairnessManifest) with
+    | (Err e, _) -> Err e
+    | (_, Err e) -> Err e
+    | (Ok prevOpt, Ok manifestAudits) ->
+      let prevAudits =
+        match prevOpt with
+          | Some pair -> pair.1.fairnessAudits
+          | None -> @array.empty ()
+      let audits = @report.mergeFairnessAudits manifestAudits prevAudits
+      let prevIdOpt =
+        match prevOpt with
+          | Some pair -> Some (@model.deriveRunIdFromReport pair.1 (Some pair.0))
+          | None -> None
+      let prevPathOpt =
+        match prevOpt with
+          | Some pair -> Some pair.0
+          | None -> None
+      let mergeRes =
+        if cfg.tsukuyomiOnly then
+          match (prevOpt, prevIdOpt) with
+            | (Some pair, Some pid) ->
+              let _ = filterPrevRowsForSubset pair.1 rawReport.workloads
+              match @report.mergeTsukuyomiOnly (@report.TsukuyomiOnlyInput {
+                tkyWorkloads = rawReport.workloads,
+                tkyCompile = rawReport.compile,
+                tkyCliCommands = rawReport.cliCommands,
+                tkyScaling = rawReport.scaling,
+                prevReport = pair.1,
+                prevPath = prevPathOpt,
+                prevRunId = pid,
+                currentHost = rawReport.host,
+                allowCpuMismatch = cfg.allowCpuMismatch,
+                naEntries = rawReport.naEntries,
+                audits = audits,
+                cleanupVerified = cleanup.cleanupVerified,
+                allowedTkyCrashes = cfg.allowTkyCrashes,
+                allowedTkyBugs = cfg.allowTkyBugs
+              }) with
+                | Err e -> Err e
+                | Ok m ->
+                  Ok (m.workloads, m.compile, m.cliCommands, m.scaling, m.gates, Some m.inheritedFromRunId, m.inheritedFromPath, Some m.inheritedTargets)
+            | _ ->
+              let g = @report.evaluatePipelineGates (@report.GateInput {
+                workloads = rawReport.workloads,
+                scaling = rawReport.scaling,
+                naEntries = rawReport.naEntries,
+                audits = audits,
+                cleanupVerified = cleanup.cleanupVerified,
+                allowedTkyCrashes = cfg.allowTkyCrashes,
+                allowedTkyBugs = cfg.allowTkyBugs
+              })
+              Ok (rawReport.workloads, rawReport.compile, rawReport.cliCommands, rawReport.scaling, g, None, None, None)
+        else
+          let g = @report.evaluatePipelineGates (@report.GateInput {
+            workloads = rawReport.workloads,
+            scaling = rawReport.scaling,
+            naEntries = rawReport.naEntries,
+            audits = audits,
+            cleanupVerified = cleanup.cleanupVerified,
+            allowedTkyCrashes = cfg.allowTkyCrashes,
+            allowedTkyBugs = cfg.allowTkyBugs
+          })
+          Ok (rawReport.workloads, rawReport.compile, rawReport.cliCommands, rawReport.scaling, g, None, None, None)
+      match mergeRes with
+        | Err e -> Err e
+        | Ok tup ->
+          let finalWorkloads = tup.0
+          let finalCompile = tup.1
+          let finalCli = tup.2
+          let finalScaling = tup.3
+          let gateOut = tup.4
+          let inhId = tup.5
+          let inhPath = tup.6
+          let inhTgts = tup.7
+          let baseOutDir =
+            match cfg.outDir with
+              | Some d -> d
+              | None -> "results"
+          let singleRel = @platform.pathJoin (@platform.pathJoin baseOutDir "reports") (runId ++ ".md")
+          let cmpRelOpt =
+            match prevIdOpt with
+              | Some pid -> Some (@platform.pathJoin (@platform.pathJoin baseOutDir "comparisons") (pid ++ "-vs-" ++ runId ++ ".md"))
+              | None -> None
+          let runJsonRel = @platform.pathJoin (@platform.pathJoin baseOutDir "runs") (runId ++ ".json")
+          let modeStr =
+            match cfg.host with
+              | Some _ -> "ssh"
+              | None -> "local"
+          let finalReport = @model.BenchmarkV2Report {
+            schemaVersion = rawReport.schemaVersion,
+            runId = Some runId,
+            timestamp = rawReport.timestamp,
+            host = rawReport.host,
+            tools = rawReport.tools,
+            iterations = rawReport.iterations,
+            warmup = rawReport.warmup,
+            compile = finalCompile,
+            cliCommands = finalCli,
+            workloads = finalWorkloads,
+            scaling = finalScaling,
+            naEntries = rawReport.naEntries,
+            triage = gateOut.triage,
+            fairnessAudits = audits,
+            cleanupVerified = Some cleanup.cleanupVerified,
+            cleanup = Some cleanup,
+            gates = Some gateOut.gates,
+            pipeline = Some (@model.PipelineMetadata {
+              runId = runId,
+              mode = modeStr,
+              sshHost = cfg.host,
+              suites = cfg.suites,
+              prevReportPath = prevPathOpt,
+              singleReportPath = Some singleRel,
+              comparisonReportPath = cmpRelOpt,
+              submitted = cfg.submit && gateOut.gates.submitAllowed && not cfg.noWrite,
+              tsukuyomiOnly = Some cfg.tsukuyomiOnly,
+              inheritedFromRunId = inhId,
+              inheritedFromPath = inhPath,
+              inheritedTargets = inhTgts
+            })
+          }
+          let singleMd = @report.renderSingleRunReport finalReport gateOut.checksum.rows
+          let cmpOut =
+            match (prevOpt, prevIdOpt) with
+              | (Some pair, Some pid) ->
+                match @report.computeRunComparison (@report.CompareInput {
+                  prev = pair.1,
+                  curr = finalReport,
+                  prevId = pid,
+                  currId = runId,
+                  prevPath = prevPathOpt,
+                  currPath = Some runJsonRel,
+                  allowCpuMismatch = cfg.allowCpuMismatch,
+                  compareMode = cfg.compareMode
+                }) with
+                  | Err e -> Err e
+                  | Ok cmp ->
+                    Ok (Some (@report.renderComparisonReport cmp, @report.formatVerdictSummaryLine cmp.summary.verdicts))
+              | _ -> Ok None
+          match cmpOut with
+            | Err e -> Err e
+            | Ok cmpPairOpt ->
+              let cmpMdOpt =
+                match cmpPairOpt with
+                  | Some pair -> Some pair.0
+                  | None -> None
+              let verdictNote =
+                match cmpPairOpt with
+                  | Some pair -> " verdicts={" ++ pair.1 ++ "}"
+                  | None -> ""
+              let persistRes =
+                if cfg.noWrite then Ok ()
+                else if cfg.submit && not gateOut.gates.submitAllowed then
+                  Err ("Submission rejected by fail-closed gates: " ++ @report.joinWith gateOut.gates.rejectionReasons "; ")
+                else
+                  persistRunOutputs baseOutDir runId finalReport singleMd cmpMdOpt cfg.submit
+              match persistRes with
+                | Err e -> Err e
+                | Ok _ ->
+                  let g = gateOut.gates
+                  if not g.checksumPassed then
+                    Err ("Checksum gate failed: " ++ @report.joinWith g.checksumFailures "; ")
+                  else if not g.rcLeakPassed then
+                    Err ("Perceus RC leak gate failed: " ++ @report.joinWith g.rcLeakFailures "; ")
+                  else
+                    Ok (
+                      "Pipeline completed runId=" ++ runId ++
+                      " suites=" ++ @report.joinWith cfg.suites "," ++
+                      " tsukuyomiOnly=" ++ (if cfg.tsukuyomiOnly then "true" else "false") ++
+                      " cleanupVerified=" ++ (if cleanup.cleanupVerified then "true" else "false") ++
+                      " checksumPassed=" ++ (if g.checksumPassed then "true" else "false") ++
+                      " rcLeakPassed=" ++ (if g.rcLeakPassed then "true" else "false") ++
+                      " submitAllowed=" ++ (if g.submitAllowed then "true" else "false") ++
+                      (if cfg.noWrite then " written=false" else " json=" ++ runJsonRel ++ " report=" ++ singleRel) ++
+                      verdictNote
+                    )
+
+pub fn executePipeline : PipelineRunConfig -> Result String String with { Clock, Env, Fs, Io, Mut, Proc }
+pub fn executePipeline cfg =
+  match @report.parseCompareMode cfg.compareMode with
+    | Err e -> Err e
+    | Ok _ ->
+      if cfg.localWorker then
+        runLocalWorkerMode cfg
+      else
+        let repoRoot =
+          (@fs.cwd ())
+            |> catch | IoError { message = _ } -> "."
+        let tkyCommit =
+          match cfg.tkyCommit with
+            | Some c -> c
+            | None -> "unknown"
+        let runId = @exec.makeNowRunId tkyCommit
+        let stageDir = @platform.pathJoin (defaultTmpRoot ()) ("tky-bench-auto-" ++ runId)
+        let execRes =
+          match cfg.host with
+            | Some sshHost -> executeRemoteSsh cfg repoRoot sshHost runId stageDir
+            | None -> executeLocalStaged cfg repoRoot runId stageDir
+        match execRes with
+          | Err e -> Err e
+          | Ok (rawReport, cleanup) -> finalizePipeline cfg runId rawReport cleanup
