@@ -1,0 +1,604 @@
+-- Pure Tsukuyomi SVG chart primitives with opaque GitHub light/dark-safe cards (@report)
+
+pub(all) record ChartFile {
+  filename : String,
+  title : String,
+  subtitle : String,
+  svg : String
+}
+
+pub(all) record BarItem {
+  label : String,
+  target : String,
+  value : F64,
+  innerValue : Option F64,
+  valueText : String,
+  highlight : Bool
+}
+
+pub(all) record BarGroup {
+  title : String,
+  items : Array BarItem
+}
+
+pub(all) record ChartMeta {
+  title : String,
+  subtitle : String,
+  metaLine : String,
+  footerLine : String,
+  unitLabel : String,
+  isSizeKiB : Bool,
+  legendTargets : Array String,
+  hasInnerBar : Bool,
+  innerLegend : String,
+  outerLegend : String
+}
+
+pub(all) record LineSeries {
+  target : String,
+  label : String,
+  points : Array (F64, F64),
+  rangeText : String,
+  speedupText : String,
+  highlight : Bool
+}
+
+pub fn canvasWidth : Unit -> Int
+pub fn canvasWidth () = 920
+
+pub fn pushStrList : MutableArray String -> Array String -> Int -> Int -> Unit with { Mut }
+pub fn pushStrList out xs i n =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    pushStrList out xs (i + 1) n
+
+fn xmlEscapeLoop : String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn xmlEscapeLoop s i n buf =
+  if i < 0 || i >= n then ()
+  else
+    let ch = @str.byteAtOr s i 0
+    let _ =
+      if ch == 38 then @mutableBuffer.pushStr buf "&amp;"
+      else if ch == 60 then @mutableBuffer.pushStr buf "&lt;"
+      else if ch == 62 then @mutableBuffer.pushStr buf "&gt;"
+      else if ch == 34 then @mutableBuffer.pushStr buf "&quot;"
+      else if ch == 39 then @mutableBuffer.pushStr buf "&apos;"
+      else @mutableBuffer.pushByte buf ch
+    xmlEscapeLoop s (i + 1) n buf
+
+pub fn xmlEscape : String -> String
+pub fn xmlEscape s =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = xmlEscapeLoop s 0 (@str.len s) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+pub fn log10Safe : F64 -> Option F64
+pub fn log10Safe x =
+  match lnSafe x with
+    | Some lv -> Some (lv / 2.302585092994046)
+    | None -> None
+
+pub fn formatFixed1 : F64 -> String
+pub fn formatFixed1 x =
+  if not (@float.isFinite x) then
+    "0.0"
+  else
+    let absX = @float.abs x
+    if absX > 9.0e13 then
+      @float.toString x
+    else
+      let scaled = @float.toInt (@float.round (absX * 10.0))
+      let whole = scaled / 10
+      let frac = scaled % 10
+      let sign = if x < 0.0 && scaled != 0 then "-" else ""
+      sign ++ @int.toString whole ++ "." ++ @int.toString frac
+
+pub fn fmtSvgCoord : F64 -> String
+pub fn fmtSvgCoord x = formatFixed1 x
+
+pub fn formatKiBCompact : Int -> String
+pub fn formatKiBCompact bytes =
+  if bytes < 1024 then
+    formatIntCommas bytes ++ " B"
+  else if bytes < 1048576 then
+    formatFixed1 (@float.fromInt bytes / 1024.0) ++ " KiB"
+  else
+    formatFixed2 (@float.fromInt bytes / 1048576.0) ++ " MiB"
+
+pub fn formatKiBShort : Int -> String
+pub fn formatKiBShort bytes =
+  if bytes < 1024 then
+    @int.toString bytes ++ "B"
+  else if bytes < 1048576 then
+    formatFixed1 (@float.fromInt bytes / 1024.0) ++ "K"
+  else
+    formatFixed2 (@float.fromInt bytes / 1048576.0) ++ "M"
+
+pub fn formatMsLabel : F64 -> String
+pub fn formatMsLabel v =
+  if not (@float.isFinite v) then "0.00 ms"
+  else if v >= 1000.0 then formatIntCommas (@float.toInt (@float.round v)) ++ " ms"
+  else formatFixed2 v ++ " ms"
+
+pub fn targetColor : String -> String
+pub fn targetColor target =
+  if target == "tky-native" || target == "tky-wasm-cm" then "#4f46e5"
+  else if target == "tky-wasm-jspi" then "#0284c7"
+  else if target == "rust-native" || target == "rust-wasm32-wasip2" then "#ea580c"
+  else if target == "go-native" then "#0891b2"
+  else if target == "moonbit-native" || target == "moonbit-wasm-gc" then "#c026d3"
+  else if target == "blood-native" || target == "blood-wasm" then "#dc2626"
+  else if target == "js-node" then "#65a30d"
+  else if target == "nsh-native" then "#d97706"
+  else "#64748b"
+
+pub fn targetDisplayName : String -> String
+pub fn targetDisplayName target =
+  if target == "tky-native" then "Tsukuyomi"
+  else if target == "tky-wasm-cm" then "Tsukuyomi Wasm (CM)"
+  else if target == "tky-wasm-jspi" then "Tsukuyomi Wasm (JSPI)"
+  else if target == "rust-native" then "Rust"
+  else if target == "rust-wasm32-wasip2" then "Rust Wasm"
+  else if target == "go-native" then "Go"
+  else if target == "moonbit-native" then "MoonBit"
+  else if target == "moonbit-wasm-gc" then "MoonBit Wasm-GC"
+  else if target == "blood-native" then "Blood"
+  else if target == "blood-wasm" then "Blood Wasm"
+  else if target == "js-node" then "Node.js"
+  else if target == "nsh-native" then "NSH (Rust UI)"
+  else target
+
+fn svgStyleBlock : Unit -> String
+fn svgStyleBlock () =
+  joinWith [
+    "<style>",
+    "  text { font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Helvetica, Arial, sans-serif; }",
+    "  .num { font-variant-numeric: tabular-nums; }",
+    "  .title { font-size: 18px; font-weight: 700; fill: #0f172a; }",
+    "  .subtitle { font-size: 12px; font-weight: 400; fill: #475569; }",
+    "  .meta { font-size: 11px; font-weight: 400; fill: #64748b; }",
+    "  .section { font-size: 13px; font-weight: 700; fill: #0f172a; }",
+    "  .group { font-size: 12px; font-weight: 600; fill: #0f172a; }",
+    "  .label { font-size: 11px; font-weight: 400; fill: #334155; }",
+    "  .label-hi { font-size: 11px; font-weight: 700; fill: #0f172a; }",
+    "  .val { font-size: 11px; font-weight: 400; fill: #334155; }",
+    "  .val-hi { font-size: 11px; font-weight: 700; fill: #0f172a; }",
+    "  .tick { font-size: 10px; font-weight: 500; fill: #64748b; }",
+    "  .legend { font-size: 11px; font-weight: 500; fill: #334155; }",
+    "  .footer { font-size: 10px; font-weight: 400; fill: #64748b; }",
+    "</style>"
+  ] "\n"
+
+fn svgOpenLines : Int -> String -> Array String
+fn svgOpenLines totalH ariaLabel =
+  let wStr = @int.toString (canvasWidth ())
+  let hStr = @int.toString totalH
+  let cardW = @int.toString (canvasWidth () - 2)
+  let cardH = @int.toString (totalH - 2)
+  let esc = xmlEscape ariaLabel
+  [
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " ++ wStr ++ " " ++ hStr ++ "\" width=\"" ++ wStr ++ "\" height=\"" ++ hStr ++ "\" role=\"img\" aria-label=\"" ++ esc ++ "\">",
+    "<title>" ++ esc ++ "</title>",
+    svgStyleBlock (),
+    "<rect x=\"1\" y=\"1\" width=\"" ++ cardW ++ "\" height=\"" ++ cardH ++ "\" rx=\"12\" fill=\"#ffffff\" stroke=\"#d0d7de\" stroke-width=\"1.5\"/>"
+  ]
+
+fn headerLines : ChartMeta -> Array String
+fn headerLines meta =
+  [
+    "<text x=\"28\" y=\"34\" class=\"title\">" ++ xmlEscape meta.title ++ "</text>",
+    "<text x=\"28\" y=\"54\" class=\"subtitle\">" ++ xmlEscape meta.subtitle ++ "</text>",
+    "<text x=\"28\" y=\"72\" class=\"meta\">" ++ xmlEscape meta.metaLine ++ "</text>",
+    "<line x1=\"28\" y1=\"82\" x2=\"892\" y2=\"82\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>"
+  ]
+
+fn legendItemWidth : String -> Int
+fn legendItemWidth label = 18 + @str.len label * 7 + 16
+
+fn layoutLegendLoop : Array String -> Int -> Int -> Int -> Int -> Int -> MutableArray String -> Int with { Mut }
+fn layoutLegendLoop targets i n x y maxW out =
+  if i < 0 || i >= n || i >= @array.len targets then y + 20
+  else
+    let tgt = @array.at targets i
+    let name = targetDisplayName tgt
+    let itemW = legendItemWidth name
+    let (drawX, drawY) =
+      if x > 28 && x + itemW > maxW then (28, y + 20)
+      else (x, y)
+    let color = targetColor tgt
+    let _ = @mutableArray.push out ("<rect x=\"" ++ @int.toString drawX ++ "\" y=\"" ++ @int.toString drawY ++ "\" width=\"12\" height=\"12\" rx=\"3\" fill=\"" ++ color ++ "\"/>")
+    let _ = @mutableArray.push out ("<text x=\"" ++ @int.toString (drawX + 17) ++ "\" y=\"" ++ @int.toString (drawY + 10) ++ "\" class=\"legend\">" ++ xmlEscape name ++ "</text>")
+    layoutLegendLoop targets (i + 1) n (drawX + itemW) drawY maxW out
+
+fn renderLegendBlock : ChartMeta -> Int -> (Array String, Int)
+fn renderLegendBlock meta startY =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let endY = layoutLegendLoop meta.legendTargets 0 (@array.len meta.legendTargets) 28 startY 892 out
+    let nextY =
+      if meta.hasInnerBar then
+        let keyY = endY + 2
+        let _ = @mutableArray.push out ("<rect x=\"28\" y=\"" ++ @int.toString keyY ++ "\" width=\"14\" height=\"10\" rx=\"2\" fill=\"#64748b\" fill-opacity=\"1.0\"/>")
+        let _ = @mutableArray.push out ("<text x=\"47\" y=\"" ++ @int.toString (keyY + 9) ++ "\" class=\"meta\">Solid = " ++ xmlEscape meta.innerLegend ++ "</text>")
+        let offset = 47 + (8 + @str.len meta.innerLegend) * 6 + 18
+        let _ = @mutableArray.push out ("<rect x=\"" ++ @int.toString offset ++ "\" y=\"" ++ @int.toString keyY ++ "\" width=\"14\" height=\"10\" rx=\"2\" fill=\"#64748b\" fill-opacity=\"0.24\" stroke=\"#64748b\" stroke-opacity=\"0.7\" stroke-width=\"1\"/>")
+        let _ = @mutableArray.push out ("<text x=\"" ++ @int.toString (offset + 19) ++ "\" y=\"" ++ @int.toString (keyY + 9) ++ "\" class=\"meta\">Tinted = " ++ xmlEscape meta.outerLegend ++ "</text>")
+        keyY + 22
+      else
+        endY
+    let lines = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    (lines, nextY))
+
+fn msLadder : Unit -> Array F64
+fn msLadder () =
+  [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0]
+
+fn kibLadder : Unit -> Array F64
+fn kibLadder () =
+  [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1024.0, 2048.0, 5120.0, 10240.0, 20480.0, 51200.0]
+
+fn scanItemsMinMax : Array BarItem -> Int -> Int -> (F64, F64, Bool) -> (F64, F64, Bool)
+fn scanItemsMinMax items i n acc =
+  if i < 0 || i >= n || i >= @array.len items then acc
+  else
+    let item = @array.at items i
+    let acc1 =
+      if isPositiveFinite item.value then
+        if not acc.2 then (item.value, item.value, true)
+        else (if item.value < acc.0 then item.value else acc.0, if item.value > acc.1 then item.value else acc.1, true)
+      else acc
+    let acc2 =
+      match item.innerValue with
+        | Some iv ->
+          if isPositiveFinite iv then
+            if not acc1.2 then (iv, iv, true)
+            else (if iv < acc1.0 then iv else acc1.0, if iv > acc1.1 then iv else acc1.1, true)
+          else acc1
+        | None -> acc1
+    scanItemsMinMax items (i + 1) n acc2
+
+fn scanGroupsMinMax : Array BarGroup -> Int -> Int -> (F64, F64, Bool) -> (F64, F64, Bool)
+fn scanGroupsMinMax groups i n acc =
+  if i < 0 || i >= n || i >= @array.len groups then acc
+  else
+    let g = @array.at groups i
+    let next = scanItemsMinMax g.items 0 (@array.len g.items) acc
+    scanGroupsMinMax groups (i + 1) n next
+
+fn findLoIdx : Array F64 -> F64 -> Int -> Int -> Int
+fn findLoIdx ladder minVal i n =
+  if i < 0 || i >= n || i >= @array.len ladder then 0
+  else if @array.at ladder i > minVal then
+    if i >= 2 then i - 2 else 0
+  else
+    findLoIdx ladder minVal (i + 1) n
+
+fn findHiIdx : Array F64 -> F64 -> Int -> Int -> Int
+fn findHiIdx ladder maxVal i n =
+  if i < 0 || i >= n || i >= @array.len ladder then n - 1
+  else if @array.at ladder i >= maxVal then i
+  else
+    findHiIdx ladder maxVal (i + 1) n
+
+fn selectTickRange : Array BarGroup -> Bool -> (Array F64, Int, Int)
+fn selectTickRange groups isSizeKiB =
+  let ladder = if isSizeKiB then kibLadder () else msLadder ()
+  let len = @array.len ladder
+  let mm = scanGroupsMinMax groups 0 (@array.len groups) (1.0, 100.0, false)
+  let minV = if mm.2 then mm.0 else 1.0
+  let maxV = if mm.2 then mm.1 else 100.0
+  let loIdx = findLoIdx ladder minV 0 len
+  let rawHi = findHiIdx ladder maxV 0 len
+  let hiIdx = if rawHi <= loIdx then (if loIdx + 2 < len then loIdx + 2 else len - 1) else rawHi
+  (ladder, loIdx, hiIdx)
+
+fn formatTickLabel : F64 -> Bool -> String
+fn formatTickLabel tick isSizeKiB =
+  if isSizeKiB then
+    if tick >= 1024.0 then
+      let mib = tick / 1024.0
+      @int.toString (@float.toInt (@float.round mib)) ++ " MiB"
+    else if tick >= 1.0 then
+      @int.toString (@float.toInt (@float.round tick)) ++ " KiB"
+    else
+      formatFixed1 tick ++ " KiB"
+  else if tick >= 1000.0 then
+    @int.toString (@float.toInt (@float.round (tick / 1000.0))) ++ "s"
+  else if tick >= 1.0 then
+    @int.toString (@float.toInt (@float.round tick))
+  else
+    formatFixed1 tick
+
+fn logXCoord : F64 -> F64 -> F64 -> Int -> Int -> F64
+fn logXCoord value logLo logHi plotX plotW =
+  match log10Safe value with
+    | None -> @float.fromInt plotX
+    | Some lv ->
+      let span = logHi - logLo
+      if span <= 0.0 then @float.fromInt plotX
+      else
+        let rawFrac = (lv - logLo) / span
+        let frac = if rawFrac < 0.0 then 0.0 else if rawFrac > 1.0 then 1.0 else rawFrac
+        @float.fromInt plotX + frac * @float.fromInt plotW
+
+fn renderAxisTicksLoop : Array F64 -> Int -> Int -> F64 -> F64 -> Int -> Int -> Int -> Int -> Bool -> F64 -> MutableArray String -> Unit with { Mut }
+fn renderAxisTicksLoop ladder i hiIdx logLo logHi plotX plotW plotTop plotBottom isSizeKiB lastLabelX out =
+  if i < 0 || i > hiIdx || i >= @array.len ladder then ()
+  else
+    let tick = @array.at ladder i
+    let x = logXCoord tick logLo logHi plotX plotW
+    let xStr = fmtSvgCoord x
+    let _ = @mutableArray.push out ("<line x1=\"" ++ xStr ++ "\" y1=\"" ++ @int.toString plotTop ++ "\" x2=\"" ++ xStr ++ "\" y2=\"" ++ @int.toString plotBottom ++ "\" stroke=\"#e2e8f0\" stroke-width=\"1\" stroke-dasharray=\"3,3\"/>")
+    let showLabel = x - lastLabelX >= 48.0 || i == hiIdx && x - lastLabelX >= 40.0
+    let nextLast =
+      if showLabel then
+        let lbl = xmlEscape (formatTickLabel tick isSizeKiB)
+        let _ = @mutableArray.push out ("<text x=\"" ++ xStr ++ "\" y=\"" ++ @int.toString (plotTop - 7) ++ "\" text-anchor=\"middle\" class=\"tick num\">" ++ lbl ++ "</text>")
+        let _ = @mutableArray.push out ("<text x=\"" ++ xStr ++ "\" y=\"" ++ @int.toString (plotBottom + 15) ++ "\" text-anchor=\"middle\" class=\"tick num\">" ++ lbl ++ "</text>")
+        x
+      else
+        lastLabelX
+    renderAxisTicksLoop ladder (i + 1) hiIdx logLo logHi plotX plotW plotTop plotBottom isSizeKiB nextLast out
+
+fn computeGroupsHeight : Array BarGroup -> Int -> Int -> Int -> Int
+fn computeGroupsHeight groups i n acc =
+  if i < 0 || i >= n || i >= @array.len groups then acc
+  else
+    let g = @array.at groups i
+    let gH = 26 + @array.len g.items * 20 + 8
+    computeGroupsHeight groups (i + 1) n (acc + gH)
+
+fn renderBarItemsLoop : Array BarItem -> Int -> Int -> F64 -> F64 -> Int -> Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderBarItemsLoop items i n logLo logHi plotX plotW labelX y out =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let item = @array.at items i
+    let color = targetColor item.target
+    let barY = y + 2
+    let barH = 15
+    let labelClass = if item.highlight then "label-hi" else "label"
+    let valClass = if item.highlight then "val-hi num" else "val num"
+    let _ = @mutableArray.push out ("<text x=\"" ++ @int.toString labelX ++ "\" y=\"" ++ @int.toString (barY + 11) ++ "\" text-anchor=\"end\" class=\"" ++ labelClass ++ "\">" ++ xmlEscape item.label ++ "</text>")
+    let rawOuterEnd = logXCoord item.value logLo logHi plotX plotW
+    let minEnd = @float.fromInt plotX + 4.0
+    let outerEnd = if isPositiveFinite item.value && rawOuterEnd < minEnd then minEnd else rawOuterEnd
+    let outerW = outerEnd - @float.fromInt plotX
+    let _ =
+      match item.innerValue with
+        | Some iv ->
+          let rawInnerEnd = logXCoord iv logLo logHi plotX plotW
+          let innerEnd = if isPositiveFinite iv && rawInnerEnd < minEnd then minEnd else if rawInnerEnd > outerEnd then outerEnd else rawInnerEnd
+          let innerW = innerEnd - @float.fromInt plotX
+          let _ = @mutableArray.push out ("<rect x=\"" ++ @int.toString plotX ++ "\" y=\"" ++ @int.toString barY ++ "\" width=\"" ++ fmtSvgCoord outerW ++ "\" height=\"" ++ @int.toString barH ++ "\" rx=\"3\" fill=\"" ++ color ++ "\" fill-opacity=\"0.24\" stroke=\"" ++ color ++ "\" stroke-opacity=\"0.72\" stroke-width=\"1\"/>")
+          let _ = @mutableArray.push out ("<rect x=\"" ++ @int.toString plotX ++ "\" y=\"" ++ @int.toString barY ++ "\" width=\"" ++ fmtSvgCoord innerW ++ "\" height=\"" ++ @int.toString barH ++ "\" rx=\"3\" fill=\"" ++ color ++ "\" fill-opacity=\"0.96\"/>")
+          ()
+        | None ->
+          let opac = if item.highlight then "1.0" else "0.90"
+          let _ = @mutableArray.push out ("<rect x=\"" ++ @int.toString plotX ++ "\" y=\"" ++ @int.toString barY ++ "\" width=\"" ++ fmtSvgCoord outerW ++ "\" height=\"" ++ @int.toString barH ++ "\" rx=\"3\" fill=\"" ++ color ++ "\" fill-opacity=\"" ++ opac ++ "\"/>")
+          ()
+    let valX = outerEnd + 8.0
+    let _ = @mutableArray.push out ("<text x=\"" ++ fmtSvgCoord valX ++ "\" y=\"" ++ @int.toString (barY + 11) ++ "\" class=\"" ++ valClass ++ "\">" ++ xmlEscape item.valueText ++ "</text>")
+    renderBarItemsLoop items (i + 1) n logLo logHi plotX plotW labelX (y + 20) out
+
+fn renderBarGroupsLoop : Array BarGroup -> Int -> Int -> F64 -> F64 -> Int -> Int -> Int -> Int -> MutableArray String -> Int with { Mut }
+fn renderBarGroupsLoop groups i n logLo logHi plotX plotW labelX y out =
+  if i < 0 || i >= n || i >= @array.len groups then y
+  else
+    let g = @array.at groups i
+    let _ =
+      if i > 0 then
+        let _ = @mutableArray.push out ("<line x1=\"28\" y1=\"" ++ @int.toString (y - 3) ++ "\" x2=\"892\" y2=\"" ++ @int.toString (y - 3) ++ "\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>")
+        ()
+      else ()
+    let _ = @mutableArray.push out ("<text x=\"28\" y=\"" ++ @int.toString (y + 17) ++ "\" class=\"group\">" ++ xmlEscape g.title ++ "</text>")
+    let _ = renderBarItemsLoop g.items 0 (@array.len g.items) logLo logHi plotX plotW labelX (y + 26) out
+    renderBarGroupsLoop groups (i + 1) n logLo logHi plotX plotW labelX (y + 26 + @array.len g.items * 20 + 8) out
+
+pub fn renderLogBarPanel : Array BarGroup -> Bool -> String -> Int -> Int -> Int -> (Array String, Int)
+pub fn renderLogBarPanel groups isSizeKiB unitLabel plotTop plotX rightMargin =
+  let plotW = canvasWidth () - plotX - rightMargin
+  let labelX = plotX - 10
+  let (ladder, loIdx, hiIdx) = selectTickRange groups isSizeKiB
+  let loTick = if loIdx >= 0 && loIdx < @array.len ladder then @array.at ladder loIdx else 0.1
+  let hiTick = if hiIdx >= 0 && hiIdx < @array.len ladder then @array.at ladder hiIdx else 1000.0
+  let logLo =
+    match log10Safe loTick with
+      | Some v -> v
+      | None -> -1.0
+  let logHi =
+    match log10Safe hiTick with
+      | Some v -> v
+      | None -> 3.0
+  let innerH = computeGroupsHeight groups 0 (@array.len groups) 0
+  let plotH = innerH + 10
+  let plotBottom = plotTop + plotH
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = @mutableArray.push out ("<rect x=\"" ++ @int.toString plotX ++ "\" y=\"" ++ @int.toString plotTop ++ "\" width=\"" ++ @int.toString plotW ++ "\" height=\"" ++ @int.toString plotH ++ "\" rx=\"6\" fill=\"#f8fafc\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>")
+    let _ = renderAxisTicksLoop ladder loIdx hiIdx logLo logHi plotX plotW plotTop plotBottom isSizeKiB (-999.0) out
+    let _ = @mutableArray.push out ("<text x=\"" ++ @int.toString (plotX + plotW) ++ "\" y=\"" ++ @int.toString (plotTop - 21) ++ "\" text-anchor=\"end\" class=\"meta\">" ++ xmlEscape unitLabel ++ "</text>")
+    let _ = renderBarGroupsLoop groups 0 (@array.len groups) logLo logHi plotX plotW labelX (plotTop + 4) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    (res, plotBottom + 24))
+
+pub fn renderHorizontalLogBarChart : ChartMeta -> Array BarGroup -> Int -> Int -> String
+pub fn renderHorizontalLogBarChart meta groups plotX rightMargin =
+  let (legendLines, afterLegendY) = renderLegendBlock meta 92
+  let plotTop = afterLegendY + 38
+  let (panelLines, afterPanelY) = renderLogBarPanel groups meta.isSizeKiB meta.unitLabel plotTop plotX rightMargin
+  let totalH = afterPanelY + 26
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let open = svgOpenLines totalH meta.title
+    let _ = pushStrList out open 0 (@array.len open)
+    let hdr = headerLines meta
+    let _ = pushStrList out hdr 0 (@array.len hdr)
+    let _ = pushStrList out legendLines 0 (@array.len legendLines)
+    let _ = pushStrList out panelLines 0 (@array.len panelLines)
+    let _ = @mutableArray.push out ("<line x1=\"28\" y1=\"" ++ @int.toString (totalH - 30) ++ "\" x2=\"892\" y2=\"" ++ @int.toString (totalH - 30) ++ "\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>")
+    let _ = @mutableArray.push out ("<text x=\"28\" y=\"" ++ @int.toString (totalH - 13) ++ "\" class=\"footer\">" ++ xmlEscape meta.footerLine ++ "</text>")
+    let _ = @mutableArray.push out "</svg>"
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    joinWith res "\n" ++ "\n")
+
+fn scalingYCoord : F64 -> Int -> Int -> F64
+fn scalingYCoord yVal chartTop chartH =
+  let frac = if yVal < 0.0 then 0.0 else if yVal > 8.0 then 1.0 else yVal / 8.0
+  @float.fromInt (chartTop + chartH) - frac * @float.fromInt chartH
+
+fn scalingXCoord : F64 -> Int -> Int -> F64
+fn scalingXCoord idx chartLeft chartW =
+  let frac = idx / 3.0
+  @float.fromInt chartLeft + frac * @float.fromInt chartW
+
+fn buildPolylinePtsLoop : Array (F64, F64) -> Int -> Int -> Int -> Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn buildPolylinePtsLoop pts i n chartLeft chartTop chartW chartH out =
+  if i < 0 || i >= n || i >= @array.len pts then ()
+  else
+    let p = @array.at pts i
+    let x = scalingXCoord p.0 chartLeft chartW
+    let y = scalingYCoord p.1 chartTop chartH
+    let _ = @mutableArray.push out (fmtSvgCoord x ++ "," ++ fmtSvgCoord y)
+    buildPolylinePtsLoop pts (i + 1) n chartLeft chartTop chartW chartH out
+
+fn renderSeriesDotsLoop : Array (F64, F64) -> Int -> Int -> String -> Int -> Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderSeriesDotsLoop pts i n color chartLeft chartTop chartW chartH out =
+  if i < 0 || i >= n || i >= @array.len pts then ()
+  else
+    let p = @array.at pts i
+    let x = scalingXCoord p.0 chartLeft chartW
+    let y = scalingYCoord p.1 chartTop chartH
+    let _ = @mutableArray.push out ("<circle cx=\"" ++ fmtSvgCoord x ++ "\" cy=\"" ++ fmtSvgCoord y ++ "\" r=\"4.5\" fill=\"" ++ color ++ "\" stroke=\"#ffffff\" stroke-width=\"1.5\"/>")
+    renderSeriesDotsLoop pts (i + 1) n color chartLeft chartTop chartW chartH out
+
+fn renderLineSeriesLoop : Array LineSeries -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderLineSeriesLoop series i n chartLeft chartTop chartW chartH cardTop out =
+  if i < 0 || i >= n || i >= @array.len series then ()
+  else
+    let s = @array.at series i
+    let color = targetColor s.target
+    let strokeW = if s.highlight then "3.0" else "2.2"
+    let ptsStr =
+      @mut.withLocalMut (\() ->
+        let tmp = @mutableArray.new ()
+        let _ = buildPolylinePtsLoop s.points 0 (@array.len s.points) chartLeft chartTop chartW chartH tmp
+        let res = @mutableArray.toArray tmp
+        let _ = @mutableArray.clear tmp
+        joinWith res " ")
+    let _ = @mutableArray.push out ("<polyline points=\"" ++ ptsStr ++ "\" fill=\"none\" stroke=\"" ++ color ++ "\" stroke-width=\"" ++ strokeW ++ "\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>")
+    let _ = renderSeriesDotsLoop s.points 0 (@array.len s.points) color chartLeft chartTop chartW chartH out
+    let rowY = cardTop + 44 + i * 36
+    let lblClass = if s.highlight then "label-hi" else "label"
+    let _ = @mutableArray.push out ("<rect x=\"580\" y=\"" ++ @int.toString (rowY - 9) ++ "\" width=\"12\" height=\"12\" rx=\"3\" fill=\"" ++ color ++ "\"/>")
+    let _ = @mutableArray.push out ("<text x=\"598\" y=\"" ++ @int.toString (rowY + 1) ++ "\" class=\"" ++ lblClass ++ "\">" ++ xmlEscape s.label ++ "</text>")
+    let _ = @mutableArray.push out ("<text x=\"598\" y=\"" ++ @int.toString (rowY + 15) ++ "\" class=\"meta num\">" ++ xmlEscape s.rangeText ++ "</text>")
+    let _ = @mutableArray.push out ("<text x=\"876\" y=\"" ++ @int.toString (rowY + 3) ++ "\" text-anchor=\"end\" class=\"val-hi num\">" ++ xmlEscape s.speedupText ++ "</text>")
+    renderLineSeriesLoop series (i + 1) n chartLeft chartTop chartW chartH cardTop out
+
+fn renderScalingYGrid : Array F64 -> Int -> Int -> Int -> Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderScalingYGrid ticks i n chartLeft chartTop chartW chartH out =
+  if i < 0 || i >= n || i >= @array.len ticks then ()
+  else
+    let t = @array.at ticks i
+    let y = scalingYCoord t chartTop chartH
+    let yStr = fmtSvgCoord y
+    let _ = @mutableArray.push out ("<line x1=\"" ++ @int.toString chartLeft ++ "\" y1=\"" ++ yStr ++ "\" x2=\"" ++ @int.toString (chartLeft + chartW) ++ "\" y2=\"" ++ yStr ++ "\" stroke=\"#e2e8f0\" stroke-width=\"1\" stroke-dasharray=\"3,3\"/>")
+    let _ = @mutableArray.push out ("<text x=\"" ++ @int.toString (chartLeft - 8) ++ "\" y=\"" ++ fmtSvgCoord (y + 3.5) ++ "\" text-anchor=\"end\" class=\"tick num\">" ++ @int.toString (@float.toInt (@float.round t)) ++ "x</text>")
+    renderScalingYGrid ticks (i + 1) n chartLeft chartTop chartW chartH out
+
+fn renderScalingXLabels : Array String -> Int -> Int -> Int -> Int -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderScalingXLabels labels i n chartLeft chartTop chartW chartH out =
+  if i < 0 || i >= n || i >= @array.len labels then ()
+  else
+    let x = scalingXCoord (@float.fromInt i) chartLeft chartW
+    let _ = @mutableArray.push out ("<text x=\"" ++ fmtSvgCoord x ++ "\" y=\"" ++ @int.toString (chartTop + chartH + 17) ++ "\" text-anchor=\"middle\" class=\"tick num\">" ++ xmlEscape (@array.at labels i) ++ "</text>")
+    renderScalingXLabels labels (i + 1) n chartLeft chartTop chartW chartH out
+
+pub fn renderParallelUiSvg : ChartMeta -> Array LineSeries -> Array BarGroup -> Array BarGroup -> String
+pub fn renderParallelUiSvg meta scalingSeries parallelGroups uiGroups =
+  let (legendLines, afterLegendY) = renderLegendBlock meta 92
+  let hasScaling = @array.len scalingSeries > 0
+  let hasPar = @array.len parallelGroups > 0
+  let hasUi = @array.len uiGroups > 0
+  let (scalingLines, yAfterScaling) =
+    if not hasScaling then (@array.empty (), afterLegendY + 12)
+    else
+      let secY = afterLegendY + 20
+      let chartTop = secY + 20
+      let chartLeft = 72
+      let chartW = 468
+      let chartH = 196
+      let cardTop = chartTop
+      let cardH = 38 + @array.len scalingSeries * 36 + 10
+      let panelCardH = if cardH > chartH then cardH else chartH
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = @mutableArray.push out ("<text x=\"28\" y=\"" ++ @int.toString secY ++ "\" class=\"section\">A. Work-Stealing Scaling (Speedup vs 1 Thread, higher is better)</text>")
+        let _ = @mutableArray.push out ("<rect x=\"" ++ @int.toString chartLeft ++ "\" y=\"" ++ @int.toString chartTop ++ "\" width=\"" ++ @int.toString chartW ++ "\" height=\"" ++ @int.toString chartH ++ "\" rx=\"6\" fill=\"#f8fafc\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>")
+        let _ = renderScalingYGrid [0.0, 2.0, 4.0, 6.0, 8.0] 0 5 chartLeft chartTop chartW chartH out
+        let _ = renderScalingXLabels ["1T", "2T", "4T", "8T"] 0 4 chartLeft chartTop chartW chartH out
+        let idealPts =
+          fmtSvgCoord (scalingXCoord 0.0 chartLeft chartW) ++ "," ++ fmtSvgCoord (scalingYCoord 1.0 chartTop chartH) ++ " " ++
+          fmtSvgCoord (scalingXCoord 1.0 chartLeft chartW) ++ "," ++ fmtSvgCoord (scalingYCoord 2.0 chartTop chartH) ++ " " ++
+          fmtSvgCoord (scalingXCoord 2.0 chartLeft chartW) ++ "," ++ fmtSvgCoord (scalingYCoord 4.0 chartTop chartH) ++ " " ++
+          fmtSvgCoord (scalingXCoord 3.0 chartLeft chartW) ++ "," ++ fmtSvgCoord (scalingYCoord 8.0 chartTop chartH)
+        let _ = @mutableArray.push out ("<polyline points=\"" ++ idealPts ++ "\" fill=\"none\" stroke=\"#94a3b8\" stroke-width=\"1.5\" stroke-dasharray=\"5,5\"/>")
+        let _ = @mutableArray.push out ("<text x=\"" ++ fmtSvgCoord (scalingXCoord 2.65 chartLeft chartW) ++ "\" y=\"" ++ fmtSvgCoord (scalingYCoord 6.95 chartTop chartH) ++ "\" text-anchor=\"end\" class=\"tick\">Ideal linear (8x)</text>")
+        let _ = @mutableArray.push out ("<rect x=\"564\" y=\"" ++ @int.toString cardTop ++ "\" width=\"328\" height=\"" ++ @int.toString panelCardH ++ "\" rx=\"8\" fill=\"#f8fafc\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>")
+        let _ = @mutableArray.push out ("<text x=\"580\" y=\"" ++ @int.toString (cardTop + 22) ++ "\" class=\"group\">1T -> 8T Summary</text>")
+        let _ = @mutableArray.push out ("<text x=\"876\" y=\"" ++ @int.toString (cardTop + 22) ++ "\" text-anchor=\"end\" class=\"meta\">8T speedup</text>")
+        let _ = @mutableArray.push out ("<line x1=\"576\" y1=\"" ++ @int.toString (cardTop + 29) ++ "\" x2=\"880\" y2=\"" ++ @int.toString (cardTop + 29) ++ "\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>")
+        let _ = renderLineSeriesLoop scalingSeries 0 (@array.len scalingSeries) chartLeft chartTop chartW chartH cardTop out
+        let lines = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        (lines, chartTop + panelCardH + 38))
+  let (parLines, yAfterPar) =
+    if not hasPar then (@array.empty (), yAfterScaling)
+    else
+      let secY = yAfterScaling + 8
+      let plotTop = secY + 34
+      let (pLines, nextY) = renderLogBarPanel parallelGroups false "ms (log10 scale, lower is faster)" plotTop 192 200
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = @mutableArray.push out ("<text x=\"28\" y=\"" ++ @int.toString secY ++ "\" class=\"section\">B. suite-parallel Runtime (Median ms, lower is faster)</text>")
+        let _ = pushStrList out pLines 0 (@array.len pLines)
+        let lines = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        (lines, nextY + 12))
+  let (uiLines, yAfterUi) =
+    if not hasUi then (@array.empty (), yAfterPar)
+    else
+      let secY = yAfterPar + 8
+      let plotTop = secY + 34
+      let (uLines, nextY) = renderLogBarPanel uiGroups false "ms (log10 scale, lower is faster)" plotTop 192 200
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = @mutableArray.push out ("<text x=\"28\" y=\"" ++ @int.toString secY ++ "\" class=\"section\">C. suite-ui Runtime (Median ms, lower is faster)</text>")
+        let _ = pushStrList out uLines 0 (@array.len uLines)
+        let lines = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        (lines, nextY))
+  let totalH = yAfterUi + 28
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let open = svgOpenLines totalH meta.title
+    let _ = pushStrList out open 0 (@array.len open)
+    let hdr = headerLines meta
+    let _ = pushStrList out hdr 0 (@array.len hdr)
+    let _ = pushStrList out legendLines 0 (@array.len legendLines)
+    let _ = pushStrList out scalingLines 0 (@array.len scalingLines)
+    let _ = pushStrList out parLines 0 (@array.len parLines)
+    let _ = pushStrList out uiLines 0 (@array.len uiLines)
+    let _ = @mutableArray.push out ("<line x1=\"28\" y1=\"" ++ @int.toString (totalH - 30) ++ "\" x2=\"892\" y2=\"" ++ @int.toString (totalH - 30) ++ "\" stroke=\"#e2e8f0\" stroke-width=\"1\"/>")
+    let _ = @mutableArray.push out ("<text x=\"28\" y=\"" ++ @int.toString (totalH - 13) ++ "\" class=\"footer\">" ++ xmlEscape meta.footerLine ++ "</text>")
+    let _ = @mutableArray.push out "</svg>"
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    joinWith res "\n" ++ "\n")

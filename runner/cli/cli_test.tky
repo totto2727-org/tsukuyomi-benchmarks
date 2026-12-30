@@ -138,3 +138,21 @@ test "parseCliArgs defaults --cpu-pin to off, parses auto/off/cpulists, and reje
   let help = @cli.helpText ()
   @test.assertTrue (@str.contains help "--cpu-pin <off|auto|cpulist>")
   @test.assertTrue (@str.contains help "--cpu-pin off")
+  @test.assertTrue (@str.contains help "tky-bench charts")
+
+test "parseCliArgs parses charts defaults, explicit flags, and rejects unknown flags" =
+  match @cli.parseCliArgs ["charts"] with
+    | Ok (@cli.CmdCharts c) ->
+      @test.assertEq c.reportPath "results/latest.json"
+      @test.assertEq c.outDir "results/charts"
+      @test.assertEq c.updateReportPath None
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["charts", "--report", "r.json", "--out-dir=out/charts", "--update-report", "out/latest.md"] with
+    | Ok (@cli.CmdCharts c) ->
+      @test.assertEq c.reportPath "r.json"
+      @test.assertEq c.outDir "out/charts"
+      @test.assertEq c.updateReportPath (Some "out/latest.md")
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["charts", "--bogus"] with
+    | Err msg -> @test.assertTrue (@str.contains msg "Unknown charts flag")
+    | Ok _ -> @test.assertTrue false

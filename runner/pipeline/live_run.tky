@@ -285,6 +285,15 @@ fn filterPrevRowsForSubset prev tkyWorkloads =
   let _ = tkyWorkloads
   prev
 
+fn writeSubmittedCharts : String -> Array @report.ChartFile -> Int -> Int -> Result Unit String with { Fs, Proc }
+fn writeSubmittedCharts chartsDir charts i n =
+  if i < 0 || i >= n || i >= @array.len charts then Ok ()
+  else
+    let c = @array.at charts i
+    match atomicWriteText (@platform.pathJoin chartsDir c.filename) c.svg with
+      | Err e -> Err e
+      | Ok _ -> writeSubmittedCharts chartsDir charts (i + 1) n
+
 fn persistRunOutputs : String -> String -> @model.BenchmarkV2Report -> String -> Option String -> Bool -> Result Unit String with { Fs, Proc }
 fn persistRunOutputs baseOutDir runId finalReport singleMd cmpMdOpt submit =
   let runJsonPath = @platform.pathJoin (@platform.pathJoin baseOutDir "runs") (runId ++ ".json")
@@ -320,11 +329,14 @@ fn persistRunOutputs baseOutDir runId finalReport singleMd cmpMdOpt submit =
                     | Err e -> Err e
                     | Ok _ -> atomicWriteText (@platform.pathJoin baseOutDir "LATEST_COMPARISON.md") cm
                 | None -> Ok ()
-            match (p1, p2, p3) with
-              | (Ok _, Ok _, Ok _) -> Ok ()
-              | (Err e, _, _) -> Err e
-              | (_, Err e, _) -> Err e
-              | (_, _, Err e) -> Err e
+            let charts = @report.buildChartsFromReport finalReport
+            let p4 = writeSubmittedCharts (@platform.pathJoin baseOutDir "charts") charts 0 (@array.len charts)
+            match (p1, p2, p3, p4) with
+              | (Ok _, Ok _, Ok _, Ok _) -> Ok ()
+              | (Err e, _, _, _) -> Err e
+              | (_, Err e, _, _) -> Err e
+              | (_, _, Err e, _) -> Err e
+              | (_, _, _, Err e) -> Err e
 
 fn finalizePipeline : PipelineRunConfig -> String -> @model.BenchmarkV2Report -> @model.CleanupVerification -> Result String String with { Fs, Proc }
 fn finalizePipeline cfg runId rawReport cleanup =

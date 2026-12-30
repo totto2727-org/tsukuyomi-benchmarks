@@ -21,6 +21,12 @@ pub(all) record DagArgs {
   salt : Int
 }
 
+pub(all) record ChartsArgs {
+  reportPath : String,
+  outDir : String,
+  updateReportPath : Option String
+}
+
 pub(all) type BloodAction =
   | BloodList
   | BloodManifest String (Option String) (Option String)
@@ -65,6 +71,7 @@ pub(all) type CliCommand =
   | CmdCompare CompareArgs
   | CmdTriage TriageArgs
   | CmdGenerateDag DagArgs
+  | CmdCharts ChartsArgs
   | CmdBlood BloodAction
   | CmdRun RunArgs
 
@@ -151,6 +158,30 @@ fn parseTriageLoop args i st =
         | Ok (v, nxt) -> parseTriageLoop args nxt (TriageArgs { reportPath = st.reportPath, fairnessManifest = st.fairnessManifest, outPath = Some v })
     else
       Err ("Unknown triage flag: " ++ flag)
+
+fn parseChartsLoop : Array String -> Int -> ChartsArgs -> Result CliCommand String
+fn parseChartsLoop args i st =
+  if i < 0 || i >= @array.len args then
+    if @str.len st.reportPath == 0 then Err "charts requires --report <path>"
+    else if @str.len st.outDir == 0 then Err "charts requires --out-dir <dir>"
+    else Ok (CmdCharts st)
+  else
+    let (flag, eqOpt) = splitEqFlag (@array.at args i)
+    if flag == "--help" || flag == "-h" then Ok CmdHelp
+    else if flag == "--report" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseChartsLoop args nxt (ChartsArgs { reportPath = v, outDir = st.outDir, updateReportPath = st.updateReportPath })
+    else if flag == "--out-dir" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseChartsLoop args nxt (ChartsArgs { reportPath = st.reportPath, outDir = v, updateReportPath = st.updateReportPath })
+    else if flag == "--update-report" then
+      match takeFlagVal args i eqOpt flag with
+        | Err e -> Err e
+        | Ok (v, nxt) -> parseChartsLoop args nxt (ChartsArgs { reportPath = st.reportPath, outDir = st.outDir, updateReportPath = Some v })
+    else
+      Err ("Unknown charts flag: " ++ flag)
 
 fn parseDagLoop : Array String -> Int -> DagArgs -> Result CliCommand String
 fn parseDagLoop args i st =
@@ -404,6 +435,8 @@ pub fn parseCliArgs args =
       parseTriageLoop args 1 (TriageArgs { reportPath = "", fairnessManifest = @platform.pathJoin "results" "fairness-audits.json", outPath = None })
     else if head == "generate-dag" then
       parseDagLoop args 1 (DagArgs { outDir = "", salt = 1 })
+    else if head == "charts" then
+      parseChartsLoop args 1 (ChartsArgs { reportPath = @platform.pathJoin "results" "latest.json", outDir = @platform.pathJoin "results" "charts", updateReportPath = None })
     else if head == "blood" then
       parseBloodArgs args
     else if head == "run" then

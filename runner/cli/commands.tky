@@ -44,6 +44,7 @@ pub fn helpText () =
     "Usage:",
     "  tky-bench compare --prev <path> --curr <path> [--out <path>] [--compare-mode <significant|strict>] [--strict] [--all-highlights] [--allow-cpu-mismatch] [--submit]",
     "  tky-bench triage --report <path> [--fairness-manifest <path>] [--out <path>]",
+    "  tky-bench charts [--report <path>] [--out-dir <dir>] [--update-report <path>]",
     "  tky-bench generate-dag --out <dir> [--salt <int>]",
     "  tky-bench blood list",
     "  tky-bench blood manifest [--path <path>] [--app <name>] [--target <target>]",
@@ -344,6 +345,41 @@ pub fn execRun args =
           cpuPin = args.cpuPin
         })
 
+fn writeChartsLoop : String -> Array @report.ChartFile -> Int -> Int -> Result Unit String with { Fs }
+fn writeChartsLoop outDir charts i n =
+  if i < 0 || i >= n || i >= @array.len charts then Ok ()
+  else
+    let c = @array.at charts i
+    match writeTextFile (@platform.pathJoin outDir c.filename) c.svg with
+      | Err e -> Err e
+      | Ok _ -> writeChartsLoop outDir charts (i + 1) n
+
+pub fn execCharts : ChartsArgs -> Result String String with { Fs }
+pub fn execCharts args =
+  match loadReport args.reportPath with
+    | Err e -> Err e
+    | Ok report ->
+      let charts = @report.buildChartsFromReport report
+      match writeChartsLoop args.outDir charts 0 (@array.len charts) with
+        | Err e -> Err e
+        | Ok _ ->
+          let mdRes =
+            match args.updateReportPath with
+              | Some mdPath ->
+                let chk = @report.evaluateChecksumGate report.workloads (@array.empty ()) (@array.empty ())
+                let md = @report.renderSingleRunReport report chk.rows
+                match writeTextFile mdPath md with
+                  | Err e -> Err e
+                  | Ok _ -> Ok (" updated_report=" ++ mdPath)
+              | None -> Ok ""
+          match mdRes with
+            | Err e -> Err e
+            | Ok mdNote ->
+              Ok (
+                "Generated " ++ @int.toString (@array.len charts) ++
+                " SVG chart(s) -> " ++ args.outDir ++ mdNote
+              )
+
 pub fn dispatchCommand : CliCommand -> Result String String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn dispatchCommand cmd =
   match cmd with
@@ -351,6 +387,7 @@ pub fn dispatchCommand cmd =
     | CmdVersion -> Ok (versionText ())
     | CmdCompare args -> execCompare args
     | CmdTriage args -> execTriage args
+    | CmdCharts args -> execCharts args
     | CmdGenerateDag args -> execGenerateDag args
     | CmdBlood action -> execBlood action
     | CmdRun args -> execRun args

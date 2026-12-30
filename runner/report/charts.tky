@@ -1,0 +1,912 @@
+-- Pure Tsukuyomi chart builders mapping BenchmarkV2Report to 7 SVG charts (@report)
+
+fn isDevWorkload : @model.WorkloadResult -> Bool
+fn isDevWorkload row =
+  @str.endsWith row.workload "__dev" ||
+  (match row.buildProfile with
+    | Some p -> p == "dev"
+    | None -> false)
+
+fn dateOnly : String -> String
+fn dateOnly ts =
+  if @str.len ts >= 10 then @str.sliceClamped ts 0 10 else ts
+
+fn buildMetaLine : @model.BenchmarkV2Report -> String
+fn buildMetaLine report =
+  let runId =
+    match report.runId with
+      | Some id -> id
+      | None -> dateOnly report.timestamp
+  "Run " ++ runId ++ " · " ++ report.tools.tky ++ " (" ++ shortSha report.tools.tkyCommit ++ ") · " ++
+  dateOnly report.timestamp ++ " · " ++ report.host.cpuModel ++ " (" ++ @int.toString report.host.logicalCpus ++
+  "T) · " ++ @int.toString report.iterations ++ " ABBA rounds"
+
+fn buildFooterLine : @model.BenchmarkV2Report -> String -> String
+fn buildFooterLine report directionNote =
+  let gateNote =
+    match report.gates with
+      | Some g ->
+        let chk = if g.checksumPassed then "verified" else "FAILED"
+        let rc = if g.rcLeakPassed then "0" else "FAIL"
+        " · Checksums: " ++ chk ++ " · Tsukuyomi Perceus RC leaks: " ++ rc
+      | None -> ""
+  "Source: results/latest.json · " ++ directionNote ++ gateNote
+
+fn findWk : Array @model.WorkloadResult -> String -> String -> String -> Option @model.WorkloadResult
+fn findWk rows suite workload target =
+  findWkLoop rows suite workload target 0 (@array.len rows)
+
+fn findWkLoop : Array @model.WorkloadResult -> String -> String -> String -> Int -> Int -> Option @model.WorkloadResult
+fn findWkLoop rows suite workload target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.suite == suite && r.workload == workload && r.target == target && not (isDevWorkload r) then Some r
+    else findWkLoop rows suite workload target (i + 1) n
+
+fn findCompile : Array @model.CompileMetric -> String -> String -> Option @model.CompileMetric
+fn findCompile rows workload target =
+  findCompileLoop rows workload target 0 (@array.len rows)
+
+fn findCompileLoop : Array @model.CompileMetric -> String -> String -> Int -> Int -> Option @model.CompileMetric
+fn findCompileLoop rows workload target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.workload == workload && r.target == target then Some r
+    else findCompileLoop rows workload target (i + 1) n
+
+fn findCli : Array @model.CliCommandMetric -> String -> String -> String -> Option @model.CliCommandMetric
+fn findCli rows workload cmd target =
+  findCliLoop rows workload cmd target 0 (@array.len rows)
+
+fn findCliLoop : Array @model.CliCommandMetric -> String -> String -> String -> Int -> Int -> Option @model.CliCommandMetric
+fn findCliLoop rows workload cmd target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.workload == workload && r.command == cmd && r.target == target then Some r
+    else findCliLoop rows workload cmd target (i + 1) n
+
+fn findScaling : Array @model.ScalingResult -> String -> Option @model.ScalingResult
+fn findScaling rows target =
+  findChartScalingLoop rows target 0 (@array.len rows)
+
+fn findChartScalingLoop : Array @model.ScalingResult -> String -> Int -> Int -> Option @model.ScalingResult
+fn findChartScalingLoop rows target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.target == target then Some r
+    else findChartScalingLoop rows target (i + 1) n
+
+fn collectWorkloadsInSuite : Array @model.WorkloadResult -> String -> Array String
+fn collectWorkloadsInSuite rows suite =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectWkSuiteLoop rows suite 0 (@array.len rows) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn collectWkSuiteLoop : Array @model.WorkloadResult -> String -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectWkSuiteLoop rows suite i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let _ =
+      if r.suite == suite && not (isDevWorkload r) then
+        let _ = @mutableArray.push out r.workload
+        ()
+      else ()
+    collectWkSuiteLoop rows suite (i + 1) n out
+
+fn nativeOrder : Unit -> Array String
+fn nativeOrder () =
+  ["tky-native", "rust-native", "go-native", "moonbit-native", "blood-native", "nsh-native", "js-node"]
+
+fn wasmOrder : Unit -> Array String
+fn wasmOrder () =
+  ["tky-wasm-cm", "tky-wasm-jspi", "moonbit-wasm-gc", "blood-wasm", "rust-wasm32-wasip2", "js-node"]
+
+fn compileAllOrder : Unit -> Array String
+fn compileAllOrder () =
+  ["tky-native", "tky-wasm-cm", "tky-wasm-jspi", "rust-native", "go-native", "moonbit-native", "moonbit-wasm-gc", "blood-native", "blood-wasm"]
+
+fn compileNativeOrder : Unit -> Array String
+fn compileNativeOrder () =
+  ["tky-native", "rust-native", "go-native", "moonbit-native", "blood-native"]
+
+fn compileWasmOrder : Unit -> Array String
+fn compileWasmOrder () =
+  ["tky-wasm-cm", "tky-wasm-jspi", "moonbit-wasm-gc", "blood-wasm", "rust-wasm32-wasip2"]
+
+fn formatRatioSuffix : F64 -> Option @model.WorkloadResult -> String -> String
+fn formatRatioSuffix tkyMs peerOpt peerLabel =
+  match peerOpt with
+    | Some p ->
+      if p.medianMs > 0.0 && tkyMs > 0.0 then
+        " (" ++ formatFixed2 (tkyMs / p.medianMs) ++ "x " ++ peerLabel ++ ")"
+      else ""
+    | None -> ""
+
+fn buildRuntimeGroupItems : Array @model.WorkloadResult -> String -> String -> Array String -> String -> String -> Array BarItem
+fn buildRuntimeGroupItems rows suite workload targetOrder ratioRefTarget ratioRefLabel =
+  let refOpt = findWk rows suite workload ratioRefTarget
+  let fallbackRefOpt =
+    match refOpt with
+      | Some _ -> refOpt
+      | None -> findWk rows suite workload "blood-native"
+  let fallbackLabel =
+    match refOpt with
+      | Some _ -> ratioRefLabel
+      | None -> "Blood"
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildRtItemsLoop rows suite workload targetOrder fallbackRefOpt fallbackLabel 0 (@array.len targetOrder) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildRtItemsLoop : Array @model.WorkloadResult -> String -> String -> Array String -> Option @model.WorkloadResult -> String -> Int -> Int -> MutableArray BarItem -> Unit with { Mut }
+fn buildRtItemsLoop rows suite workload targets refOpt refLabel i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findWk rows suite workload tgt with
+        | Some w ->
+          if isPositiveFinite w.medianMs then
+            let isTky = tgt == "tky-native" || tgt == "tky-wasm-cm"
+            let suffix =
+              if isTky && tgt != ratioRefSelf tgt then formatRatioSuffix w.medianMs refOpt refLabel
+              else ""
+            let _ = @mutableArray.push out (BarItem {
+              label = targetDisplayName tgt,
+              target = tgt,
+              value = w.medianMs,
+              innerValue = None,
+              valueText = formatMsLabel w.medianMs ++ suffix,
+              highlight = isTky
+            })
+            ()
+          else ()
+        | None -> ()
+    buildRtItemsLoop rows suite workload targets refOpt refLabel (i + 1) n out
+
+fn ratioRefSelf : String -> String
+fn ratioRefSelf tgt =
+  if tgt == "rust-native" then "rust-native" else ""
+
+fn collectLegendTargetsFromGroups : Array BarGroup -> Array String
+fn collectLegendTargetsFromGroups groups =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = collectLegendGroupsLoop groups 0 (@array.len groups) out
+    let raw = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    dedupePreserveOrder raw)
+
+fn collectLegendGroupsLoop : Array BarGroup -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectLegendGroupsLoop groups i n out =
+  if i < 0 || i >= n || i >= @array.len groups then ()
+  else
+    let g = @array.at groups i
+    let _ = collectLegendItemsLoop g.items 0 (@array.len g.items) out
+    collectLegendGroupsLoop groups (i + 1) n out
+
+fn collectLegendItemsLoop : Array BarItem -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn collectLegendItemsLoop items i n out =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let _ = @mutableArray.push out (@array.at items i).target
+    collectLegendItemsLoop items (i + 1) n out
+
+fn pushGroupIfNonEmpty : MutableArray BarGroup -> String -> Array BarItem -> Unit with { Mut }
+fn pushGroupIfNonEmpty out title items =
+  if @array.len items > 0 then
+    let _ = @mutableArray.push out (BarGroup { title = title, items = items })
+    ()
+  else ()
+
+fn pushSuiteGroups : MutableArray BarGroup -> Array @model.WorkloadResult -> String -> String -> Array String -> String -> String -> Unit with { Mut }
+fn pushSuiteGroups out rows suite labelPrefix order refTarget refLabel =
+  let names = dedupePreserveOrder (collectWorkloadsInSuite rows suite)
+  pushSuiteGroupsLoop out rows suite labelPrefix names order refTarget refLabel 0 (@array.len names)
+
+fn pushSuiteGroupsLoop : MutableArray BarGroup -> Array @model.WorkloadResult -> String -> String -> Array String -> Array String -> String -> String -> Int -> Int -> Unit with { Mut }
+fn pushSuiteGroupsLoop out rows suite labelPrefix names order refTarget refLabel i n =
+  if i < 0 || i >= n || i >= @array.len names then ()
+  else
+    let w = @array.at names i
+    let title = if @str.len labelPrefix > 0 then labelPrefix ++ " · " ++ w else w
+    let items = buildRuntimeGroupItems rows suite w order refTarget refLabel
+    let _ = pushGroupIfNonEmpty out title items
+    pushSuiteGroupsLoop out rows suite labelPrefix names order refTarget refLabel (i + 1) n
+
+fn buildCoreMonoChart : @model.BenchmarkV2Report -> Option ChartFile
+fn buildCoreMonoChart report =
+  let groups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let order = ["tky-native", "rust-native", "go-native", "moonbit-native", "blood-native", "js-node"]
+      let _ = pushSuiteGroups out report.workloads "suite-core" "suite-core" order "rust-native" "Rust"
+      let _ = pushSuiteGroups out report.workloads "suite-mono" "suite-mono" order "rust-native" "Rust"
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len groups == 0 then None
+  else
+    let title = "Native Runtime: Core & Monomorphization"
+    let subtitle = "Release median wall time (ms) across suite-core and suite-mono · Ratio shown on Tsukuyomi vs Rust"
+    let meta = ChartMeta {
+      title = title,
+      subtitle = subtitle,
+      metaLine = buildMetaLine report,
+      footerLine = buildFooterLine report "Lower is faster · __dev baselines omitted",
+      unitLabel = "ms (log10 scale, lower is faster)",
+      isSizeKiB = false,
+      legendTargets = collectLegendTargetsFromGroups groups,
+      hasInnerBar = false,
+      innerLegend = "",
+      outerLegend = ""
+    }
+    Some (ChartFile {
+      filename = "native-core-mono-runtime.svg",
+      title = title,
+      subtitle = subtitle,
+      svg = renderHorizontalLogBarChart meta groups 192 200
+    })
+
+fn buildStdChart : @model.BenchmarkV2Report -> Option ChartFile
+fn buildStdChart report =
+  let groups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let order = ["tky-native", "rust-native", "go-native", "moonbit-native", "blood-native", "js-node"]
+      let _ = pushSuiteGroups out report.workloads "suite-std" "suite-std" order "rust-native" "Rust"
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len groups == 0 then None
+  else
+    let title = "Native Runtime: Standard Library"
+    let subtitle = "Release median wall time (ms) across suite-std · Ratio shown on Tsukuyomi vs Rust (or Blood for CLI peers)"
+    let meta = ChartMeta {
+      title = title,
+      subtitle = subtitle,
+      metaLine = buildMetaLine report,
+      footerLine = buildFooterLine report "Lower is faster · __dev baselines omitted",
+      unitLabel = "ms (log10 scale, lower is faster)",
+      isSizeKiB = false,
+      legendTargets = collectLegendTargetsFromGroups groups,
+      hasInnerBar = false,
+      innerLegend = "",
+      outerLegend = ""
+    }
+    Some (ChartFile {
+      filename = "native-std-runtime.svg",
+      title = title,
+      subtitle = subtitle,
+      svg = renderHorizontalLogBarChart meta groups 192 200
+    })
+
+fn hasAnyWasmTarget : Array @model.WorkloadResult -> String -> String -> Bool
+fn hasAnyWasmTarget rows suite workload =
+  match findWk rows suite workload "tky-wasm-cm" with
+    | Some _ -> true
+    | None ->
+      match findWk rows suite workload "tky-wasm-jspi" with
+        | Some _ -> true
+        | None ->
+          match findWk rows suite workload "moonbit-wasm-gc" with
+            | Some _ -> true
+            | None ->
+              match findWk rows suite workload "blood-wasm" with
+                | Some _ -> true
+                | None ->
+                  match findWk rows suite workload "rust-wasm32-wasip2" with
+                    | Some _ -> true
+                    | None -> false
+
+fn pushWasmGroupsForSuite : MutableArray BarGroup -> Array @model.WorkloadResult -> String -> Unit with { Mut }
+fn pushWasmGroupsForSuite out rows suite =
+  let names = dedupePreserveOrder (collectWorkloadsInSuite rows suite)
+  pushWasmGroupsLoop out rows suite names 0 (@array.len names)
+
+fn pushWasmGroupsLoop : MutableArray BarGroup -> Array @model.WorkloadResult -> String -> Array String -> Int -> Int -> Unit with { Mut }
+fn pushWasmGroupsLoop out rows suite names i n =
+  if i < 0 || i >= n || i >= @array.len names then ()
+  else
+    let w = @array.at names i
+    let _ =
+      if hasAnyWasmTarget rows suite w then
+        let items = buildRuntimeGroupItems rows suite w (wasmOrder ()) "js-node" "Node"
+        pushGroupIfNonEmpty out (suite ++ " · " ++ w) items
+      else ()
+    pushWasmGroupsLoop out rows suite names (i + 1) n
+
+fn buildWasmRuntimeChart : @model.BenchmarkV2Report -> Option ChartFile
+fn buildWasmRuntimeChart report =
+  let groups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let suites = ["suite-core", "suite-mono", "suite-std", "suite-ui"]
+      let _ = pushWasmSuitesLoop out report.workloads suites 0 (@array.len suites)
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len groups == 0 then None
+  else
+    let title = "WebAssembly & Node.js Runtime Comparison"
+    let subtitle = "Release median wall time (ms) · Ratio shown on Tsukuyomi Wasm (CM) vs Node.js when measured"
+    let meta = ChartMeta {
+      title = title,
+      subtitle = subtitle,
+      metaLine = buildMetaLine report,
+      footerLine = buildFooterLine report "Lower is faster · Only workloads with Wasm targets shown",
+      unitLabel = "ms (log10 scale, lower is faster)",
+      isSizeKiB = false,
+      legendTargets = collectLegendTargetsFromGroups groups,
+      hasInnerBar = false,
+      innerLegend = "",
+      outerLegend = ""
+    }
+    Some (ChartFile {
+      filename = "wasm-runtime.svg",
+      title = title,
+      subtitle = subtitle,
+      svg = renderHorizontalLogBarChart meta groups 192 200
+    })
+
+fn pushWasmSuitesLoop : MutableArray BarGroup -> Array @model.WorkloadResult -> Array String -> Int -> Int -> Unit with { Mut }
+fn pushWasmSuitesLoop out rows suites i n =
+  if i < 0 || i >= n || i >= @array.len suites then ()
+  else
+    let _ = pushWasmGroupsForSuite out rows (@array.at suites i)
+    pushWasmSuitesLoop out rows suites (i + 1) n
+
+fn makeWasmSizeItem : String -> @model.ArtifactSize -> Option BarItem
+fn makeWasmSizeItem tgt sz =
+  if sz.sizeBytesRaw <= 0 then None
+  else
+    let rawKiB = @float.fromInt sz.sizeBytesRaw / 1024.0
+    let (innerOpt, valueText) =
+      match sz.sizeBytesBrotli with
+        | Some br ->
+          let gzPart =
+            match sz.sizeBytesGzip with
+              | Some gz -> " · " ++ formatKiBShort gz ++ " gz"
+              | None -> ""
+          (Some (@float.fromInt br / 1024.0), formatKiBShort br ++ " br" ++ gzPart ++ " · " ++ formatKiBShort sz.sizeBytesRaw ++ " raw")
+        | None ->
+          match sz.sizeBytesGzip with
+            | Some gz -> (Some (@float.fromInt gz / 1024.0), formatKiBShort gz ++ " gz · " ++ formatKiBShort sz.sizeBytesRaw ++ " raw")
+            | None -> (None, formatKiBCompact sz.sizeBytesRaw)
+    Some (BarItem {
+      label = targetDisplayName tgt,
+      target = tgt,
+      value = rawKiB,
+      innerValue = innerOpt,
+      valueText = valueText,
+      highlight = tgt == "tky-wasm-cm" || tgt == "tky-wasm-jspi"
+    })
+
+fn buildCompileWasmSizeGroup : Array @model.CompileMetric -> String -> Array BarItem
+fn buildCompileWasmSizeGroup rows workload =
+  let order = compileWasmOrder ()
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildCompileWasmSizeLoop rows workload order 0 (@array.len order) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildCompileWasmSizeLoop : Array @model.CompileMetric -> String -> Array String -> Int -> Int -> MutableArray BarItem -> Unit with { Mut }
+fn buildCompileWasmSizeLoop rows workload targets i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findCompile rows workload tgt with
+        | Some c ->
+          match c.size with
+            | Some sz ->
+              match makeWasmSizeItem tgt sz with
+                | Some item ->
+                  let _ = @mutableArray.push out item
+                  ()
+                | None -> ()
+            | None -> ()
+        | None -> ()
+    buildCompileWasmSizeLoop rows workload targets (i + 1) n out
+
+fn buildWkWasmSizeGroup : Array @model.WorkloadResult -> String -> String -> Array BarItem
+fn buildWkWasmSizeGroup rows suite workload =
+  let order = ["tky-wasm-cm", "tky-wasm-jspi", "moonbit-wasm-gc", "blood-wasm", "rust-wasm32-wasip2"]
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildWkWasmSizeLoop rows suite workload order 0 (@array.len order) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildWkWasmSizeLoop : Array @model.WorkloadResult -> String -> String -> Array String -> Int -> Int -> MutableArray BarItem -> Unit with { Mut }
+fn buildWkWasmSizeLoop rows suite workload targets i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findWk rows suite workload tgt with
+        | Some w ->
+          match w.size with
+            | Some sz ->
+              match makeWasmSizeItem tgt sz with
+                | Some item ->
+                  let _ = @mutableArray.push out item
+                  ()
+                | None -> ()
+            | None -> ()
+        | None -> ()
+    buildWkWasmSizeLoop rows suite workload targets (i + 1) n out
+
+fn buildWasmSizeChart : @model.BenchmarkV2Report -> Option ChartFile
+fn buildWasmSizeChart report =
+  let groups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushGroupIfNonEmpty out "suite-compile · minimal_hello" (buildCompileWasmSizeGroup report.compile "minimal_hello")
+      let _ = pushGroupIfNonEmpty out "suite-compile · dag_12pkg" (buildCompileWasmSizeGroup report.compile "dag_12pkg")
+      let _ = pushGroupIfNonEmpty out "suite-compile · dag_65pkg" (buildCompileWasmSizeGroup report.compile "dag_65pkg")
+      let _ = pushGroupIfNonEmpty out "suite-core (w1–w5 shared binary)" (buildWkWasmSizeGroup report.workloads "suite-core" "w1_pure_cpu")
+      let _ = pushGroupIfNonEmpty out "suite-mono (4 workloads shared binary)" (buildWkWasmSizeGroup report.workloads "suite-mono" "mono_aos_struct_scan")
+      let _ = pushGroupIfNonEmpty out "suite-std · collections_core" (buildWkWasmSizeGroup report.workloads "suite-std" "collections_core")
+      let _ = pushGroupIfNonEmpty out "suite-std · text_unicode_glob_regex" (buildWkWasmSizeGroup report.workloads "suite-std" "text_unicode_glob_regex")
+      let _ = pushGroupIfNonEmpty out "suite-std · serde_schema_formats" (buildWkWasmSizeGroup report.workloads "suite-std" "serde_schema_formats")
+      let _ = pushGroupIfNonEmpty out "suite-std · wasm_boundary_arena" (buildWkWasmSizeGroup report.workloads "suite-std" "wasm_boundary_arena")
+      let _ = pushGroupIfNonEmpty out "suite-ui · media_svg_canvas" (buildWkWasmSizeGroup report.workloads "suite-ui" "media_svg_canvas")
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len groups == 0 then None
+  else
+    let title = "WebAssembly Binary Sizes: Raw & Brotli-11"
+    let subtitle = "Wire transfer (Brotli-11) vs raw .wasm bytes (KiB / MiB) · Representative distinct binaries per suite"
+    let meta = ChartMeta {
+      title = title,
+      subtitle = subtitle,
+      metaLine = buildMetaLine report,
+      footerLine = buildFooterLine report "Lower is smaller · Compressed with std/compress (brotli-11 / gzip-9)",
+      unitLabel = "size (log10 scale, lower is smaller)",
+      isSizeKiB = true,
+      legendTargets = collectLegendTargetsFromGroups groups,
+      hasInnerBar = true,
+      innerLegend = "Brotli-11",
+      outerLegend = "Raw .wasm"
+    }
+    Some (ChartFile {
+      filename = "wasm-size.svg",
+      title = title,
+      subtitle = subtitle,
+      svg = renderHorizontalLogBarChart meta groups 192 248
+    })
+
+fn buildColdCompileItems : Array @model.CompileMetric -> String -> Array BarItem
+fn buildColdCompileItems rows workload =
+  let order = compileAllOrder ()
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildColdCompileLoop rows workload order 0 (@array.len order) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildColdCompileLoop : Array @model.CompileMetric -> String -> Array String -> Int -> Int -> MutableArray BarItem -> Unit with { Mut }
+fn buildColdCompileLoop rows workload targets i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findCompile rows workload tgt with
+        | Some c ->
+          match c.coldReleaseMs with
+            | Some ms ->
+              if isPositiveFinite ms then
+                let _ = @mutableArray.push out (BarItem {
+                  label = targetDisplayName tgt,
+                  target = tgt,
+                  value = ms,
+                  innerValue = None,
+                  valueText = formatMsLabel ms,
+                  highlight = tgt == "tky-native"
+                })
+                ()
+              else ()
+            | None -> ()
+        | None -> ()
+    buildColdCompileLoop rows workload targets (i + 1) n out
+
+fn pushOptCompileItem : MutableArray BarItem -> String -> String -> Option F64 -> Bool -> Unit with { Mut }
+fn pushOptCompileItem out label target msOpt highlight =
+  match msOpt with
+    | Some ms ->
+      if isPositiveFinite ms then
+        let _ = @mutableArray.push out (BarItem {
+          label = label,
+          target = target,
+          value = ms,
+          innerValue = None,
+          valueText = formatMsLabel ms,
+          highlight = highlight
+        })
+        ()
+      else ()
+    | None -> ()
+
+fn buildIncrementalItems : Array @model.CompileMetric -> String -> Array BarItem
+fn buildIncrementalItems rows workload =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ =
+      match findCompile rows workload "tky-native" with
+        | Some c ->
+          let _ = pushOptCompileItem out "Tsukuyomi (Warm Leaf)" "tky-native" c.warmLeafMs true
+          let _ = pushOptCompileItem out "Tsukuyomi (Warm Root)" "tky-native" c.warmRootMs true
+          let _ = pushOptCompileItem out "Tsukuyomi (Check)" "tky-native" c.checkMs true
+          ()
+        | None -> ()
+    let _ =
+      match findCompile rows workload "rust-native" with
+        | Some c -> pushOptCompileItem out "Rust (Warm Leaf)" "rust-native" c.warmLeafMs false
+        | None -> ()
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildCliWarmItems : Array @model.CliCommandMetric -> String -> String -> Array BarItem
+fn buildCliWarmItems rows workload cmd =
+  let order = nativeOrder ()
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildCliWarmLoop rows workload cmd order 0 (@array.len order) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildCliWarmLoop : Array @model.CliCommandMetric -> String -> String -> Array String -> Int -> Int -> MutableArray BarItem -> Unit with { Mut }
+fn buildCliWarmLoop rows workload cmd targets i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findCli rows workload cmd tgt with
+        | Some c ->
+          if isPositiveFinite c.warmMs then
+            let _ = @mutableArray.push out (BarItem {
+              label = targetDisplayName tgt,
+              target = tgt,
+              value = c.warmMs,
+              innerValue = None,
+              valueText = formatMsLabel c.warmMs,
+              highlight = tgt == "tky-native"
+            })
+            ()
+          else ()
+        | None -> ()
+    buildCliWarmLoop rows workload cmd targets (i + 1) n out
+
+fn buildCompileTimesChart : @model.BenchmarkV2Report -> Option ChartFile
+fn buildCompileTimesChart report =
+  let cliRows =
+    match report.cliCommands with
+      | Some rs -> rs
+      | None -> @array.empty ()
+  let groups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushGroupIfNonEmpty out "minimal_hello — Cold Release Build" (buildColdCompileItems report.compile "minimal_hello")
+      let _ = pushGroupIfNonEmpty out "dag_12pkg — Cold Release Build" (buildColdCompileItems report.compile "dag_12pkg")
+      let _ = pushGroupIfNonEmpty out "dag_65pkg — Cold Release Build" (buildColdCompileItems report.compile "dag_65pkg")
+      let _ = pushGroupIfNonEmpty out "dag_12pkg — Incremental & Check" (buildIncrementalItems report.compile "dag_12pkg")
+      let _ = pushGroupIfNonEmpty out "dag_65pkg — Incremental & Check" (buildIncrementalItems report.compile "dag_65pkg")
+      let _ = pushGroupIfNonEmpty out "dag_65pkg — Warm CLI: check" (buildCliWarmItems cliRows "dag_65pkg" "check")
+      let _ = pushGroupIfNonEmpty out "dag_65pkg — Warm CLI: test" (buildCliWarmItems cliRows "dag_65pkg" "test")
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len groups == 0 then None
+  else
+    let title = "Compile & Developer-Loop Timings (suite-compile)"
+    let subtitle = "Cold release builds, incremental leaf/root rebuilds, and warm 65-package CLI commands (ms)"
+    let meta = ChartMeta {
+      title = title,
+      subtitle = subtitle,
+      metaLine = buildMetaLine report,
+      footerLine = buildFooterLine report "Lower is faster · Measured unpinned across all available CPU cores",
+      unitLabel = "ms (log10 scale, lower is faster)",
+      isSizeKiB = false,
+      legendTargets = collectLegendTargetsFromGroups groups,
+      hasInnerBar = false,
+      innerLegend = "",
+      outerLegend = ""
+    }
+    Some (ChartFile {
+      filename = "compile-times.svg",
+      title = title,
+      subtitle = subtitle,
+      svg = renderHorizontalLogBarChart meta groups 192 200
+    })
+
+fn makeNativeSizeItem : String -> @model.ArtifactSize -> Option BarItem
+fn makeNativeSizeItem tgt sz =
+  if sz.sizeBytesRaw <= 0 then None
+  else
+    let rawKiB = @float.fromInt sz.sizeBytesRaw / 1024.0
+    let (innerOpt, valueText) =
+      match sz.sizeBytesStripped with
+        | Some st ->
+          let diff = if sz.sizeBytesRaw >= st then sz.sizeBytesRaw - st else st - sz.sizeBytesRaw
+          if diff < 1024 then
+            (Some (@float.fromInt st / 1024.0), formatKiBCompact st)
+          else
+            (Some (@float.fromInt st / 1024.0), formatKiBShort st ++ " strip · " ++ formatKiBShort sz.sizeBytesRaw ++ " raw")
+        | None ->
+          (None, formatKiBCompact sz.sizeBytesRaw)
+    Some (BarItem {
+      label = targetDisplayName tgt,
+      target = tgt,
+      value = rawKiB,
+      innerValue = innerOpt,
+      valueText = valueText,
+      highlight = tgt == "tky-native"
+    })
+
+fn buildCompileNativeSizeGroup : Array @model.CompileMetric -> String -> Array BarItem
+fn buildCompileNativeSizeGroup rows workload =
+  let order = compileNativeOrder ()
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildCompileNativeSizeLoop rows workload order 0 (@array.len order) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildCompileNativeSizeLoop : Array @model.CompileMetric -> String -> Array String -> Int -> Int -> MutableArray BarItem -> Unit with { Mut }
+fn buildCompileNativeSizeLoop rows workload targets i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findCompile rows workload tgt with
+        | Some c ->
+          match c.size with
+            | Some sz ->
+              match makeNativeSizeItem tgt sz with
+                | Some item ->
+                  let _ = @mutableArray.push out item
+                  ()
+                | None -> ()
+            | None -> ()
+        | None -> ()
+    buildCompileNativeSizeLoop rows workload targets (i + 1) n out
+
+fn buildWkNativeSizeGroup : Array @model.WorkloadResult -> String -> String -> Array BarItem
+fn buildWkNativeSizeGroup rows suite workload =
+  let order = ["tky-native", "rust-native", "go-native", "moonbit-native", "blood-native", "nsh-native"]
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildWkNativeSizeLoop rows suite workload order 0 (@array.len order) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildWkNativeSizeLoop : Array @model.WorkloadResult -> String -> String -> Array String -> Int -> Int -> MutableArray BarItem -> Unit with { Mut }
+fn buildWkNativeSizeLoop rows suite workload targets i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findWk rows suite workload tgt with
+        | Some w ->
+          match w.size with
+            | Some sz ->
+              match makeNativeSizeItem tgt sz with
+                | Some item ->
+                  let _ = @mutableArray.push out item
+                  ()
+                | None -> ()
+            | None -> ()
+        | None -> ()
+    buildWkNativeSizeLoop rows suite workload targets (i + 1) n out
+
+fn buildNativeSizeChart : @model.BenchmarkV2Report -> Option ChartFile
+fn buildNativeSizeChart report =
+  let groups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushGroupIfNonEmpty out "suite-compile · minimal_hello" (buildCompileNativeSizeGroup report.compile "minimal_hello")
+      let _ = pushGroupIfNonEmpty out "suite-compile · dag_12pkg" (buildCompileNativeSizeGroup report.compile "dag_12pkg")
+      let _ = pushGroupIfNonEmpty out "suite-compile · dag_65pkg" (buildCompileNativeSizeGroup report.compile "dag_65pkg")
+      let _ = pushGroupIfNonEmpty out "suite-core (w1–w5 shared binary)" (buildWkNativeSizeGroup report.workloads "suite-core" "w1_pure_cpu")
+      let _ = pushGroupIfNonEmpty out "suite-ui · pokedex_ui (vs NSH Rust UI)" (buildWkNativeSizeGroup report.workloads "suite-ui" "pokedex_ui")
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len groups == 0 then None
+  else
+    let title = "Native Binary Sizes: Raw & Stripped"
+    let subtitle = "Release executable sizes (KiB / MiB) · Stripped vs unstripped binary footprint"
+    let meta = ChartMeta {
+      title = title,
+      subtitle = subtitle,
+      metaLine = buildMetaLine report,
+      footerLine = buildFooterLine report "Lower is smaller · Unstripped delta hidden when < 1 KiB",
+      unitLabel = "size (log10 scale, lower is smaller)",
+      isSizeKiB = true,
+      legendTargets = collectLegendTargetsFromGroups groups,
+      hasInnerBar = true,
+      innerLegend = "Stripped",
+      outerLegend = "Raw binary"
+    }
+    Some (ChartFile {
+      filename = "native-binary-size.svg",
+      title = title,
+      subtitle = subtitle,
+      svg = renderHorizontalLogBarChart meta groups 192 220
+    })
+
+fn buildScalingSeries : Array @model.ScalingResult -> Array LineSeries
+fn buildScalingSeries rows =
+  let order = ["tky-native", "rust-native", "go-native", "blood-native"]
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = buildScalingSeriesLoop rows order 0 (@array.len order) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn buildScalingSeriesLoop : Array @model.ScalingResult -> Array String -> Int -> Int -> MutableArray LineSeries -> Unit with { Mut }
+fn buildScalingSeriesLoop rows targets i n out =
+  if i < 0 || i >= n || i >= @array.len targets then ()
+  else
+    let tgt = @array.at targets i
+    let _ =
+      match findScaling rows tgt with
+        | Some s ->
+          if isPositiveFinite s.threads1Ms && isPositiveFinite s.threads2Ms && isPositiveFinite s.threads4Ms && isPositiveFinite s.threads8Ms then
+            let pts = [
+              (0.0, 1.0),
+              (1.0, s.threads1Ms / s.threads2Ms),
+              (2.0, s.threads1Ms / s.threads4Ms),
+              (3.0, s.speedup8t)
+            ]
+            let _ = @mutableArray.push out (LineSeries {
+              target = tgt,
+              label = targetDisplayName tgt,
+              points = pts,
+              rangeText = formatFixed2 s.threads1Ms ++ " -> " ++ formatFixed2 s.threads8Ms ++ " ms",
+              speedupText = formatFixed2 s.speedup8t ++ "x",
+              highlight = tgt == "tky-native"
+            })
+            ()
+          else ()
+        | None -> ()
+    buildScalingSeriesLoop rows targets (i + 1) n out
+
+fn buildParallelUiChart : @model.BenchmarkV2Report -> Option ChartFile
+fn buildParallelUiChart report =
+  let scalingSeries = buildScalingSeries report.scaling
+  let parGroups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let order = ["tky-native", "rust-native", "go-native", "blood-native", "js-node"]
+      let _ = pushSuiteGroups out report.workloads "suite-parallel" "" order "rust-native" "Rust"
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let uiGroups =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let order = ["tky-native", "nsh-native", "rust-native"]
+      let _ = pushUiGroups out report.workloads order
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  if @array.len scalingSeries == 0 && @array.len parGroups == 0 && @array.len uiGroups == 0 then
+    None
+  else
+    let legendRaw =
+      @mut.withLocalMut (\() ->
+        let out = @mutableArray.new ()
+        let _ = pushSeriesTargets out scalingSeries 0 (@array.len scalingSeries)
+        let pT = collectLegendTargetsFromGroups parGroups
+        let uT = collectLegendTargetsFromGroups uiGroups
+        let _ = pushStrList out pT 0 (@array.len pT)
+        let _ = pushStrList out uT 0 (@array.len uT)
+        let res = @mutableArray.toArray out
+        let _ = @mutableArray.clear out
+        res)
+    let title = "Parallel Scaling (suite-parallel) & UI Benchmarks (suite-ui)"
+    let subtitle = "Multi-thread work-stealing speedup (1T–8T), parallel runtime medians, and Pokédex/UI vs NSH & Rust"
+    let meta = ChartMeta {
+      title = title,
+      subtitle = subtitle,
+      metaLine = buildMetaLine report,
+      footerLine = buildFooterLine report "Panel A: higher speedup is better · Panels B/C: lower ms is faster",
+      unitLabel = "",
+      isSizeKiB = false,
+      legendTargets = dedupePreserveOrder legendRaw,
+      hasInnerBar = false,
+      innerLegend = "",
+      outerLegend = ""
+    }
+    Some (ChartFile {
+      filename = "parallel-and-ui.svg",
+      title = title,
+      subtitle = subtitle,
+      svg = renderParallelUiSvg meta scalingSeries parGroups uiGroups
+    })
+
+fn pushSeriesTargets : MutableArray String -> Array LineSeries -> Int -> Int -> Unit with { Mut }
+fn pushSeriesTargets out series i n =
+  if i < 0 || i >= n || i >= @array.len series then ()
+  else
+    let _ = @mutableArray.push out (@array.at series i).target
+    pushSeriesTargets out series (i + 1) n
+
+fn pushUiGroups : MutableArray BarGroup -> Array @model.WorkloadResult -> Array String -> Unit with { Mut }
+fn pushUiGroups out rows order =
+  let names = dedupePreserveOrder (collectWorkloadsInSuite rows "suite-ui")
+  pushUiGroupsLoop out rows names order 0 (@array.len names)
+
+fn pushUiGroupsLoop : MutableArray BarGroup -> Array @model.WorkloadResult -> Array String -> Array String -> Int -> Int -> Unit with { Mut }
+fn pushUiGroupsLoop out rows names order i n =
+  if i < 0 || i >= n || i >= @array.len names then ()
+  else
+    let w = @array.at names i
+    let refTarget = if w == "pokedex_ui" then "nsh-native" else "rust-native"
+    let refLabel = if w == "pokedex_ui" then "NSH" else "Rust"
+    let items = buildRuntimeGroupItems rows "suite-ui" w order refTarget refLabel
+    let _ = pushGroupIfNonEmpty out w items
+    pushUiGroupsLoop out rows names order (i + 1) n
+
+fn pushOptChart : MutableArray ChartFile -> Option ChartFile -> Unit with { Mut }
+fn pushOptChart out opt =
+  match opt with
+    | Some c ->
+      let _ = @mutableArray.push out c
+      ()
+    | None -> ()
+
+pub fn buildChartsFromReport : @model.BenchmarkV2Report -> Array ChartFile
+pub fn buildChartsFromReport report =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = pushOptChart out (buildCoreMonoChart report)
+    let _ = pushOptChart out (buildStdChart report)
+    let _ = pushOptChart out (buildWasmRuntimeChart report)
+    let _ = pushOptChart out (buildWasmSizeChart report)
+    let _ = pushOptChart out (buildCompileTimesChart report)
+    let _ = pushOptChart out (buildNativeSizeChart report)
+    let _ = pushOptChart out (buildParallelUiChart report)
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn chartPairsLoop : Array ChartFile -> Int -> Int -> MutableArray (String, String) -> Unit with { Mut }
+fn chartPairsLoop charts i n out =
+  if i < 0 || i >= n || i >= @array.len charts then ()
+  else
+    let c = @array.at charts i
+    let _ = @mutableArray.push out (c.filename, c.title)
+    chartPairsLoop charts (i + 1) n out
+
+pub fn chartManifestForReport : @model.BenchmarkV2Report -> Array (String, String)
+pub fn chartManifestForReport report =
+  let charts = buildChartsFromReport report
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = chartPairsLoop charts 0 (@array.len charts) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)

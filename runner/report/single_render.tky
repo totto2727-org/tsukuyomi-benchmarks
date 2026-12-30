@@ -491,6 +491,37 @@ fn resolveReportCpuPin report =
             | None -> "off"
         | None -> "off"
 
+fn renderChartsSectionSingle : @model.BenchmarkV2Report -> Array String
+fn renderChartsSectionSingle report =
+  let entries = chartManifestForReport report
+  if @array.len entries == 0 then @array.empty ()
+  else
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = pushStrs out [
+        "## Charts",
+        "",
+        "_Auto-generated from this run's JSON via `tky-bench charts`._",
+        ""
+      ] 0 4
+      let _ = renderChartEntriesLoop entries 0 (@array.len entries) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+
+fn renderChartEntriesLoop : Array (String, String) -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn renderChartEntriesLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let e = @array.at entries i
+    let _ = pushStrs out [
+      "### " ++ e.1,
+      "",
+      "![" ++ e.1 ++ "](../charts/" ++ e.0 ++ ")",
+      ""
+    ] 0 4
+    renderChartEntriesLoop entries (i + 1) n out
+
 pub fn renderSingleRunReport : @model.BenchmarkV2Report -> Array @model.ChecksumCheckRow -> String
 pub fn renderSingleRunReport report checksumRows =
   let executedSuites = collectExecutedSuites report
@@ -527,6 +558,7 @@ pub fn renderSingleRunReport report checksumRows =
   ]
   let tkyOnlyBanner = renderTkyOnlyBanner report
   let gateSec = renderGateSectionSingle report
+  let chartsSec = renderChartsSectionSingle report
   let checksumSec = renderChecksumSectionSingle report checksumRows
   let cleanupSec = renderCleanupSectionSingle report
   let devSec = renderDevOverheadLines report.workloads
@@ -542,6 +574,7 @@ pub fn renderSingleRunReport report checksumRows =
       let _ = pushStrs out header 0 (@array.len header)
       let _ = pushStrs out tkyOnlyBanner 0 (@array.len tkyOnlyBanner)
       let _ = pushStrs out gateSec 0 (@array.len gateSec)
+      let _ = pushStrs out chartsSec 0 (@array.len chartsSec)
       let _ = pushStrs out checksumSec 0 (@array.len checksumSec)
       let _ = pushStrs out cleanupSec 0 (@array.len cleanupSec)
       let _ =

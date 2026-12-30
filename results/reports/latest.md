@@ -27,6 +27,38 @@
 
 - All submit gates passed.
 
+## Charts
+
+_Auto-generated from this run's JSON via `tky-bench charts`._
+
+### Native Runtime: Core & Monomorphization
+
+![Native Runtime: Core & Monomorphization](../charts/native-core-mono-runtime.svg)
+
+### Native Runtime: Standard Library
+
+![Native Runtime: Standard Library](../charts/native-std-runtime.svg)
+
+### WebAssembly & Node.js Runtime Comparison
+
+![WebAssembly & Node.js Runtime Comparison](../charts/wasm-runtime.svg)
+
+### WebAssembly Binary Sizes: Raw & Brotli-11
+
+![WebAssembly Binary Sizes: Raw & Brotli-11](../charts/wasm-size.svg)
+
+### Compile & Developer-Loop Timings (suite-compile)
+
+![Compile & Developer-Loop Timings (suite-compile)](../charts/compile-times.svg)
+
+### Native Binary Sizes: Raw & Stripped
+
+![Native Binary Sizes: Raw & Stripped](../charts/native-binary-size.svg)
+
+### Parallel Scaling (suite-parallel) & UI Benchmarks (suite-ui)
+
+![Parallel Scaling (suite-parallel) & UI Benchmarks (suite-ui)](../charts/parallel-and-ui.svg)
+
 ## Checksum & Perceus RC Leak Proof (`TKY_RT_STATS=1`)
 
 | Suite | Workload | Expected Checksum | Target Checksums | Match | `tky` Live Allocs | Stderr Leak Hits |

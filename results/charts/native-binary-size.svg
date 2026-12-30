@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 844" width="920" height="844" role="img" aria-label="Native Binary Sizes: Raw &amp; Stripped">
+<title>Native Binary Sizes: Raw &amp; Stripped</title>
+<style>
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .num { font-variant-numeric: tabular-nums; }
+  .title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+  .subtitle { font-size: 12px; font-weight: 400; fill: #475569; }
+  .meta { font-size: 11px; font-weight: 400; fill: #64748b; }
+  .section { font-size: 13px; font-weight: 700; fill: #0f172a; }
+  .group { font-size: 12px; font-weight: 600; fill: #0f172a; }
+  .label { font-size: 11px; font-weight: 400; fill: #334155; }
+  .label-hi { font-size: 11px; font-weight: 700; fill: #0f172a; }
+  .val { font-size: 11px; font-weight: 400; fill: #334155; }
+  .val-hi { font-size: 11px; font-weight: 700; fill: #0f172a; }
+  .tick { font-size: 10px; font-weight: 500; fill: #64748b; }
+  .legend { font-size: 11px; font-weight: 500; fill: #334155; }
+  .footer { font-size: 10px; font-weight: 400; fill: #64748b; }
+</style>
+<rect x="1" y="1" width="918" height="842" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="28" y="34" class="title">Native Binary Sizes: Raw &amp; Stripped</text>
+<text x="28" y="54" class="subtitle">Release executable sizes (KiB / MiB) · Stripped vs unstripped binary footprint</text>
+<text x="28" y="72" class="meta">Run 20261230T083006Z-7cd1ecc8 · tky 0.3.0 (7cd1ecc8) · 2026-12-30 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
+<line x1="28" y1="82" x2="892" y2="82" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="92" width="12" height="12" rx="3" fill="#4f46e5"/>
+<text x="45" y="102" class="legend">Tsukuyomi</text>
+<rect x="125" y="92" width="12" height="12" rx="3" fill="#ea580c"/>
+<text x="142" y="102" class="legend">Rust</text>
+<rect x="187" y="92" width="12" height="12" rx="3" fill="#0891b2"/>
+<text x="204" y="102" class="legend">Go</text>
+<rect x="235" y="92" width="12" height="12" rx="3" fill="#c026d3"/>
+<text x="252" y="102" class="legend">MoonBit</text>
+<rect x="318" y="92" width="12" height="12" rx="3" fill="#dc2626"/>
+<text x="335" y="102" class="legend">Blood</text>
+<rect x="387" y="92" width="12" height="12" rx="3" fill="#d97706"/>
+<text x="404" y="102" class="legend">NSH (Rust UI)</text>
+<rect x="28" y="114" width="14" height="10" rx="2" fill="#64748b" fill-opacity="1.0"/>
+<text x="47" y="123" class="meta">Solid = Stripped</text>
+<rect x="161" y="114" width="14" height="10" rx="2" fill="#64748b" fill-opacity="0.24" stroke="#64748b" stroke-opacity="0.7" stroke-width="1"/>
+<text x="180" y="123" class="meta">Tinted = Raw binary</text>
+<rect x="192" y="174" width="508" height="620" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+<line x1="192.0" y1="174" x2="192.0" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="192.0" y="167" text-anchor="middle" class="tick num">10 KiB</text>
+<text x="192.0" y="809" text-anchor="middle" class="tick num">10 KiB</text>
+<line x1="233.2" y1="174" x2="233.2" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="287.7" y1="174" x2="287.7" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="287.7" y="167" text-anchor="middle" class="tick num">50 KiB</text>
+<text x="287.7" y="809" text-anchor="middle" class="tick num">50 KiB</text>
+<line x1="329.0" y1="174" x2="329.0" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="370.2" y1="174" x2="370.2" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="370.2" y="167" text-anchor="middle" class="tick num">200 KiB</text>
+<text x="370.2" y="809" text-anchor="middle" class="tick num">200 KiB</text>
+<line x1="424.7" y1="174" x2="424.7" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="424.7" y="167" text-anchor="middle" class="tick num">500 KiB</text>
+<text x="424.7" y="809" text-anchor="middle" class="tick num">500 KiB</text>
+<line x1="467.3" y1="174" x2="467.3" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="508.5" y1="174" x2="508.5" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="508.5" y="167" text-anchor="middle" class="tick num">2 MiB</text>
+<text x="508.5" y="809" text-anchor="middle" class="tick num">2 MiB</text>
+<line x1="563.0" y1="174" x2="563.0" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="563.0" y="167" text-anchor="middle" class="tick num">5 MiB</text>
+<text x="563.0" y="809" text-anchor="middle" class="tick num">5 MiB</text>
+<line x1="604.3" y1="174" x2="604.3" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="645.5" y1="174" x2="645.5" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="645.5" y="167" text-anchor="middle" class="tick num">20 MiB</text>
+<text x="645.5" y="809" text-anchor="middle" class="tick num">20 MiB</text>
+<line x1="700.0" y1="174" x2="700.0" y2="794" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
+<text x="700.0" y="167" text-anchor="middle" class="tick num">50 MiB</text>
+<text x="700.0" y="809" text-anchor="middle" class="tick num">50 MiB</text>
+<text x="700" y="153" text-anchor="end" class="meta">size (log10 scale, lower is smaller)</text>
+<text x="28" y="195" class="group">suite-compile · minimal_hello</text>
+<text x="182" y="217" text-anchor="end" class="label-hi">Tsukuyomi</text>
+<rect x="192" y="206" width="68.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="206" width="68.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="268.2" y="217" class="val-hi num">31.5 KiB</text>
+<text x="182" y="237" text-anchor="end" class="label">Rust</text>
+<rect x="192" y="226" width="222.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="226" width="207.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
+<text x="422.3" y="237" class="val num">328.5K strip · 419.6K raw</text>
+<text x="182" y="257" text-anchor="end" class="label">Go</text>
+<rect x="192" y="246" width="323.0" height="15" rx="3" fill="#0891b2" fill-opacity="0.24" stroke="#0891b2" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="246" width="296.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.96"/>
+<text x="523.0" y="257" class="val num">1.44M strip · 2.23M raw</text>
+<text x="182" y="277" text-anchor="end" class="label">MoonBit</text>
+<rect x="192" y="266" width="201.8" height="15" rx="3" fill="#c026d3" fill-opacity="0.24" stroke="#c026d3" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="266" width="168.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.96"/>
+<text x="401.8" y="277" class="val num">170.5K strip · 297.3K raw</text>
+<text x="182" y="297" text-anchor="end" class="label">Blood</text>
+<rect x="192" y="286" width="122.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.24" stroke="#dc2626" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="286" width="122.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.96"/>
+<text x="322.5" y="297" class="val num">78.5 KiB</text>
+<line x1="28" y1="309" x2="892" y2="309" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="329" class="group">suite-compile · dag_12pkg</text>
+<text x="182" y="351" text-anchor="end" class="label-hi">Tsukuyomi</text>
+<rect x="192" y="340" width="120.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="340" width="120.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="320.4" y="351" class="val-hi num">75.7 KiB</text>
+<text x="182" y="371" text-anchor="end" class="label">Rust</text>
+<rect x="192" y="360" width="227.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="360" width="213.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
+<text x="427.5" y="371" class="val num">364.3K strip · 457.9K raw</text>
+<text x="182" y="391" text-anchor="end" class="label">Go</text>
+<rect x="192" y="380" width="325.4" height="15" rx="3" fill="#0891b2" fill-opacity="0.24" stroke="#0891b2" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="380" width="299.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.96"/>
+<text x="525.4" y="391" class="val num">1.50M strip · 2.32M raw</text>
+<text x="182" y="411" text-anchor="end" class="label">MoonBit</text>
+<rect x="192" y="400" width="209.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.24" stroke="#c026d3" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="400" width="180.1" height="15" rx="3" fill="#c026d3" fill-opacity="0.96"/>
+<text x="409.3" y="411" class="val num">206.6K strip · 337.8K raw</text>
+<text x="182" y="431" text-anchor="end" class="label">Blood</text>
+<rect x="192" y="420" width="153.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.24" stroke="#dc2626" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="420" width="153.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.96"/>
+<text x="353.4" y="431" class="val num">132.0 KiB</text>
+<line x1="28" y1="443" x2="892" y2="443" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="463" class="group">suite-compile · dag_65pkg</text>
+<text x="182" y="485" text-anchor="end" class="label-hi">Tsukuyomi</text>
+<rect x="192" y="474" width="285.8" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="474" width="285.8" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="485.8" y="485" class="val-hi num">1.19 MiB</text>
+<text x="182" y="505" text-anchor="end" class="label">Rust</text>
+<rect x="192" y="494" width="291.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="494" width="286.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
+<text x="491.1" y="505" class="val num">1.21M strip · 1.30M raw</text>
+<text x="182" y="525" text-anchor="end" class="label">Go</text>
+<rect x="192" y="514" width="333.7" height="15" rx="3" fill="#0891b2" fill-opacity="0.24" stroke="#0891b2" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="514" width="309.8" height="15" rx="3" fill="#0891b2" fill-opacity="0.96"/>
+<text x="533.7" y="525" class="val num">1.79M strip · 2.67M raw</text>
+<text x="182" y="545" text-anchor="end" class="label">MoonBit</text>
+<rect x="192" y="534" width="305.0" height="15" rx="3" fill="#c026d3" fill-opacity="0.24" stroke="#c026d3" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="534" width="300.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.96"/>
+<text x="505.0" y="545" class="val num">1.52M strip · 1.65M raw</text>
+<text x="182" y="565" text-anchor="end" class="label">Blood</text>
+<rect x="192" y="554" width="199.9" height="15" rx="3" fill="#dc2626" fill-opacity="0.24" stroke="#dc2626" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="554" width="199.9" height="15" rx="3" fill="#dc2626" fill-opacity="0.96"/>
+<text x="399.9" y="565" class="val num">288.0 KiB</text>
+<line x1="28" y1="577" x2="892" y2="577" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="597" class="group">suite-core (w1–w5 shared binary)</text>
+<text x="182" y="619" text-anchor="end" class="label-hi">Tsukuyomi</text>
+<rect x="192" y="608" width="125.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="608" width="125.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="325.4" y="619" class="val-hi num">82.4 KiB</text>
+<text x="182" y="639" text-anchor="end" class="label">Rust</text>
+<rect x="192" y="628" width="224.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="628" width="209.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
+<text x="424.2" y="639" class="val num">338.4K strip · 433.9K raw</text>
+<text x="182" y="659" text-anchor="end" class="label">Go</text>
+<rect x="192" y="648" width="324.0" height="15" rx="3" fill="#0891b2" fill-opacity="0.24" stroke="#0891b2" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="648" width="298.0" height="15" rx="3" fill="#0891b2" fill-opacity="0.96"/>
+<text x="524.0" y="659" class="val num">1.46M strip · 2.27M raw</text>
+<text x="182" y="679" text-anchor="end" class="label">MoonBit</text>
+<rect x="192" y="668" width="204.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.24" stroke="#c026d3" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="668" width="172.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.96"/>
+<text x="404.9" y="679" class="val num">182.5K strip · 313.4K raw</text>
+<text x="182" y="699" text-anchor="end" class="label">Blood</text>
+<rect x="192" y="688" width="150.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.24" stroke="#dc2626" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="688" width="150.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.96"/>
+<text x="350.7" y="699" class="val num">126.1 KiB</text>
+<line x1="28" y1="711" x2="892" y2="711" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="731" class="group">suite-ui · pokedex_ui (vs NSH Rust UI)</text>
+<text x="182" y="753" text-anchor="end" class="label-hi">Tsukuyomi</text>
+<rect x="192" y="742" width="313.0" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="742" width="313.0" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="513.0" y="753" class="val-hi num">1.88 MiB</text>
+<text x="182" y="773" text-anchor="end" class="label">NSH (Rust UI)</text>
+<rect x="192" y="762" width="459.8" height="15" rx="3" fill="#d97706" fill-opacity="0.24" stroke="#d97706" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="762" width="445.1" height="15" rx="3" fill="#d97706" fill-opacity="0.96"/>
+<text x="659.8" y="773" class="val num">17.37M strip · 22.22M raw</text>
+<line x1="28" y1="814" x2="892" y2="814" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="831" class="footer">Source: results/latest.json · Lower is smaller · Unstripped delta hidden when &lt; 1 KiB · Checksums: verified · Tsukuyomi Perceus RC leaks: 0</text>
+</svg>

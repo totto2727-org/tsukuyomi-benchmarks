@@ -1,0 +1,324 @@
+-- Blackbox unit tests for pure Tsukuyomi SVG chart generation (@report)
+
+fn mkChartWk : String -> String -> String -> F64 -> Option @model.ArtifactSize -> @model.WorkloadResult
+fn mkChartWk suite workload target medianMs sizeOpt =
+  @model.WorkloadResult {
+    suite = suite,
+    workload = workload,
+    target = target,
+    buildProfile = Some "release",
+    runtime = None,
+    tightCompute = None,
+    minMs = medianMs,
+    medianMs = medianMs,
+    p95Ms = medianMs,
+    maxMs = Some medianMs,
+    samplesMs = [medianMs],
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = sizeOpt,
+    sizeJustification = None,
+    checksum = "123",
+    verified = true,
+    liveAllocations = if @model.isTkyTarget target then Some 0 else None,
+    rcLeakStderrHits = if @model.isTkyTarget target then Some 0 else None,
+    abbaOrder = [target]
+  }
+
+fn mkNatSize : Int -> Int -> Option @model.ArtifactSize
+fn mkNatSize raw stripped =
+  Some (@model.ArtifactSize {
+    sizeBytesRaw = raw,
+    sizeBytesStripped = Some stripped,
+    sizeBytesZstd = None,
+    sizeBytesGzip = None,
+    sizeBytesBrotli = None,
+    wasmImportsCount = None,
+    sectionBreakdown = None
+  })
+
+fn mkWasmSize : Int -> Int -> Int -> Option @model.ArtifactSize
+fn mkWasmSize raw gz br =
+  Some (@model.ArtifactSize {
+    sizeBytesRaw = raw,
+    sizeBytesStripped = None,
+    sizeBytesZstd = None,
+    sizeBytesGzip = Some gz,
+    sizeBytesBrotli = Some br,
+    wasmImportsCount = Some 3,
+    sectionBreakdown = None
+  })
+
+fn mkSampleReport : Unit -> @model.BenchmarkV2Report
+fn mkSampleReport () =
+  let compile = [
+    @model.CompileMetric {
+      workload = "minimal_hello",
+      target = "tky-native",
+      coldReleaseMs = Some 253.76,
+      warmLeafMs = None,
+      warmRootMs = None,
+      coldDevMs = None,
+      warmLeafDevMs = None,
+      checkMs = None,
+      proveMs = None,
+      size = mkNatSize 32256 32240,
+      verified = true
+    },
+    @model.CompileMetric {
+      workload = "minimal_hello",
+      target = "tky-wasm-cm",
+      coldReleaseMs = Some 134.59,
+      warmLeafMs = None,
+      warmRootMs = None,
+      coldDevMs = None,
+      warmLeafDevMs = None,
+      checkMs = None,
+      proveMs = None,
+      size = mkWasmSize 31463 11548 10368,
+      verified = true
+    },
+    @model.CompileMetric {
+      workload = "dag_65pkg",
+      target = "tky-native",
+      coldReleaseMs = Some 1562.98,
+      warmLeafMs = Some 551.29,
+      warmRootMs = Some 522.08,
+      coldDevMs = None,
+      warmLeafDevMs = None,
+      checkMs = Some 585.69,
+      proveMs = None,
+      size = mkNatSize 1251176 1251160,
+      verified = true
+    },
+    @model.CompileMetric {
+      workload = "dag_65pkg",
+      target = "rust-native",
+      coldReleaseMs = Some 1771.54,
+      warmLeafMs = Some 1508.23,
+      warmRootMs = None,
+      coldDevMs = None,
+      warmLeafDevMs = None,
+      checkMs = None,
+      proveMs = None,
+      size = mkNatSize 1367992 1267752,
+      verified = true
+    }
+  ]
+  let cli = [
+    @model.CliCommandMetric {
+      workload = "dag_65pkg",
+      command = "check",
+      target = "tky-native",
+      invocation = "tky check",
+      coldMs = 579.58,
+      warmMs = 5.13,
+      verified = true,
+      note = None
+    },
+    @model.CliCommandMetric {
+      workload = "dag_65pkg",
+      command = "test",
+      target = "tky-native",
+      invocation = "tky test",
+      coldMs = 1431.19,
+      warmMs = 9.77,
+      verified = true,
+      note = None
+    }
+  ]
+  let wks = [
+    mkChartWk "suite-core" "w1_pure_cpu" "tky-native" 95.23 (mkNatSize 84368 84352),
+    mkChartWk "suite-core" "w1_pure_cpu" "rust-native" 81.45 (mkNatSize 444280 346512),
+    mkChartWk "suite-core" "w1_pure_cpu" "tky-wasm-cm" 125.76 (mkWasmSize 76311 27949 23905),
+    mkChartWk "suite-core" "w1_pure_cpu" "js-node" 263.54 None,
+    mkChartWk "suite-std" "collections_core" "tky-native" 4.99 (mkNatSize 144720 144704),
+    mkChartWk "suite-std" "collections_core" "rust-native" 3.24 (mkNatSize 458896 359328),
+    mkChartWk "suite-parallel" "work_stealing_scale" "tky-native" 3.58 None,
+    mkChartWk "suite-parallel" "work_stealing_scale" "rust-native" 2.68 None,
+    mkChartWk "suite-ui" "pokedex_ui" "tky-native" 55.49 (mkNatSize 1975072 1975056),
+    mkChartWk "suite-ui" "pokedex_ui" "nsh-native" 169.02 (mkNatSize 23302816 18216672)
+  ]
+  let scaling = [
+    @model.ScalingResult {
+      suite = "suite-parallel",
+      workload = "work_stealing_scale",
+      target = "tky-native",
+      threads1Ms = 14.53,
+      threads2Ms = 11.13,
+      threads4Ms = 6.07,
+      threads8Ms = 3.54,
+      speedup8t = 4.10,
+      scalingBreak = false
+    },
+    @model.ScalingResult {
+      suite = "suite-parallel",
+      workload = "work_stealing_scale",
+      target = "rust-native",
+      threads1Ms = 14.29,
+      threads2Ms = 7.54,
+      threads4Ms = 4.22,
+      threads8Ms = 2.67,
+      speedup8t = 5.35,
+      scalingBreak = false
+    }
+  ]
+  @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "20261230T083006Z-7cd1ecc8",
+    timestamp = "2026-12-30T08:33:01Z",
+    host = @model.HostInfo {
+      hostname = "nixos",
+      cpuModel = "AMD Ryzen 5 9600X 6-Core Processor",
+      logicalCpus = 12,
+      arch = "x86_64",
+      os = "linux",
+      kernel = "6.18.71",
+      loadAvgBefore = "0.38"
+    },
+    tools = @model.ToolVersions {
+      node = "v26.15.1",
+      rustc = "rustc 1.98.0",
+      cargo = "cargo 1.98.0",
+      go = Some "go1.27.5",
+      gofmt = None,
+      rustfmt = None,
+      moon = Some "moon 0.1.20261218",
+      blood = "blood 0.0.22",
+      nsh = "0.6.0",
+      tky = "tky 0.3.0",
+      tkyCommit = "7cd1ecc814c1879a544eb4edc6e9d3ca6362128a",
+      benchCommit = "2bdee03a",
+      wasmOpt = "133",
+      wasmTools = "1.263.0",
+      wasmLd = Some "LLD 23.1.8",
+      wasmtime = "50.0.1",
+      strip = "strip",
+      brotli = "brotli",
+      gzip = "gzip"
+    },
+    iterations = 5,
+    warmup = 1,
+    compile = compile,
+    cliCommands = Some cli,
+    workloads = wks,
+    scaling = scaling,
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = None,
+    gates = Some (@model.PipelineGateResult {
+      checksumPassed = true,
+      checksumFailures = @array.empty (),
+      rcLeakPassed = true,
+      rcLeakFailures = @array.empty (),
+      cleanupPassed = true,
+      fairnessPendingCount = 0,
+      fairnessVerifiedCount = 144,
+      p0Count = 0,
+      p0Critical10xCount = 0,
+      p1Count = 0,
+      submitAllowed = true,
+      rejectionReasons = @array.empty ()
+    }),
+    pipeline = None,
+    cpuPin = Some "off"
+  }
+
+fn findChartByName : Array @report.ChartFile -> String -> Option @report.ChartFile
+fn findChartByName charts name =
+  findChartLoop charts name 0 (@array.len charts)
+
+fn findChartLoop : Array @report.ChartFile -> String -> Int -> Int -> Option @report.ChartFile
+fn findChartLoop charts name i n =
+  if i < 0 || i >= n || i >= @array.len charts then None
+  else
+    let c = @array.at charts i
+    if c.filename == name then Some c
+    else findChartLoop charts name (i + 1) n
+
+test "xmlEscape escapes all five XML special characters" =
+  @test.assertEq (@report.xmlEscape "a&b<c>d\"e'f") "a&amp;b&lt;c&gt;d&quot;e&apos;f"
+  @test.assertEq (@report.xmlEscape "plain-text 123") "plain-text 123"
+
+test "buildChartsFromReport emits all 7 valid SVG charts with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let rep = mkSampleReport ()
+  let charts = @report.buildChartsFromReport rep
+  @test.assertEq (@array.len charts) 7
+  let expected = [
+    "native-core-mono-runtime.svg",
+    "native-std-runtime.svg",
+    "wasm-runtime.svg",
+    "wasm-size.svg",
+    "compile-times.svg",
+    "native-binary-size.svg",
+    "parallel-and-ui.svg"
+  ]
+  let _ = assertAllChartsValid charts expected 0 (@array.len expected)
+  match findChartByName charts "native-core-mono-runtime.svg" with
+    | Some c ->
+      @test.assertTrue (@str.contains c.svg "95.23 ms (1.17x Rust)")
+      @test.assertTrue (@str.contains c.svg "20261230T083006Z-7cd1ecc8")
+      @test.assertTrue (@str.contains c.svg "AMD Ryzen 5 9600X 6-Core Processor")
+    | None -> @test.assertTrue false
+  match findChartByName charts "parallel-and-ui.svg" with
+    | Some c ->
+      @test.assertTrue (@str.contains c.svg "4.10x")
+      @test.assertTrue (@str.contains c.svg "55.49 ms (0.33x NSH)")
+    | None -> @test.assertTrue false
+  let md = @report.renderSingleRunReport rep (@array.empty ())
+  @test.assertTrue (@str.contains md "## Charts")
+  @test.assertTrue (@str.contains md "../charts/native-core-mono-runtime.svg")
+  @test.assertEq (@rt.liveAllocations () - base) 0
+
+fn assertAllChartsValid : Array @report.ChartFile -> Array String -> Int -> Int -> Unit with { Test }
+fn assertAllChartsValid charts expected i n =
+  if i < 0 || i >= n || i >= @array.len expected then ()
+  else
+    let name = @array.at expected i
+    let _ =
+      match findChartByName charts name with
+        | Some c ->
+          let _ = @test.assertTrue (@str.startsWith c.svg "<svg xmlns=\"http://www.w3.org/2000/svg\"")
+          let _ = @test.assertTrue (@str.endsWith (@str.trim c.svg) "</svg>")
+          let _ = @test.assertTrue (@str.contains c.svg "fill=\"#ffffff\"")
+          let _ = @test.assertTrue (@str.contains c.svg "7cd1ecc8")
+          let _ = @test.assertEq (@str.contains c.svg "NaN") false
+          let _ = @test.assertEq (@str.contains c.svg "Infinity") false
+          ()
+        | None -> @test.assertTrue false
+    assertAllChartsValid charts expected (i + 1) n
+
+test "buildChartsFromReport omits charts when report has only one suite" =
+  let full = mkSampleReport ()
+  let single = @model.BenchmarkV2Report {
+    schemaVersion = full.schemaVersion,
+    runId = full.runId,
+    timestamp = full.timestamp,
+    host = full.host,
+    tools = full.tools,
+    iterations = full.iterations,
+    warmup = full.warmup,
+    compile = @array.empty (),
+    cliCommands = None,
+    workloads = [mkChartWk "suite-core" "w1_pure_cpu" "tky-native" 95.23 None],
+    scaling = @array.empty (),
+    naEntries = @array.empty (),
+    triage = @array.empty (),
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = None,
+    gates = full.gates,
+    pipeline = None,
+    cpuPin = Some "off"
+  }
+  let charts = @report.buildChartsFromReport single
+  @test.assertEq (@array.len charts) 1
+  if @array.len charts > 0 then
+    @test.assertEq (@array.at charts 0).filename "native-core-mono-runtime.svg"
+  else
+    @test.assertTrue false

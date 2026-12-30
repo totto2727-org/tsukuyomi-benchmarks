@@ -16,14 +16,14 @@
 | `runner/dag_sources/` | 12-package (`tky`/`rust`/`blood`) and 65-package DAG topology, checksum evaluator, and templates. |
 | `runner/dag_sources_extra/` | 12-package Go and MoonBit DAG source templates. |
 | `runner/dag/` | Multi-language 12/65-package workspace generator (`generate-dag`). |
-| `runner/report/` | Bidirectional triage, fail-closed gates, `--tsukuyomi-only` merge, 3-tier statistical comparison engine (`std/math/stats`), and Markdown renderers. |
+| `runner/report/` | Bidirectional triage, fail-closed gates, `--tsukuyomi-only` merge, 3-tier statistical comparison engine (`std/math/stats`), pure-`.tky` SVG chart generator, and Markdown renderers. |
 | `runner/exec/` | Live execution via `@clock.monoNs`, `@proc.exec`, `@sys`, `@fs.readBytes`/`writeBytes`, `std/compress` with levels, ABBA runner, tool discovery, and `tky` arg builders. |
 | `runner/suites/` | Pure `.tky` runners for all 6 suites (`suite-compile`, `suite-core`, `suite-mono`, `suite-parallel`, `suite-std`, `suite-ui`) with `--tsukuyomi-only` and `--filter`. |
 | `runner/pipeline/` | Live atomic directory lock (`@fs.mkdir` + `@sys.isPidAlive`), OS signal traps (`@sys.trapSignals`), SSH streaming (`@proc.pipe`), gates, and auto-comparison. |
-| `runner/cli/` | Native `tky-bench` CLI binary (`run`, `compare`, `triage`, `generate-dag`, `blood`). |
+| `runner/cli/` | Native `tky-bench` CLI binary (`run`, `charts`, `compare`, `triage`, `generate-dag`, `blood`). |
 | `suites/` | Benchmark suites and declarative `tky test --bench --adapter` manifests (`adapter-manifest.json`, `adapter-manifest.tky.json`). |
 | `blood/releases.json` | Blood release manifest metadata. |
-| `results/` | Saved historical benchmark reports, comparisons, and fairness audit manifests (preserve untouched). |
+| `results/` | Submitted latest report (`results/reports/latest.md`), SVG charts (`results/charts/`), saved historical benchmark reports, comparisons, and fairness audit manifests. |
 | `.github/workflows/` | CI workflows and `actions.lock`. |
 | `flake.nix`, `flake.lock` | Nix development shells (`nixfmt`, Git, compression and benchmark tooling). |
 
