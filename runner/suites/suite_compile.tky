@@ -341,7 +341,6 @@ fn measurePeerDags : SuiteExecOptions -> String -> String -> String -> String ->
 fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expectedRef =
   if opts.tsukuyomiOnly then @array.empty ()
   else
-    let pkgPath = @platform.pathJoin "." appPkg
     let rustRows =
       match opts.tools.cargo with
         | None -> @array.empty ()
@@ -373,6 +372,7 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
                 }]
     let goRows =
       let goDir = @platform.pathJoin dagDir ("go_" ++ suffix)
+      let pkgPath = @platform.pathJoin goDir appPkg
       let goRel = @platform.pathJoin workDir "go-cache-rel"
       let goDev = @platform.pathJoin workDir "go-cache-dev"
       let _ = resetDir goRel

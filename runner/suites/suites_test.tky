@@ -90,3 +90,89 @@ test "applyCpuPinToSpec pins single-thread suites and leaves parallel and compil
   let cmpSpec = @suites.applyCpuPinToSpec pin "suite-compile" baseSpec
   @test.assertEq cmpSpec.cmd "/tmp/bench_bin"
   @test.assertEq cmpSpec.args ["w1"]
+
+test "appendPeerArg preserves js-node script path and makeTkyWasmSpecs respects jspiPath=None" =
+  let jsSpec = @suites.ParticipantSpec {
+    target = "js-node",
+    cmd = "/usr/bin/node",
+    args = ["/repo/suites/suite-core/js/main.js"],
+    cwd = ".",
+    env = @array.empty (),
+    size = None,
+    compileMs = None,
+    checksumKey = None,
+    moonNumericChecksum = false,
+    cliChecksumKind = None,
+    checkLeak = false,
+    buildProfile = None,
+    runtime = Some "node-v8"
+  }
+  let jsWithArg = @suites.appendPeerArg jsSpec "w1" "w1_pure_cpu"
+  @test.assertEq jsWithArg.args ["/repo/suites/suite-core/js/main.js", "w1"]
+  @test.assertEq jsWithArg.checksumKey (Some "w1_pure_cpu")
+  let natSpec = @suites.ParticipantSpec {
+    target = "rust-native",
+    cmd = "/tmp/rust_bin",
+    args = @array.empty (),
+    cwd = ".",
+    env = @array.empty (),
+    size = None,
+    compileMs = None,
+    checksumKey = None,
+    moonNumericChecksum = false,
+    cliChecksumKind = None,
+    checkLeak = false,
+    buildProfile = Some "release",
+    runtime = Some "native"
+  }
+  let natWithArg = @suites.appendPeerArg natSpec "w1" "w1_pure_cpu"
+  @test.assertEq natWithArg.args ["w1"]
+  @test.assertEq natWithArg.checksumKey (Some "w1_pure_cpu")
+  let tools = @exec.ResolvedTools {
+    repoRoot = ".",
+    tky = None,
+    tkyRoot = None,
+    tkyCliBinDir = None,
+    cargo = None,
+    rustc = None,
+    rustfmt = None,
+    go = None,
+    gofmt = None,
+    moon = None,
+    moonCc = None,
+    blood = None,
+    bloodCc = None,
+    node = Some "/usr/bin/node",
+    wasmOpt = None,
+    wasmTools = None,
+    wasmLd = None,
+    wasmtime = Some "/usr/bin/wasmtime",
+    strip = None,
+    git = None,
+    taskset = None,
+    effectEntry = None
+  }
+  let opts = @suites.SuiteExecOptions {
+    tools = tools,
+    workDir = "/tmp/stage-y",
+    rounds = 1,
+    warmup = 0,
+    tsukuyomiOnly = false,
+    filter = None,
+    timeoutMs = 120000,
+    cpuPin = @exec.disabledCpuPinConfig ()
+  }
+  let pair = @suites.TkyWasmPair {
+    jspiPath = None,
+    jspiSize = None,
+    jspiCompileMs = None,
+    cmPath = Some "/tmp/stage-y/out_cm.wasm",
+    cmSize = None,
+    cmCompileMs = None
+  }
+  let wasmSpecs = @suites.makeTkyWasmSpecs opts pair (@array.empty ()) "wasm_boundary_arena"
+  @test.assertEq (@array.len wasmSpecs) 1
+  if @array.len wasmSpecs == 1 then
+    @test.assertEq (@array.at wasmSpecs 0).target "tky-wasm-cm"
+  else
+    @test.fail "expected 1 wasm spec"

@@ -228,34 +228,38 @@ pub fn optimizeWasm opts inputPath outputPath =
         let _ = @mutableBuffer.clear buf
         if wrote then Ok outputPath else Err ("writeBytes failed for " ++ outputPath)
 
-pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> TkyWasmPair with { Async, Clock, Fs, Mut, Proc }
-pub fn buildOptionalTkyWasm opts projectDir stem outDir =
+pub fn buildOptionalTkyWasmModes : SuiteExecOptions -> String -> String -> String -> Bool -> Bool -> TkyWasmPair with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalTkyWasmModes opts projectDir stem outDir withJspi withCm =
   let jspiOut = @platform.pathJoin outDir (stem ++ "_jspi.wasm")
   let cmRawOut = @platform.pathJoin outDir (stem ++ "_cm_raw.wasm")
   let cmOptOut = @platform.pathJoin outDir (stem ++ "_cm.wasm")
-  let jspiRes = buildTkyTarget opts projectDir "wasm-jspi" jspiOut false false
   let (jspiPath, jspiSize, jspiMs) =
-    match jspiRes with
-      | Ok ms ->
-        let szOpt =
-          match measureArtifact opts jspiOut true with
-            | Ok sz -> Some sz
-            | Err _ -> None
-        (Some jspiOut, szOpt, Some ms)
-      | Err _ -> (None, None, None)
-  let cmRes = buildTkyTarget opts projectDir "wasm-cm" cmRawOut false false
+    if withJspi then
+      match buildTkyTarget opts projectDir "wasm-jspi" jspiOut false false with
+        | Ok ms ->
+          let szOpt =
+            match measureArtifact opts jspiOut true with
+              | Ok sz -> Some sz
+              | Err _ -> None
+          (Some jspiOut, szOpt, Some ms)
+        | Err _ -> (None, None, None)
+    else
+      (None, None, None)
   let (cmPath, cmSize, cmMs) =
-    match cmRes with
-      | Ok ms ->
-        match optimizeWasm opts cmRawOut cmOptOut with
-          | Ok finalWasm ->
-            let szOpt =
-              match measureArtifact opts finalWasm true with
-                | Ok sz -> Some sz
-                | Err _ -> None
-            (Some finalWasm, szOpt, Some ms)
-          | Err _ -> (None, None, None)
-      | Err _ -> (None, None, None)
+    if withCm then
+      match buildTkyTarget opts projectDir "wasm-cm" cmRawOut false false with
+        | Ok ms ->
+          match optimizeWasm opts cmRawOut cmOptOut with
+            | Ok finalWasm ->
+              let szOpt =
+                match measureArtifact opts finalWasm true with
+                  | Ok sz -> Some sz
+                  | Err _ -> None
+              (Some finalWasm, szOpt, Some ms)
+            | Err _ -> (None, None, None)
+        | Err _ -> (None, None, None)
+    else
+      (None, None, None)
   TkyWasmPair {
     jspiPath = jspiPath,
     jspiSize = jspiSize,
@@ -264,6 +268,10 @@ pub fn buildOptionalTkyWasm opts projectDir stem outDir =
     cmSize = cmSize,
     cmCompileMs = cmMs
   }
+
+pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> TkyWasmPair with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalTkyWasm opts projectDir stem outDir =
+  buildOptionalTkyWasmModes opts projectDir stem outDir true true
 
 pub fn buildRustTarget : SuiteExecOptions -> String -> Option String -> Bool -> Bool -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
 pub fn buildRustTarget opts crateDir targetTriple locked isDev =
@@ -383,13 +391,18 @@ pub fn buildOptionalMoonWasmGcPkg opts projectDir targetDir pkgName =
             | Err _ -> None
       | _ -> None
 
+fn hasBloodProject : String -> Bool with { Fs }
+fn hasBloodProject projectDir =
+  @fs.exists (@platform.pathJoin projectDir "package.blood") ||
+  @fs.exists (@platform.pathJoin projectDir "workspace.blood")
+
 pub fn buildOptionalBloodWasm : SuiteExecOptions -> String -> Option String -> String -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
   if opts.tsukuyomiOnly then None
   else
     match (opts.tools.blood, opts.tools.wasmLd) with
       | (Some bloodBin, Some _) ->
-        if not (@fs.exists (@platform.pathJoin projectDir "package.blood")) then None
+        if not (hasBloodProject projectDir) then None
         else
           let _ = ensureDir (parentDir outputPath)
           let dbPart =
@@ -477,7 +490,7 @@ pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirO
     match opts.tools.blood with
       | None -> None
       | Some bloodBin ->
-        if not (@fs.exists (@platform.pathJoin projectDir "package.blood")) then None
+        if not (hasBloodProject projectDir) then None
         else
           let _ = ensureDir (parentDir outputPath)
           let dbPart =

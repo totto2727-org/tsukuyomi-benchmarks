@@ -142,8 +142,8 @@ fn makeOptionalMoonWasmSpec opts artOpt exportName wid =
       }]
     | _ -> @array.empty ()
 
-fn makeOptionalBloodWasmSpec : SuiteExecOptions -> String -> String -> String -> String -> String -> Array ParticipantSpec with { Async, Clock, Fs, Mut, Proc }
-fn makeOptionalBloodWasmSpec opts bloodDir outDir prefix arg bloodEntry =
+fn makeOptionalBloodWasmSpec : SuiteExecOptions -> String -> String -> String -> String -> String -> String -> Array ParticipantSpec with { Async, Clock, Fs, Mut, Proc }
+fn makeOptionalBloodWasmSpec opts bloodDir outDir prefix arg bloodEntry checksumKey =
   if opts.tsukuyomiOnly || @str.len bloodEntry == 0 then @array.empty ()
   else
     match opts.tools.wasmtime with
@@ -162,7 +162,7 @@ fn makeOptionalBloodWasmSpec opts bloodDir outDir prefix arg bloodEntry =
               env = @array.empty (),
               size = art.size,
               compileMs = Some art.compileMs,
-              checksumKey = None,
+              checksumKey = Some checksumKey,
               moonNumericChecksum = false,
               cliChecksumKind = None,
               checkLeak = false,
@@ -177,12 +177,12 @@ fn pushAllWorkloadRows out rows i n =
     let _ = @mutableArray.push out (@array.at rows i)
     pushAllWorkloadRows out rows (i + 1) n
 
-fn cloneSpecWithArgs : ParticipantSpec -> Array String -> String -> ParticipantSpec
-fn cloneSpecWithArgs s newArgs wid =
+pub fn appendPeerArg : ParticipantSpec -> String -> String -> ParticipantSpec
+pub fn appendPeerArg s arg wid =
   ParticipantSpec {
     target = s.target,
     cmd = s.cmd,
-    args = newArgs,
+    args = @array.push s.args arg,
     cwd = s.cwd,
     env = s.env,
     size = s.size,
@@ -209,7 +209,7 @@ fn mapPeersArgLoop peers arg wid i n out =
   if i < 0 || i >= n || i >= @array.len peers then ()
   else
     let s = @array.at peers i
-    let _ = @mutableArray.push out (cloneSpecWithArgs s [arg] wid)
+    let _ = @mutableArray.push out (appendPeerArg s arg wid)
     mapPeersArgLoop peers arg wid (i + 1) n out
 
 fn runDevItemsLoop : SuiteExecOptions -> String -> String -> String -> String -> Array (String, String) -> String -> Option @model.ArtifactSize -> F64 -> Int -> Int -> MutableArray @model.WorkloadResult -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
@@ -310,7 +310,7 @@ fn runCoreItemsLoop opts suite bloodDir outDir prefix items tkyBin tkySize tkyMs
       let wasmSpecs = makeTkyWasmSpecs opts tkyWasm [item.arg] item.wid
       let rustWasiSpecs = makeOptionalRustWasiSpec opts rustWasi [item.arg] item.wid
       let mbtWasmSpecs = makeOptionalMoonWasmSpec opts mbtWasm item.moonExport item.wid
-      let bloodWasmSpecs = makeOptionalBloodWasmSpec opts bloodDir outDir prefix item.arg item.bloodEntry
+      let bloodWasmSpecs = makeOptionalBloodWasmSpec opts bloodDir outDir prefix item.arg item.bloodEntry item.wid
       let withPeers = mapPeersWithArg peerSpecs item.arg item.wid
       let specs = @array.concat [natSpec] (@array.concat wasmSpecs (@array.concat rustWasiSpecs (@array.concat mbtWasmSpecs (@array.concat bloodWasmSpecs withPeers))))
       match runWorkloadSpecs opts suite item.wid specs None with

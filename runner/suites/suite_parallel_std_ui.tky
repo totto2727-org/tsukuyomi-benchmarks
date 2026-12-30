@@ -256,7 +256,7 @@ fn runStdPair opts spec =
         let natSpec = makeTkyNativeSpec opts tkyBin spec.tkyArgs tkySize (Some tkyMs) spec.checksumKey "release"
         let wasmSpecs =
           if spec.withJspi || spec.withCm then
-            let pair = buildOptionalTkyWasm opts tkyDir spec.workload outDir
+            let pair = buildOptionalTkyWasmModes opts tkyDir spec.workload outDir spec.withJspi spec.withCm
             makeTkyWasmSpecs opts pair spec.tkyArgs spec.checksumKey
           else @array.empty ()
         let rustSpecs = makeOptionalRustNativeSpec opts rustDir spec.rustBinName spec.rustArgs spec.checksumKey false
@@ -282,7 +282,7 @@ fn runStdPair opts spec =
             let bDir = @platform.pathJoin baseDir "blood"
             let bDb = @platform.pathJoin outDir (spec.workload ++ "_blood_db")
             let bNat = makeOptionalNativePeerSpec opts "blood-native" (buildOptionalBloodNative opts bDir None (@platform.pathJoin outDir (spec.workload ++ "_blood")) false (Some bDb)) (@array.empty ()) spec.checksumKey "release"
-            let bWasm = makeOptionalBloodWasmSpec opts bDir outDir spec.workload "wasm" spec.bloodWasmEntry
+            let bWasm = makeOptionalBloodWasmSpec opts bDir outDir spec.workload "wasm" spec.bloodWasmEntry spec.checksumKey
             @array.concat bNat bWasm
           else @array.empty ()
         let jsSpecs =
