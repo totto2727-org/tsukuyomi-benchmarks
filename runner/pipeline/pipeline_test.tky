@@ -35,6 +35,25 @@ test "findConflictingTmpDirs ignores own stage dir and non-bench entries" =
   @test.assertEq conflicts ["tky-bench-auto-other"]
 
 test "buildRemoteShellCommand emits POSIX traps without heredocs and extractRemoteJsonPayload parses markers" =
+  let scriptOff = @pipeline.buildRemoteShellCommand (@pipeline.RemoteShellOptions {
+    runId = "r1",
+    stageDir = "/tmp/tky-bench-auto-r1",
+    lockPath = "/tmp/tky-nixos-bench-exclusive.lock",
+    suites = ["suite-mono"],
+    rounds = 5,
+    warmup = 1,
+    waitLock = true,
+    lockPollMs = 30000,
+    maxWaitMs = 600000,
+    tkyBin = Some "/path/to/tky",
+    tkyCommit = None,
+    bloodBin = None,
+    tsukuyomiOnly = true,
+    timeoutMs = 90000,
+    effectEntry = Some "/nix/store/x/index.js",
+    cpuPin = "off"
+  })
+  @test.assertTrue (@str.contains scriptOff "--cpu-pin 'off'")
   let script = @pipeline.buildRemoteShellCommand (@pipeline.RemoteShellOptions {
     runId = "r1",
     stageDir = "/tmp/tky-bench-auto-r1",
@@ -59,6 +78,25 @@ test "buildRemoteShellCommand emits POSIX traps without heredocs and extractRemo
   @test.assertTrue (@str.contains script "--timeout-ms 90000")
   @test.assertTrue (@str.contains script "--effect-entry")
   @test.assertTrue (@str.contains script "--cpu-pin 'auto'")
+  let scriptManual = @pipeline.buildRemoteShellCommand (@pipeline.RemoteShellOptions {
+    runId = "r1",
+    stageDir = "/tmp/tky-bench-auto-r1",
+    lockPath = "/tmp/tky-nixos-bench-exclusive.lock",
+    suites = ["suite-mono"],
+    rounds = 5,
+    warmup = 1,
+    waitLock = true,
+    lockPollMs = 30000,
+    maxWaitMs = 600000,
+    tkyBin = Some "/path/to/tky",
+    tkyCommit = None,
+    bloodBin = None,
+    tsukuyomiOnly = true,
+    timeoutMs = 90000,
+    effectEntry = Some "/nix/store/x/index.js",
+    cpuPin = "0-3"
+  })
+  @test.assertTrue (@str.contains scriptManual "--cpu-pin '0-3'")
   let stdout = "logs\n" ++ @pipeline.remoteJsonBeginMarker () ++ "\n{\"ok\":true}\n" ++ @pipeline.remoteJsonEndMarker () ++ "\n"
   match @pipeline.extractRemoteJsonPayload stdout with
     | Ok body -> @test.assertEq body "{\"ok\":true}"

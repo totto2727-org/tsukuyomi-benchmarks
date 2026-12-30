@@ -104,8 +104,11 @@ test "resolveDryRunPrev filters saved runs by CPU model with 0 RC leaks" =
   let _ = @test.assertTrue (checkResolveDryRunPrev ())
   @test.assertEq (@rt.liveAllocations () - base) 0
 
-test "parseCliArgs defaults --cpu-pin to auto, parses off and cpulists, and rejects invalid values" =
+test "parseCliArgs defaults --cpu-pin to off, parses auto/off/cpulists, and rejects invalid values" =
   match @cli.parseCliArgs ["run"] with
+    | Ok (@cli.CmdRun r) -> @test.assertEq r.cpuPin "off"
+    | _ -> @test.assertTrue false
+  match @cli.parseCliArgs ["run", "--cpu-pin", "auto"] with
     | Ok (@cli.CmdRun r) -> @test.assertEq r.cpuPin "auto"
     | _ -> @test.assertTrue false
   match @cli.parseCliArgs ["run", "--cpu-pin", "off"] with
@@ -132,3 +135,6 @@ test "parseCliArgs defaults --cpu-pin to auto, parses off and cpulists, and reje
   match @cli.parseCliArgs ["run", "--cpu-pin", ""] with
     | Err msg -> @test.assertTrue (@str.contains msg "Invalid --cpu-pin")
     | Ok _ -> @test.assertTrue false
+  let help = @cli.helpText ()
+  @test.assertTrue (@str.contains help "--cpu-pin <off|auto|cpulist>")
+  @test.assertTrue (@str.contains help "--cpu-pin off")

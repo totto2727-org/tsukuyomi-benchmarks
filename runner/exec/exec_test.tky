@@ -164,10 +164,25 @@ test "detectHybridHighFreqCpus and resolveCpuPinFromData handle hybrid, uniform,
     | Ok _ -> @test.assertTrue false
 
 test "wrapCommandWithCpuPin pins only single-thread suites without -- separator" =
+  @test.assertEq (@exec.defaultCpuPinArg ()) "off"
+  match @exec.resolveCpuPinForSuites (@exec.defaultCpuPinArg ()) ["suite-core"] (Some "/usr/bin/taskset") with
+    | Ok defCfg ->
+      @test.assertEq defCfg.label "off"
+      @test.assertEq defCfg.tasksetBin None
+      @test.assertEq defCfg.cpuList None
+      let (cd, ad) = @exec.wrapCommandWithCpuPin defCfg "suite-core" "/tmp/w1" ["w1"]
+      @test.assertEq cd "/tmp/w1"
+      @test.assertEq ad ["w1"]
+    | Err _ -> @test.assertTrue false
   let cfg = @exec.CpuPinConfig {
     tasksetBin = Some "/bin/taskset",
     cpuList = Some "0-7",
     label = "auto:0-7"
+  }
+  let manualCfg = @exec.CpuPinConfig {
+    tasksetBin = Some "/bin/taskset",
+    cpuList = Some "0-3",
+    label = "manual:0-3"
   }
   @test.assertTrue (@exec.shouldApplyCpuPinToSuite "suite-core")
   @test.assertTrue (@exec.shouldApplyCpuPinToSuite "suite-mono")
@@ -180,6 +195,9 @@ test "wrapCommandWithCpuPin pins only single-thread suites without -- separator"
   let (c1, a1) = @exec.wrapCommandWithCpuPin cfg "suite-core" "/tmp/w1" ["w1"]
   @test.assertEq c1 "/bin/taskset"
   @test.assertEq a1 ["-c", "0-7", "/tmp/w1", "w1"]
+  let (cm, am) = @exec.wrapCommandWithCpuPin manualCfg "suite-core" "/tmp/w1" ["w1"]
+  @test.assertEq cm "/bin/taskset"
+  @test.assertEq am ["-c", "0-3", "/tmp/w1", "w1"]
   let (c2, a2) = @exec.wrapCommandWithCpuPin cfg "suite-parallel" "/tmp/fibers" ["pubsub"]
   @test.assertEq c2 "/tmp/fibers"
   @test.assertEq a2 ["pubsub"]

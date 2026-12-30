@@ -394,3 +394,27 @@ test "single-run tsukuyomi-only report omits unknown-baseline when inheritedFrom
   @test.assertEq (@str.contains md "unknown-baseline") false
   @test.assertTrue (@str.contains md "No Inherited Baseline")
   @test.assertTrue (@str.contains md "- **CPU Pin**: `auto:0-7`")
+  let repOff = @model.BenchmarkV2Report {
+    schemaVersion = rep.schemaVersion,
+    runId = rep.runId,
+    timestamp = rep.timestamp,
+    host = rep.host,
+    tools = rep.tools,
+    iterations = rep.iterations,
+    warmup = rep.warmup,
+    compile = rep.compile,
+    cliCommands = rep.cliCommands,
+    workloads = rep.workloads,
+    scaling = rep.scaling,
+    naEntries = rep.naEntries,
+    triage = rep.triage,
+    fairnessAudits = rep.fairnessAudits,
+    cleanupVerified = rep.cleanupVerified,
+    cleanup = rep.cleanup,
+    gates = rep.gates,
+    pipeline = None,
+    cpuPin = Some "off"
+  }
+  let mdOff = @report.renderSingleRunReport repOff ev.checksum.rows
+  @test.assertTrue (@str.contains mdOff "- **CPU Pin**: `off`")
+  @test.assertEq (@str.contains mdOff "single-threaded suites only") false

@@ -44,6 +44,7 @@ Run commands from the repository root (`tky` points to the `tky 0.3.0+` toolchai
 - `--tsukuyomi-only`: build and run only `tky-*` targets, verify checksums against `--prev` (or latest same-CPU saved run), verify 0 Perceus RC leaks, and inherit competitor metrics transparently.
 - `--compare-mode significant` (default): 3-tier statistical comparison using `std/math/stats` (`MWU` + `pooledMAD` + dual size/RSS/compile floors) with zero tolerance for correctness signals and a dedicated `Inconclusive / High-Variance` bucket.
 - `--strict` / `--compare-mode strict`: report every non-zero diff including noise.
+- `--cpu-pin <off|auto|cpulist>`: defaults to `off` (no `taskset` wrapping; OS scheduler managed). Pass `--cpu-pin auto` (Linux hybrid P-core auto-detection) or `--cpu-pin <cpulist>` explicitly to opt in for single-threaded workload suites (`suite-parallel` and `suite-compile` are never pinned).
 
 ## Guardrails and repository rules
 

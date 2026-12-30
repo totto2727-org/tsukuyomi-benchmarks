@@ -1,4 +1,4 @@
--- Linux hybrid CPU P-core auto-detection and taskset wrapper (@exec)
+-- Opt-in Linux CPU pinning (default: off; supports auto hybrid P-core detection and manual cpulists) (@exec)
 
 pub(all) type CpuPinMode =
   | CpuPinAuto
@@ -12,7 +12,7 @@ pub(all) record CpuPinConfig {
 }
 
 pub fn defaultCpuPinArg : Unit -> String
-pub fn defaultCpuPinArg () = "auto"
+pub fn defaultCpuPinArg () = "off"
 
 pub fn disabledCpuPinConfig : Unit -> CpuPinConfig
 pub fn disabledCpuPinConfig () =
@@ -82,7 +82,7 @@ pub fn parseCpuPinMode raw =
   else if trimmed == "off" then Ok CpuPinOff
   else if isValidCpuList trimmed then Ok (CpuPinManual trimmed)
   else
-    Err ("Invalid --cpu-pin value '" ++ raw ++ "': expected auto, off, or CPU list like 0 or 0-7")
+    Err ("Invalid --cpu-pin value '" ++ raw ++ "': expected off, auto, or CPU list like 0 or 0-7")
 
 pub fn parseCpuDirId : String -> Option Int
 pub fn parseCpuDirId name =

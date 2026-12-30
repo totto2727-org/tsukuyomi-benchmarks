@@ -48,8 +48,11 @@ pub fn helpText () =
     "  tky-bench blood list",
     "  tky-bench blood manifest [--path <path>] [--app <name>] [--target <target>]",
     "  tky-bench blood resolve <refId> [args...]",
-    "  tky-bench run [--suites <csv>] [--filter <substr>] [--rounds <n>] [--warmup <n>] [--timeout-ms <ms>] [--cpu-pin <auto|off|cpulist>] [--effect-entry <path>] [--tsukuyomi-only] [--prev <path>] [--compare-mode <significant|strict>] [--strict] [--all-highlights] [--out-dir <dir>] [--host <user@host>] [--tky-bin <path>] [--lock-path <path>] [--allow-cpu-mismatch] [--submit] [--dry-run] [--no-write]",
-    "  tky-bench --version | --help"
+    "  tky-bench run [--suites <csv>] [--filter <substr>] [--rounds <n>] [--warmup <n>] [--timeout-ms <ms>] [--cpu-pin <off|auto|cpulist>] [--effect-entry <path>] [--tsukuyomi-only] [--prev <path>] [--compare-mode <significant|strict>] [--strict] [--all-highlights] [--out-dir <dir>] [--host <user@host>] [--tky-bin <path>] [--lock-path <path>] [--allow-cpu-mismatch] [--submit] [--dry-run] [--no-write]",
+    "  tky-bench --version | --help",
+    "",
+    "Defaults:",
+    "  --cpu-pin off (no taskset pinning; pass --cpu-pin auto or --cpu-pin <cpulist> to opt in)"
   ]
 
 pub fn versionText : Unit -> String

@@ -63,6 +63,21 @@ test "applyCpuPinToSpec pins single-thread suites and leaves parallel and compil
     buildProfile = Some "release",
     runtime = Some "native"
   }
+  let offPin = @exec.disabledCpuPinConfig ()
+  let offCore = @suites.applyCpuPinToSpec offPin "suite-core" baseSpec
+  @test.assertEq offCore.cmd "/tmp/bench_bin"
+  @test.assertEq offCore.args ["w1"]
+  let offUi = @suites.applyCpuPinToSpec offPin "suite-ui" baseSpec
+  @test.assertEq offUi.cmd "/tmp/bench_bin"
+  @test.assertEq offUi.args ["w1"]
+  let manualPin = @exec.CpuPinConfig {
+    tasksetBin = Some "/usr/bin/taskset",
+    cpuList = Some "0-3",
+    label = "manual:0-3"
+  }
+  let manualCore = @suites.applyCpuPinToSpec manualPin "suite-core" baseSpec
+  @test.assertEq manualCore.cmd "/usr/bin/taskset"
+  @test.assertEq manualCore.args ["-c", "0-3", "/tmp/bench_bin", "w1"]
   let coreSpec = @suites.applyCpuPinToSpec pin "suite-core" baseSpec
   @test.assertEq coreSpec.cmd "/usr/bin/taskset"
   @test.assertEq coreSpec.args ["-c", "0-7", "/tmp/bench_bin", "w1"]
