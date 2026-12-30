@@ -18,18 +18,18 @@
   "collections_core:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.035x).",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.035x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap)"
   },
   "collections_core:tky-native:go-native:size_stripped": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.054x).",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.054x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap)"
   },
   "collections_core:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -58,18 +58,18 @@
   "collections_core:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K).",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity).",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap)"
   },
   "collections_core:tky-native:rust-native:size_stripped": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K).",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity).",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap)"
   },
   "collections_core:tky-wasm-cm:moonbit-wasm-gc:speed": {
     "algorithm_equivalence": "verified_equal (identical operations, capacities, and bit-exact checksum parity)",
@@ -162,18 +162,18 @@
   "collections_core__dev:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.132x).",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.132x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap)"
   },
   "collections_core__dev:tky-native:go-native:size_stripped": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.17x).",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.17x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap)"
   },
   "collections_core__dev:tky-native:moonbit-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -186,10 +186,10 @@
   "collections_core__dev:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (dev/debug build profile comparison)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.06x).",
+    "audit_note": "Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.06x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity).",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity (cargo build debug vs tky build --backend c without --release)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap)"
   },
   "fiber_spawn_join:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -242,18 +242,18 @@
   "heavy_ui_plot_editor_term:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K).",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky runs full stateful VT parser (@ui_term.vtParserFeed) and inline diff segment array construction (@ui_editor.computeInlineDiff) vs Rust minimal zero-allocation byte loops.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky full VT parser + diff segment arrays vs Rust minimal zero-allocation byte loops)"
   },
   "heavy_ui_plot_editor_term:tky-native:rust-native:size_stripped": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K).",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky runs full stateful VT parser (@ui_term.vtParserFeed) and inline diff segment array construction (@ui_editor.computeInlineDiff) vs Rust minimal zero-allocation byte loops.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky full VT parser + diff segment arrays vs Rust minimal zero-allocation byte loops)"
   },
   "media_svg_canvas:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -722,18 +722,18 @@
   "rpc_pubsub:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x).",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Go single buffered SPSC chan int.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Go SPSC chan int)"
   },
   "rpc_pubsub:tky-native:go-native:size_stripped": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x).",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Go single buffered SPSC chan int.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Go SPSC chan int)"
   },
   "rpc_pubsub:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -746,18 +746,18 @@
   "rpc_pubsub:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K).",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast::channel.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast)"
   },
   "rpc_pubsub:tky-native:rust-native:size_stripped": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
-    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K).",
+    "audit_note": "Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast::channel.",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
-    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+    "impl_alloc_copy": "structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast)"
   },
   "serde_schema_formats:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",

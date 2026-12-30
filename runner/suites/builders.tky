@@ -560,6 +560,66 @@ fn makeJspiScriptPath wasmPath =
   else
     wasmPath ++ ".mjs"
 
+fn lineImportsEffect : String -> Bool
+fn lineImportsEffect rawLine =
+  let line = @str.trim rawLine
+  if @str.len line == 0 || @str.startsWith line "//" || @str.startsWith line "/*" || @str.startsWith line "*" then
+    false
+  else
+    @str.contains line "import(\"effect\")" ||
+    @str.contains line "import('effect')" ||
+    @str.contains line "import(\"effect/" ||
+    @str.contains line "import('effect/" ||
+    @str.contains line "from \"effect\"" ||
+    @str.contains line "from 'effect'" ||
+    @str.contains line "from \"effect/" ||
+    @str.contains line "from 'effect/" ||
+    @str.contains line "import \"effect\"" ||
+    @str.contains line "import 'effect'" ||
+    @str.contains line "import \"effect/" ||
+    @str.contains line "import 'effect/"
+
+fn jspiWrapperImportsEffectLoop : Array String -> Int -> Int -> Bool
+fn jspiWrapperImportsEffectLoop lines i n =
+  if i < 0 || i >= n || i >= @array.len lines then false
+  else if lineImportsEffect (@array.at lines i) then true
+  else jspiWrapperImportsEffectLoop lines (i + 1) n
+
+pub fn jspiWrapperImportsEffect : String -> Bool
+pub fn jspiWrapperImportsEffect source =
+  let lines = @str.split source "\n"
+  jspiWrapperImportsEffectLoop lines 0 (@array.len lines)
+
+pub fn jspiWrapperFileImportsEffect : String -> Bool with { Fs }
+pub fn jspiWrapperFileImportsEffect jsPath =
+  let srcOpt =
+    (Some (@fs.readFile jsPath))
+      |> catch | IoError { message = _ } -> None
+  match srcOpt with
+    | Some src -> jspiWrapperImportsEffect src
+    | None -> true
+
+pub fn resolveJspiEffectEnvForSource : String -> Option String -> Array (String, String)
+pub fn resolveJspiEffectEnvForSource source effectEntryOpt =
+  if jspiWrapperImportsEffect source then
+    match effectEntryOpt with
+      | Some entry -> [("TKY_EFFECT_ENTRY", entry)]
+      | None -> @array.empty ()
+  else
+    @array.empty ()
+
+pub fn resolveJspiEffectEnv : String -> Option String -> Array (String, String) with { Fs }
+pub fn resolveJspiEffectEnv jsPath effectEntryOpt =
+  let srcOpt =
+    (Some (@fs.readFile jsPath))
+      |> catch | IoError { message = _ } -> None
+  match srcOpt with
+    | Some src -> resolveJspiEffectEnvForSource src effectEntryOpt
+    | None ->
+      match effectEntryOpt with
+        | Some entry -> [("TKY_EFFECT_ENTRY", entry)]
+        | None -> @array.empty ()
+
 pub fn makeTkyWasmSpecs : SuiteExecOptions -> TkyWasmPair -> Array String -> String -> Array ParticipantSpec with { Fs }
 pub fn makeTkyWasmSpecs opts pair runArgs checksumKey =
   let cmSpec =
@@ -586,10 +646,7 @@ pub fn makeTkyWasmSpecs opts pair runArgs checksumKey =
       | (Some p, Some nodeBin) ->
         let jsPath = makeJspiScriptPath p
         if @fs.exists jsPath then
-          let jspiEnv =
-            match opts.tools.effectEntry with
-              | Some entry -> [("TKY_EFFECT_ENTRY", entry)]
-              | None -> @array.empty ()
+          let jspiEnv = resolveJspiEffectEnv jsPath opts.tools.effectEntry
           [ParticipantSpec {
             target = "tky-wasm-jspi",
             cmd = nodeBin,
@@ -656,7 +713,7 @@ fn firstNonEmptyLineLoop lines i n =
 pub fn formatWasmSkipMessage : String -> String -> Int -> String -> String
 pub fn formatWasmSkipMessage workload target exitCode stderr =
   if target == "tky-wasm-jspi" && (@str.contains stderr "ERR_MODULE_NOT_FOUND" || @str.contains stderr "Cannot find package 'effect'") then
-    "[wasm runtime skip] " ++ workload ++ " target=tky-wasm-jspi: missing Node package 'effect' (pass --effect-entry <path/to/effect/dist/index.js> or set TKY_EFFECT_ENTRY, or install effect@4.1.5 in node_modules/effect)"
+    "[wasm runtime skip] " ++ workload ++ " target=tky-wasm-jspi: missing Node package 'effect' (required only for JSPI wrappers that import 'effect'; pass --effect-entry <path/to/effect/dist/index.js> or set TKY_EFFECT_ENTRY, or install effect@4.1.5 in node_modules/effect)"
   else
     let firstLine = firstNonEmptyLineTrimmed stderr
     let detail = if @str.len firstLine > 0 then ": " ++ firstLine else ""

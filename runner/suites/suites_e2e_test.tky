@@ -40,3 +40,55 @@ test "buildTkyTargetWithCache isolates TKY_CACHE_DIR inside workDir with 0 RC le
       let _ = (@fs.removeAll tmp) |> catch | IoError { message = _ } -> ()
       ()
   @test.assertEq (@rt.liveAllocations () - base) 0
+
+test "direct-run JSPI wrapper runs on Node without TKY_EFFECT_ENTRY with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  let tmpRes =
+    (Ok (@fs.mkdtemp (@platform.pathJoin (@env.getOr "TMPDIR" "/tmp") "tky-jspi-e2e-XXXXXX")))
+      |> catch | IoError { message } -> Err message
+  match tmpRes with
+    | Err _ -> @test.assertTrue false
+    | Ok tmp ->
+      let directWasm = @platform.pathJoin tmp "direct_jspi.wasm"
+      let directJs = @platform.pathJoin tmp "direct_jspi.mjs"
+      let directSrc = "// direct-run wrapper without effect import\nconsole.log(\"w1_pure_cpu=12345\");\n"
+      let _ = (@fs.writeFile directWasm "stub") |> catch | IoError { message = _ } -> ()
+      let _ = (@fs.writeFile directJs directSrc) |> catch | IoError { message = _ } -> ()
+      let tools = @exec.resolveTools tmp None None (Some "/fake/effect/dist/index.js")
+      let _ =
+        match tools.node with
+          | Some nodeBin ->
+            let opts = @suites.SuiteExecOptions {
+              tools = tools,
+              workDir = tmp,
+              rounds = 1,
+              warmup = 0,
+              tsukuyomiOnly = true,
+              filter = None,
+              timeoutMs = 30000,
+              cpuPin = @exec.disabledCpuPinConfig ()
+            }
+            let pair = @suites.TkyWasmPair {
+              jspiPath = Some directWasm,
+              jspiSize = None,
+              jspiCompileMs = None,
+              cmPath = None,
+              cmSize = None,
+              cmCompileMs = None
+            }
+            let specs = @suites.makeTkyWasmSpecs opts pair ["w1"] "w1_pure_cpu"
+            let _ = @test.assertEq (@array.len specs) 1
+            if @array.len specs == 1 then
+              let s = @array.at specs 0
+              let _ = @test.assertEq s.env (@array.empty ())
+              match @exec.runCmdWithTimeout nodeBin s.args (Some s.cwd) s.env None false 30000 with
+                | Ok r ->
+                  let _ = @test.assertEq r.exitCode 0
+                  @test.assertEq (@exec.parseChecksumLine r.stdout "w1_pure_cpu") (Some "12345")
+                | Err msg -> @test.fail msg
+            else
+              @test.fail "expected 1 direct jspi spec"
+          | None -> ()
+      let _ = (@fs.removeAll tmp) |> catch | IoError { message = _ } -> ()
+      ()
+  @test.assertEq (@rt.liveAllocations () - base) 0
