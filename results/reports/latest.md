@@ -59,6 +59,83 @@ _Auto-generated from this run's JSON via `tky-bench charts`._
 
 ![Parallel Scaling (suite-parallel) & UI Benchmarks (suite-ui)](../charts/parallel-and-ui.svg)
 
+## Competitor Speed Gaps (Tsukuyomi Slower Than Peers)
+
+> Highlights all non-JSPI workloads, compile metrics, and CLI commands where Tsukuyomi is **>= 1.50x slower** than the fastest comparable peer (sorted by ratio descending; **P0** >= 5.00x, **P1** >= 2.00x, **Watch** 1.50x–1.99x). Summary: Native release **9**, Wasm-CM **3**, `--dev` **2**, Compile/CLI **11**, Parallel scaling **1**.
+
+### 1. Native Release Runtime (`tky-native`)
+
+| Severity | Suite | Workload | `tky-native` ms | Fastest Peer | Peer ms | Ratio |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| **P0** | suite-parallel | rpc_pubsub | 10.30 | `rust-native` | 1.01 | **10.20x** |
+| P1 | suite-std | wasm_boundary_arena | 5.05 | `rust-native` | 1.33 | **3.80x** |
+| P1 | suite-ui | heavy_ui_plot_editor_term | 3.37 | `rust-native` | 0.94 | **3.59x** |
+| P1 | suite-std | collections_core | 4.99 | `blood-native` | 1.56 | **3.20x** |
+| P1 | suite-std | serde_schema_formats | 42.55 | `rust-native` | 14.37 | **2.96x** |
+| P1 | suite-mono | mono_narrow_array_i8_f32 | 24.56 | `blood-native` | 9.61 | **2.56x** |
+| P1 | suite-ui | media_svg_canvas | 8.24 | `rust-native` | 3.69 | **2.23x** |
+| Watch | suite-ui | pokedex_filter | 2.43 | `rust-native` | 1.22 | **1.99x** |
+| Watch | suite-mono | mono_aos_struct_scan | 11.41 | `blood-native` | 5.74 | **1.99x** |
+
+### 2. Wasm-CM Runtime (`tky-wasm-cm`)
+
+| Severity | Suite | Workload | `tky-wasm-cm` ms | Fastest Peer | Peer ms | Ratio |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| P1 | suite-std | wasm_boundary_arena | 11.55 | `blood-wasm` | 2.72 | **4.25x** |
+| P1 | suite-std | collections_core | 12.60 | `blood-wasm` | 4.00 | **3.15x** |
+| P1 | suite-mono | mono_narrow_array_i8_f32 | 40.24 | `blood-wasm` | 14.08 | **2.86x** |
+
+### 3. --dev Runtime (`tky-native` `__dev`)
+
+| Severity | Suite | Workload | `tky-native` ms | Fastest Peer | Peer ms | Ratio |
+| --- | --- | --- | ---: | --- | ---: | ---: |
+| **P0** | suite-std | collections_core__dev | 33.12 | `go-native` | 4.04 | **8.20x** |
+| Watch | suite-core | w2_adt_memory__dev | 18.34 | `blood-native` | 12.19 | **1.50x** |
+
+### 4. Parallel Scaling, Compile (`suite-compile`), & CLI Commands (`cli_commands`)
+
+| Severity | Source | Workload | Metric | Target | Current ms | Fastest Peer | Peer ms | Ratio |
+| --- | --- | --- | --- | --- | ---: | --- | ---: | ---: |
+| **P0** | `cli_commands` | dag_65pkg | `test (cold)` | `tky-native` | 1431.19 | `js-node` (compiled: `blood-native` 560.37 ms, 2.55x) | 69.79 | **20.51x** |
+| **P0** | `cli_commands` | dag_65pkg | `fmt (warm)` | `tky-native` | 32.24 | `moonbit-native` | 3.35 | **9.62x** |
+| **P0** | `cli_commands` | dag_12pkg | `test (cold)` | `tky-native` | 413.99 | `js-node` (compiled: `blood-native` 248.20 ms, 1.67x) | 65.11 | **6.36x** |
+| P1 | `suite-compile` | minimal_hello | `cold_dev_ms` | `tky-native` | 324.04 | `rust-native` | 72.71 | **4.46x** |
+| P1 | `cli_commands` | dag_65pkg | `fmt (cold)` | `tky-native` | 33.86 | `go-native` | 8.73 | **3.88x** |
+| P1 | `cli_commands` | dag_65pkg | `check (cold)` | `tky-native` | 579.58 | `rust-native` | 166.59 | **3.48x** |
+| P1 | `cli_commands` | dag_12pkg | `fmt (warm)` | `tky-native` | 5.32 | `go-native` | 1.66 | **3.20x** |
+| P1 | `cli_commands` | dag_12pkg | `fmt (cold)` | `tky-native` | 5.97 | `go-native` | 1.94 | **3.08x** |
+| Watch | `cli_commands` | dag_65pkg | `check (warm)` | `tky-native` | 5.13 | `blood-native` | 2.76 | **1.86x** |
+| Watch | `cli_commands` | dag_12pkg | `check (warm)` | `tky-native` | 4.27 | `blood-native` | 2.34 | **1.82x** |
+| Watch | `suite-compile` | dag_65pkg | `cold_release_ms` | `tky-native` | 1562.98 | `blood-native` | 904.03 | **1.73x** |
+
+| Severity | Suite | Workload | Target | Current 8T (Speedup) | Best Peer 8T (Speedup) | 8T Runtime Ratio | Speedup Gap |
+| --- | --- | --- | --- | --- | --- | ---: | ---: |
+| Note (<1.50x) | suite-parallel | work_stealing_scale | `tky-native` | 3.54 ms (4.10x) | `blood-native` 2.64 ms (5.50x) | **1.34x** | **1.34x** |
+
+### Separated Structural Noise (JSPI Startup Floor & Wasm-GC Size)
+
+- **`tky-wasm-jspi` (Node.js ~105 ms startup floor)**: **11** workload(s) >= 1.50x separated from runtime gaps (median 106.82–235.58 ms; ratio 1.52x–48.12x). Node.js process/JSPI startup dominates short workloads; see `tky-wasm-cm` above for pure Wasm execution speed.
+- **Wasm-GC binary size & JSPI RSS baseline differences**: **127** Wasm `size_*` finding(s) (P0=66, P1=61); `tky-wasm-jspi` RSS findings: **8** P0 are tracked separately in `Binary & Wasm Artifact Sizes` / `Unresolved P0/P1 Findings` below because host-GC Wasm (`moonbit-wasm-gc` ~369 B) vs linear-memory runtime bundling is structural and should not obscure execution-speed gaps.
+
+<details>
+<summary>Separated `tky-wasm-jspi` runtime rows (11 items)</summary>
+
+| Suite | Workload | `tky-wasm-jspi` ms | Fastest Wasm Peer | Peer ms | Ratio |
+| --- | --- | ---: | --- | ---: | ---: |
+| suite-core | w4_effect_handlers | 106.82 | `blood-wasm` | 2.22 | 48.12x |
+| suite-std | collections_core | 119.78 | `blood-wasm` | 4.00 | 29.95x |
+| suite-core | w5_simd_math | 110.67 | `blood-wasm` | 5.03 | 22.00x |
+| suite-mono | mono_generic_hof_pipeline | 111.87 | `blood-wasm` | 7.14 | 15.67x |
+| suite-mono | mono_narrow_array_i8_f32 | 156.82 | `blood-wasm` | 14.08 | 11.14x |
+| suite-core | w3_buffer_scan | 115.49 | `moonbit-wasm-gc` | 10.77 | 10.72x |
+| suite-mono | mono_aos_struct_scan | 128.35 | `blood-wasm` | 11.98 | 10.71x |
+| suite-core | w2_adt_memory | 125.30 | `blood-wasm` | 13.70 | 9.15x |
+| suite-mono | mono_generic_container_sort | 127.36 | `blood-wasm` | 23.14 | 5.50x |
+| suite-std | value_parsers | 118.86 | `moonbit-wasm-gc` | 46.48 | 2.56x |
+| suite-core | w1_pure_cpu | 235.58 | `moonbit-wasm-gc` | 154.65 | 1.52x |
+
+</details>
+
 ## Checksum & Perceus RC Leak Proof (`TKY_RT_STATS=1`)
 
 | Suite | Workload | Expected Checksum | Target Checksums | Match | `tky` Live Allocs | Stderr Leak Hits |

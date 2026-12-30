@@ -18,6 +18,7 @@
 | `tky-*` runtime median speedup | **1.27x** |
 | P0 findings (CRITICAL >=10x) | 102 -> 97 (-5) [crit: 48 -> 47 (-1)] |
 | P1 findings | 91 -> 80 (-11) |
+| Competitor speed gaps (non-JSPI >=1.50x) | runtime=14, compile_cli=11, scaling=1 (separated JSPI=11, Wasm size=127) |
 | Fairness verified / pending | 168 -> 144 / 0 -> 0 |
 | Perceus RC leaks | 0 -> 0 (0) |
 | Aggregate compile time (`tky-*`) | 2912.10 -> 2393.57 ms (-518.53, -17.81%) |
@@ -184,6 +185,51 @@ None.
 | suite-std | serde_schema_formats | `tky-wasm-jspi` | rss | 105536.00 -> 111096.00 KiB (+5.27%) |
 
 </details>
+
+## Competitor Speed Gaps (Current Run vs Faster Peers)
+
+> Surfaces items where the **current run** remains **>= 1.50x slower** than the fastest comparable peer (**P0** >= 5.00x, **P1** >= 2.00x, **Watch** 1.50x–1.99x) alongside the self-trend (`prev -> curr`), so workloads that improved relative to `prev` are not mistaken for competitive parity. `tky-wasm-jspi` startup-floor rows and Wasm-GC size gaps are separated below.
+
+| Suite | Workload | Target | Current ms | Fastest Peer (ms & ratio) | Severity | Self Trend (prev -> curr) |
+| --- | --- | --- | ---: | --- | --- | --- |
+| suite-parallel | rpc_pubsub | `tky-native` | 10.30 | `rust-native` (1.01 ms, **10.20x**) | **P0** | regressed 0.36x (3.73 -> 10.30 ms), now 10.20x slower than rust-native |
+| suite-std | collections_core__dev | `tky-native` | 33.12 | `go-native` (4.04 ms, **8.20x**) | **P0** | improved 1.09x (36.08 -> 33.12 ms), still 8.20x slower than go-native |
+| suite-std | wasm_boundary_arena | `tky-wasm-cm` | 11.55 | `blood-wasm` (2.72 ms, **4.25x**) | P1 | improved 5.29x (61.10 -> 11.55 ms), still 4.25x slower than blood-wasm |
+| suite-std | wasm_boundary_arena | `tky-native` | 5.05 | `rust-native` (1.33 ms, **3.80x**) | P1 | improved 1.69x (8.52 -> 5.05 ms), still 3.80x slower than rust-native |
+| suite-ui | heavy_ui_plot_editor_term | `tky-native` | 3.37 | `rust-native` (0.94 ms, **3.59x**) | P1 | improved 1.95x (6.56 -> 3.37 ms), still 3.59x slower than rust-native |
+| suite-std | collections_core | `tky-native` | 4.99 | `blood-native` (1.56 ms, **3.20x**) | P1 | improved 1.30x (6.49 -> 4.99 ms), still 3.20x slower than blood-native |
+| suite-std | collections_core | `tky-wasm-cm` | 12.60 | `blood-wasm` (4.00 ms, **3.15x**) | P1 | improved 1.78x (22.41 -> 12.60 ms), still 3.15x slower than blood-wasm |
+| suite-std | serde_schema_formats | `tky-native` | 42.55 | `rust-native` (14.37 ms, **2.96x**) | P1 | improved 1.66x (70.54 -> 42.55 ms), still 2.96x slower than rust-native |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` | 40.24 | `blood-wasm` (14.08 ms, **2.86x**) | P1 | improved 2.62x (105.41 -> 40.24 ms), still 2.86x slower than blood-wasm |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-native` | 24.56 | `blood-native` (9.61 ms, **2.56x**) | P1 | improved 1.18x (28.89 -> 24.56 ms), still 2.56x slower than blood-native |
+| suite-ui | media_svg_canvas | `tky-native` | 8.24 | `rust-native` (3.69 ms, **2.23x**) | P1 | inconclusive 0.96x (7.95 -> 8.24 ms), still 2.23x slower than rust-native |
+| suite-ui | pokedex_filter | `tky-native` | 2.43 | `rust-native` (1.22 ms, **1.99x**) | Watch | improved 1.12x (2.73 -> 2.43 ms), still 1.99x slower than rust-native |
+| suite-mono | mono_aos_struct_scan | `tky-native` | 11.41 | `blood-native` (5.74 ms, **1.99x**) | Watch | inconclusive 1.10x (12.50 -> 11.41 ms), still 1.99x slower than blood-native |
+| suite-core | w2_adt_memory__dev | `tky-native` | 18.34 | `blood-native` (12.19 ms, **1.50x**) | Watch | improved 2.84x (52.02 -> 18.34 ms), still 1.50x slower than blood-native |
+
+### Compile & CLI Speed Gaps (`suite-compile` / `cli_commands`)
+
+| Source | Workload | Metric | Target | Current ms | Fastest Peer (ms & ratio) | Severity | Self Trend (prev -> curr) |
+| --- | --- | --- | --- | ---: | --- | --- | --- |
+| `cli_commands` | dag_65pkg | `test (cold)` | `tky-native` | 1431.19 | `js-node` (69.79 ms, **20.51x**; compiled: `blood-native` 560.37 ms, 2.55x) | **P0** | regressed 0.63x (899.15 -> 1431.19 ms), now 20.51x slower than js-node |
+| `cli_commands` | dag_65pkg | `fmt (warm)` | `tky-native` | 32.24 | `moonbit-native` (3.35 ms, **9.62x**) | **P0** | regressed 0.95x (30.48 -> 32.24 ms), now 9.62x slower than moonbit-native |
+| `cli_commands` | dag_12pkg | `test (cold)` | `tky-native` | 413.99 | `js-node` (65.11 ms, **6.36x**; compiled: `blood-native` 248.20 ms, 1.67x) | **P0** | regressed 0.16x (67.18 -> 413.99 ms), now 6.36x slower than js-node |
+| `suite-compile` | minimal_hello | `cold_dev_ms` | `tky-native` | 324.04 | `rust-native` (72.71 ms, **4.46x**) | P1 | regressed 0.15x (49.33 -> 324.04 ms), now 4.46x slower than rust-native |
+| `cli_commands` | dag_65pkg | `fmt (cold)` | `tky-native` | 33.86 | `go-native` (8.73 ms, **3.88x**) | P1 | regressed 0.94x (31.88 -> 33.86 ms), now 3.88x slower than go-native |
+| `cli_commands` | dag_65pkg | `check (cold)` | `tky-native` | 579.58 | `rust-native` (166.59 ms, **3.48x**) | P1 | improved 1.67x (967.38 -> 579.58 ms), still 3.48x slower than rust-native |
+| `cli_commands` | dag_12pkg | `fmt (warm)` | `tky-native` | 5.32 | `go-native` (1.66 ms, **3.20x**) | P1 | improved 1.09x (5.78 -> 5.32 ms), still 3.20x slower than go-native |
+| `cli_commands` | dag_12pkg | `fmt (cold)` | `tky-native` | 5.97 | `go-native` (1.94 ms, **3.08x**) | P1 | improved 1.07x (6.37 -> 5.97 ms), still 3.08x slower than go-native |
+| `cli_commands` | dag_65pkg | `check (warm)` | `tky-native` | 5.13 | `blood-native` (2.76 ms, **1.86x**) | Watch | improved 187.53x (962.03 -> 5.13 ms), still 1.86x slower than blood-native |
+| `cli_commands` | dag_12pkg | `check (warm)` | `tky-native` | 4.27 | `blood-native` (2.34 ms, **1.82x**) | Watch | improved 5.60x (23.93 -> 4.27 ms), still 1.82x slower than blood-native |
+| `suite-compile` | dag_65pkg | `cold_release_ms` | `tky-native` | 1562.98 | `blood-native` (904.03 ms, **1.73x**) | Watch | improved 1.41x (2203.94 -> 1562.98 ms), still 1.73x slower than blood-native |
+
+### Parallel Scaling Gaps (`work_stealing_scale` 8T)
+
+| Suite | Workload | Target | Current 8T (Speedup) | Best Peer 8T (Speedup & Gap) | Severity | Self Trend (prev -> curr) |
+| --- | --- | --- | --- | --- | --- | --- |
+| suite-parallel | work_stealing_scale | `tky-native` | 3.54 ms (4.10x) | `blood-native` 2.64 ms (5.50x; **1.34x** gap) | Note (<1.50x) | regressed 4.86x -> 4.10x (-0.76x; 8T 3.05 -> 3.54 ms), still 1.34x behind blood-native |
+
+_Separated structural noise: 11 `tky-wasm-jspi` rows (106.82–235.58 ms, 1.52x–48.12x; Node.js ~105 ms startup floor) and 127 Wasm `size_*` findings, 8 JSPI `rss` findings (see `results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers`)._
 
 ## Inconclusive / High-Variance
 

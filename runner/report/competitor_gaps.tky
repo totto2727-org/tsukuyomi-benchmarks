@@ -1,0 +1,1188 @@
+-- Competitor speed gap extraction and Markdown rendering (@report)
+-- Surfaces Tsukuyomi workloads, compile metrics, CLI commands, and scaling runs
+-- that are >= 1.50x slower than the fastest comparable peer, while isolating
+-- structural noise (tky-wasm-jspi Node.js startup floor and Wasm-GC size gaps).
+
+pub(all) record SpeedGapRow {
+  severity : String,
+  category : String,
+  suite : String,
+  workload : String,
+  target : String,
+  tkyMs : F64,
+  peerTarget : String,
+  peerMs : F64,
+  ratio : F64,
+  rawRatio : F64
+}
+
+pub(all) record AuxSpeedGapRow {
+  severity : String,
+  source : String,
+  workload : String,
+  metric : String,
+  target : String,
+  tkyMs : F64,
+  peerTarget : String,
+  peerMs : F64,
+  ratio : F64,
+  rawRatio : F64,
+  compiledPeerNote : Option String
+}
+
+pub(all) record ScalingSpeedGapRow {
+  severity : String,
+  suite : String,
+  workload : String,
+  target : String,
+  tky8tMs : F64,
+  tkySpeedup8t : F64,
+  peerTarget : String,
+  peer8tMs : F64,
+  peerSpeedup8t : F64,
+  runtimeRatio : F64,
+  speedupGapRatio : F64,
+  scalingBreak : Bool
+}
+
+pub(all) record JspiNoiseRow {
+  suite : String,
+  workload : String,
+  tkyMs : F64,
+  peerTarget : String,
+  peerMs : F64,
+  ratio : F64,
+  rawRatio : F64
+}
+
+pub(all) record StructuralNoiseSummary {
+  jspiRows : Array JspiNoiseRow,
+  jspiMinMs : Option F64,
+  jspiMaxMs : Option F64,
+  jspiMinRatio : Option F64,
+  jspiMaxRatio : Option F64,
+  wasmSizeTriageCount : Int,
+  wasmSizeP0Count : Int,
+  wasmSizeP1Count : Int,
+  jspiRssTriageCount : Int
+}
+
+pub(all) record SingleCompetitorGaps {
+  nativeRelease : Array SpeedGapRow,
+  wasmCm : Array SpeedGapRow,
+  devRuntime : Array SpeedGapRow,
+  compileAndCli : Array AuxSpeedGapRow,
+  scaling : Array ScalingSpeedGapRow,
+  noise : StructuralNoiseSummary
+}
+
+pub(all) record ComparisonSpeedGapRow {
+  gap : SpeedGapRow,
+  selfTrend : String
+}
+
+pub(all) record ComparisonAuxGapRow {
+  gap : AuxSpeedGapRow,
+  selfTrend : String
+}
+
+pub(all) record ComparisonScalingGapRow {
+  gap : ScalingSpeedGapRow,
+  selfTrend : String
+}
+
+pub(all) record ComparisonCompetitorGaps {
+  runtimeGaps : Array ComparisonSpeedGapRow,
+  compileAndCliGaps : Array ComparisonAuxGapRow,
+  scalingGaps : Array ComparisonScalingGapRow,
+  noise : StructuralNoiseSummary
+}
+
+pub fn classifySpeedGapSeverity : F64 -> Option String
+pub fn classifySpeedGapSeverity rawRatio =
+  if not (isPositiveFinite rawRatio) then
+    None
+  else
+    let r = round2 rawRatio
+    if r >= 5.0 then Some "P0"
+    else if r >= 2.0 then Some "P1"
+    else if r >= 1.5 then Some "Watch"
+    else None
+
+fn gapIsDevRow : @model.WorkloadResult -> Bool
+fn gapIsDevRow row =
+  @str.endsWith row.workload "__dev" ||
+  (match row.buildProfile with
+    | Some p -> p == "dev"
+    | None -> false)
+
+fn gapPushStrs : MutableArray String -> Array String -> Int -> Int -> Unit with { Mut }
+fn gapPushStrs out xs i n =
+  if i < 0 || i >= n || i >= @array.len xs then ()
+  else
+    let _ = @mutableArray.push out (@array.at xs i)
+    gapPushStrs out xs (i + 1) n
+
+fn gapMakeNaKeys : Array @model.NaEntry -> Array String
+fn gapMakeNaKeys entries =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@array.len entries)
+    let _ = gapMakeNaKeysLoop entries 0 (@array.len entries) out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn gapMakeNaKeysLoop : Array @model.NaEntry -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapMakeNaKeysLoop entries i n out =
+  if i < 0 || i >= n || i >= @array.len entries then ()
+  else
+    let e = @array.at entries i
+    let _ = @mutableArray.push out (e.suite ++ ":" ++ e.workload ++ ":" ++ e.target)
+    gapMakeNaKeysLoop entries (i + 1) n out
+
+fn gapIsNaRow : Array String -> @model.WorkloadResult -> Bool
+fn gapIsNaRow naKeys row =
+  @model.strArrayContains naKeys (row.suite ++ ":" ++ row.workload ++ ":" ++ row.target)
+
+fn gapPeerPriority : String -> Int
+fn gapPeerPriority target =
+  if target == "rust-native" then 1
+  else if target == "go-native" then 2
+  else if target == "moonbit-native" then 3
+  else if target == "blood-native" then 4
+  else if target == "nsh-native" then 5
+  else if target == "js-node" then 6
+  else if target == "rust-wasm32-wasip2" then 11
+  else if target == "moonbit-wasm-gc" then 12
+  else if target == "blood-wasm" then 13
+  else 99
+
+fn gapIsBetterPeer : String -> F64 -> String -> F64 -> Bool
+fn gapIsBetterPeer candTarget candMs bestTarget bestMs =
+  if @float.isApproxEq candMs bestMs 1.0e-12 then
+    let cp = gapPeerPriority candTarget
+    let bp = gapPeerPriority bestTarget
+    if cp != bp then cp < bp
+    else @model.compareStrings candTarget bestTarget < 0
+  else
+    candMs < bestMs
+
+fn gapFindFastestWorkloadPeer : Array @model.WorkloadResult -> Array String -> @model.WorkloadResult -> Option (String, F64)
+fn gapFindFastestWorkloadPeer allRows naKeys tkyRow =
+  gapFindFastestWkLoop allRows naKeys tkyRow 0 (@array.len allRows) None
+
+fn gapFindFastestWkLoop : Array @model.WorkloadResult -> Array String -> @model.WorkloadResult -> Int -> Int -> Option (String, F64) -> Option (String, F64)
+fn gapFindFastestWkLoop allRows naKeys tkyRow i n best =
+  if i < 0 || i >= n || i >= @array.len allRows then best
+  else
+    let cand = @array.at allRows i
+    let eligible =
+      cand.suite == tkyRow.suite &&
+      cand.workload == tkyRow.workload &&
+      @model.isComparablePair tkyRow.target cand.target &&
+      not (gapIsNaRow naKeys cand) &&
+      not (@model.isCrashRow cand) &&
+      isPositiveFinite cand.medianMs
+    let nextBest =
+      if eligible then
+        match best with
+          | None -> Some (cand.target, cand.medianMs)
+          | Some cur ->
+            if gapIsBetterPeer cand.target cand.medianMs cur.0 cur.1 then
+              Some (cand.target, cand.medianMs)
+            else best
+      else best
+    gapFindFastestWkLoop allRows naKeys tkyRow (i + 1) n nextBest
+
+fn gapCmpSpeedRowDesc : SpeedGapRow -> SpeedGapRow -> Int
+fn gapCmpSpeedRowDesc a b =
+  if a.ratio > b.ratio then -1
+  else if a.ratio < b.ratio then 1
+  else if a.rawRatio > b.rawRatio then -1
+  else if a.rawRatio < b.rawRatio then 1
+  else
+    let sc = @model.compareStrings a.suite b.suite
+    if sc != 0 then sc
+    else
+      let wc = @model.compareStrings a.workload b.workload
+      if wc != 0 then wc
+      else @model.compareStrings a.target b.target
+
+fn gapCmpAuxRowDesc : AuxSpeedGapRow -> AuxSpeedGapRow -> Int
+fn gapCmpAuxRowDesc a b =
+  if a.ratio > b.ratio then -1
+  else if a.ratio < b.ratio then 1
+  else if a.rawRatio > b.rawRatio then -1
+  else if a.rawRatio < b.rawRatio then 1
+  else
+    let sc = @model.compareStrings a.source b.source
+    if sc != 0 then sc
+    else
+      let wc = @model.compareStrings a.workload b.workload
+      if wc != 0 then wc
+      else
+        let mc = @model.compareStrings a.metric b.metric
+        if mc != 0 then mc
+        else @model.compareStrings a.target b.target
+
+fn gapCmpJspiRowDesc : JspiNoiseRow -> JspiNoiseRow -> Int
+fn gapCmpJspiRowDesc a b =
+  if a.ratio > b.ratio then -1
+  else if a.ratio < b.ratio then 1
+  else if a.rawRatio > b.rawRatio then -1
+  else if a.rawRatio < b.rawRatio then 1
+  else
+    let sc = @model.compareStrings a.suite b.suite
+    if sc != 0 then sc
+    else @model.compareStrings a.workload b.workload
+
+fn gapPushSpeedRow : MutableArray SpeedGapRow -> SpeedGapRow -> Unit with { Mut }
+fn gapPushSpeedRow out row =
+  let _ = @mutableArray.push out row
+  ()
+
+fn gapPushJspiRow : MutableArray JspiNoiseRow -> JspiNoiseRow -> Unit with { Mut }
+fn gapPushJspiRow out row =
+  let _ = @mutableArray.push out row
+  ()
+
+fn gapCollectWorkloadLoop : Array @model.WorkloadResult -> Array String -> Int -> Int -> MutableArray SpeedGapRow -> MutableArray SpeedGapRow -> MutableArray SpeedGapRow -> MutableArray JspiNoiseRow -> Unit with { Mut }
+fn gapCollectWorkloadLoop allRows naKeys i n nativeOut wasmCmOut devOut jspiOut =
+  if i < 0 || i >= n || i >= @array.len allRows then ()
+  else
+    let row = @array.at allRows i
+    let _ =
+      if @model.isTkyTarget row.target && not (gapIsNaRow naKeys row) && not (@model.isCrashRow row) && isPositiveFinite row.medianMs then
+        match gapFindFastestWorkloadPeer allRows naKeys row with
+          | None -> ()
+          | Some best ->
+            let rawRatio = row.medianMs / best.1
+            match classifySpeedGapSeverity rawRatio with
+              | None -> ()
+              | Some sev ->
+                let ratio = round2 rawRatio
+                if row.target == "tky-wasm-jspi" then
+                  gapPushJspiRow jspiOut (JspiNoiseRow {
+                    suite = row.suite,
+                    workload = row.workload,
+                    tkyMs = row.medianMs,
+                    peerTarget = best.0,
+                    peerMs = best.1,
+                    ratio = ratio,
+                    rawRatio = rawRatio
+                  })
+                else if gapIsDevRow row && row.target == "tky-native" then
+                  gapPushSpeedRow devOut (SpeedGapRow {
+                    severity = sev,
+                    category = "dev",
+                    suite = row.suite,
+                    workload = row.workload,
+                    target = row.target,
+                    tkyMs = row.medianMs,
+                    peerTarget = best.0,
+                    peerMs = best.1,
+                    ratio = ratio,
+                    rawRatio = rawRatio
+                  })
+                else if row.target == "tky-native" then
+                  gapPushSpeedRow nativeOut (SpeedGapRow {
+                    severity = sev,
+                    category = "native",
+                    suite = row.suite,
+                    workload = row.workload,
+                    target = row.target,
+                    tkyMs = row.medianMs,
+                    peerTarget = best.0,
+                    peerMs = best.1,
+                    ratio = ratio,
+                    rawRatio = rawRatio
+                  })
+                else if row.target == "tky-wasm-cm" then
+                  gapPushSpeedRow wasmCmOut (SpeedGapRow {
+                    severity = sev,
+                    category = "wasm-cm",
+                    suite = row.suite,
+                    workload = row.workload,
+                    target = row.target,
+                    tkyMs = row.medianMs,
+                    peerTarget = best.0,
+                    peerMs = best.1,
+                    ratio = ratio,
+                    rawRatio = rawRatio
+                  })
+                else ()
+      else ()
+    gapCollectWorkloadLoop allRows naKeys (i + 1) n nativeOut wasmCmOut devOut jspiOut
+
+fn gapCompileMetricVal : @model.CompileMetric -> String -> Option F64
+fn gapCompileMetricVal row metric =
+  if metric == "cold_release_ms" then row.coldReleaseMs
+  else if metric == "warm_leaf_ms" then row.warmLeafMs
+  else if metric == "warm_root_ms" then row.warmRootMs
+  else if metric == "cold_dev_ms" then row.coldDevMs
+  else if metric == "warm_leaf_dev_ms" then row.warmLeafDevMs
+  else if metric == "check_ms" then row.checkMs
+  else if metric == "prove_ms" then row.proveMs
+  else None
+
+fn gapCompileMetricNames : Unit -> Array String
+fn gapCompileMetricNames () =
+  [
+    "cold_release_ms",
+    "warm_leaf_ms",
+    "warm_root_ms",
+    "cold_dev_ms",
+    "warm_leaf_dev_ms",
+    "check_ms",
+    "prove_ms"
+  ]
+
+fn gapFindFastestCompilePeer : Array @model.CompileMetric -> @model.CompileMetric -> String -> Option (String, F64)
+fn gapFindFastestCompilePeer rows tkyRow metric =
+  gapFindFastestCompileLoop rows tkyRow metric 0 (@array.len rows) None
+
+fn gapFindFastestCompileLoop : Array @model.CompileMetric -> @model.CompileMetric -> String -> Int -> Int -> Option (String, F64) -> Option (String, F64)
+fn gapFindFastestCompileLoop rows tkyRow metric i n best =
+  if i < 0 || i >= n || i >= @array.len rows then best
+  else
+    let cand = @array.at rows i
+    let nextBest =
+      if cand.workload == tkyRow.workload && cand.verified && @model.isComparablePair tkyRow.target cand.target then
+        match gapCompileMetricVal cand metric with
+          | Some v ->
+            if isPositiveFinite v then
+              match best with
+                | None -> Some (cand.target, v)
+                | Some cur ->
+                  if gapIsBetterPeer cand.target v cur.0 cur.1 then
+                    Some (cand.target, v)
+                  else best
+            else best
+          | None -> best
+      else best
+    gapFindFastestCompileLoop rows tkyRow metric (i + 1) n nextBest
+
+fn gapCollectCompileMetricsForRow : Array @model.CompileMetric -> @model.CompileMetric -> Array String -> Int -> Int -> MutableArray AuxSpeedGapRow -> Unit with { Mut }
+fn gapCollectCompileMetricsForRow allRows tkyRow metrics i n out =
+  if i < 0 || i >= n || i >= @array.len metrics then ()
+  else
+    let metric = @array.at metrics i
+    let _ =
+      match gapCompileMetricVal tkyRow metric with
+        | Some tv ->
+          if isPositiveFinite tv then
+            match gapFindFastestCompilePeer allRows tkyRow metric with
+              | Some best ->
+                let rawRatio = tv / best.1
+                match classifySpeedGapSeverity rawRatio with
+                  | Some sev ->
+                    let _ = @mutableArray.push out (AuxSpeedGapRow {
+                      severity = sev,
+                      source = "suite-compile",
+                      workload = tkyRow.workload,
+                      metric = metric,
+                      target = tkyRow.target,
+                      tkyMs = tv,
+                      peerTarget = best.0,
+                      peerMs = best.1,
+                      ratio = round2 rawRatio,
+                      rawRatio = rawRatio,
+                      compiledPeerNote = None
+                    })
+                    ()
+                  | None -> ()
+              | None -> ()
+          else ()
+        | None -> ()
+    gapCollectCompileMetricsForRow allRows tkyRow metrics (i + 1) n out
+
+fn gapCollectCompileLoop : Array @model.CompileMetric -> Array String -> Int -> Int -> MutableArray AuxSpeedGapRow -> Unit with { Mut }
+fn gapCollectCompileLoop rows metrics i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @model.isTkyTarget row.target && row.verified then
+        gapCollectCompileMetricsForRow rows row metrics 0 (@array.len metrics) out
+      else ()
+    gapCollectCompileLoop rows metrics (i + 1) n out
+
+fn gapCliMetricVal : @model.CliCommandMetric -> Bool -> F64
+fn gapCliMetricVal row isCold = if isCold then row.coldMs else row.warmMs
+
+fn gapFindFastestCliPeer : Array @model.CliCommandMetric -> @model.CliCommandMetric -> Bool -> Bool -> Option (String, F64)
+fn gapFindFastestCliPeer rows tkyRow isCold excludeJs =
+  gapFindFastestCliLoop rows tkyRow isCold excludeJs 0 (@array.len rows) None
+
+fn gapFindFastestCliLoop : Array @model.CliCommandMetric -> @model.CliCommandMetric -> Bool -> Bool -> Int -> Int -> Option (String, F64) -> Option (String, F64)
+fn gapFindFastestCliLoop rows tkyRow isCold excludeJs i n best =
+  if i < 0 || i >= n || i >= @array.len rows then best
+  else
+    let cand = @array.at rows i
+    let jsOk = not excludeJs || cand.target != "js-node"
+    let candVal = gapCliMetricVal cand isCold
+    let eligible =
+      cand.workload == tkyRow.workload &&
+      cand.command == tkyRow.command &&
+      cand.verified &&
+      not (@model.isTkyTarget cand.target) &&
+      jsOk &&
+      isPositiveFinite candVal
+    let nextBest =
+      if eligible then
+        match best with
+          | None -> Some (cand.target, candVal)
+          | Some cur ->
+            if gapIsBetterPeer cand.target candVal cur.0 cur.1 then
+              Some (cand.target, candVal)
+            else best
+      else best
+    gapFindFastestCliLoop rows tkyRow isCold excludeJs (i + 1) n nextBest
+
+fn gapEvalCliMetric : Array @model.CliCommandMetric -> @model.CliCommandMetric -> Bool -> MutableArray AuxSpeedGapRow -> Unit with { Mut }
+fn gapEvalCliMetric allRows tkyRow isCold out =
+  let tv = gapCliMetricVal tkyRow isCold
+  if not (isPositiveFinite tv) then ()
+  else
+    match gapFindFastestCliPeer allRows tkyRow isCold false with
+      | None -> ()
+      | Some best ->
+        let rawRatio = tv / best.1
+        match classifySpeedGapSeverity rawRatio with
+          | None -> ()
+          | Some sev ->
+            let compiledNote =
+              if best.0 == "js-node" then
+                match gapFindFastestCliPeer allRows tkyRow isCold true with
+                  | Some comp ->
+                    let compRatio = round2 (tv / comp.1)
+                    if compRatio >= 1.5 then
+                      Some ("compiled: `" ++ comp.0 ++ "` " ++ formatFixed2 comp.1 ++ " ms, " ++ formatFixed2 compRatio ++ "x")
+                    else None
+                  | None -> None
+              else None
+            let metricLabel = tkyRow.command ++ (if isCold then " (cold)" else " (warm)")
+            let _ = @mutableArray.push out (AuxSpeedGapRow {
+              severity = sev,
+              source = "cli_commands",
+              workload = tkyRow.workload,
+              metric = metricLabel,
+              target = tkyRow.target,
+              tkyMs = tv,
+              peerTarget = best.0,
+              peerMs = best.1,
+              ratio = round2 rawRatio,
+              rawRatio = rawRatio,
+              compiledPeerNote = compiledNote
+            })
+            ()
+
+fn gapCollectCliLoop : Array @model.CliCommandMetric -> Int -> Int -> MutableArray AuxSpeedGapRow -> Unit with { Mut }
+fn gapCollectCliLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @model.isTkyTarget row.target && row.verified then
+        let _ = gapEvalCliMetric rows row true out
+        gapEvalCliMetric rows row false out
+      else ()
+    gapCollectCliLoop rows (i + 1) n out
+
+fn gapIsBetterScalingPeer : @model.ScalingResult -> @model.ScalingResult -> Bool
+fn gapIsBetterScalingPeer cand cur =
+  if @float.isApproxEq cand.speedup8t cur.speedup8t 1.0e-12 then
+    if @float.isApproxEq cand.threads8Ms cur.threads8Ms 1.0e-12 then
+      let cp = gapPeerPriority cand.target
+      let bp = gapPeerPriority cur.target
+      if cp != bp then cp < bp
+      else @model.compareStrings cand.target cur.target < 0
+    else cand.threads8Ms < cur.threads8Ms
+  else cand.speedup8t > cur.speedup8t
+
+fn gapFindBestScalingPeer : Array @model.ScalingResult -> @model.ScalingResult -> Option @model.ScalingResult
+fn gapFindBestScalingPeer rows tkyRow =
+  gapFindBestScalingLoop rows tkyRow 0 (@array.len rows) None
+
+fn gapFindBestScalingLoop : Array @model.ScalingResult -> @model.ScalingResult -> Int -> Int -> Option @model.ScalingResult -> Option @model.ScalingResult
+fn gapFindBestScalingLoop rows tkyRow i n best =
+  if i < 0 || i >= n || i >= @array.len rows then best
+  else
+    let cand = @array.at rows i
+    let eligible =
+      cand.suite == tkyRow.suite &&
+      cand.workload == tkyRow.workload &&
+      not (@model.isTkyTarget cand.target) &&
+      isPositiveFinite cand.threads8Ms &&
+      isPositiveFinite cand.speedup8t
+    let nextBest =
+      if eligible then
+        match best with
+          | None -> Some cand
+          | Some cur ->
+            if gapIsBetterScalingPeer cand cur then Some cand else best
+      else best
+    gapFindBestScalingLoop rows tkyRow (i + 1) n nextBest
+
+fn gapClassifyScalingSeverity : Bool -> F64 -> String
+fn gapClassifyScalingSeverity isBreak maxGap =
+  if isBreak || maxGap >= 5.0 then "P0"
+  else if maxGap >= 2.0 then "P1"
+  else if maxGap >= 1.5 then "Watch"
+  else "Note (<1.50x)"
+
+fn gapCollectScalingLoop : Array @model.ScalingResult -> Int -> Int -> MutableArray ScalingSpeedGapRow -> Unit with { Mut }
+fn gapCollectScalingLoop rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let row = @array.at rows i
+    let _ =
+      if @model.isTkyTarget row.target && isPositiveFinite row.threads8Ms && isPositiveFinite row.speedup8t then
+        match gapFindBestScalingPeer rows row with
+          | None -> ()
+          | Some peer ->
+            let runtimeRatio = round2 (row.threads8Ms / peer.threads8Ms)
+            let speedupGapRatio = round2 (peer.speedup8t / row.speedup8t)
+            let maxGap = if runtimeRatio > speedupGapRatio then runtimeRatio else speedupGapRatio
+            if row.scalingBreak || maxGap >= 1.15 then
+              let _ = @mutableArray.push out (ScalingSpeedGapRow {
+                severity = gapClassifyScalingSeverity row.scalingBreak maxGap,
+                suite = row.suite,
+                workload = row.workload,
+                target = row.target,
+                tky8tMs = row.threads8Ms,
+                tkySpeedup8t = row.speedup8t,
+                peerTarget = peer.target,
+                peer8tMs = peer.threads8Ms,
+                peerSpeedup8t = peer.speedup8t,
+                runtimeRatio = runtimeRatio,
+                speedupGapRatio = speedupGapRatio,
+                scalingBreak = row.scalingBreak
+              })
+              ()
+            else ()
+      else ()
+    gapCollectScalingLoop rows (i + 1) n out
+
+fn gapCountWasmSizeFallback : Array @model.WorkloadResult -> Array String -> Int
+fn gapCountWasmSizeFallback rows naKeys =
+  gapCountWasmSizeFallbackLoop rows naKeys 0 (@array.len rows) 0
+
+fn gapCountWasmSizeFallbackLoop : Array @model.WorkloadResult -> Array String -> Int -> Int -> Int -> Int
+fn gapCountWasmSizeFallbackLoop rows naKeys i n acc =
+  if i < 0 || i >= n || i >= @array.len rows then acc
+  else
+    let row = @array.at rows i
+    let bump =
+      if @model.isTkyTarget row.target && @model.isWasmTarget row.target && not (gapIsNaRow naKeys row) then
+        match row.size with
+          | Some sz ->
+            if sz.sizeBytesRaw > 0 && gapHasSmallerWasmPeer rows naKeys row sz.sizeBytesRaw 0 (@array.len rows) then 1
+            else 0
+          | None -> 0
+      else 0
+    gapCountWasmSizeFallbackLoop rows naKeys (i + 1) n (acc + bump)
+
+fn gapHasSmallerWasmPeer : Array @model.WorkloadResult -> Array String -> @model.WorkloadResult -> Int -> Int -> Int -> Bool
+fn gapHasSmallerWasmPeer rows naKeys tkyRow tkyBytes i n =
+  if i < 0 || i >= n || i >= @array.len rows then false
+  else
+    let cand = @array.at rows i
+    let hit =
+      if cand.suite == tkyRow.suite && cand.workload == tkyRow.workload && @model.isComparablePair tkyRow.target cand.target && not (gapIsNaRow naKeys cand) then
+        match cand.size with
+          | Some csz ->
+            csz.sizeBytesRaw > 0 && round2 (@float.fromInt tkyBytes / @float.fromInt csz.sizeBytesRaw) >= 1.5
+          | None -> false
+      else false
+    if hit then true
+    else gapHasSmallerWasmPeer rows naKeys tkyRow tkyBytes (i + 1) n
+
+fn gapCountNoiseTriageLoop : Array @model.TriageItem -> Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int, Int)
+fn gapCountNoiseTriageLoop items i n sizeTotal sizeP0 sizeP1 jspiRss =
+  if i < 0 || i >= n || i >= @array.len items then (sizeTotal, sizeP0, sizeP1, jspiRss)
+  else
+    let item = @array.at items i
+    let isWasmSize = @model.isWasmTarget item.target && @str.startsWith item.category "size_"
+    let nextSizeTotal = if isWasmSize then sizeTotal + 1 else sizeTotal
+    let nextSizeP0 = if isWasmSize && item.severity == "P0" then sizeP0 + 1 else sizeP0
+    let nextSizeP1 = if isWasmSize && item.severity == "P1" then sizeP1 + 1 else sizeP1
+    let nextJspiRss = if item.target == "tky-wasm-jspi" && item.category == "rss" then jspiRss + 1 else jspiRss
+    gapCountNoiseTriageLoop items (i + 1) n nextSizeTotal nextSizeP0 nextSizeP1 nextJspiRss
+
+fn gapJspiBoundsLoop : Array JspiNoiseRow -> Int -> Int -> F64 -> F64 -> F64 -> F64 -> (F64, F64, F64, F64)
+fn gapJspiBoundsLoop rows i n minMs maxMs minR maxR =
+  if i < 0 || i >= n || i >= @array.len rows then (minMs, maxMs, minR, maxR)
+  else
+    let r = @array.at rows i
+    let nMinMs = if r.tkyMs < minMs then r.tkyMs else minMs
+    let nMaxMs = if r.tkyMs > maxMs then r.tkyMs else maxMs
+    let nMinR = if r.ratio < minR then r.ratio else minR
+    let nMaxR = if r.ratio > maxR then r.ratio else maxR
+    gapJspiBoundsLoop rows (i + 1) n nMinMs nMaxMs nMinR nMaxR
+
+fn gapBuildNoiseSummary : @model.BenchmarkV2Report -> Array String -> Array JspiNoiseRow -> StructuralNoiseSummary
+fn gapBuildNoiseSummary report naKeys jspiRows =
+  let sortedJspi = @array.sortBy gapCmpJspiRowDesc jspiRows
+  let bounds =
+    if @array.len sortedJspi == 0 then (None, None, None, None)
+    else
+      let first = @array.at sortedJspi 0
+      let b = gapJspiBoundsLoop sortedJspi 1 (@array.len sortedJspi) first.tkyMs first.tkyMs first.ratio first.ratio
+      (Some b.0, Some b.1, Some b.2, Some b.3)
+  let tCounts =
+    if @array.len report.triage > 0 then
+      gapCountNoiseTriageLoop report.triage 0 (@array.len report.triage) 0 0 0 0
+    else
+      let fallback = gapCountWasmSizeFallback report.workloads naKeys
+      (fallback, 0, 0, 0)
+  StructuralNoiseSummary {
+    jspiRows = sortedJspi,
+    jspiMinMs = bounds.0,
+    jspiMaxMs = bounds.1,
+    jspiMinRatio = bounds.2,
+    jspiMaxRatio = bounds.3,
+    wasmSizeTriageCount = tCounts.0,
+    wasmSizeP0Count = tCounts.1,
+    wasmSizeP1Count = tCounts.2,
+    jspiRssTriageCount = tCounts.3
+  }
+
+pub fn extractSingleCompetitorGaps : @model.BenchmarkV2Report -> SingleCompetitorGaps
+pub fn extractSingleCompetitorGaps report =
+  let naKeys = gapMakeNaKeys report.naEntries
+  let cliRows = unwrapCliCommands report.cliCommands
+  let extracted =
+    @mut.withLocalMut (\() ->
+      let nativeOut = @mutableArray.new ()
+      let wasmCmOut = @mutableArray.new ()
+      let devOut = @mutableArray.new ()
+      let jspiOut = @mutableArray.new ()
+      let auxOut = @mutableArray.new ()
+      let scalingOut = @mutableArray.new ()
+      let _ = gapCollectWorkloadLoop report.workloads naKeys 0 (@array.len report.workloads) nativeOut wasmCmOut devOut jspiOut
+      let metrics = gapCompileMetricNames ()
+      let _ = gapCollectCompileLoop report.compile metrics 0 (@array.len report.compile) auxOut
+      let _ = gapCollectCliLoop cliRows 0 (@array.len cliRows) auxOut
+      let _ = gapCollectScalingLoop report.scaling 0 (@array.len report.scaling) scalingOut
+      let nativeArr = @mutableArray.toArray nativeOut
+      let wasmCmArr = @mutableArray.toArray wasmCmOut
+      let devArr = @mutableArray.toArray devOut
+      let jspiArr = @mutableArray.toArray jspiOut
+      let auxArr = @mutableArray.toArray auxOut
+      let scalingArr = @mutableArray.toArray scalingOut
+      let _ = @mutableArray.clear nativeOut
+      let _ = @mutableArray.clear wasmCmOut
+      let _ = @mutableArray.clear devOut
+      let _ = @mutableArray.clear jspiOut
+      let _ = @mutableArray.clear auxOut
+      let _ = @mutableArray.clear scalingOut
+      (nativeArr, wasmCmArr, devArr, jspiArr, auxArr, scalingArr))
+  let noise = gapBuildNoiseSummary report naKeys extracted.3
+  SingleCompetitorGaps {
+    nativeRelease = @array.sortBy gapCmpSpeedRowDesc extracted.0,
+    wasmCm = @array.sortBy gapCmpSpeedRowDesc extracted.1,
+    devRuntime = @array.sortBy gapCmpSpeedRowDesc extracted.2,
+    compileAndCli = @array.sortBy gapCmpAuxRowDesc extracted.4,
+    scaling = extracted.5,
+    noise = noise
+  }
+
+fn gapFindWorkloadDiff : Array WorkloadDiffRow -> String -> String -> String -> Option WorkloadDiffRow
+fn gapFindWorkloadDiff diffs suite workload target =
+  gapFindWkDiffLoop diffs suite workload target 0 (@array.len diffs)
+
+fn gapFindWkDiffLoop : Array WorkloadDiffRow -> String -> String -> String -> Int -> Int -> Option WorkloadDiffRow
+fn gapFindWkDiffLoop diffs suite workload target i n =
+  if i < 0 || i >= n || i >= @array.len diffs then None
+  else
+    let d = @array.at diffs i
+    if d.suite == suite && d.workload == workload && d.target == target then Some d
+    else gapFindWkDiffLoop diffs suite workload target (i + 1) n
+
+fn gapFormatWorkloadTrend : SpeedGapRow -> Array WorkloadDiffRow -> String
+fn gapFormatWorkloadTrend gap diffs =
+  match gapFindWorkloadDiff diffs gap.suite gap.workload gap.target with
+    | None ->
+      "new in curr (" ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget ++ ")"
+    | Some d ->
+      if d.status == "fixed" then
+        "fixed crash -> " ++ formatFixed2 gap.tkyMs ++ " ms, still " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+      else
+        match d.prevMs with
+          | None ->
+            "new in curr (" ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget ++ ")"
+          | Some prevMs ->
+            if not (isPositiveFinite prevMs) then
+              "new in curr (" ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget ++ ")"
+            else
+              let sp = round2 (prevMs / gap.tkyMs)
+              let span = formatFixed2 prevMs ++ " -> " ++ formatFixed2 gap.tkyMs ++ " ms"
+              if d.runtimeVerdict.verdict == "improvement" then
+                "improved " ++ formatFixed2 sp ++ "x (" ++ span ++ "), still " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+              else if d.runtimeVerdict.verdict == "regression" then
+                "regressed " ++ formatFixed2 sp ++ "x (" ++ span ++ "), now " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+              else if d.runtimeVerdict.verdict == "inconclusive" then
+                "inconclusive " ++ formatFixed2 sp ++ "x (" ++ span ++ "), still " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+              else
+                "flat " ++ formatFixed2 sp ++ "x (" ++ span ++ ", within noise), still " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+
+fn gapFindPrevCompileVal : Array @model.CompileMetric -> String -> String -> String -> Option F64
+fn gapFindPrevCompileVal rows workload target metric =
+  gapFindPrevCompileLoop rows workload target metric 0 (@array.len rows)
+
+fn gapFindPrevCompileLoop : Array @model.CompileMetric -> String -> String -> String -> Int -> Int -> Option F64
+fn gapFindPrevCompileLoop rows workload target metric i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.workload == workload && r.target == target then gapCompileMetricVal r metric
+    else gapFindPrevCompileLoop rows workload target metric (i + 1) n
+
+fn gapFindPrevCliVal : Array @model.CliCommandMetric -> String -> String -> String -> Option F64
+fn gapFindPrevCliVal rows workload target metric =
+  let isCold = @str.endsWith metric " (cold)"
+  let isWarm = @str.endsWith metric " (warm)"
+  if not isCold && not isWarm then None
+  else
+    let cmd = @str.sliceClamped metric 0 (@str.len metric - 7)
+    gapFindPrevCliLoop rows workload target cmd isCold 0 (@array.len rows)
+
+fn gapFindPrevCliLoop : Array @model.CliCommandMetric -> String -> String -> String -> Bool -> Int -> Int -> Option F64
+fn gapFindPrevCliLoop rows workload target cmd isCold i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.workload == workload && r.target == target && r.command == cmd then
+      Some (gapCliMetricVal r isCold)
+    else
+      gapFindPrevCliLoop rows workload target cmd isCold (i + 1) n
+
+fn gapFormatAuxTrend : AuxSpeedGapRow -> Array @model.CompileMetric -> Array @model.CliCommandMetric -> String
+fn gapFormatAuxTrend gap prevCompile prevCli =
+  let prevOpt =
+    if gap.source == "suite-compile" then
+      gapFindPrevCompileVal prevCompile gap.workload gap.target gap.metric
+    else
+      gapFindPrevCliVal prevCli gap.workload gap.target gap.metric
+  match prevOpt with
+    | None ->
+      "new in curr (" ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget ++ ")"
+    | Some prevMs ->
+      if not (isPositiveFinite prevMs) then
+        "new in curr (" ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget ++ ")"
+      else
+        let sp = round2 (prevMs / gap.tkyMs)
+        let span = formatFixed2 prevMs ++ " -> " ++ formatFixed2 gap.tkyMs ++ " ms"
+        if gap.tkyMs < prevMs * 0.95 then
+          "improved " ++ formatFixed2 sp ++ "x (" ++ span ++ "), still " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+        else if gap.tkyMs > prevMs * 1.05 then
+          "regressed " ++ formatFixed2 sp ++ "x (" ++ span ++ "), now " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+        else
+          "flat " ++ formatFixed2 sp ++ "x (" ++ span ++ "), still " ++ formatFixed2 gap.ratio ++ "x slower than " ++ gap.peerTarget
+
+fn gapFindPrevScaling : Array @model.ScalingResult -> String -> String -> String -> Option @model.ScalingResult
+fn gapFindPrevScaling rows suite workload target =
+  gapFindPrevScalingLoop rows suite workload target 0 (@array.len rows)
+
+fn gapFindPrevScalingLoop : Array @model.ScalingResult -> String -> String -> String -> Int -> Int -> Option @model.ScalingResult
+fn gapFindPrevScalingLoop rows suite workload target i n =
+  if i < 0 || i >= n || i >= @array.len rows then None
+  else
+    let r = @array.at rows i
+    if r.suite == suite && r.workload == workload && r.target == target then Some r
+    else gapFindPrevScalingLoop rows suite workload target (i + 1) n
+
+fn gapFormatScalingTrend : ScalingSpeedGapRow -> Array @model.ScalingResult -> String
+fn gapFormatScalingTrend gap prevScaling =
+  match gapFindPrevScaling prevScaling gap.suite gap.workload gap.target with
+    | None ->
+      "new in curr (" ++ formatFixed2 gap.speedupGapRatio ++ "x behind " ++ gap.peerTarget ++ ")"
+    | Some prevRow ->
+      let delta = round2 (gap.tkySpeedup8t - prevRow.speedup8t)
+      let verb =
+        if delta >= 0.15 then "improved"
+        else if delta <= -0.15 then "regressed"
+        else "flat"
+      verb ++ " " ++ formatFixed2 prevRow.speedup8t ++ "x -> " ++ formatFixed2 gap.tkySpeedup8t ++
+      "x (" ++ formatSignedFixed2 delta "x" ++ "; 8T " ++ formatFixed2 prevRow.threads8Ms ++
+      " -> " ++ formatFixed2 gap.tky8tMs ++ " ms), still " ++ formatFixed2 gap.speedupGapRatio ++
+      "x behind " ++ gap.peerTarget
+
+fn gapPushRuntimeGroup : Array SpeedGapRow -> Int -> Int -> MutableArray SpeedGapRow -> Unit with { Mut }
+fn gapPushRuntimeGroup rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let _ = @mutableArray.push out (@array.at rows i)
+    gapPushRuntimeGroup rows (i + 1) n out
+
+fn gapMapRuntimeTrendsLoop : Array SpeedGapRow -> Array WorkloadDiffRow -> Int -> Int -> MutableArray ComparisonSpeedGapRow -> Unit with { Mut }
+fn gapMapRuntimeTrendsLoop rows diffs i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let g = @array.at rows i
+    let _ = @mutableArray.push out (ComparisonSpeedGapRow {
+      gap = g,
+      selfTrend = gapFormatWorkloadTrend g diffs
+    })
+    gapMapRuntimeTrendsLoop rows diffs (i + 1) n out
+
+fn gapMapAuxTrendsLoop : Array AuxSpeedGapRow -> Array @model.CompileMetric -> Array @model.CliCommandMetric -> Int -> Int -> MutableArray ComparisonAuxGapRow -> Unit with { Mut }
+fn gapMapAuxTrendsLoop rows prevCompile prevCli i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let g = @array.at rows i
+    let _ = @mutableArray.push out (ComparisonAuxGapRow {
+      gap = g,
+      selfTrend = gapFormatAuxTrend g prevCompile prevCli
+    })
+    gapMapAuxTrendsLoop rows prevCompile prevCli (i + 1) n out
+
+fn gapMapScalingTrendsLoop : Array ScalingSpeedGapRow -> Array @model.ScalingResult -> Int -> Int -> MutableArray ComparisonScalingGapRow -> Unit with { Mut }
+fn gapMapScalingTrendsLoop rows prevScaling i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let g = @array.at rows i
+    let _ = @mutableArray.push out (ComparisonScalingGapRow {
+      gap = g,
+      selfTrend = gapFormatScalingTrend g prevScaling
+    })
+    gapMapScalingTrendsLoop rows prevScaling (i + 1) n out
+
+pub fn extractComparisonCompetitorGaps : @model.BenchmarkV2Report -> @model.BenchmarkV2Report -> Array WorkloadDiffRow -> ComparisonCompetitorGaps
+pub fn extractComparisonCompetitorGaps prev curr workloadDiffs =
+  let single = extractSingleCompetitorGaps curr
+  let prevCli = unwrapCliCommands prev.cliCommands
+  let combinedRaw =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.new ()
+      let _ = gapPushRuntimeGroup single.nativeRelease 0 (@array.len single.nativeRelease) out
+      let _ = gapPushRuntimeGroup single.wasmCm 0 (@array.len single.wasmCm) out
+      let _ = gapPushRuntimeGroup single.devRuntime 0 (@array.len single.devRuntime) out
+      let res = @mutableArray.toArray out
+      let _ = @mutableArray.clear out
+      res)
+  let combined = @array.sortBy gapCmpSpeedRowDesc combinedRaw
+  let mapped =
+    @mut.withLocalMut (\() ->
+      let rtOut = @mutableArray.new ()
+      let auxOut = @mutableArray.new ()
+      let scOut = @mutableArray.new ()
+      let _ = gapMapRuntimeTrendsLoop combined workloadDiffs 0 (@array.len combined) rtOut
+      let _ = gapMapAuxTrendsLoop single.compileAndCli prev.compile prevCli 0 (@array.len single.compileAndCli) auxOut
+      let _ = gapMapScalingTrendsLoop single.scaling prev.scaling 0 (@array.len single.scaling) scOut
+      let rtArr = @mutableArray.toArray rtOut
+      let auxArr = @mutableArray.toArray auxOut
+      let scArr = @mutableArray.toArray scOut
+      let _ = @mutableArray.clear rtOut
+      let _ = @mutableArray.clear auxOut
+      let _ = @mutableArray.clear scOut
+      (rtArr, auxArr, scArr))
+  ComparisonCompetitorGaps {
+    runtimeGaps = mapped.0,
+    compileAndCliGaps = mapped.1,
+    scalingGaps = mapped.2,
+    noise = single.noise
+  }
+
+fn gapFormatSeverityBadge : String -> String
+fn gapFormatSeverityBadge sev =
+  if sev == "P0" then "**P0**"
+  else if sev == "P1" then "P1"
+  else sev
+
+fn gapRenderSingleSpeedRows : Array SpeedGapRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapRenderSingleSpeedRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let line =
+      "| " ++ gapFormatSeverityBadge r.severity ++ " | " ++ r.suite ++ " | " ++ r.workload ++
+      " | " ++ formatFixed2 r.tkyMs ++ " | `" ++ r.peerTarget ++ "` | " ++
+      formatFixed2 r.peerMs ++ " | **" ++ formatFixed2 r.ratio ++ "x** |"
+    let _ = @mutableArray.push out line
+    gapRenderSingleSpeedRows rows (i + 1) n out
+
+fn gapRenderSingleSpeedCategory : String -> String -> Array SpeedGapRow -> MutableArray String -> Unit with { Mut }
+fn gapRenderSingleSpeedCategory heading targetCol rows out =
+  let _ = gapPushStrs out [heading, ""] 0 2
+  if @array.len rows == 0 then
+    let _ = gapPushStrs out ["None (>= 1.50x vs fastest comparable peer).", ""] 0 2
+    ()
+  else
+    let _ = gapPushStrs out [
+      "| Severity | Suite | Workload | `" ++ targetCol ++ "` ms | Fastest Peer | Peer ms | Ratio |",
+      "| --- | --- | --- | ---: | --- | ---: | ---: |"
+    ] 0 2
+    let _ = gapRenderSingleSpeedRows rows 0 (@array.len rows) out
+    let _ = @mutableArray.push out ""
+    ()
+
+fn gapFormatAuxPeerCell : AuxSpeedGapRow -> String
+fn gapFormatAuxPeerCell r =
+  match r.compiledPeerNote with
+    | Some note -> "`" ++ r.peerTarget ++ "` (" ++ note ++ ")"
+    | None -> "`" ++ r.peerTarget ++ "`"
+
+fn gapRenderSingleAuxRows : Array AuxSpeedGapRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapRenderSingleAuxRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let line =
+      "| " ++ gapFormatSeverityBadge r.severity ++ " | `" ++ r.source ++ "` | " ++ r.workload ++
+      " | `" ++ r.metric ++ "` | `" ++ r.target ++ "` | " ++ formatFixed2 r.tkyMs ++
+      " | " ++ gapFormatAuxPeerCell r ++ " | " ++ formatFixed2 r.peerMs ++
+      " | **" ++ formatFixed2 r.ratio ++ "x** |"
+    let _ = @mutableArray.push out line
+    gapRenderSingleAuxRows rows (i + 1) n out
+
+fn gapRenderSingleScalingRows : Array ScalingSpeedGapRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapRenderSingleScalingRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let line =
+      "| " ++ gapFormatSeverityBadge r.severity ++ " | " ++ r.suite ++ " | " ++ r.workload ++
+      " | `" ++ r.target ++ "` | " ++ formatFixed2 r.tky8tMs ++ " ms (" ++ formatFixed2 r.tkySpeedup8t ++
+      "x) | `" ++ r.peerTarget ++ "` " ++ formatFixed2 r.peer8tMs ++ " ms (" ++
+      formatFixed2 r.peerSpeedup8t ++ "x) | **" ++ formatFixed2 r.runtimeRatio ++
+      "x** | **" ++ formatFixed2 r.speedupGapRatio ++ "x** |"
+    let _ = @mutableArray.push out line
+    gapRenderSingleScalingRows rows (i + 1) n out
+
+fn gapRenderJspiNoiseRows : Array JspiNoiseRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapRenderJspiNoiseRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let r = @array.at rows i
+    let line =
+      "| " ++ r.suite ++ " | " ++ r.workload ++ " | " ++ formatFixed2 r.tkyMs ++
+      " | `" ++ r.peerTarget ++ "` | " ++ formatFixed2 r.peerMs ++ " | " ++
+      formatFixed2 r.ratio ++ "x |"
+    let _ = @mutableArray.push out line
+    gapRenderJspiNoiseRows rows (i + 1) n out
+
+fn gapRenderStructuralNoiseSingle : StructuralNoiseSummary -> MutableArray String -> Unit with { Mut }
+fn gapRenderStructuralNoiseSingle noise out =
+  let _ = gapPushStrs out ["### Separated Structural Noise (JSPI Startup Floor & Wasm-GC Size)", ""] 0 2
+  let hasJspi = @array.len noise.jspiRows > 0
+  let hasSize = noise.wasmSizeTriageCount > 0 || noise.jspiRssTriageCount > 0
+  if not hasJspi && not hasSize then
+    let _ = gapPushStrs out ["No `tky-wasm-jspi` startup-floor or Wasm-GC size noise entries recorded in this run.", ""] 0 2
+    ()
+  else
+    let _ =
+      if hasJspi then
+        let _ = @mutableArray.push out (
+          "- **`tky-wasm-jspi` (Node.js ~105 ms startup floor)**: **" ++
+          @int.toString (@array.len noise.jspiRows) ++
+          "** workload(s) >= 1.50x separated from runtime gaps (median " ++
+          formatFixedOpt noise.jspiMinMs ++ "–" ++ formatFixedOpt noise.jspiMaxMs ++
+          " ms; ratio " ++ formatFixedOpt noise.jspiMinRatio ++ "x–" ++
+          formatFixedOpt noise.jspiMaxRatio ++
+          "x). Node.js process/JSPI startup dominates short workloads; see `tky-wasm-cm` above for pure Wasm execution speed."
+        )
+        ()
+      else ()
+    let _ =
+      if hasSize then
+        let sizeDetail =
+          if noise.wasmSizeP0Count > 0 || noise.wasmSizeP1Count > 0 then
+            " (P0=" ++ @int.toString noise.wasmSizeP0Count ++ ", P1=" ++ @int.toString noise.wasmSizeP1Count ++ ")"
+          else ""
+        let rssDetail =
+          if noise.jspiRssTriageCount > 0 then
+            "; `tky-wasm-jspi` RSS findings: **" ++ @int.toString noise.jspiRssTriageCount ++ "** P0"
+          else ""
+        let _ = @mutableArray.push out (
+          "- **Wasm-GC binary size & JSPI RSS baseline differences**: **" ++
+          @int.toString noise.wasmSizeTriageCount ++ "** Wasm `size_*` finding(s)" ++
+          sizeDetail ++ rssDetail ++
+          " are tracked separately in `Binary & Wasm Artifact Sizes` / `Unresolved P0/P1 Findings` below because host-GC Wasm (`moonbit-wasm-gc` ~369 B) vs linear-memory runtime bundling is structural and should not obscure execution-speed gaps."
+        )
+        ()
+      else ()
+    let _ = @mutableArray.push out ""
+    if hasJspi then
+      let _ = gapPushStrs out [
+        "<details>",
+        "<summary>Separated `tky-wasm-jspi` runtime rows (" ++ @int.toString (@array.len noise.jspiRows) ++ " items)</summary>",
+        "",
+        "| Suite | Workload | `tky-wasm-jspi` ms | Fastest Wasm Peer | Peer ms | Ratio |",
+        "| --- | --- | ---: | --- | ---: | ---: |"
+      ] 0 5
+      let _ = gapRenderJspiNoiseRows noise.jspiRows 0 (@array.len noise.jspiRows) out
+      let _ = gapPushStrs out ["", "</details>", ""] 0 3
+      ()
+    else ()
+
+pub fn renderSingleCompetitorGapsSection : @model.BenchmarkV2Report -> Array String
+pub fn renderSingleCompetitorGapsSection report =
+  let gaps = extractSingleCompetitorGaps report
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = gapPushStrs out [
+      "## Competitor Speed Gaps (Tsukuyomi Slower Than Peers)",
+      "",
+      "> Highlights all non-JSPI workloads, compile metrics, and CLI commands where Tsukuyomi is **>= 1.50x slower** than the fastest comparable peer (sorted by ratio descending; **P0** >= 5.00x, **P1** >= 2.00x, **Watch** 1.50x–1.99x). Summary: Native release **" ++
+      @int.toString (@array.len gaps.nativeRelease) ++ "**, Wasm-CM **" ++
+      @int.toString (@array.len gaps.wasmCm) ++ "**, `--dev` **" ++
+      @int.toString (@array.len gaps.devRuntime) ++ "**, Compile/CLI **" ++
+      @int.toString (@array.len gaps.compileAndCli) ++ "**, Parallel scaling **" ++
+      @int.toString (@array.len gaps.scaling) ++ "**.",
+      ""
+    ] 0 4
+    let _ = gapRenderSingleSpeedCategory "### 1. Native Release Runtime (`tky-native`)" "tky-native" gaps.nativeRelease out
+    let _ = gapRenderSingleSpeedCategory "### 2. Wasm-CM Runtime (`tky-wasm-cm`)" "tky-wasm-cm" gaps.wasmCm out
+    let _ = gapRenderSingleSpeedCategory "### 3. --dev Runtime (`tky-native` `__dev`)" "tky-native" gaps.devRuntime out
+    let _ = gapPushStrs out ["### 4. Parallel Scaling, Compile (`suite-compile`), & CLI Commands (`cli_commands`)", ""] 0 2
+    let _ =
+      if @array.len gaps.compileAndCli == 0 then
+        gapPushStrs out ["No `suite-compile` or `cli_commands` entries >= 1.50x slower than the fastest comparable peer.", ""] 0 2
+      else
+        let _ = gapPushStrs out [
+          "| Severity | Source | Workload | Metric | Target | Current ms | Fastest Peer | Peer ms | Ratio |",
+          "| --- | --- | --- | --- | --- | ---: | --- | ---: | ---: |"
+        ] 0 2
+        let _ = gapRenderSingleAuxRows gaps.compileAndCli 0 (@array.len gaps.compileAndCli) out
+        let _ = @mutableArray.push out ""
+        ()
+    let _ =
+      if @array.len gaps.scaling > 0 then
+        let _ = gapPushStrs out [
+          "| Severity | Suite | Workload | Target | Current 8T (Speedup) | Best Peer 8T (Speedup) | 8T Runtime Ratio | Speedup Gap |",
+          "| --- | --- | --- | --- | --- | --- | ---: | ---: |"
+        ] 0 2
+        let _ = gapRenderSingleScalingRows gaps.scaling 0 (@array.len gaps.scaling) out
+        let _ = @mutableArray.push out ""
+        ()
+      else ()
+    let _ = gapRenderStructuralNoiseSingle gaps.noise out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn gapRenderCmpSpeedRows : Array ComparisonSpeedGapRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapRenderCmpSpeedRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let item = @array.at rows i
+    let g = item.gap
+    let peerCell = "`" ++ g.peerTarget ++ "` (" ++ formatFixed2 g.peerMs ++ " ms, **" ++ formatFixed2 g.ratio ++ "x**)"
+    let line =
+      "| " ++ g.suite ++ " | " ++ g.workload ++ " | `" ++ g.target ++ "` | " ++
+      formatFixed2 g.tkyMs ++ " | " ++ peerCell ++ " | " ++
+      gapFormatSeverityBadge g.severity ++ " | " ++ item.selfTrend ++ " |"
+    let _ = @mutableArray.push out line
+    gapRenderCmpSpeedRows rows (i + 1) n out
+
+fn gapRenderCmpAuxRows : Array ComparisonAuxGapRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapRenderCmpAuxRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let item = @array.at rows i
+    let g = item.gap
+    let peerExtra =
+      match g.compiledPeerNote with
+        | Some note -> "; " ++ note
+        | None -> ""
+    let peerCell = "`" ++ g.peerTarget ++ "` (" ++ formatFixed2 g.peerMs ++ " ms, **" ++ formatFixed2 g.ratio ++ "x**" ++ peerExtra ++ ")"
+    let line =
+      "| `" ++ g.source ++ "` | " ++ g.workload ++ " | `" ++ g.metric ++ "` | `" ++
+      g.target ++ "` | " ++ formatFixed2 g.tkyMs ++ " | " ++ peerCell ++ " | " ++
+      gapFormatSeverityBadge g.severity ++ " | " ++ item.selfTrend ++ " |"
+    let _ = @mutableArray.push out line
+    gapRenderCmpAuxRows rows (i + 1) n out
+
+fn gapRenderCmpScalingRows : Array ComparisonScalingGapRow -> Int -> Int -> MutableArray String -> Unit with { Mut }
+fn gapRenderCmpScalingRows rows i n out =
+  if i < 0 || i >= n || i >= @array.len rows then ()
+  else
+    let item = @array.at rows i
+    let g = item.gap
+    let peerCell =
+      "`" ++ g.peerTarget ++ "` " ++ formatFixed2 g.peer8tMs ++ " ms (" ++
+      formatFixed2 g.peerSpeedup8t ++ "x; **" ++ formatFixed2 g.speedupGapRatio ++ "x** gap)"
+    let line =
+      "| " ++ g.suite ++ " | " ++ g.workload ++ " | `" ++ g.target ++ "` | " ++
+      formatFixed2 g.tky8tMs ++ " ms (" ++ formatFixed2 g.tkySpeedup8t ++ "x) | " ++
+      peerCell ++ " | " ++ gapFormatSeverityBadge g.severity ++ " | " ++ item.selfTrend ++ " |"
+    let _ = @mutableArray.push out line
+    gapRenderCmpScalingRows rows (i + 1) n out
+
+pub fn formatComparisonGapSummary : ComparisonCompetitorGaps -> String
+pub fn formatComparisonGapSummary cg =
+  "runtime=" ++ @int.toString (@array.len cg.runtimeGaps) ++
+  ", compile_cli=" ++ @int.toString (@array.len cg.compileAndCliGaps) ++
+  ", scaling=" ++ @int.toString (@array.len cg.scalingGaps) ++
+  " (separated JSPI=" ++ @int.toString (@array.len cg.noise.jspiRows) ++
+  ", Wasm size=" ++ @int.toString cg.noise.wasmSizeTriageCount ++ ")"
+
+pub fn renderComparisonCompetitorGapsSection : ComparisonCompetitorGaps -> Array String
+pub fn renderComparisonCompetitorGapsSection cg =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.new ()
+    let _ = gapPushStrs out [
+      "## Competitor Speed Gaps (Current Run vs Faster Peers)",
+      "",
+      "> Surfaces items where the **current run** remains **>= 1.50x slower** than the fastest comparable peer (**P0** >= 5.00x, **P1** >= 2.00x, **Watch** 1.50x–1.99x) alongside the self-trend (`prev -> curr`), so workloads that improved relative to `prev` are not mistaken for competitive parity. `tky-wasm-jspi` startup-floor rows and Wasm-GC size gaps are separated below.",
+      ""
+    ] 0 4
+    let _ =
+      if @array.len cg.runtimeGaps == 0 then
+        gapPushStrs out ["None (no non-JSPI runtime workloads >= 1.50x slower than peers).", ""] 0 2
+      else
+        let _ = gapPushStrs out [
+          "| Suite | Workload | Target | Current ms | Fastest Peer (ms & ratio) | Severity | Self Trend (prev -> curr) |",
+          "| --- | --- | --- | ---: | --- | --- | --- |"
+        ] 0 2
+        let _ = gapRenderCmpSpeedRows cg.runtimeGaps 0 (@array.len cg.runtimeGaps) out
+        let _ = @mutableArray.push out ""
+        ()
+    let _ =
+      if @array.len cg.compileAndCliGaps > 0 then
+        let _ = gapPushStrs out [
+          "### Compile & CLI Speed Gaps (`suite-compile` / `cli_commands`)",
+          "",
+          "| Source | Workload | Metric | Target | Current ms | Fastest Peer (ms & ratio) | Severity | Self Trend (prev -> curr) |",
+          "| --- | --- | --- | --- | ---: | --- | --- | --- |"
+        ] 0 4
+        let _ = gapRenderCmpAuxRows cg.compileAndCliGaps 0 (@array.len cg.compileAndCliGaps) out
+        let _ = @mutableArray.push out ""
+        ()
+      else ()
+    let _ =
+      if @array.len cg.scalingGaps > 0 then
+        let _ = gapPushStrs out [
+          "### Parallel Scaling Gaps (`work_stealing_scale` 8T)",
+          "",
+          "| Suite | Workload | Target | Current 8T (Speedup) | Best Peer 8T (Speedup & Gap) | Severity | Self Trend (prev -> curr) |",
+          "| --- | --- | --- | --- | --- | --- | --- |"
+        ] 0 4
+        let _ = gapRenderCmpScalingRows cg.scalingGaps 0 (@array.len cg.scalingGaps) out
+        let _ = @mutableArray.push out ""
+        ()
+      else ()
+    let noise = cg.noise
+    let _ =
+      if @array.len noise.jspiRows > 0 || noise.wasmSizeTriageCount > 0 || noise.jspiRssTriageCount > 0 then
+        let jspiNote =
+          if @array.len noise.jspiRows > 0 then
+            @int.toString (@array.len noise.jspiRows) ++
+            " `tky-wasm-jspi` rows (" ++ formatFixedOpt noise.jspiMinMs ++ "–" ++
+            formatFixedOpt noise.jspiMaxMs ++ " ms, " ++ formatFixedOpt noise.jspiMinRatio ++
+            "x–" ++ formatFixedOpt noise.jspiMaxRatio ++ "x; Node.js ~105 ms startup floor)"
+          else "0 `tky-wasm-jspi` rows"
+        let sizeNote =
+          @int.toString noise.wasmSizeTriageCount ++ " Wasm `size_*` findings" ++
+          (if noise.jspiRssTriageCount > 0 then ", " ++ @int.toString noise.jspiRssTriageCount ++ " JSPI `rss` findings" else "")
+        let _ = gapPushStrs out [
+          "_Separated structural noise: " ++ jspiNote ++ " and " ++ sizeNote ++ " (see `results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers`)._",
+          ""
+        ] 0 2
+        ()
+      else ()
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)

@@ -142,6 +142,7 @@ pub(all) record RunComparison {
   compileDiffs : Array CompileDiffRow,
   cliCommandDiffs : Array CliCommandDiffRow,
   scalingDiffs : Array ScalingDiffRow,
+  competitorGaps : ComparisonCompetitorGaps,
   addedWorkloads : Array WorkloadPresenceEntry,
   removedWorkloads : Array WorkloadPresenceEntry
 }
@@ -794,6 +795,7 @@ pub fn computeRunComparisonWithOptions input allHighlights =
         let compileDiffs = buildCompileDiffs input.prev.compile input.curr.compile
         let cliDiffs = buildCliDiffs (unwrapCliCommands input.prev.cliCommands) (unwrapCliCommands input.curr.cliCommands)
         let scalingDiffs = buildScalingDiffs input.prev.scaling input.curr.scaling
+        let compGaps = extractComparisonCompetitorGaps input.prev input.curr workloadDiffs
         let cap = if mode == "strict" || allHighlights then 0 else 15
         let buckets = buildHighlightBucketsWithCap workloadDiffs mode cap
         let summary = buildSummary input commonCount (@array.len addedWorkloads) (@array.len removedWorkloads) workloadDiffs compileDiffs
@@ -842,6 +844,7 @@ pub fn computeRunComparisonWithOptions input allHighlights =
           compileDiffs = compileDiffs,
           cliCommandDiffs = cliDiffs,
           scalingDiffs = scalingDiffs,
+          competitorGaps = compGaps,
           addedWorkloads = addedWorkloads,
           removedWorkloads = removedWorkloads
         })

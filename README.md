@@ -11,6 +11,7 @@ Start here to browse the latest official measurements (`20261230T083006Z-7cd1ecc
 | What you want to see | Link | Notes |
 | --- | --- | --- |
 | **Latest full report** | [results/reports/latest.md](results/reports/latest.md) | All 6 suites, embedded charts, full tables, checksums, Perceus RC leak proof, and triage |
+| **Competitor speed gaps** | [results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers](results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers) | All non-JSPI items `>= 1.50x` slower than fastest peer; self-trends in [LATEST_COMPARISON.md](results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers) |
 | **Latest run-to-run diff** | [results/LATEST_COMPARISON.md](results/LATEST_COMPARISON.md) | `28de69fa` -> `7cd1ecc8`: **1.62x** `tky-*` runtime geomean speedup (54 paired rows) |
 | **Latest SVG charts** | [results/charts/](results/charts/) | All 7 auto-generated SVG charts (GitHub light/dark safe) |
 | **Latest raw JSON data** | [results/latest.json](results/latest.json) | Canonical v2 schema JSON with per-round samples and metadata |
@@ -26,6 +27,19 @@ Start here to browse the latest official measurements (`20261230T083006Z-7cd1ecc
 - **Competitors**: `rustc 1.98.0` / `cargo 1.98.0` · `go1.27.5` · `moon 0.1.20261218` · `blood 0.0.22` · `Node v26.15.1` · `NSH 0.6.0`
 - **Wasm & Compression**: `wasm-opt 133` · `wasm-tools 1.263.0` · `LLD 23.1.8` · `wasmtime 50.0.1` · `std/compress` (`gzip-9`, `brotli-11`, `zstd`)
 - **Quality Gates**: Bit-exact checksums **PASS** (0 failures) · Perceus RC leaks (`TKY_RT_STATS=1`) **PASS** (0 leaks) · Cleanup **PASS** (`cleanupVerified=true`) · 4-axis fairness audit **PASS** (144 verified / 0 pending)
+
+### Competitor Speed Gaps (Tsukuyomi Slower Than Peers)
+
+Summary of non-JSPI items in `20261230T083006Z-7cd1ecc8` that are **>= 1.50x slower** than the fastest comparable peer (**P0** `>= 5.00x`, **P1** `>= 2.00x`, **Watch** `1.50x–1.99x`). Full tables live in [results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers](results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers) and run-to-run self-trends (`prev -> curr`) in [results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers](results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers).
+
+| Category | Count | Headline Gaps (vs fastest comparable peer) |
+| --- | ---: | --- |
+| **Native release (`tky-native`)** | 9 | `rpc_pubsub` **10.20x** (P0, `rust-native`, regressed 0.36x) · `wasm_boundary_arena` **3.80x** (P1, `rust-native`) · `heavy_ui_plot_editor_term` **3.59x** (P1, `rust-native`) · `collections_core` **3.20x** (P1, `blood-native`) · `serde_schema_formats` **2.96x** (P1, `rust-native`) · `mono_narrow_array_i8_f32` **2.56x** (P1, `blood-native`) · `media_svg_canvas` **2.23x** (P1, `rust-native`) · `pokedex_filter` **1.99x** (Watch) · `mono_aos_struct_scan` **1.99x** (Watch) |
+| **Wasm-CM (`tky-wasm-cm`)** | 3 | `wasm_boundary_arena` **4.25x** (P1, `blood-wasm`) · `collections_core` **3.15x** (P1, `blood-wasm`) · `mono_narrow_array_i8_f32` **2.86x** (P1, `blood-wasm`) |
+| **`--dev` runtime (`tky-native`)** | 2 | `collections_core__dev` **8.20x** (P0, `go-native`) · `w2_adt_memory__dev` **1.50x** (Watch, `blood-native`) |
+| **Compile, CLI & 8T scaling** | 11 + 1 | `dag_65pkg` `test (cold)` **20.51x** vs `js-node` (**2.55x** vs `blood-native`), `fmt (warm)` **9.62x**, `check (cold)` **3.48x**, `cold_release_ms` **1.73x** · `minimal_hello` `cold_dev_ms` **4.46x** · `dag_12pkg` `test (cold)` **6.36x** vs `js-node` (**1.67x** vs `blood-native`) · `work_stealing_scale` 8T **4.10x** vs `blood-native` **5.50x** (**1.34x** gap) |
+
+_Structural noise separated: 11 `tky-wasm-jspi` rows (`106.82–235.58 ms`, `1.52x–48.12x`; Node.js ~105 ms startup floor), 127 Wasm `size_*` findings (P0=66, P1=61; host-GC Wasm-GC vs linear memory), and 8 JSPI `rss` findings._
 
 ---
 

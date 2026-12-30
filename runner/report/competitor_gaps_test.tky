@@ -1,0 +1,384 @@
+-- Blackbox unit tests for competitor speed gaps extraction and rendering (@report)
+
+fn mkGapWk : String -> String -> String -> Option String -> F64 -> Array F64 -> Option @model.ArtifactSize -> @model.WorkloadResult
+fn mkGapWk suite workload target profile medianMs samples sizeOpt =
+  @model.WorkloadResult {
+    suite = suite,
+    workload = workload,
+    target = target,
+    buildProfile = profile,
+    runtime = Some "native",
+    tightCompute = Some true,
+    minMs = medianMs,
+    medianMs = medianMs,
+    p95Ms = medianMs,
+    maxMs = Some medianMs,
+    samplesMs = samples,
+    peakRssBytes = None,
+    peakRssKib = None,
+    peakRssMib = None,
+    compileMs = None,
+    size = sizeOpt,
+    sizeJustification = None,
+    checksum = "42",
+    verified = true,
+    liveAllocations = if @model.isTkyTarget target then Some 0 else None,
+    rcLeakStderrHits = if @model.isTkyTarget target then Some 0 else None,
+    abbaOrder = ["tky-native", "rust-native"]
+  }
+
+fn mkGapSz : Int -> Option @model.ArtifactSize
+fn mkGapSz raw =
+  Some (@model.ArtifactSize {
+    sizeBytesRaw = raw,
+    sizeBytesStripped = None,
+    sizeBytesZstd = None,
+    sizeBytesGzip = None,
+    sizeBytesBrotli = None,
+    wasmImportsCount = None,
+    sectionBreakdown = None
+  })
+
+fn mkGapTriage : String -> String -> String -> String -> F64 -> @model.TriageItem
+fn mkGapTriage severity category suite workload ratio =
+  @model.TriageItem {
+    severity = severity,
+    critical10x = ratio >= 10.0,
+    category = category,
+    suite = suite,
+    workload = workload,
+    target = "tky-wasm-cm",
+    competitor = "moonbit-wasm-gc",
+    ratio = ratio,
+    reason = "synthetic",
+    fairnessAudit = None
+  }
+
+fn mkGapJspiRssTriage : String -> String -> F64 -> @model.TriageItem
+fn mkGapJspiRssTriage suite workload ratio =
+  @model.TriageItem {
+    severity = "P0",
+    critical10x = ratio >= 10.0,
+    category = "rss",
+    suite = suite,
+    workload = workload,
+    target = "tky-wasm-jspi",
+    competitor = "blood-wasm",
+    ratio = ratio,
+    reason = "synthetic",
+    fairnessAudit = None
+  }
+
+fn mkGapCompile : String -> String -> Option F64 -> Option F64 -> @model.CompileMetric
+fn mkGapCompile workload target coldRel coldDev =
+  @model.CompileMetric {
+    workload = workload,
+    target = target,
+    coldReleaseMs = coldRel,
+    warmLeafMs = None,
+    warmRootMs = None,
+    coldDevMs = coldDev,
+    warmLeafDevMs = None,
+    checkMs = None,
+    proveMs = None,
+    size = None,
+    verified = true
+  }
+
+fn mkGapCli : String -> String -> String -> F64 -> F64 -> @model.CliCommandMetric
+fn mkGapCli workload command target coldMs warmMs =
+  @model.CliCommandMetric {
+    workload = workload,
+    command = command,
+    target = target,
+    invocation = target ++ " " ++ command,
+    coldMs = coldMs,
+    warmMs = warmMs,
+    verified = true,
+    note = None
+  }
+
+fn mkGapScale : String -> F64 -> F64 -> Bool -> @model.ScalingResult
+fn mkGapScale target t8 speedup8 brk =
+  @model.ScalingResult {
+    suite = "suite-parallel",
+    workload = "work_stealing_scale",
+    target = target,
+    threads1Ms = t8 * speedup8,
+    threads2Ms = t8 * 2.5,
+    threads4Ms = t8 * 1.5,
+    threads8Ms = t8,
+    speedup8t = speedup8,
+    scalingBreak = brk
+  }
+
+fn mkGapReport : Array @model.WorkloadResult -> Array @model.CompileMetric -> Array @model.CliCommandMetric -> Array @model.ScalingResult -> Array @model.NaEntry -> Array @model.TriageItem -> @model.BenchmarkV2Report
+fn mkGapReport workloads compile cli scaling naEntries triage =
+  @model.BenchmarkV2Report {
+    schemaVersion = "2.0.0",
+    runId = Some "20261230T083006Z-7cd1ecc8",
+    timestamp = "2026-12-30T08:33:01Z",
+    host = @model.HostInfo {
+      hostname = "nixos",
+      cpuModel = "AMD Ryzen 5 9600X",
+      logicalCpus = 12,
+      arch = "x64",
+      os = "linux",
+      kernel = "6.18.71",
+      loadAvgBefore = "0.50"
+    },
+    tools = @model.ToolVersions {
+      node = "v26.15.1",
+      rustc = "rustc 1.98.0",
+      cargo = "cargo 1.98.0",
+      go = Some "go1.27.5",
+      gofmt = None,
+      rustfmt = None,
+      moon = Some "moon 0.1.20261218",
+      blood = "blood 0.0.22",
+      nsh = "0.6.0",
+      tky = "tky 0.3.0",
+      tkyCommit = "7cd1ecc8",
+      benchCommit = "a24b1487",
+      wasmOpt = "133",
+      wasmTools = "1.263.0",
+      wasmLd = None,
+      wasmtime = "50.0.1",
+      strip = "strip",
+      brotli = "brotli",
+      gzip = "gzip"
+    },
+    iterations = 5,
+    warmup = 1,
+    compile = compile,
+    cliCommands = Some cli,
+    workloads = workloads,
+    scaling = scaling,
+    naEntries = naEntries,
+    triage = triage,
+    fairnessAudits = @array.empty (),
+    cleanupVerified = Some true,
+    cleanup = None,
+    gates = Some (@model.PipelineGateResult {
+      checksumPassed = true,
+      checksumFailures = @array.empty (),
+      rcLeakPassed = true,
+      rcLeakFailures = @array.empty (),
+      cleanupPassed = true,
+      fairnessPendingCount = 0,
+      fairnessVerifiedCount = 0,
+      p0Count = @array.len triage,
+      p0Critical10xCount = 0,
+      p1Count = 0,
+      submitAllowed = true,
+      rejectionReasons = @array.empty ()
+    }),
+    pipeline = None,
+    cpuPin = Some "off"
+  }
+
+fn findSubstrIdx : String -> String -> Int -> Int
+fn findSubstrIdx hay needle i =
+  let hn = @str.len hay
+  let nn = @str.len needle
+  if i < 0 || i + nn > hn then -1
+  else if @str.sliceClamped hay i (i + nn) == needle then i
+  else findSubstrIdx hay needle (i + 1)
+
+test "classifySpeedGapSeverity enforces P0, P1, Watch boundaries and rejects invalid ratios" =
+  @test.assertEq (@report.classifySpeedGapSeverity 1.49) None
+  @test.assertEq (@report.classifySpeedGapSeverity 1.494) None
+  @test.assertEq (@report.classifySpeedGapSeverity 1.495) (Some "Watch")
+  @test.assertEq (@report.classifySpeedGapSeverity 1.50) (Some "Watch")
+  @test.assertEq (@report.classifySpeedGapSeverity 1.99) (Some "Watch")
+  @test.assertEq (@report.classifySpeedGapSeverity 2.00) (Some "P1")
+  @test.assertEq (@report.classifySpeedGapSeverity 4.99) (Some "P1")
+  @test.assertEq (@report.classifySpeedGapSeverity 5.00) (Some "P0")
+  @test.assertEq (@report.classifySpeedGapSeverity 10.20) (Some "P0")
+  @test.assertEq (@report.classifySpeedGapSeverity 0.0) None
+  @test.assertEq (@report.classifySpeedGapSeverity (-2.5)) None
+  @test.assertEq (@report.classifySpeedGapSeverity (0.0 / 0.0)) None
+  @test.assertEq (@report.classifySpeedGapSeverity (1.0 / 0.0)) None
+
+test "single-run report surfaces all 4 gap categories, separates JSPI/Wasm-GC noise, and places section before P0 triage" =
+  let wks = [
+    -- Tie between blood-native and rust-native at 1.01 ms -> deterministic rust-native selection
+    mkGapWk "suite-parallel" "rpc_pubsub" "blood-native" (Some "release") 1.01 [1.01] None,
+    mkGapWk "suite-parallel" "rpc_pubsub" "rust-native" (Some "release") 1.01 [1.01] None,
+    mkGapWk "suite-parallel" "rpc_pubsub" "tky-native" (Some "release") 10.30 [10.30] None,
+    mkGapWk "suite-std" "wasm_boundary_arena" "tky-native" (Some "release") 5.05 [5.05] None,
+    mkGapWk "suite-std" "wasm_boundary_arena" "rust-native" (Some "release") 1.33 [1.33] None,
+    mkGapWk "suite-mono" "mono_aos_struct_scan" "tky-native" (Some "release") 11.41 [11.41] None,
+    mkGapWk "suite-mono" "mono_aos_struct_scan" "blood-native" (Some "release") 5.74 [5.74] None,
+    -- Below threshold (1.20x) -> excluded
+    mkGapWk "suite-core" "w1_pure_cpu" "tky-native" (Some "release") 12.0 [12.0] None,
+    mkGapWk "suite-core" "w1_pure_cpu" "rust-native" (Some "release") 10.0 [10.0] None,
+    -- N/A row -> excluded
+    mkGapWk "suite-std" "na_workload" "tky-native" (Some "release") 90.0 [90.0] None,
+    mkGapWk "suite-std" "na_workload" "rust-native" (Some "release") 1.0 [1.0] None,
+    -- Wasm-CM: one P1 (4.25x), one excluded (1.10x)
+    mkGapWk "suite-std" "wasm_boundary_arena" "tky-wasm-cm" (Some "release") 11.55 [11.55] (mkGapSz 80000),
+    mkGapWk "suite-std" "wasm_boundary_arena" "blood-wasm" (Some "release") 2.72 [2.72] (mkGapSz 5000),
+    mkGapWk "suite-core" "w3_buffer_scan" "tky-wasm-cm" (Some "release") 11.0 [11.0] (mkGapSz 70000),
+    mkGapWk "suite-core" "w3_buffer_scan" "moonbit-wasm-gc" (Some "release") 10.0 [10.0] (mkGapSz 500),
+    -- JSPI startup floor -> separated into structural noise
+    mkGapWk "suite-core" "w4_effect_handlers" "tky-wasm-jspi" (Some "release") 106.82 [106.82] (mkGapSz 60000),
+    mkGapWk "suite-core" "w4_effect_handlers" "blood-wasm" (Some "release") 2.22 [2.22] (mkGapSz 4000),
+    -- __dev runtime
+    mkGapWk "suite-std" "collections_core__dev" "tky-native" (Some "dev") 33.12 [33.12] None,
+    mkGapWk "suite-std" "collections_core__dev" "go-native" (Some "dev") 4.04 [4.04] None,
+    mkGapWk "suite-core" "w2_adt_memory__dev" "tky-native" (Some "dev") 18.34 [18.34] None,
+    mkGapWk "suite-core" "w2_adt_memory__dev" "blood-native" (Some "dev") 12.19 [12.19] None
+  ]
+  let compile = [
+    mkGapCompile "minimal_hello" "tky-native" (Some 253.76) (Some 324.04),
+    mkGapCompile "minimal_hello" "rust-native" (Some 1360.74) (Some 72.71),
+    mkGapCompile "dag_65pkg" "tky-native" (Some 1562.98) (Some 1175.65),
+    mkGapCompile "dag_65pkg" "blood-native" (Some 904.03) None
+  ]
+  let cli = [
+    mkGapCli "dag_65pkg" "test" "tky-native" 1431.19 9.77,
+    mkGapCli "dag_65pkg" "test" "js-node" 69.79 67.23,
+    mkGapCli "dag_65pkg" "test" "blood-native" 560.37 231.63,
+    mkGapCli "dag_65pkg" "fmt" "tky-native" 33.86 32.24,
+    mkGapCli "dag_65pkg" "fmt" "moonbit-native" 81.20 3.35
+  ]
+  let scaling = [
+    mkGapScale "tky-native" 3.54 4.10 false,
+    mkGapScale "blood-native" 2.64 5.50 false
+  ]
+  let naEntries = [
+    @model.NaEntry { suite = "suite-std", workload = "na_workload", target = "tky-native", reason = "test na" }
+  ]
+  let triage = [
+    mkGapTriage "P0" "size_raw" "suite-core" "w1_pure_cpu" 12.0,
+    mkGapTriage "P1" "size_brotli" "suite-core" "w2_adt_memory" 3.5,
+    mkGapJspiRssTriage "suite-core" "w4_effect_handlers" 8.0
+  ]
+  let rep = mkGapReport wks compile cli scaling naEntries triage
+  let gaps = @report.extractSingleCompetitorGaps rep
+  @test.assertEq (@array.len gaps.nativeRelease) 3
+  let _ =
+    if @array.len gaps.nativeRelease == 3 then
+      let n0 = @array.at gaps.nativeRelease 0
+      let n1 = @array.at gaps.nativeRelease 1
+      let n2 = @array.at gaps.nativeRelease 2
+      let _ = @test.assertEq n0.workload "rpc_pubsub"
+      let _ = @test.assertEq n0.peerTarget "rust-native"
+      let _ = @test.assertEq n0.severity "P0"
+      let _ = @test.assertEq n1.workload "wasm_boundary_arena"
+      let _ = @test.assertEq n1.severity "P1"
+      let _ = @test.assertEq n2.workload "mono_aos_struct_scan"
+      @test.assertEq n2.severity "Watch"
+    else @test.assertTrue false
+  @test.assertEq (@array.len gaps.wasmCm) 1
+  let _ =
+    if @array.len gaps.wasmCm == 1 then
+      let w0 = @array.at gaps.wasmCm 0
+      @test.assertEq w0.workload "wasm_boundary_arena"
+    else @test.assertTrue false
+  @test.assertEq (@array.len gaps.devRuntime) 2
+  let _ =
+    if @array.len gaps.devRuntime == 2 then
+      let d0 = @array.at gaps.devRuntime 0
+      let d1 = @array.at gaps.devRuntime 1
+      let _ = @test.assertEq d0.workload "collections_core__dev"
+      let _ = @test.assertEq d0.severity "P0"
+      let _ = @test.assertEq d1.workload "w2_adt_memory__dev"
+      @test.assertEq d1.severity "Watch"
+    else @test.assertTrue false
+  @test.assertEq (@array.len gaps.compileAndCli) 4
+  let _ =
+    if @array.len gaps.compileAndCli == 4 then
+      let a0 = @array.at gaps.compileAndCli 0
+      let _ = @test.assertEq a0.source "cli_commands"
+      let _ = @test.assertEq a0.severity "P0"
+      match a0.compiledPeerNote with
+        | Some note -> @test.assertTrue (@str.contains note "blood-native")
+        | None -> @test.assertTrue false
+    else @test.assertTrue false
+  @test.assertEq (@array.len gaps.scaling) 1
+  @test.assertEq (@array.len gaps.noise.jspiRows) 1
+  @test.assertEq gaps.noise.wasmSizeTriageCount 2
+  @test.assertEq gaps.noise.wasmSizeP0Count 1
+  @test.assertEq gaps.noise.wasmSizeP1Count 1
+  @test.assertEq gaps.noise.jspiRssTriageCount 1
+  let md = @report.renderSingleRunReport rep (@array.empty ())
+  let idxGates = findSubstrIdx md "## Quality, Fairness & Cleanup Gates" 0
+  let idxGaps = findSubstrIdx md "## Competitor Speed Gaps (Tsukuyomi Slower Than Peers)" 0
+  let idxChecksum = findSubstrIdx md "## Checksum & Perceus RC Leak Proof" 0
+  let idxP0 = findSubstrIdx md "## Unresolved P0 Findings" 0
+  @test.assertTrue (idxGates >= 0)
+  @test.assertTrue (idxGaps > idxGates)
+  @test.assertTrue (idxChecksum > idxGaps)
+  @test.assertTrue (idxP0 > idxGaps)
+  @test.assertTrue (@str.contains md "### 1. Native Release Runtime (`tky-native`)")
+  @test.assertTrue (@str.contains md "### 2. Wasm-CM Runtime (`tky-wasm-cm`)")
+  @test.assertTrue (@str.contains md "### 3. --dev Runtime (`tky-native` `__dev`)")
+  @test.assertTrue (@str.contains md "### 4. Parallel Scaling, Compile (`suite-compile`), & CLI Commands (`cli_commands`)")
+  @test.assertTrue (@str.contains md "### Separated Structural Noise (JSPI Startup Floor & Wasm-GC Size)")
+  @test.assertTrue (@str.contains md "Separated `tky-wasm-jspi` runtime rows (1 items)")
+
+test "comparison report surfaces competitor speed gaps with self trend immediately after regressions" =
+  let prev = mkGapReport [
+    mkGapWk "suite-std" "wasm_boundary_arena" "tky-native" (Some "release") 8.52 [8.50, 8.51, 8.52, 8.53, 8.54] None,
+    mkGapWk "suite-std" "wasm_boundary_arena" "rust-native" (Some "release") 1.33 [1.32, 1.33, 1.33, 1.34, 1.33] None,
+    mkGapWk "suite-parallel" "rpc_pubsub" "tky-native" (Some "release") 3.73 [3.70, 3.72, 3.73, 3.74, 3.75] None,
+    mkGapWk "suite-parallel" "rpc_pubsub" "rust-native" (Some "release") 1.01 [1.00, 1.01, 1.01, 1.02, 1.01] None
+  ] [
+    mkGapCompile "dag_65pkg" "tky-native" (Some 2203.94) None,
+    mkGapCompile "dag_65pkg" "blood-native" (Some 904.03) None
+  ] [
+    mkGapCli "dag_65pkg" "test" "tky-native" 899.15 903.45,
+    mkGapCli "dag_65pkg" "test" "js-node" 69.79 67.23
+  ] [
+    mkGapScale "tky-native" 3.05 4.86 false,
+    mkGapScale "blood-native" 2.97 4.93 false
+  ] (@array.empty ()) (@array.empty ())
+  let curr = mkGapReport [
+    mkGapWk "suite-std" "wasm_boundary_arena" "tky-native" (Some "release") 5.05 [5.03, 5.04, 5.05, 5.06, 5.07] None,
+    mkGapWk "suite-std" "wasm_boundary_arena" "rust-native" (Some "release") 1.33 [1.32, 1.33, 1.33, 1.34, 1.33] None,
+    mkGapWk "suite-parallel" "rpc_pubsub" "tky-native" (Some "release") 10.30 [10.25, 10.28, 10.30, 10.32, 10.35] None,
+    mkGapWk "suite-parallel" "rpc_pubsub" "rust-native" (Some "release") 1.01 [1.00, 1.01, 1.01, 1.02, 1.01] None,
+    mkGapWk "suite-ui" "media_svg_canvas" "tky-native" (Some "release") 8.24 [8.20, 8.22, 8.24, 8.26, 8.28] None,
+    mkGapWk "suite-ui" "media_svg_canvas" "rust-native" (Some "release") 3.69 [3.68, 3.69, 3.69, 3.70, 3.69] None,
+    mkGapWk "suite-core" "w4_effect_handlers" "tky-wasm-jspi" (Some "release") 106.82 [106.0, 106.5, 106.82, 107.0, 107.2] None,
+    mkGapWk "suite-core" "w4_effect_handlers" "blood-wasm" (Some "release") 2.22 [2.20, 2.21, 2.22, 2.23, 2.24] None
+  ] [
+    mkGapCompile "dag_65pkg" "tky-native" (Some 1562.98) None,
+    mkGapCompile "dag_65pkg" "blood-native" (Some 904.03) None
+  ] [
+    mkGapCli "dag_65pkg" "test" "tky-native" 1431.19 9.77,
+    mkGapCli "dag_65pkg" "test" "js-node" 69.79 67.23
+  ] [
+    mkGapScale "tky-native" 3.54 4.10 false,
+    mkGapScale "blood-native" 2.64 5.50 false
+  ] (@array.empty ()) (@array.empty ())
+  match @report.computeRunComparison (@report.CompareInput {
+    prev = prev,
+    curr = curr,
+    prevId = "prev-run",
+    currId = "curr-run",
+    prevPath = None,
+    currPath = None,
+    allowCpuMismatch = false,
+    compareMode = "significant"
+  }) with
+    | Err _ -> @test.assertTrue false
+    | Ok cmp ->
+      @test.assertEq (@array.len cmp.competitorGaps.runtimeGaps) 3
+      @test.assertEq (@array.len cmp.competitorGaps.noise.jspiRows) 1
+      let md = @report.renderComparisonReport cmp
+      let idxReg = findSubstrIdx md "## Significant Regressions" 0
+      let idxGaps = findSubstrIdx md "## Competitor Speed Gaps (Current Run vs Faster Peers)" 0
+      let idxDetail = findSubstrIdx md "## Per-Workload Detailed Diff" 0
+      @test.assertTrue (idxReg >= 0)
+      @test.assertTrue (idxGaps > idxReg)
+      @test.assertTrue (idxDetail > idxGaps)
+      @test.assertTrue (@str.contains md "improved 1.69x (8.52 -> 5.05 ms), still 3.80x slower than rust-native")
+      @test.assertTrue (@str.contains md "regressed 0.36x (3.73 -> 10.30 ms), now 10.20x slower than rust-native")
+      @test.assertTrue (@str.contains md "new in curr (2.23x slower than rust-native)")
+      @test.assertTrue (@str.contains md "### Compile & CLI Speed Gaps (`suite-compile` / `cli_commands`)")
+      @test.assertTrue (@str.contains md "### Parallel Scaling Gaps (`work_stealing_scale` 8T)")
+      @test.assertTrue (@str.contains md "regressed 4.86x -> 4.10x")
+      @test.assertTrue (@str.contains md "Separated structural noise: 1 `tky-wasm-jspi` rows")

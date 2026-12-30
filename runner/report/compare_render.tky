@@ -243,6 +243,7 @@ pub fn renderComparisonReport cmp =
     "| `tky-*` runtime median speedup | " ++ medStr ++ " |",
     "| P0 findings (CRITICAL >=10x) | " ++ @int.toString s.p0.prev ++ " -> " ++ @int.toString s.p0.curr ++ " (" ++ formatSignedInt s.p0.delta ++ ") [crit: " ++ @int.toString s.p0Critical10x.prev ++ " -> " ++ @int.toString s.p0Critical10x.curr ++ " (" ++ formatSignedInt s.p0Critical10x.delta ++ ")] |",
     "| P1 findings | " ++ @int.toString s.p1.prev ++ " -> " ++ @int.toString s.p1.curr ++ " (" ++ formatSignedInt s.p1.delta ++ ") |",
+    "| Competitor speed gaps (non-JSPI >=1.50x) | " ++ formatComparisonGapSummary cmp.competitorGaps ++ " |",
     "| Fairness verified / pending | " ++ @int.toString s.fairnessVerified.prev ++ " -> " ++ @int.toString s.fairnessVerified.curr ++ " / " ++ @int.toString s.fairnessPending.prev ++ " -> " ++ @int.toString s.fairnessPending.curr ++ " |",
     "| Perceus RC leaks | " ++ @int.toString s.rcLeaks.prev ++ " -> " ++ @int.toString s.rcLeaks.curr ++ " (" ++ formatSignedInt s.rcLeaks.delta ++ ") |",
     "| Aggregate compile time (`tky-*`) | " ++ formatDelta s.compileTotalMs "ms" false ++ " |",
@@ -284,6 +285,8 @@ pub fn renderComparisonReport cmp =
       let _ = pushStrArr out impSec 0 (@array.len impSec)
       let regSec = renderHighlightSection regTitle cmp.regressions cmp.regressionsTotal cmp.regressionsOverflow
       let _ = pushStrArr out regSec 0 (@array.len regSec)
+      let gapsSec = renderComparisonCompetitorGapsSection cmp.competitorGaps
+      let _ = pushStrArr out gapsSec 0 (@array.len gapsSec)
       let _ =
         if cmp.compareMode == "significant" || @array.len cmp.inconclusive > 0 then
           let incSec = renderHighlightSection "Inconclusive / High-Variance" cmp.inconclusive cmp.inconclusiveTotal cmp.inconclusiveOverflow
