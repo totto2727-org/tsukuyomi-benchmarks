@@ -1,52 +1,243 @@
--- Suite D: JSON, Base64/Hex encoding, XML, CSV, TOML, Markdown
+-- Suite D: Serde, Data Formats, Schema & Validation (JSON, YAML, TOML, XML, CSV, Schema)
 
-fn jsonRoundtrip : String -> Int -> Int -> Int
-fn jsonRoundtrip raw n acc =
+record ServiceConfig {
+  name : @validation.TrimmedNonEmpty,
+  contact : @validation.Email,
+  port : @validation.Port,
+  replicas : @validation.PositiveInt
+} deriving (Schema)
+
+fn modNorm : Int -> Int
+fn modNorm x =
+  let m = 1000000000039
+  let r = x % m
+  if r < 0 then r + m else r
+
+fn hashStr : String -> Int -> Int -> Int
+fn hashStr s i acc =
+  if i >= @str.len s then acc
+  else hashStr s (i + 1) (modNorm (acc * 131 + @str.byteAtOr s i 0))
+
+fn jsonExtract : @json.JsonValue -> Int
+fn jsonExtract v =
+  let id =
+    match @json.getField v "id" with
+      | Some (@json.JInt n) -> n
+      | _ -> 0
+  let nameH =
+    match @json.getField v "name" with
+      | Some (@json.JString s) -> hashStr s 0 0
+      | _ -> 0
+  let tagsLen =
+    match @json.getField v "tags" with
+      | Some (@json.JArray xs) -> @array.len xs
+      | _ -> 0
+  let spd =
+    match @json.getField v "stats" with
+      | Some stats ->
+        match @json.getField stats "spd" with
+          | Some (@json.JInt n) -> n
+          | _ -> 0
+      | None -> 0
+  modNorm (id * 1009 + nameH * 31 + tagsLen * 13 + spd)
+
+fn jsonLoop : String -> Int -> Int -> Int
+fn jsonLoop raw n acc =
   if n <= 0 then acc
   else
     let delta =
       match @json.parse raw with
-        | Ok v -> @str.len (@json.stringify v)
         | Err _ -> 0
-    jsonRoundtrip raw (n - 1) ((acc * 131 + delta) % 1000000000039)
+        | Ok v1 ->
+          let encoded = @json.stringify v1
+          match @json.parse encoded with
+            | Ok v2 -> jsonExtract v2
+            | Err _ -> 0
+    jsonLoop raw (n - 1) (modNorm (acc * 131 + delta))
 
-fn encodingLoop : String -> Int -> Int -> Int
-fn encodingLoop raw n acc =
+fn yamlExtract : @yaml.Value -> Int
+fn yamlExtract v =
+  let nameH =
+    match @yaml.getField v "service" with
+      | Some (@yaml.YString s) -> hashStr s 0 0
+      | _ -> 0
+  let enabled =
+    match @yaml.getField v "enabled" with
+      | Some (@yaml.YBool true) -> 1
+      | _ -> 0
+  let port =
+    match @yaml.getField v "port" with
+      | Some (@yaml.YInt p) -> p
+      | _ -> 0
+  let itemsLen =
+    match @yaml.getField v "regions" with
+      | Some (@yaml.YSeq xs) -> @array.len xs
+      | _ -> 0
+  let noteH =
+    match @yaml.getField v "meta" with
+      | Some m ->
+        match @yaml.getField m "note" with
+          | Some (@yaml.YString s) -> hashStr s 0 0
+          | _ -> 0
+      | None -> 0
+  modNorm (nameH * 31 + enabled * 10007 + port * 17 + itemsLen * 13 + noteH)
+
+fn yamlLoop : String -> Int -> Int -> Int ! [@yaml.YamlError]
+fn yamlLoop raw n acc =
   if n <= 0 then acc
   else
-    let b64 = @encoding.base64Encode raw
-    let hex = @encoding.hexEncode raw
-    encodingLoop raw (n - 1) ((acc * 131 + @str.len b64 + @str.len hex) % 1000000000039)
+    let v1 = @yaml.parse raw
+    let encoded = @yaml.stringify v1
+    let v2 = @yaml.parse encoded
+    yamlLoop raw (n - 1) (modNorm (acc * 131 + yamlExtract v2))
 
-fn xmlLoop : String -> Int -> Int -> Int ! [@xml.XmlError]
-fn xmlLoop raw n acc =
-  if n <= 0 then acc
-  else
-    let toks = @xml.tokenize raw
-    xmlLoop raw (n - 1) ((acc * 131 + @array.len toks) % 1000000000039)
+fn tomlExtract : @toml.Value -> Int
+fn tomlExtract v =
+  let (pkgNameH, edition) =
+    match @toml.getField v "package" with
+      | Some pkg ->
+        let nh =
+          match @toml.getField pkg "name" with
+            | Some (@toml.TString s) -> hashStr s 0 0
+            | _ -> 0
+        let ed =
+          match @toml.getField pkg "edition" with
+            | Some (@toml.TInt e) -> e
+            | _ -> 0
+        (nh, ed)
+      | None -> (0, 0)
+  let featLen =
+    match @toml.getField v "features" with
+      | Some (@toml.TArray xs) -> @array.len xs
+      | _ -> 0
+  let binCount =
+    match @toml.getField v "bin" with
+      | Some (@toml.TArray xs) -> @array.len xs
+      | _ -> 0
+  let opt =
+    match @toml.getField v "profile" with
+      | Some pr ->
+        match @toml.getField pr "lto" with
+          | Some (@toml.TBool true) -> 1
+          | _ -> 0
+      | None -> 0
+  modNorm (pkgNameH * 31 + edition * 13 + featLen * 7 + binCount * 1009 + opt)
 
 fn tomlLoop : String -> Int -> Int -> Int
 fn tomlLoop raw n acc =
   if n <= 0 then acc
   else
-    let ok =
+    let delta =
       match @toml.parse raw with
-        | Ok _ -> 1
         | Err _ -> 0
-    tomlLoop raw (n - 1) ((acc * 131 + ok) % 1000000000039)
+        | Ok v1 ->
+          let encoded = @toml.stringify v1
+          match @toml.parse encoded with
+            | Ok v2 -> tomlExtract v2
+            | Err _ -> 0
+    tomlLoop raw (n - 1) (modNorm (acc * 131 + delta))
+
+fn xmlSumItems : Array @xml.Element -> Int -> Int -> Int
+fn xmlSumItems els i acc =
+  if i < 0 || i >= @array.len els then acc
+  else
+    let el = @array.at els i
+    let idH =
+      match @xml.getAttr el "id" with
+        | Some s -> hashStr s 0 0
+        | None -> 0
+    let txtH = hashStr (@xml.textContent el) 0 0
+    xmlSumItems els (i + 1) (modNorm (acc * 31 + idH * 13 + txtH))
+
+fn xmlLoop : String -> Int -> Int -> Int ! [@xml.XmlError]
+fn xmlLoop raw n acc =
+  if n <= 0 then acc
+  else
+    let doc1 = @xml.parse raw
+    let encoded = @xml.stringify doc1
+    let doc2 = @xml.parse encoded
+    let items = @xml.findByTag doc2 "item"
+    let delta = modNorm (@array.len items * 1009 + xmlSumItems items 0 0)
+    xmlLoop raw (n - 1) (modNorm (acc * 131 + delta))
+
+fn csvSumRows : Array (Array String) -> Int -> Int -> Int
+fn csvSumRows rows i acc =
+  if i < 0 || i >= @array.len rows then acc
+  else
+    let row = @array.at rows i
+    let rowH = csvSumFields row 0 0
+    csvSumRows rows (i + 1) (modNorm (acc * 31 + @array.len row * 7 + rowH))
+
+fn csvSumFields : Array String -> Int -> Int -> Int
+fn csvSumFields fs i acc =
+  if i < 0 || i >= @array.len fs then acc
+  else
+    csvSumFields fs (i + 1) (hashStr (@array.at fs i) 0 acc)
+
+fn csvLoop : String -> Int -> Int -> Int
+fn csvLoop raw n acc =
+  if n <= 0 then acc
+  else
+    let delta =
+      match @csv.parse raw with
+        | Err _ -> 0
+        | Ok rows1 ->
+          let encoded = @csv.stringify rows1
+          match @csv.parse encoded with
+            | Ok rows2 -> modNorm (@array.len rows2 * 1009 + csvSumRows rows2 0 0)
+            | Err _ -> 0
+    csvLoop raw (n - 1) (modNorm (acc * 131 + delta))
+
+fn schemaLoop : String -> String -> String -> Int -> Int -> Int
+fn schemaLoop goodJson badPortJson badEmailJson n acc =
+  if n <= 0 then acc
+  else
+    let okScore =
+      match @schema.decodeStringAll ServiceConfig.schema goodJson 8 with
+        | Ok cfg ->
+          let enc = @schema.encodeString ServiceConfig.schema cfg
+          match @schema.decodeStringAll ServiceConfig.schema enc 8 with
+            | Ok cfg2 ->
+              modNorm (hashStr cfg2.name 0 0 + cfg2.port * 13 + cfg2.replicas * 7)
+            | Err _ -> 0
+        | Err _ -> 0
+    let rej1 =
+      match @schema.decodeStringAll ServiceConfig.schema badPortJson 8 with
+        | Err _ -> 1
+        | Ok _ -> 0
+    let rej2 =
+      match @schema.decodeStringAll ServiceConfig.schema badEmailJson 8 with
+        | Err _ -> 1
+        | Ok _ -> 0
+    let v1 = if @validation.isEmail "ops+team@example.org" then 1 else 0
+    let v2 = if @validation.isEmail "bad..user@example.org" then 1 else 0
+    let v3 = if @validation.isAsciiAlnum "tky2026" then 1 else 0
+    let v4 = if @validation.isTrimmed "clean text" then 1 else 0
+    let v5 = if @validation.matchesPattern "^[A-Z]+[0-9]+$" "SRV42" then 1 else 0
+    let checks = rej1 + rej2 * 2 + v1 * 4 + v2 * 8 + v3 * 16 + v4 * 32 + v5 * 64
+    schemaLoop goodJson badPortJson badEmailJson (n - 1) (modNorm (acc * 131 + okScore + checks))
 
 pub fn main : Unit -> Unit ! Never with { Io }
 pub fn main () =
   (
-    let j = "{\"id\":25,\"name\":\"pikachu\",\"types\":[\"electric\"],\"stats\":{\"hp\":35,\"atk\":55,\"def\":40,\"spd\":90}}"
-    let x = "<root><item id=\"1\"><name>alpha</name><val>42</val></item><item id=\"2\"><name>beta</name><val>99</val></item></root>"
-    let t = "[package]\nname = \"demo\"\nversion = \"1.0.0\"\nedition = 2026\n"
-    let s1 = jsonRoundtrip j 10000 0
-    let s2 = encodingLoop "tsukuyomi-benchmark-payload-0123456789abcdef" 20000 0
-    let s3 = xmlLoop x 5000 0
-    let s4 = tomlLoop t 5000 0
-    let total = (s1 + s2 + s3 + s4) % 1000000000039
+    let j = "{\"id\":25,\"name\":\"pikachu-東京\",\"tags\":[\"electric\",\"fast\"],\"stats\":{\"hp\":35,\"atk\":55,\"def\":40,\"spd\":90}}"
+    let y = "service: gateway\nenabled: true\nport: 8443\nregions:\n  - ap-northeast-1\n  - us-east-1\n  - eu-central-1\nmeta:\n  note: \"hello: world\"\n"
+    let t = "[package]\nname = \"demo\"\nversion = \"1.0.0\"\nedition = 2026\nfeatures = [\"serde\", \"xml\", \"csv\"]\n\n[profile]\nlto = true\n\n[[bin]]\nname = \"app\"\n\n[[bin]]\nname = \"tool\"\n"
+    let x = "<root><item id=\"1\"><name>alpha &amp; one</name><val>42</val></item><item id=\"2\"><name>beta</name><val>99</val></item></root>"
+    let c = "id,name,note\n1,alpha,\"hello, world\"\n2,beta,\"quoted \"\"text\"\"\"\n3,gamma,\"multi\nline\"\n"
+    let goodCfg = "{\"name\":\"gateway\",\"contact\":\"ops@example.org\",\"port\":8080,\"replicas\":3}"
+    let badPort = "{\"name\":\"gateway\",\"contact\":\"ops@example.org\",\"port\":70000,\"replicas\":3}"
+    let badEmail = "{\"name\":\"gateway\",\"contact\":\"not..valid@bad\",\"port\":8080,\"replicas\":3}"
+
+    let s1 = jsonLoop j 3000 0
+    let s2 = yamlLoop y 2000 0
+    let s3 = tomlLoop t 2000 0
+    let s4 = xmlLoop x 2000 0
+    let s5 = csvLoop c 2000 0
+    let s6 = schemaLoop goodCfg badPort badEmail 1500 0
+    let total = modNorm (s1 + s2 + s3 + s4 + s5 + s6)
     @io.println ("serde_schema_formats=" ++ @int.toString total)
   )
     |> catch
+      | @yaml.YamlError _ -> @io.println "ERR yaml"
       | @xml.XmlError _ -> @io.println "ERR xml"

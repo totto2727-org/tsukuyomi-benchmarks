@@ -1,36 +1,206 @@
--- Suite D: Crypto (SHA-256) & Compress (gzip/zstd/brotli)
+-- Suite D: Crypto (SHA-256/512, HMAC, HKDF, timingSafeEqual, Ed25519), Compress round-trip (gzip/zstd/brotli), Archive round-trip (tar/tar.gz/zip)
 
-fn makePayload : MutableArray Int -> Int -> Int -> Unit with { Mut }
-fn makePayload ma i n =
+fn modNorm : Int -> Int
+fn modNorm x =
+  let m = 1000000000039
+  let r = x % m
+  if r < 0 then r + m else r
+
+fn hashStr : String -> Int -> Int -> Int
+fn hashStr s i acc =
+  if i >= @str.len s then acc
+  else hashStr s (i + 1) (modNorm (acc * 131 + @str.byteAtOr s i 0))
+
+fn hashBytes : Array Int -> Int -> Int -> Int
+fn hashBytes bs i acc =
+  if i < 0 || i >= @array.len bs then acc
+  else hashBytes bs (i + 1) (modNorm (acc * 131 + (@array.at bs i % 256)))
+
+fn strToBytesLoop : String -> Int -> MutableArray Int -> Unit with { Mut }
+fn strToBytesLoop s i out =
+  if i >= @str.len s then ()
+  else
+    let _ = @mutableArray.push out (@str.byteAtOr s i 0)
+    strToBytesLoop s (i + 1) out
+
+fn strToBytes : String -> Array Int
+fn strToBytes s =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@str.len s)
+    let _ = strToBytesLoop s 0 out
+    let res = @mutableArray.toArray out
+    let _ = @mutableArray.clear out
+    res)
+
+fn makeSeed32 : Int -> MutableArray Int -> Unit with { Mut }
+fn makeSeed32 i out =
+  if i >= 32 then ()
+  else
+    let _ = @mutableArray.push out ((i * 11 + 7) % 256)
+    makeSeed32 (i + 1) out
+
+fn buildCompressPayload : MutableBuffer -> Int -> Int -> Unit with { Mut }
+fn buildCompressPayload buf i n =
   if i >= n then ()
   else
-    let _ = @mutableArray.push ma ((i * 37 + 13) % 256)
-    makePayload ma (i + 1) n
+    let _ = @mutableBuffer.pushStr buf "ts=2026-12-22T09:30:45Z level=INFO svc=gateway region=ap-ne-1 status=200 msg=request_completed latency_ms="
+    let _ = @mutableBuffer.pushStr buf (@int.toString ((i * 17) % 97))
+    let _ = @mutableBuffer.pushStr buf "\n"
+    buildCompressPayload buf (i + 1) n
 
-fn shaLoop : String -> Int -> Int -> Int
-fn shaLoop payload n acc =
+fn cryptoLoop :
+  Array Int -> Array Int -> Array Int -> Array Int -> Array Int ->
+  String -> String -> @crypto.Ed25519Keypair -> Int -> Int -> Int
+fn cryptoLoop msgBytes keyBytes salt info wrongKey part1 part2 kp n acc =
   if n <= 0 then acc
   else
-    let h = @crypto.sha256StringHex payload
-    shaLoop payload (n - 1) ((acc * 131 + @str.len h) % 1000000000039)
+    let d256 = @crypto.sha256 msgBytes
+    let d512 = @crypto.sha512 msgBytes
+    let s256 = @crypto.sha256Finalize (@crypto.sha256UpdateString (@crypto.sha256UpdateString (@crypto.sha256Init ()) part1) part2)
+    let s512 = @crypto.sha512Finalize (@crypto.sha512UpdateString (@crypto.sha512UpdateString (@crypto.sha512Init ()) part1) part2)
+    let mac256 = @crypto.hmacSha256 keyBytes msgBytes
+    let mac512 = @crypto.hmacSha512 keyBytes msgBytes
+    let okM256 = if @crypto.hmacSha256Verify keyBytes msgBytes mac256 then 1 else 0
+    let okM512 = if @crypto.hmacSha512Verify keyBytes msgBytes mac512 then 1 else 0
+    let okEq1 = if @crypto.timingSafeEqual keyBytes keyBytes then 1 else 0
+    let okEq2 = if @crypto.timingSafeEqual keyBytes wrongKey then 0 else 1
+    let okm =
+      match @crypto.hkdfSha256 salt msgBytes info 48 with
+        | Ok bs -> bs
+        | Err _ -> @array.empty ()
+    let sig = @crypto.ed25519SignWithKeypair kp msgBytes
+    let okSig = if @crypto.ed25519Verify kp.publicKey msgBytes sig then 1 else 0
+    let h =
+      hashBytes d256 0 0
+        |> (\x -> hashBytes d512 0 x)
+        |> (\x -> hashBytes s256 0 x)
+        |> (\x -> hashBytes s512 0 x)
+        |> (\x -> hashBytes mac256 0 x)
+        |> (\x -> hashBytes mac512 0 x)
+        |> (\x -> hashBytes okm 0 x)
+        |> (\x -> hashBytes kp.publicKey 0 x)
+        |> (\x -> hashBytes sig 0 x)
+    let checks = okM256 + okM512 * 2 + okEq1 * 4 + okEq2 * 8 + okSig * 16
+    cryptoLoop msgBytes keyBytes salt info wrongKey part1 part2 kp (n - 1) (modNorm (acc * 131 + h + checks))
+
+fn compressRoundTrip : @compress.Algorithm -> Array Int -> Int -> Int
+fn compressRoundTrip alg payload origLen =
+  match @compress.compress alg payload with
+    | Err _ -> 0
+    | Ok compressed ->
+      let cLen = @array.len compressed
+      let ratioOk = if cLen > 0 && cLen * 2 < origLen then 1 else 0
+      match @compress.decompress alg compressed with
+        | Err _ -> 0
+        | Ok restored ->
+          let lenOk = if @array.len restored == origLen then 1 else 0
+          modNorm (ratioOk * 1009 + lenOk * 131 + hashBytes restored 0 0)
 
 fn compressLoop : Array Int -> Int -> Int -> Int
 fn compressLoop payload n acc =
   if n <= 0 then acc
   else
-    let sz =
-      match @compress.compress @compress.Gzip payload with
-        | Ok out -> @array.len out
+    let origLen = @array.len payload
+    let g = compressRoundTrip @compress.Gzip payload origLen
+    let z = compressRoundTrip @compress.Zstd payload origLen
+    let b = compressRoundTrip @compress.Brotli payload origLen
+    compressLoop payload (n - 1) (modNorm (acc * 131 + g + z * 7 + b * 13))
+
+fn hashEntries : Array @archive.Entry -> Int -> Int -> Int
+fn hashEntries entries i acc =
+  if i < 0 || i >= @array.len entries then acc
+  else
+    let e = @array.at entries i
+    let hp = hashStr (@archive.entryPath e) 0 acc
+    let hd = hashBytes (@archive.entryData e) 0 hp
+    hashEntries entries (i + 1) hd
+
+fn makeEntries : Int -> MutableArray @archive.Entry -> Unit with { Mut }
+fn makeEntries i out =
+  if i >= 8 then ()
+  else
+    let path =
+      if i == 6 then "docs/readme.md"
+      else if i == 7 then "config/app.toml"
+      else "src/mod_" ++ @int.toString i ++ ".tky"
+    let content = "module_" ++ @int.toString i ++ " repeated line alpha beta gamma delta 0123456789\n" ++
+      "module_" ++ @int.toString i ++ " repeated line alpha beta gamma delta 0123456789\n" ++
+      "module_" ++ @int.toString i ++ " repeated line alpha beta gamma delta 0123456789\n" ++
+      "module_" ++ @int.toString i ++ " repeated line alpha beta gamma delta 0123456789\n"
+    let _ = @mutableArray.push out (@archive.fileEntryString path content)
+    makeEntries (i + 1) out
+
+fn archiveRoundTrip : Result (Array @archive.Entry) @archive.ArchiveError -> Int -> Int
+fn archiveRoundTrip readRes extraCheck =
+  match readRes with
+    | Err _ -> 0
+    | Ok entries ->
+      modNorm (extraCheck * 1009 + @array.len entries * 131 + hashEntries entries 0 0)
+
+fn archiveLoop : Array @archive.Entry -> Int -> Int -> Int -> Int
+fn archiveLoop entries rawTotalLen n acc =
+  if n <= 0 then acc
+  else
+    let hTar =
+      match @archive.tarWrite entries with
         | Err _ -> 0
-    compressLoop payload (n - 1) ((acc * 131 + sz) % 1000000000039)
+        | Ok bytes -> archiveRoundTrip (@archive.tarRead bytes) (if @array.len bytes > rawTotalLen then 1 else 0)
+    let hTarGz =
+      match @archive.tarGzWrite entries with
+        | Err _ -> 0
+        | Ok bytes ->
+          let ratioOk = if @array.len bytes > 0 && @array.len bytes < rawTotalLen then 1 else 0
+          archiveRoundTrip (@archive.tarGzRead bytes) ratioOk
+    let hZip =
+      match @archive.zipWriteDeflate entries with
+        | Err _ -> 0
+        | Ok bytes ->
+          let ratioOk = if @array.len bytes > 0 && @array.len bytes < rawTotalLen then 1 else 0
+          archiveRoundTrip (@archive.zipRead bytes) ratioOk
+    archiveLoop entries rawTotalLen (n - 1) (modNorm (acc * 131 + hTar + hTarGz * 7 + hZip * 13))
 
 pub fn main : Unit -> Unit ! Never with { Io, Mut }
 pub fn main () =
-  let payloadStr = "tsukuyomi-crypto-compress-benchmark-payload-0123456789abcdefghijklmnopqrstuvwxyz"
-  let c1 = shaLoop payloadStr 2000 0
-  let ma = @mutableArray.withCapacity 4096
-  let _ = makePayload ma 0 4096
-  let buf = @mutableArray.toArray ma
-  let c2 = compressLoop buf 100 0
-  let total = (c1 + c2) % 1000000000039
+  let msgStr = "tsukuyomi-crypto-compress-benchmark-payload-0123456789abcdefghijklmnopqrstuvwxyz"
+  let part1 = "tsukuyomi-crypto-compress-benchmark-payl"
+  let part2 = "oad-0123456789abcdefghijklmnopqrstuvwxyz"
+  let msgBytes = strToBytes msgStr
+  let keyBytes = strToBytes "deterministic-hmac-key-012345678"
+  let wrongKey = strToBytes "deterministic-hmac-key-012345679"
+  let salt = strToBytes "tky-hkdf-salt-v1"
+  let info = strToBytes "tky-bench-subkey"
+  let seedArr =
+    @mut.withLocalMut (\() ->
+      let ma = @mutableArray.withCapacity 32
+      let _ = makeSeed32 0 ma
+      let res = @mutableArray.toArray ma
+      let _ = @mutableArray.clear ma
+      res)
+  let c1 =
+    match @crypto.ed25519KeypairFromSeed seedArr with
+      | Err _ -> 0
+      | Ok kp -> cryptoLoop msgBytes keyBytes salt info wrongKey part1 part2 kp 200 0
+
+  let payloadStr =
+    @mut.withLocalMut (\() ->
+      let buf = @mutableBuffer.withCapacity 16384
+      let _ = buildCompressPayload buf 0 150
+      let s = @mutableBuffer.toString buf
+      let _ = @mutableBuffer.clear buf
+      s)
+  let payloadBytes = strToBytes payloadStr
+  let c2 = compressLoop payloadBytes 15 0
+
+  let entries =
+    @mut.withLocalMut (\() ->
+      let ma = @mutableArray.withCapacity 8
+      let _ = makeEntries 0 ma
+      let res = @mutableArray.toArray ma
+      let _ = @mutableArray.clear ma
+      res)
+  let rawTotalLen =
+    @array.fold (\acc e -> acc + @array.len (@archive.entryData e)) 0 entries
+  let c3 = archiveLoop entries rawTotalLen 25 0
+
+  let total = modNorm (c1 + c2 + c3)
   @io.println ("crypto_compress=" ++ @int.toString total)

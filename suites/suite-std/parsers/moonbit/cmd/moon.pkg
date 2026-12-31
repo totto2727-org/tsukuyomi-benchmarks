@@ -1,5 +1,0 @@
-import {
-  "totto2727/suite_std_parsers/lib",
-}
-
-pkgtype(kind: "executable")

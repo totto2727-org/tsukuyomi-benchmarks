@@ -1,0 +1,20 @@
+[package]
+name = "suite-std-binary-codecs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+adler2 = "2"
+base64 = "0.22"
+crc32fast = "1"
+hex = "0.4"
+leb128fmt = "0.1"
+plist = "1"
+prost = "0.14"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

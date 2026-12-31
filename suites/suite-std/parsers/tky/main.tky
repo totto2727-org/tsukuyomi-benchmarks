@@ -1,33 +1,463 @@
--- Suite D: Value parsers (datetime, duration, uuid, url)
+-- Suite D: Value parsers (datetime, cron, duration, uuid, id, url, semver, ip, mime, multipart, num BigInt/BigDecimal, math, float)
 
-fn uuidLoop : String -> Int -> Int -> Int
-fn uuidLoop raw n acc =
+fn modNorm : Int -> Int
+fn modNorm x =
+  let m = 1000000000039
+  let r = x % m
+  if r < 0 then r + m else r
+
+fn hashStr : String -> Int -> Int -> Int
+fn hashStr s i acc =
+  if i >= @str.len s then acc
+  else hashStr s (i + 1) (modNorm (acc * 131 + @str.byteAtOr s i 0))
+
+fn hashBytes : Array Int -> Int -> Int -> Int
+fn hashBytes bs i acc =
+  if i < 0 || i >= @array.len bs then acc
+  else hashBytes bs (i + 1) (modNorm (acc * 131 + (@array.at bs i % 256)))
+
+fn trimTrailingZeros : String -> Int -> Int
+fn trimTrailingZeros s i =
+  if i <= 0 then 0
+  else if @str.byteAtOr s (i - 1) 0 == 48 then trimTrailingZeros s (i - 1)
+  else i
+
+fn normDecimalStr : String -> String
+fn normDecimalStr s =
+  let dot = @str.indexOf s "."
+  if dot < 0 then s
+  else
+    let end = trimTrailingZeros s (@str.len s)
+    if end == dot + 1 then @str.sliceClamped s 0 dot
+    else @str.sliceClamped s 0 end
+
+fn dtLoop : String -> Int -> Int -> Int ! [@datetime.DateTimeError]
+fn dtLoop isoRaw n acc =
   if n <= 0 then acc
   else
-    let ok =
-      match @uuid.parse raw with
-        | Ok u -> @str.len (@uuid.toString u)
-        | Err _ -> 0
-    uuidLoop raw (n - 1) ((acc * 131 + ok) % 1000000000039)
+    let baseDt = @datetime.parseIso8601OrRaise isoRaw
+    let dur = @duration.add (@duration.add (@duration.hours 2) (@duration.minutes 15)) (@duration.add (@duration.seconds 42) (@duration.millis (500 + (n % 50))))
+    let dt2 = @datetime.addDuration baseDt dur
+    let diffMs = @duration.toMillis (@datetime.diffDuration dt2 baseDt)
+    let ms = @datetime.toEpochMillis dt2
+    let off = @datetime.parseUtcOffsetOrRaise "+09:00"
+    let civ = @datetime.toCivilWithOffset dt2 off
+    let iso2 = @datetime.toIso8601 dt2
+    let delta =
+      modNorm (
+        (ms % 1000003) +
+        diffMs * 7 +
+        civ.year * 1000003 +
+        civ.month * 10007 +
+        civ.day * 131 +
+        civ.hour * 17 +
+        civ.minute * 3 +
+        civ.second +
+        @str.len iso2
+      )
+    dtLoop isoRaw (n - 1) (modNorm (acc * 131 + delta))
 
-fn urlLoop : String -> Int -> Int -> Int
-fn urlLoop raw n acc =
+fn uuidIdLoop : String -> String -> String -> Int -> Int -> Int ! [@uuid.UuidError, @id.IdError]
+fn uuidIdLoop rawUuid prefRaw badPrefRaw n acc =
   if n <= 0 then acc
   else
-    let enc = @url.percentEncode raw
-    urlLoop raw (n - 1) ((acc * 131 + @str.len enc) % 1000000000039)
+    let u1 = @uuid.parseOrRaise rawUuid
+    let bs = @uuid.toBytes u1
+    let u2 = @uuid.fromBytes bs
+    let ver = @uuid.version u2
+    let uOther = @uuid.parseOrRaise "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
+    let cmp = @uuid.compare u2 uOther
+    let nilOk = if @uuid.isNil (@uuid.nil ()) then 1 else 0
+    let spec = @id.forPrefixString "usr"
+    let pid = @id.parse spec prefRaw
+    let badRej =
+      match @id.parseResult spec badPrefRaw with
+        | Err _ -> 1
+        | Ok _ -> 0
+    let delta =
+      modNorm (
+        ver * 1009 +
+        hashBytes bs 0 0 +
+        hashStr (@uuid.toString u2) 0 0 +
+        hashStr (@uuid.toString uOther) 0 0 +
+        (cmp + 2) * 31 +
+        nilOk * 7 +
+        hashStr (@id.toString pid) 0 0 +
+        badRej * 13
+      )
+    uuidIdLoop rawUuid prefRaw badPrefRaw (n - 1) (modNorm (acc * 131 + delta))
 
-fn dtLoop : Int -> Int -> Int -> Int
-fn dtLoop base n acc =
+fn urlLoop : String -> String -> String -> Int -> Int -> Int ! [@url.UrlError]
+fn urlLoop baseRaw relRaw encRaw n acc =
   if n <= 0 then acc
   else
-    let dt = @datetime.addDuration (@datetime.fromEpochMillis (base + n)) (@duration.seconds 42)
-    dtLoop base (n - 1) ((acc * 131 + (@datetime.toEpochMillis dt % 1000003)) % 1000000000039)
+    let u = @url.parseOrRaise baseRaw
+    let normU = @url.normalize u
+    let resU = @url.resolveRelativeOrRaise normU relRaw
+    let qp = @url.queryParamsOrRaise resU
+    let sortVal =
+      match @url.queryGet qp "sort" with
+        | Some s -> s
+        | None -> ""
+    let enc = @url.percentEncode encRaw
+    let dec = @url.percentDecodeOrRaise enc
+    let delta =
+      modNorm (
+        hashStr (@url.format resU) 0 0 +
+        hashStr sortVal 0 0 +
+        @str.len enc * 31 +
+        hashStr dec 0 0
+      )
+    urlLoop baseRaw relRaw encRaw (n - 1) (modNorm (acc * 131 + delta))
+
+fn semverLoop : Array @semver.Version -> @semver.VersionRange -> @semver.VersionRange -> Int -> Int -> Int
+fn semverLoop vers r1 r2 n acc =
+  if n <= 0 || @array.len vers < 4 then acc
+  else
+    let vA = @array.at vers 1
+    let vB = @array.at vers 3
+    let cmp = @semver.compare vA vB
+    let s1 = if @semver.satisfies vA r1 then 1 else 0
+    let s2 = if @semver.satisfies vB r2 then 1 else 0
+    let m1 =
+      match @semver.maxSatisfying vers r1 with
+        | Some v -> hashStr (@semver.toString v) 0 0
+        | None -> 0
+    let m2 =
+      match @semver.maxSatisfying vers r2 with
+        | Some v -> hashStr (@semver.toString v) 0 0
+        | None -> 0
+    let delta = modNorm ((cmp + 2) * 1009 + s1 * 13 + s2 * 17 + m1 + m2 * 7)
+    semverLoop vers r1 r2 (n - 1) (modNorm (acc * 131 + delta))
+
+fn ipLoop : String -> String -> String -> String -> Int -> Int -> Int ! [@ip.IpError]
+fn ipLoop v4Raw v6Raw c4Raw c6Raw n acc =
+  if n <= 0 then acc
+  else
+    let ip4 = @ip.parseIpv4 v4Raw
+    let ip6 = @ip.parseIpv6 v6Raw
+    let c4 = @ip.parseIpv4Cidr c4Raw
+    let c6 = @ip.parseIpv6Cidr c6Raw
+    let in4 = if @ip.ipv4CidrContains c4 ip4 then 1 else 0
+    let in6 = if @ip.ipv6CidrContains c6 ip6 then 1 else 0
+    let priv4 = if @ip.isPrivate (@ip.V4 ip4) then 1 else 0
+    let loop4 = if @ip.isLoopback (@ip.V4 (@ip.parseIpv4 "127.0.0.1")) then 1 else 0
+    let net4 = @ip.ipv4ToString (@ip.ipv4Network c4)
+    let bcast4 = @ip.ipv4ToString (@ip.ipv4Broadcast c4)
+    let canon6 = @ip.ipv6ToString ip6
+    let net6 = @ip.ipv6ToString (@ip.ipv6Network c6)
+    let delta =
+      modNorm (
+        in4 + in6 * 2 + priv4 * 4 + loop4 * 8 +
+        hashStr net4 0 0 +
+        hashStr bcast4 0 0 +
+        hashStr canon6 0 0 +
+        hashStr net6 0 0
+      )
+    ipLoop v4Raw v6Raw c4Raw c6Raw (n - 1) (modNorm (acc * 131 + delta))
+
+fn mimeLoop : String -> Int -> Int -> Int ! [@mime.MimeError]
+fn mimeLoop raw n acc =
+  if n <= 0 then acc
+  else
+    let mt = @mime.parseMediaType raw
+    let ess = @mime.essence mt
+    let cs =
+      match @mime.getParam mt "charset" with
+        | Some s -> s
+        | None -> ""
+    let fmt = @mime.formatMediaType mt
+    let delta = modNorm (hashStr ess 0 0 + hashStr cs 0 0 * 31 + @str.len fmt)
+    mimeLoop raw (n - 1) (modNorm (acc * 131 + delta))
+
+fn numLoop : String -> String -> String -> String -> Int -> Int -> Int ! [@num.NumericError]
+fn numLoop biARaw biBRaw decARaw decBRaw n acc =
+  if n <= 0 then acc
+  else
+    let a = @num.bigIntParseOrRaise biARaw
+    let b = @num.bigIntParseOrRaise biBRaw
+    let sumBi = @num.bigIntAdd a b
+    let prodBi = @num.bigIntMul a b
+    let (qBi, rBi) = @num.bigIntDivModOrRaise prodBi b
+    let pBi = @num.bigIntPowOrRaise (@num.bigIntFromInt 17) 12
+    let gBi = @num.bigIntGcd a b
+
+    let da = @num.decimalParseOrRaise decARaw
+    let db = @num.decimalParseOrRaise decBRaw
+    let dSum = @num.decimalAdd da db
+    let dMul = @num.decimalRoundOrRaise (@num.decimalMul da db) 4 @num.HalfEven
+    let dDiv = @num.decimalDivOrRaise da db 6 @num.HalfEven
+
+    let h =
+      hashStr (@num.bigIntToString sumBi) 0 0
+        |> (\x -> hashStr (@num.bigIntToString qBi) 0 x)
+        |> (\x -> hashStr (@num.bigIntToString rBi) 0 x)
+        |> (\x -> hashStr (@num.bigIntToString pBi) 0 x)
+        |> (\x -> hashStr (@num.bigIntToString gBi) 0 x)
+        |> (\x -> hashStr (normDecimalStr (@num.decimalToString dSum)) 0 x)
+        |> (\x -> hashStr (normDecimalStr (@num.decimalToString dMul)) 0 x)
+        |> (\x -> hashStr (normDecimalStr (@num.decimalToString dDiv)) 0 x)
+    numLoop biARaw biBRaw decARaw decBRaw (n - 1) (modNorm (acc * 131 + h))
+
+fn quantize1e6 : F64 -> Int
+fn quantize1e6 x = @float.toInt (@float.floor (x * 1000000.0 + 0.5))
+
+fn mathFloatLoop : Int -> Int -> Int ! [@math.MathError]
+fn mathFloatLoop n acc =
+  if n <= 0 then acc
+  else
+    let k = (n % 97) + 1
+    let xStr = "1." ++ @int.toString (10 + k)
+    let x =
+      match @float.parse xStr with
+        | Some v -> v
+        | None -> 1.0
+    let y = @float.sqrt x + 0.37
+    let xb = @float.toBits x
+    let yb = @float.toBits y
+    let qSin = quantize1e6 (@float.fromBits (@math.f64Sin xb))
+    let qCos = quantize1e6 (@float.fromBits (@math.f64Cos xb))
+    let qExp = quantize1e6 (@float.fromBits (@math.f64Exp (@float.toBits (x * 0.5))))
+    let qLn = quantize1e6 (@float.fromBits (@math.f64Ln xb))
+    let qAtan2 = quantize1e6 (@float.fromBits (@math.f64Atan2 yb xb))
+    let qHypot = quantize1e6 (@float.fromBits (@math.f64Hypot xb yb))
+    let ig = @math.gcd (k * 42 + 18) 105
+    let isq = @math.isqrt (k * 1000 + 25)
+    let fmtLen = @str.len (@float.toString x)
+    let delta = modNorm (qSin + qCos * 3 + qExp * 7 + qLn * 11 + qAtan2 * 13 + qHypot * 17 + ig * 31 + isq * 37 + fmtLen)
+    mathFloatLoop (n - 1) (modNorm (acc * 131 + delta))
+
+fn hashEpochArray : Array @datetime.DateTime -> Int -> Int -> Int -> Int
+fn hashEpochArray arr i n acc =
+  if i < 0 || i >= n || i >= @array.len arr then acc
+  else
+    let ms = modNorm (@datetime.toEpochMillis (@array.at arr i))
+    hashEpochArray arr (i + 1) n (modNorm (acc * 131 + ms))
+
+fn cronLoop :
+  String -> String -> @datetime.DateTime -> @datetime.DateTime -> @datetime.DateTime -> @datetime.DateTime ->
+  @datetime.DateTime -> @datetime.UtcOffset -> Int -> Int -> Int ! [@datetime.DateTimeError]
+fn cronLoop expr1 expr2 baseDt hitDt missDt hit2Dt hitJstDt off n acc =
+  if n <= 0 then acc
+  else
+    let sched1 = @datetime.parseCronOrRaise expr1
+    let sched2 = @datetime.parseCronOrRaise expr2
+    let m1 = if @datetime.matchesCron sched1 hitDt then 1 else 0
+    let m2 = if @datetime.matchesCron sched1 missDt then 1 else 0
+    let m3 = if @datetime.matchesCron sched2 hit2Dt then 1 else 0
+    let m4 = if @datetime.matchesCronWithOffset sched1 off hitJstDt then 1 else 0
+    let curDt = @datetime.addDuration baseDt (@duration.hours ((n % 30) * 24))
+    let next1 =
+      match @datetime.nextCronOccurrences sched1 curDt 5 with
+        | Ok arr -> arr
+        | Err err -> raise err
+    let next2 =
+      match @datetime.nextCronOccurrences sched2 curDt 4 with
+        | Ok arr -> arr
+        | Err err -> raise err
+    let h1 = hashEpochArray next1 0 (@array.len next1) 0
+    let h2 = hashEpochArray next2 0 (@array.len next2) 0
+    let nextOff = @datetime.nextCronOccurrenceWithOffsetOrRaise sched1 off curDt
+    let offMs = modNorm (@datetime.toEpochMillis nextOff)
+    let delta = modNorm (m1 + m2 * 2 + m3 * 4 + m4 * 8 + h1 + h2 * 7 + offMs * 13)
+    cronLoop expr1 expr2 baseDt hitDt missDt hit2Dt hitJstDt off (n - 1) (modNorm (acc * 131 + delta))
+
+record MpAcc {
+  partIdx : Int,
+  partsAcc : Int,
+  curName : String,
+  curFilename : String,
+  curCt : String,
+  bodyLen : Int,
+  bodyHash : Int,
+  complete : Int
+}
+
+fn applyMpEvents : Array @mime.MultipartEvent -> Int -> Int -> MpAcc -> MpAcc ! [@mime.MimeError]
+fn applyMpEvents evs i n st =
+  if i < 0 || i >= n || i >= @array.len evs then st
+  else
+    let nextSt =
+      match @array.at evs i with
+        | @mime.EvPartHeaders hdrs ->
+          let tmpPart = @mime.MultipartPart { headers = hdrs, body = "" }
+          let (nm, fnStr) =
+            match @mime.partHeader tmpPart "content-disposition" with
+              | None -> ("", "")
+              | Some dispRaw ->
+                let disp = @mime.parseDisposition dispRaw
+                let nVal =
+                  match @mime.dispositionName disp with
+                    | Some s -> s
+                    | None -> ""
+                let fVal =
+                  match @mime.dispositionFilename disp with
+                    | Some s -> s
+                    | None -> ""
+                (nVal, fVal)
+          let ct =
+            match @mime.partHeader tmpPart "content-type" with
+              | Some s -> s
+              | None -> ""
+          MpAcc {
+            partIdx = st.partIdx,
+            partsAcc = st.partsAcc,
+            curName = nm,
+            curFilename = fnStr,
+            curCt = ct,
+            bodyLen = 0,
+            bodyHash = 0,
+            complete = st.complete
+          }
+        | @mime.EvPartChunk chunk ->
+          MpAcc {
+            partIdx = st.partIdx,
+            partsAcc = st.partsAcc,
+            curName = st.curName,
+            curFilename = st.curFilename,
+            curCt = st.curCt,
+            bodyLen = st.bodyLen + @str.len chunk,
+            bodyHash = hashStr chunk 0 st.bodyHash,
+            complete = st.complete
+          }
+        | @mime.EvPartEnd ->
+          let partDelta =
+            modNorm (
+              (st.partIdx + 1) * 1000003 +
+              hashStr st.curName 0 0 * 31 +
+              hashStr st.curFilename 0 0 * 131 +
+              hashStr st.curCt 0 0 * 17 +
+              st.bodyLen * 7 +
+              st.bodyHash
+            )
+          MpAcc {
+            partIdx = st.partIdx + 1,
+            partsAcc = modNorm (st.partsAcc * 131 + partDelta),
+            curName = "",
+            curFilename = "",
+            curCt = "",
+            bodyLen = 0,
+            bodyHash = 0,
+            complete = st.complete
+          }
+        | @mime.EvComplete ->
+          MpAcc {
+            partIdx = st.partIdx,
+            partsAcc = st.partsAcc,
+            curName = st.curName,
+            curFilename = st.curFilename,
+            curCt = st.curCt,
+            bodyLen = st.bodyLen,
+            bodyHash = st.bodyHash,
+            complete = 1
+          }
+    applyMpEvents evs (i + 1) n nextSt
+
+fn streamMpChunks : @mime.MultipartParser -> String -> Int -> Int -> Int -> MpAcc -> MpAcc ! [@mime.MimeError]
+fn streamMpChunks parser payload pos totalLen chunkSize acc =
+  if chunkSize <= 0 || pos >= totalLen then
+    let (_, endEvs) = @mime.multipartFinish parser
+    applyMpEvents endEvs 0 (@array.len endEvs) acc
+  else
+    let endPos = if pos + chunkSize < totalLen then pos + chunkSize else totalLen
+    let chunk = @str.sliceClamped payload pos endPos
+    let (nextParser, evs) = @mime.multipartFeed parser chunk
+    let nextAcc = applyMpEvents evs 0 (@array.len evs) acc
+    streamMpChunks nextParser payload endPos totalLen chunkSize nextAcc
+
+fn multipartLoop : String -> String -> Int -> Int -> Int ! [@mime.MimeError]
+fn multipartLoop contentType payload n acc =
+  if n <= 0 then acc
+  else
+    let chunkSize = 19 + (n % 7)
+    let boundary = @mime.extractBoundary contentType
+    let parser = @mime.multipartNew boundary (@mime.defaultMultipartPolicy ())
+    let initAcc = MpAcc {
+      partIdx = 0,
+      partsAcc = 0,
+      curName = "",
+      curFilename = "",
+      curCt = "",
+      bodyLen = 0,
+      bodyHash = 0,
+      complete = 0
+    }
+    let finalAcc = streamMpChunks parser payload 0 (@str.len payload) chunkSize initAcc
+    let delta =
+      modNorm (
+        finalAcc.partsAcc +
+        finalAcc.partIdx * 1009 +
+        finalAcc.complete * 13 +
+        hashStr boundary 0 0 * 7
+      )
+    multipartLoop contentType payload (n - 1) (modNorm (acc * 131 + delta))
 
 pub fn main : Unit -> Unit ! Never with { Io }
 pub fn main () =
-  let p1 = uuidLoop "550e8400-e29b-41d4-a716-446655440000" 50000 0
-  let p2 = urlLoop "https://example.com/api/v1/search?q=tsukuyomi lang&page=2" 50000 0
-  let p3 = dtLoop 1766707200000 50000 0
-  let total = (p1 + p2 + p3) % 1000000000039
-  @io.println ("value_parsers=" ++ @int.toString total)
+  (
+    let s1 = dtLoop "2026-12-22T09:30:45.123Z" 1000 0
+    let s2 = uuidIdLoop "550e8400-e29b-41d4-a716-446655440000" "usr_550e8400-e29b-41d4-a716-446655440000" "usr_550E8400-E29B-41D4-A716-446655440000" 1000 0
+    let s3 = urlLoop "https://example.com:80/api/v1/search?q=tsukuyomi+lang&page=2" "../v2/items?sort=asc" "https://example.com/api/v1/search?q=tsukuyomi lang&page=2" 1000 0
+    let vers = [
+      @semver.parse "1.0.0",
+      @semver.parse "1.5.2",
+      @semver.parse "1.9.0",
+      @semver.parse "2.4.7",
+      @semver.parse "2.5.0",
+      @semver.parse "3.0.0-alpha.1"
+    ]
+    let r1 = @semver.parseRange "^1.2.3"
+    let r2 = @semver.parseRange "~2.4.0"
+    let s4 = semverLoop vers r1 r2 1000 0
+    let s5 = ipLoop "10.20.30.40" "2001:0db8:0000:0000:0000:0000:0000:0001" "10.20.0.0/16" "2001:db8::/32" 1000 0
+    let s6 = mimeLoop "application/vnd.api+json; charset=utf-8; profile=v2" 1000 0
+    let s7 = numLoop "1234567890123456789012345678901234567890" "987654321098765432109876543210987654" "123456.789012" "9876.54321" 500 0
+    let s8 = mathFloatLoop 1000 0
+    let cronBaseDt = @datetime.parseIso8601OrRaise "2026-12-22T09:30:45.123Z"
+    let cronHitDt = @datetime.parseIso8601OrRaise "2026-12-22T09:30:00Z"
+    let cronMissDt = @datetime.parseIso8601OrRaise "2026-12-26T09:30:00Z"
+    let cronHit2Dt = @datetime.parseIso8601OrRaise "2027-01-01T04:30:00Z"
+    let cronHitJstDt = @datetime.parseIso8601OrRaise "2026-12-22T00:30:00Z"
+    let cronOff = @datetime.parseUtcOffsetOrRaise "+09:00"
+    let s9 = cronLoop "*/15 9-17 * * 1-5" "30 4 1,15 * *" cronBaseDt cronHitDt cronMissDt cronHit2Dt cronHitJstDt cronOff 300 0
+    let mpContentType = "multipart/form-data; boundary=----TkyBenchBoundary7MA4YWxkTrZu0gW"
+    let mpPayload =
+      "------TkyBenchBoundary7MA4YWxkTrZu0gW\r\n" ++
+      "Content-Disposition: form-data; name=\"title\"\r\n" ++
+      "\r\n" ++
+      "Tsukuyomi Streaming Multipart Benchmark\r\n" ++
+      "------TkyBenchBoundary7MA4YWxkTrZu0gW\r\n" ++
+      "Content-Disposition: form-data; name=\"notes\"\r\n" ++
+      "\r\n" ++
+      "line1: --not-a-boundary\r\n" ++
+      "line2: ----TkyBenchAlmost\r\n" ++
+      "line3: done\r\n" ++
+      "------TkyBenchBoundary7MA4YWxkTrZu0gW\r\n" ++
+      "Content-Disposition: form-data; name=\"payload\"; filename=\"report-2026.csv\"\r\n" ++
+      "Content-Type: text/csv; charset=utf-8\r\n" ++
+      "\r\n" ++
+      "id,name,score\r\n" ++
+      "1,alpha,98.5\r\n" ++
+      "2,beta,87.25\r\n" ++
+      "3,gamma,91.0\r\n" ++
+      "\r\n" ++
+      "------TkyBenchBoundary7MA4YWxkTrZu0gW\r\n" ++
+      "Content-Disposition: form-data; name=\"meta\"; filename=\"meta.json\"\r\n" ++
+      "Content-Type: application/json\r\n" ++
+      "\r\n" ++
+      "{\"bench\":\"value_parsers\",\"parts\":4,\"ok\":true}\r\n" ++
+      "------TkyBenchBoundary7MA4YWxkTrZu0gW--\r\n"
+    let s10 = multipartLoop mpContentType mpPayload 300 0
+    let total = modNorm (s1 + s2 + s3 + s4 + s5 + s6 + s7 + s8 + s9 + s10)
+    @io.println ("value_parsers=" ++ @int.toString total)
+  )
+    |> catch
+      | @datetime.DateTimeError _ -> @io.println "ERR datetime"
+      | @uuid.UuidError _ -> @io.println "ERR uuid"
+      | @id.IdError _ -> @io.println "ERR id"
+      | @url.UrlError _ -> @io.println "ERR url"
+      | @semver.SemverError _ -> @io.println "ERR semver"
+      | @ip.IpError _ -> @io.println "ERR ip"
+      | @mime.MimeError _ -> @io.println "ERR mime"
+      | @num.NumericError _ -> @io.println "ERR num"
+      | @math.MathError _ -> @io.println "ERR math"

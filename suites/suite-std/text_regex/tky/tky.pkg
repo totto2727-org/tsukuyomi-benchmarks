@@ -1,5 +1,9 @@
 is_main true
 import {
+  "std/str" as @std_str
+  "std/unicode"
   "std/regex"
   "std/glob"
+  "std/bytes"
+  "std/mutable_buffer"
 }

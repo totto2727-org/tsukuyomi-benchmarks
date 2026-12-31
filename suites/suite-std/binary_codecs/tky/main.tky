@@ -1,0 +1,288 @@
+-- Suite D: Binary codecs (encoding Base64/Hex, protobuf wire, varint LEB128/ZigZag, binary endian/CRC/Adler, plist)
+
+fn modNorm : Int -> Int
+fn modNorm x =
+  let m = 1000000000039
+  let r = x % m
+  if r < 0 then r + m else r
+
+fn hashStr : String -> Int -> Int -> Int
+fn hashStr s i acc =
+  if i >= @str.len s then acc
+  else hashStr s (i + 1) (modNorm (acc * 131 + @str.byteAtOr s i 0))
+
+fn hashBytes : Array Int -> Int -> Int -> Int
+fn hashBytes bs i acc =
+  if i < 0 || i >= @array.len bs then acc
+  else hashBytes bs (i + 1) (modNorm (acc * 131 + (@array.at bs i % 256)))
+
+fn encodingLoop : Array Int -> String -> Int -> Int -> Int
+fn encodingLoop rawBytes rawStr n acc =
+  if n <= 0 then acc
+  else
+    let b64 = @encoding.base64EncodeBytes rawBytes
+    let decB64 =
+      match @encoding.base64DecodeBytes b64 with
+        | Ok bs -> bs
+        | Err _ -> @array.empty ()
+    let b64u = @encoding.base64UrlEncode rawStr
+    let decB64u =
+      match @encoding.base64UrlDecode b64u with
+        | Ok s -> s
+        | Err _ -> ""
+    let hx = @encoding.hexEncodeBytes rawBytes
+    let decHx =
+      match @encoding.hexDecodeBytes hx with
+        | Ok bs -> bs
+        | Err _ -> @array.empty ()
+    let delta =
+      modNorm (
+        @str.len b64 * 1009 +
+        @str.len b64u * 131 +
+        @str.len hx * 17 +
+        hashBytes decB64 0 0 +
+        hashStr decB64u 0 0 +
+        hashBytes decHx 0 0
+      )
+    encodingLoop rawBytes rawStr (n - 1) (modNorm (acc * 131 + delta))
+
+fn encodeProtoOnce : Int -> Array Int ! [@proto.ProtoError]
+fn encodeProtoOnce seed =
+  let sub0 = @proto.encoderNew ()
+  let sub1 = @proto.writeInt32 sub0 1 (seed + 7)
+  let sub2 = @proto.writeString sub1 2 "inner-ok"
+  let subBytes = @proto.encoderToBytes sub2
+
+  let e0 = @proto.encoderNew ()
+  let e1 = @proto.writeInt32 e0 1 (42 + seed)
+  let e2 = @proto.writeSint64 e1 2 (-1234567 - seed)
+  let e3 = @proto.writeBool e2 3 true
+  let e4 = @proto.writeFixed32 e3 4 (305419896 + seed)
+  let e5 = @proto.writeFixed64 e4 5 (123456789012345 + seed)
+  let e6 = @proto.writeString e5 6 "tsukuyomi-proto-payload"
+  let e7 = @proto.writeBytes e6 7 [0, 1, 127, 128, 255]
+  let e8 = @proto.writePackedVarints e7 8 [1, 128, 16384, 2097152]
+  let e9 = @proto.writeSubmessage e8 9 subBytes
+  @proto.encoderToBytes e9
+
+fn decodeProtoLoop : @proto.Decoder -> Int -> Int ! [@proto.ProtoError]
+fn decodeProtoLoop dec acc =
+  if @proto.decoderIsEof dec then acc
+  else
+    let (tag, d1) = @proto.readTag dec
+    let fnum = tag.fieldNumber
+    let (delta, dNext) =
+      if fnum == 1 then
+        let (v, d2) = @proto.readVarint d1 fnum
+        (v, d2)
+      else if fnum == 2 then
+        let (v, d2) = @proto.readSint64 d1 fnum
+        (modNorm v, d2)
+      else if fnum == 3 then
+        let (v, d2) = @proto.readBool d1 fnum
+        (if v then 1 else 0, d2)
+      else if fnum == 4 then
+        let (v, d2) = @proto.readFixed32 d1 fnum
+        (modNorm v, d2)
+      else if fnum == 5 then
+        let (v, d2) = @proto.readFixed64 d1 fnum
+        (modNorm v, d2)
+      else if fnum == 6 then
+        let (s, d2) = @proto.readString d1 fnum
+        (hashStr s 0 0, d2)
+      else if fnum == 7 then
+        let (bs, d2) = @proto.readBytes d1 fnum
+        (hashBytes bs 0 0, d2)
+      else if fnum == 8 then
+        let (bs, d2) = @proto.readBytes d1 fnum
+        let vs = @proto.readPackedVarints bs fnum
+        (hashBytes vs 0 (@array.len vs), d2)
+      else if fnum == 9 then
+        let (subBs, d2) = @proto.readSubmessageBytes d1 fnum
+        let sDec0 = @proto.decoderFromBytes subBs
+        let (t1, sDec1) = @proto.readTag sDec0
+        let (sv, sDec2) = @proto.readVarint sDec1 t1.fieldNumber
+        let (t2, sDec3) = @proto.readTag sDec2
+        let (ss, _) = @proto.readString sDec3 t2.fieldNumber
+        (modNorm (sv * 31 + hashStr ss 0 0), d2)
+      else
+        let (_, d2) = @proto.readFieldValue d1 tag
+        (0, d2)
+    decodeProtoLoop dNext (modNorm (acc * 131 + fnum * 7 + delta))
+
+fn protoLoop : Int -> Int -> Int ! [@proto.ProtoError]
+fn protoLoop n acc =
+  if n <= 0 then acc
+  else
+    let wire = encodeProtoOnce (n % 17)
+    let h = decodeProtoLoop (@proto.decoderFromBytes wire) (@array.len wire)
+    protoLoop (n - 1) (modNorm (acc * 131 + h))
+
+fn uvarintBatch : Array Int -> Int -> Int -> Int ! [@varint.VarintError]
+fn uvarintBatch vals i acc =
+  if i < 0 || i >= @array.len vals then acc
+  else
+    let v = @array.at vals i
+    let enc = @varint.encodeUvarint v
+    let dec = @varint.decodeUvarint enc 0
+    let delta = modNorm (@array.len enc * 1009 + modNorm dec.value + dec.nextOffset * 7)
+    uvarintBatch vals (i + 1) (modNorm (acc * 131 + delta))
+
+fn svarintBatch : Array Int -> Int -> Int -> Int ! [@varint.VarintError]
+fn svarintBatch vals i acc =
+  if i < 0 || i >= @array.len vals then acc
+  else
+    let v = @array.at vals i
+    let enc = @varint.encodeSvarint v
+    let dec = @varint.decodeSvarint enc 0
+    let delta = modNorm (@array.len enc * 1009 + modNorm dec.value + dec.nextOffset * 7)
+    svarintBatch vals (i + 1) (modNorm (acc * 131 + delta))
+
+fn varintLoop : Array Int -> Array Int -> Int -> Int -> Int ! [@varint.VarintError]
+fn varintLoop uvals svals n acc =
+  if n <= 0 then acc
+  else
+    let hu = uvarintBatch uvals 0 0
+    let hs = svarintBatch svals 0 0
+    varintLoop uvals svals (n - 1) (modNorm (acc * 131 + hu + hs * 31))
+
+fn binaryLoop : Int -> Int -> Int ! [@binary.BinaryError]
+fn binaryLoop n acc =
+  if n <= 0 then acc
+  else
+    let k = n % 1000
+    let w0 = @binary.writerNew ()
+    let w1 = @binary.writeU16BE w0 (4660 + k)
+    let w2 = @binary.writeU16LE w1 (22136 + k)
+    let w3 = @binary.writeU32BE w2 (305419896 + k)
+    let w4 = @binary.writeU32LE w3 (2271560481 + k)
+    let w5 = @binary.writeU64BE w4 (123456789012345 + k)
+    let w6 = @binary.writeU64LE w5 (98765432109876 + k)
+    let w7 = @binary.writeLengthPrefixedString w6 "frame-header-ok"
+    let bs = @binary.writerToArray w7
+    let c32 = @binary.crc32 bs
+    let a32 = @binary.adler32 bs
+    let r0 = @binary.readerFromArray bs
+    let (u16b, r1) = @binary.readU16Effect r0 @binary.BigEndian
+    let (u16l, r2) = @binary.readU16Effect r1 @binary.LittleEndian
+    let (u32b, r3) = @binary.readU32Effect r2 @binary.BigEndian
+    let (u32l, r4) = @binary.readU32Effect r3 @binary.LittleEndian
+    let (u64b, r5) = @binary.readU64Effect r4 @binary.BigEndian
+    let (u64l, r6) = @binary.readU64Effect r5 @binary.LittleEndian
+    let (hdr, _) = @binary.readLengthPrefixedStringEffect r6
+    let delta =
+      modNorm (
+        modNorm c32 +
+        modNorm a32 * 7 +
+        u16b +
+        u16l * 3 +
+        modNorm u32b +
+        modNorm u32l +
+        modNorm u64b +
+        modNorm u64l +
+        hashStr hdr 0 0
+      )
+    binaryLoop (n - 1) (modNorm (acc * 131 + delta))
+
+fn extractPlist : @plist.PlistValue -> Int
+fn extractPlist v =
+  let nameH =
+    match @plist.getField v "name" with
+      | Some pv ->
+        match @plist.asString pv with
+          | Some s -> hashStr s 0 0
+          | None -> 0
+      | None -> 0
+  let ver =
+    match @plist.getField v "ver" with
+      | Some pv ->
+        match @plist.asInt pv with
+          | Some n -> n
+          | None -> 0
+      | None -> 0
+  let ok =
+    match @plist.getField v "ok" with
+      | Some pv ->
+        match @plist.asBool pv with
+          | Some true -> 1
+          | _ -> 0
+      | None -> 0
+  let tagsLen =
+    match @plist.getField v "tags" with
+      | Some pv ->
+        match @plist.asArray pv with
+          | Some xs -> @array.len xs
+          | None -> 0
+      | None -> 0
+  let blobH =
+    match @plist.getField v "blob" with
+      | Some pv ->
+        match @plist.asData pv with
+          | Some bs -> hashBytes bs 0 0
+          | None -> 0
+      | None -> 0
+  modNorm (nameH * 31 + ver * 1009 + ok * 17 + tagsLen * 13 + blobH)
+
+fn plistLoop : String -> Array Int -> Int -> Int -> Int
+fn plistLoop xmlStr bplistBytes n acc =
+  if n <= 0 then acc
+  else
+    let xmlScore =
+      match @plist.parseXml xmlStr with
+        | Err _ -> 0
+        | Ok v1 ->
+          let encoded = @plist.encodeXml v1
+          match @plist.parseXml encoded with
+            | Ok v2 -> extractPlist v2
+            | Err _ -> 0
+    let binScore =
+      match @plist.parseBinaryBytes bplistBytes with
+        | Ok bv -> extractPlist bv
+        | Err _ -> 0
+    plistLoop xmlStr bplistBytes (n - 1) (modNorm (acc * 131 + xmlScore + binScore * 7))
+
+pub fn main : Unit -> Unit ! Never with { Io }
+pub fn main () =
+  (
+    let rawBytes = [0, 1, 2, 3, 127, 128, 254, 255, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238]
+    let rawStr = "tsukuyomi-binary-codecs-payload?a=1&b=2"
+    let s1 = encodingLoop rawBytes rawStr 2000 0
+    let s2 = protoLoop 2000 0
+    let uvals = [0, 1, 127, 128, 16384, 1000000000, 1000000000000]
+    let svals = [0, 1, -1, 127, 128, -64, 16384, -1000000, 1000000000, 1000000000000]
+    let s3 = varintLoop uvals svals 2000 0
+    let s4 = binaryLoop 2000 0
+    let xmlPlist =
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" ++
+      "<plist version=\"1.0\">\n" ++
+      "<dict>\n" ++
+      "  <key>name</key><string>tky</string>\n" ++
+      "  <key>ver</key><integer>3</integer>\n" ++
+      "  <key>ok</key><true/>\n" ++
+      "  <key>tags</key><array><string>alpha</string><string>beta</string></array>\n" ++
+      "  <key>blob</key><data>AQIDBA==</data>\n" ++
+      "</dict>\n" ++
+      "</plist>\n"
+    let bplistBytes = [
+      98, 112, 108, 105, 115, 116, 48, 48,
+      211, 1, 2, 3, 4, 5, 6,
+      84, 110, 97, 109, 101,
+      82, 111, 107,
+      83, 118, 101, 114,
+      83, 116, 107, 121,
+      9,
+      16, 3,
+      8, 15, 20, 23, 27, 31, 32,
+      0, 0, 0, 0, 0, 0, 1, 1,
+      0, 0, 0, 0, 0, 0, 0, 7,
+      0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0, 0, 0, 0, 0, 0, 34
+    ]
+    let s5 = plistLoop xmlPlist bplistBytes 1000 0
+    let total = modNorm (s1 + s2 + s3 + s4 + s5)
+    @io.println ("binary_codecs=" ++ @int.toString total)
+  )
+    |> catch
+      | @proto.ProtoError _ -> @io.println "ERR proto"
+      | @varint.VarintError _ -> @io.println "ERR varint"
+      | @binary.BinaryError _ -> @io.println "ERR binary"

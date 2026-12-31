@@ -1,4 +1,77 @@
--- Suite D: Text, Glob, Regex (canonical fixture parity)
+-- Suite D: Text, Unicode, Glob, Regex, Bytes, MutableBuffer (canonical parity)
+
+fn modNorm : Int -> Int
+fn modNorm x =
+  let m = 1000000000039
+  let r = x % m
+  if r < 0 then r + m else r
+
+fn hashStr : String -> Int -> Int -> Int
+fn hashStr s i acc =
+  if i >= @str.len s then acc
+  else hashStr s (i + 1) (modNorm (acc * 131 + @str.byteAtOr s i 0))
+
+fn joinWithPipeLoop : Array String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn joinWithPipeLoop parts i n buf =
+  if i < 0 || i >= n || i >= @array.len parts then ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushByte buf 124 else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at parts i)
+    joinWithPipeLoop parts (i + 1) n buf
+
+fn joinWithPipe : Array String -> String
+fn joinWithPipe parts =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = joinWithPipeLoop parts 0 (@array.len parts) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+fn strLoop : String -> Int -> Int -> Int
+fn strLoop raw n acc =
+  if n <= 0 then acc
+  else
+    let trimmed = @std_str.trimUnicode raw
+    let lower = @std_str.toLowerAscii trimmed
+    let upper = @std_str.toUpperAscii trimmed
+    let idx = @str.indexOf lower "api"
+    let has = if @str.contains upper "READY" then 1 else 0
+    let rep1 = @std_str.replace lower "alpha" "omega"
+    let repAll = @std_str.replaceAll rep1 ":" "-"
+    let parts = @str.split repAll ","
+    let joined = joinWithPipe parts
+    let delta = idx * 31 + has * 7 + @array.len parts * 13 + @str.len joined
+    let acc2 = modNorm (acc * 131 + delta)
+    let acc3 = if n == 1 then hashStr joined 0 acc2 else acc2
+    strLoop raw (n - 1) acc3
+
+fn countUcdLoop : Array Int -> Int -> Int -> Int -> Int -> Int -> Int
+fn countUcdLoop cps i n letters digits cjk =
+  if i < 0 || i >= n || i >= @array.len cps then
+    letters * 10007 + digits * 131 + cjk
+  else
+    let cp = @array.at cps i
+    let l = if @unicode.isLetter cp then letters + 1 else letters
+    let d = if @unicode.isDigit cp then digits + 1 else digits
+    let c = if @unicode.isCjk cp then cjk + 1 else cjk
+    countUcdLoop cps (i + 1) n l d c
+
+fn unicodeLoop : String -> Int -> Int -> Int ! [@unicode.UnicodeError]
+fn unicodeLoop sample n acc =
+  if n <= 0 then acc
+  else
+    let trimmed = @std_str.trimUnicode sample
+    let cps = @unicode.decodeCodepoints trimmed
+    let reencoded = @unicode.encodeCodepoints cps
+    let nfd = @unicode.toNfd reencoded
+    let nfc = @unicode.toNfc nfd
+    let gcnt = @unicode.graphemeCount nfc
+    let dw = @unicode.displayWidth nfc
+    let ucd = countUcdLoop cps 0 (@array.len cps) 0 0 0
+    let acc2 = modNorm (acc * 131 + @str.len nfd * 1009 + @str.len nfc * 131 + gcnt * 17 + dw * 7 + ucd)
+    let acc3 = if n == 1 then hashStr nfc 0 acc2 else acc2
+    unicodeLoop sample (n - 1) acc3
 
 fn regexLoop : @regex.Regex -> String -> String -> Int -> Int -> Int
 fn regexLoop re hit miss n acc =
@@ -8,30 +81,152 @@ fn regexLoop re hit miss n acc =
     let m = if @regex.isMatch re miss then 1 else 0
     regexLoop re hit miss (n - 1) (acc + h + m)
 
-fn globLoop : @glob.CompiledGlob -> String -> String -> Int -> Int -> Int
-fn globLoop g hit miss n acc =
+fn sumMatchLengths : Array @regex.Match -> Int -> Int -> Int
+fn sumMatchLengths ms i acc =
+  if i < 0 || i >= @array.len ms then acc
+  else
+    let m = @array.at ms i
+    sumMatchLengths ms (i + 1) (modNorm (acc * 31 + m.start * 7 + m.end + @str.len m.text))
+
+fn regexOpsLoop :
+  @regex.Regex -> @regex.Regex -> @regex.Regex -> @regex.Regex ->
+  String -> String -> Int -> Int -> Int
+fn regexOpsLoop reCi reFind reCap reNum line1 line2 n acc =
   if n <= 0 then acc
   else
-    let h = if @glob.matches g hit then 1 else 0
-    let m = if @glob.matches g miss then 1 else 0
-    globLoop g hit miss (n - 1) (acc + h + m)
+    let ciHit = if @regex.isMatch reCi line1 then 1 else 0
+    let found = @regex.findAll reFind line1
+    let fHash = sumMatchLengths found 0 (@array.len found)
+    let capScore =
+      match @regex.captures reCap line2 with
+        | None -> 0
+        | Some caps ->
+          let g1 =
+            match @array.getOr caps.groups 0 None with
+              | Some m -> @str.len m.text
+              | None -> 0
+          let g2 =
+            match @array.getOr caps.groups 1 None with
+              | Some m -> @str.len m.text
+              | None -> 0
+          let g3 =
+            match @array.getOr caps.groups 2 None with
+              | Some m -> @str.len m.text
+              | None -> 0
+          g1 * 1009 + g2 * 31 + g3
+    let rep = @regex.replaceAll reNum line1 "#"
+    let acc2 = modNorm (acc * 131 + ciHit + fHash + capScore + @str.len rep)
+    let acc3 = if n == 1 then hashStr rep 0 acc2 else acc2
+    regexOpsLoop reCi reFind reCap reNum line1 line2 (n - 1) acc3
 
-pub fn main : Unit -> Unit ! Never with { Io }
+fn globLoop :
+  @glob.CompiledGlob -> @glob.CompiledGlob -> @glob.CompiledGlob ->
+  @glob.GitignoreRules -> Int -> Int -> Int
+fn globLoop g1 g2 g3 rules n acc =
+  if n <= 0 then acc
+  else
+    let m1 = if @glob.matches g1 "src/compiler/mir/lower.tky" then 1 else 0
+    let m2 = if @glob.matches g1 "src/compiler/mir/lower.rs" then 1 else 0
+    let m3 = if @glob.matches g2 "suites/suite-std/rust/Cargo.toml" then 1 else 0
+    let m4 = if @glob.matches g2 "suites/a/b/rust/Cargo.toml" then 1 else 0
+    let m5 = if @glob.matches g3 "docs/a/README.md" then 1 else 0
+    let m6 = if @glob.matches g3 "docs/ab/README.md" then 1 else 0
+    let i1 = if @glob.isIgnored rules "build.lock" false then 1 else 0
+    let i2 = if @glob.isIgnored rules "keep.lock" false then 1 else 0
+    let i3 = if @glob.isIgnored rules "target/release/app" false then 1 else 0
+    let i4 = if @glob.isIgnored rules "src/main.tky" false then 1 else 0
+    let score = m1 + m2 * 2 + m3 * 4 + m4 * 8 + m5 * 16 + m6 * 32 + i1 * 64 + i2 * 128 + i3 * 256 + i4 * 512
+    globLoop g1 g2 g3 rules (n - 1) (modNorm (acc + score))
+
+fn fillLinesBuf : MutableBuffer -> Int -> Int -> Unit with { Mut }
+fn fillLinesBuf buf i n =
+  if i >= n then ()
+  else
+    let _ = @mutableBuffer.pushStr buf "row|"
+    let _ = @mutable_buffer.pushInt buf i
+    let _ = @mutableBuffer.pushStr buf "|status="
+    let _ = @mutableBuffer.pushStr buf (if i % 3 == 0 then "ready" else "queued")
+    let _ = @mutableBuffer.pushByte buf 124
+    let _ = @mutable_buffer.pushInt buf ((i * 37 + 13) % 1000)
+    let _ = @mutableBuffer.pushByte buf 10
+    fillLinesBuf buf (i + 1) n
+
+fn scanLinesLoop : MutableBuffer -> Int -> Int -> Int with { Mut }
+fn scanLinesLoop buf pos acc =
+  match @bytes.nextLineRange buf pos with
+    | None -> acc
+    | Some (rng, nextPos) ->
+      let fields = @bytes.splitFieldsRanges buf rng.start rng.end 124
+      let fcnt = @array.len fields
+      let fLen =
+        if fcnt >= 4 then
+          let f3 = @array.at fields 3
+          f3.end - f3.start
+        else 0
+      let acc2 = modNorm (acc * 31 + fcnt * 7 + fLen + (rng.end - rng.start))
+      scanLinesLoop buf nextPos acc2
+
+fn bytesLoop : MutableBuffer -> Int -> Int -> Int with { Mut }
+fn bytesLoop buf n acc =
+  if n <= 0 then acc
+  else
+    let totalLen = @mutableBuffer.len buf
+    let nlCount = @bytes.countByteSimd buf 10 0 totalLen
+    let firstPipe = @bytes.indexOfByteSimd buf 124 0
+    let readyOff = @bytes.indexOfSlice buf "status=ready"
+    let lineHash = scanLinesLoop buf 0 0
+    let hdr =
+      match @mutable_buffer.slice buf 0 10 with
+        | Some s -> @str.len s
+        | None -> 0
+    let delta = modNorm (nlCount * 1009 + firstPipe * 31 + readyOff * 7 + hdr + lineHash)
+    bytesLoop buf (n - 1) (modNorm (acc * 131 + delta))
+
+fn u32BeCheck : Unit -> Int
+fn u32BeCheck () =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.withCapacity 8
+    let _ = @mutable_buffer.pushU32BE buf 305419896
+    let b0 = @mutableBuffer.byteAtOr buf 0 0
+    let b1 = @mutableBuffer.byteAtOr buf 1 0
+    let b2 = @mutableBuffer.byteAtOr buf 2 0
+    let b3 = @mutableBuffer.byteAtOr buf 3 0
+    let _ = @mutableBuffer.clear buf
+    b0 * 16777216 + b1 * 65536 + b2 * 256 + b3)
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
 pub fn main () =
   (
+    let s1 = strLoop "  alpha:ready,beta:/api/v1,gamma:ok,alpha:42  " 5000 0
+    let s2 = unicodeLoop "  café e\u{0301} 東京 ガ 한글 2026  " 3000 0
     let re1 = @regex.compileOrRaise "status=ready"
     let re2 = @regex.compileOrRaise "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     let re3 = @regex.compileOrRaise "(GET|POST) /api/[a-z]+"
     let re4 = @regex.compileOrRaise "東京.駅"
-    let c1 = regexLoop re1 "worker=5 status=ready" "worker=5 status=queued" 50000 0
-    let c2 = regexLoop re2 "2026-12-22" "2026/12/22" 50000 0
-    let c3 = regexLoop re3 "09:30 GET /api/orders" "09:30 GET /assets/icon" 50000 0
-    let c4 = regexLoop re4 "路線 東京東駅 到着" "路線 東京駅 到着" 50000 0
-    let g = @glob.compile "src/**/*.tky"
-    let c5 = globLoop g "src/compiler/mir/lower.tky" "src/compiler/mir/lower.rs" 20000 0
-    let total = (c1 * 1000003 + c2 * 1009 + c3 * 131 + c4 * 31 + c5) % 1000000000039
+    let c1 = regexLoop re1 "worker=5 status=ready" "worker=5 status=queued" 20000 0
+    let c2 = regexLoop re2 "2026-12-22" "2026/12/22" 20000 0
+    let c3 = regexLoop re3 "09:30 GET /api/orders" "09:30 GET /assets/icon" 20000 0
+    let c4 = regexLoop re4 "路線 東京東駅 到着" "路線 東京駅 到着" 20000 0
+    let reCi = @regex.compileIgnoreCaseOrRaise "status=ready"
+    let reFind = @regex.compileOrRaise "[a-z]+=[0-9]+"
+    let reCap = @regex.compileOrRaise "([A-Z]+) (/api/[a-z0-9/]+) ([0-9]{3})"
+    let reNum = @regex.compileOrRaise "[0-9]+"
+    let s3a = modNorm (c1 * 1000003 + c2 * 1009 + c3 * 131 + c4 * 31)
+    let s3b = regexOpsLoop reCi reFind reCap reNum "worker=5 STATUS=READY code=200 retry=3" "POST /api/v1/orders 201" 3000 0
+    let g1 = @glob.compile "src/**/*.tky"
+    let g2 = @glob.compile "suites/*/rust/Cargo.toml"
+    let g3 = @glob.compile "docs/?/README.md"
+    let rules = @glob.parseGitignore "*.lock\ntarget/\n!keep.lock\n"
+    let s4 = globLoop g1 g2 g3 rules 5000 0
+    let buf = @mutableBuffer.withCapacity 4096
+    let _ = fillLinesBuf buf 0 120
+    let s5 = bytesLoop buf 300 0
+    let _ = @mutableBuffer.clear buf
+    let s6 = u32BeCheck ()
+    let total = modNorm (s1 + s2 + s3a + s3b + s4 + s5 + s6)
     @io.println ("text_unicode_glob_regex=" ++ @int.toString total)
   )
     |> catch
+      | @unicode.UnicodeError _ -> @io.println "ERR unicode"
       | @regex.RegexError _ -> @io.println "ERR regex"
       | @glob.GlobError _ -> @io.println "ERR glob"

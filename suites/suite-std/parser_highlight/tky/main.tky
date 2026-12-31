@@ -1,0 +1,207 @@
+-- Suite D: Parser combinators (Pratt), GFM Markdown, and Tree-sitter syntax highlighting
+
+fn modNorm : Int -> Int
+fn modNorm x =
+  let m = 1000000000039
+  let r = x % m
+  if r < 0 then r + m else r
+
+fn hashStr : String -> Int -> Int -> Int
+fn hashStr s i acc =
+  if i >= @str.len s then acc
+  else hashStr s (i + 1) (modNorm (acc * 131 + @str.byteAtOr s i 0))
+
+fn safeDiv : Int -> Int -> Int
+fn safeDiv a b =
+  if b == 0 then 0
+  else if b == -1 then
+    if a == -9223372036854775807 then -a
+    else if a > -9223372036854775807 then 0 - a
+    else 0
+  else a / b
+
+fn makeExprTable : Unit -> @parser.PrattTable Int
+fn makeExprTable () =
+  let tbl0 = @parser.prattEmpty ()
+  let tbl1 = @parser.prattAddPrefix tbl0 "-" 30 (\x -> 0 - x)
+  let tbl2 = @parser.prattAddInfix tbl1 "+" 10 @parser.AssocLeft (\a b -> a + b)
+  let tbl3 = @parser.prattAddInfix tbl2 "-" 10 @parser.AssocLeft (\a b -> a - b)
+  let tbl4 = @parser.prattAddInfix tbl3 "*" 20 @parser.AssocLeft (\a b -> a * b)
+  @parser.prattAddInfix tbl4 "/" 20 @parser.AssocLeft safeDiv
+
+fn buildExprParser : @parser.PrattTable Int -> @parser.Parser Int
+fn buildExprParser tbl =
+  let atom =
+    @parser.lazy (\() ->
+      @parser.orElse
+        (@parser.between
+          (@parser.keepRight (@parser.spaces ()) (@parser.char 40))
+          (@parser.keepRight (@parser.spaces ()) (@parser.char 41))
+          (buildExprParser tbl))
+        (@parser.keepRight (@parser.spaces ()) (@parser.intLiteral ())))
+  @parser.prattParser atom tbl
+
+fn buildStmtListParser : Unit -> @parser.Parser (Array (String, Int))
+fn buildStmtListParser () =
+  let expr = buildExprParser (makeExprTable ())
+  let ws = @parser.spaces ()
+  let assign =
+    @parser.flatMap (\name ->
+      @parser.flatMap (\_ ->
+        @parser.map (\v -> (name, v)) expr
+      ) (@parser.keepRight ws (@parser.tag "="))
+    ) (@parser.keepRight ws (@parser.ident ()))
+  let sep = @parser.keepRight ws (@parser.tag ";")
+  @parser.keepLeft (@parser.sepBy assign sep) ws
+
+fn sumStmts : Array (String, Int) -> Int -> Int -> Int
+fn sumStmts stmts i acc =
+  if i < 0 || i >= @array.len stmts then acc
+  else
+    let (name, val) = @array.at stmts i
+    let hName = hashStr name 0 0
+    sumStmts stmts (i + 1) (modNorm (acc * 131 + hName * 31 + modNorm val))
+
+fn parserLoop : @parser.Parser (Array (String, Int)) -> String -> Int -> Int -> Int
+fn parserLoop p src n acc =
+  if n <= 0 then acc
+  else
+    let delta =
+      match @parser.parseAll p src with
+        | Ok stmts -> sumStmts stmts 0 0
+        | Err _ -> 0
+    parserLoop p src (n - 1) (modNorm (acc * 131 + delta))
+
+fn countBlocks : Array @markdown.Block -> Int -> (Int, Int, Int, Int) -> (Int, Int, Int, Int)
+fn countBlocks blocks i counts =
+  if i < 0 || i >= @array.len blocks then counts
+  else
+    let (h, c, l, t) = counts
+    let next =
+      match @array.at blocks i with
+        | @markdown.Heading _ _ -> (h + 1, c, l, t)
+        | @markdown.Code _ -> (h, c + 1, l, t)
+        | @markdown.Blockquote inner -> countBlocks inner 0 (h, c, l, t)
+        | @markdown.List lb ->
+          let nItems = @array.len lb.items
+          countListItems lb.items 0 (h, c, l + nItems, t)
+        | @markdown.Table tbl -> (h, c, l, t + 1 + @array.len tbl.rows)
+        | _ -> (h, c, l, t)
+    countBlocks blocks (i + 1) next
+
+fn countListItems : Array @markdown.ListItem -> Int -> (Int, Int, Int, Int) -> (Int, Int, Int, Int)
+fn countListItems items i counts =
+  if i < 0 || i >= @array.len items then counts
+  else
+    let item = @array.at items i
+    let c2 = countBlocks item.blocks 0 counts
+    countListItems items (i + 1) c2
+
+fn markdownLoop : String -> Int -> Int -> Int ! [@markdown.MarkdownError]
+fn markdownLoop docSrc n acc =
+  if n <= 0 then acc
+  else
+    let doc = @markdown.parseGfm docSrc
+    let (h, c, l, t) = countBlocks doc.blocks 0 (0, 0, 0, 0)
+    let html = @markdown.renderHtml doc
+    let ok1 = if @str.contains html "<h1>" then 1 else 0
+    let ok2 = if @str.contains html "<table>" then 1 else 0
+    let ok3 = if @str.contains html "<strong>" then 1 else 0
+    let ok4 = if @str.contains html "<code>" then 1 else 0
+    let ok5 = if @str.contains html "<blockquote>" then 1 else 0
+    let ok6 = if @str.contains html "<a href=" then 1 else 0
+    let checks = ok1 + ok2 * 2 + ok3 * 4 + ok4 * 8 + ok5 * 16 + ok6 * 32
+    let delta = h * 1000003 + c * 10007 + l * 131 + t * 17 + checks
+    markdownLoop docSrc (n - 1) (modNorm (acc * 131 + delta))
+
+fn hashSegments : Array @highlight.StyledSegment -> Int -> Int -> Int
+fn hashSegments segs i acc =
+  if i < 0 || i >= @array.len segs then acc
+  else
+    let seg = @array.at segs i
+    hashSegments segs (i + 1) (hashStr seg.text 0 acc)
+
+fn highlightOne : String -> String -> Int -> Int
+fn highlightOne lang src minSpans =
+  let spansRes = (@highlight.highlight lang src) |> Effect.provide @highlight.LayerLive
+  let spanScore =
+    match spansRes with
+      | Err _ -> 0
+      | Ok spans ->
+        let okCount = if @array.len spans >= minSpans then 1 else 0
+        let segs = @highlight.toSegments src spans
+        let segHash = hashSegments segs 0 0
+        modNorm (okCount * 1000003 + segHash)
+  let html = (@highlight.renderHtml lang src) |> Effect.provide @highlight.LayerLive
+  let hasSpan = if @str.contains html "<span" then 1 else 0
+  let hasEsc =
+    if @str.contains src "<" then
+      if @str.contains html "&lt;" then 1 else 0
+    else if @str.contains src "&" then
+      if @str.contains html "&amp;" then 1 else 0
+    else 1
+  modNorm (spanScore + hasSpan * 31 + hasEsc * 7)
+
+fn highlightLoop : String -> String -> String -> Int -> Int -> Int
+fn highlightLoop rustSrc jsSrc jsonSrc n acc =
+  if n <= 0 then acc
+  else
+    let r1 = highlightOne "rust" rustSrc 8
+    let r2 = highlightOne "javascript" jsSrc 6
+    let r3 = highlightOne "json" jsonSrc 6
+    highlightLoop rustSrc jsSrc jsonSrc (n - 1) (modNorm (acc * 131 + r1 + r2 * 7 + r3 * 13))
+
+pub fn main : Unit -> Unit ! Never with { Io }
+pub fn main () =
+  (
+    let exprSrc = "alpha = 12 + 34 * (5 + 6) - 18 / 3; beta = (40 - 7) * 3 + 9; gamma = 100 - 25 * 2 + 8 / 4; delta = -15 + 42 * 2"
+    let p = buildStmtListParser ()
+    let s1 = parserLoop p exprSrc 1000 0
+
+    let mdSrc =
+      "# Release Notes\n\n" ++
+      "Read the **bold** summary with `inline_code` and ~~legacy~~ [docs](https://example.com/docs).\n\n" ++
+      "> Quoted note with *emphasis*.\n\n" ++
+      "## Highlights\n\n" ++
+      "- First item\n" ++
+      "- Second item\n" ++
+      "- Third item\n\n" ++
+      "```rust\n" ++
+      "pub fn add(a: i32, b: i32) -> i32 { a + b }\n" ++
+      "```\n\n" ++
+      "| Component | Status | Count |\n" ++
+      "| --- | --- | --- |\n" ++
+      "| parser | ok | 12 |\n" ++
+      "| markdown | ok | 34 |\n" ++
+      "| highlight | ok | 56 |\n"
+    let s2 = markdownLoop mdSrc 500 0
+
+    let rustSrc =
+      "pub fn filter_sum(xs: &[i32]) -> i32 {\n" ++
+      "    let mut total = 0;\n" ++
+      "    for &x in xs {\n" ++
+      "        if x > 0 && x < 100 {\n" ++
+      "            total += x * 2;\n" ++
+      "        }\n" ++
+      "    }\n" ++
+      "    total // done\n" ++
+      "}\n"
+    let jsSrc =
+      "export function greet(name, items) {\n" ++
+      "  const ok = items.length > 0 && name !== '';\n" ++
+      "  return ok ? `hello ${name}: ${items.join(',')}` : 'empty';\n" ++
+      "}\n"
+    let jsonSrc =
+      "{\n" ++
+      "  \"service\": \"parser_highlight\",\n" ++
+      "  \"version\": 2,\n" ++
+      "  \"enabled\": true,\n" ++
+      "  \"tags\": [\"ast\", \"html\", \"tokens\"]\n" ++
+      "}\n"
+    let s3 = highlightLoop rustSrc jsSrc jsonSrc 50 0
+
+    let total = modNorm (s1 + s2 + s3)
+    @io.println ("parser_highlight=" ++ @int.toString total)
+  )
+    |> catch
+      | @markdown.MarkdownError _ -> @io.println "ERR markdown"

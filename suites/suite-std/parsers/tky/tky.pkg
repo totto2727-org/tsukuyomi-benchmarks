@@ -3,5 +3,12 @@ import {
   "std/datetime"
   "std/duration"
   "std/uuid"
+  "std/id"
   "std/url"
+  "std/semver"
+  "std/ip"
+  "std/mime"
+  "std/num"
+  "std/math"
+  "std/float"
 }

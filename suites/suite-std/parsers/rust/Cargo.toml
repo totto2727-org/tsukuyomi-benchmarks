@@ -7,7 +7,18 @@ publish = false
 [workspace]
 
 [dependencies]
+bigdecimal = "0.4"
+bytes = "1"
+chrono = { version = "0.4", default-features = false, features = ["alloc", "std"] }
+croner = "5"
+futures-util = { version = "0.3", default-features = false }
+ipnet = "2"
+mime = "0.3"
+multer = "3"
+num-bigint = "0.4"
 percent-encoding = "2"
+semver = "1"
+url = "2"
 uuid = "1"
 
 [profile.release]

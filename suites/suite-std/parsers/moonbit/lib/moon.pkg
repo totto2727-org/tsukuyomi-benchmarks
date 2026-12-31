@@ -1,3 +1,0 @@
-options(
-  link: { "wasm-gc": { "exports": [ "run_parsers" ] } },
-)

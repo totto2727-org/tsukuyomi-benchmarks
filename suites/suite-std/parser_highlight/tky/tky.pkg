@@ -1,0 +1,6 @@
+is_main true
+import {
+  "std/parser"
+  "std/highlight"
+  "std/markdown"
+}

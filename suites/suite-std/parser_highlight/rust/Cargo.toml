@@ -1,0 +1,16 @@
+[package]
+name = "suite-std-parser-highlight"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+pulldown-cmark = "0.12"
+syntect = "5"
+winnow = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

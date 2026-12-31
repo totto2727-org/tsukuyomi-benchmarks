@@ -1,7 +1,10 @@
 is_main true
 import {
   "std/json"
-  "std/encoding"
-  "std/xml"
+  "std/yaml"
   "std/toml"
+  "std/xml"
+  "std/csv"
+  "std/schema"
+  "std/validation"
 }

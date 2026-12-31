@@ -1,0 +1,136 @@
+-- Suite D: In-memory SQLite (std/sql + std/sql_sqlite, native-only)
+-- Bulk insert in transaction, indexed PK & composite lookups, join + aggregation
+
+fn modNorm : Int -> Int
+fn modNorm x =
+  let m = 1000000000039
+  let r = x % m
+  if r < 0 then r + m else r
+
+fn hashStr : String -> Int -> Int -> Int
+fn hashStr s i acc =
+  if i >= @str.len s then acc
+  else hashStr s (i + 1) (modNorm (acc * 131 + @str.byteAtOr s i 0))
+
+fn regionName : Int -> String
+fn regionName idx =
+  let r = idx % 4
+  if r == 0 then "ap-ne-1"
+  else if r == 1 then "us-east-1"
+  else if r == 2 then "eu-west-1"
+  else "ap-se-1"
+
+fn categoryName : Int -> String
+fn categoryName idx =
+  let c = idx % 5
+  if c == 0 then "compute"
+  else if c == 1 then "storage"
+  else if c == 2 then "network"
+  else if c == 3 then "database"
+  else "security"
+
+fn statusName : Int -> String
+fn statusName idx =
+  let s = idx % 3
+  if s == 0 then "paid"
+  else if s == 1 then "pending"
+  else "refunded"
+
+fn insertUsersLoop : Int -> Int -> Unit ! [@sql.SqlError] with { @sql.SqlClient }
+fn insertUsersLoop i n =
+  if i > n then ()
+  else
+    let name = "user_" ++ @int.toString i
+    let region = regionName i
+    let tier = (i % 4) + 1
+    let active = if i % 5 == 0 then 0 else 1
+    let sql = "INSERT INTO users (id, name, region, tier, active) VALUES (?, ?, ?, ?, ?)"
+    let _ = @sql.SqlClient.exec sql [@sql.PInt i, @sql.PString name, @sql.PString region, @sql.PInt tier, @sql.PInt active]
+    insertUsersLoop (i + 1) n
+
+fn insertOrdersLoop : Int -> Int -> Unit ! [@sql.SqlError] with { @sql.SqlClient }
+fn insertOrdersLoop i n =
+  if i > n then ()
+  else
+    let userId = ((i * 7) % 1000) + 1
+    let category = categoryName i
+    let amountCents = ((i * 37 + 13) % 50000) + 100
+    let status = statusName i
+    let sql = "INSERT INTO orders (id, user_id, category, amount_cents, status) VALUES (?, ?, ?, ?, ?)"
+    let _ = @sql.SqlClient.exec sql [@sql.PInt i, @sql.PInt userId, @sql.PString category, @sql.PInt amountCents, @sql.PString status]
+    insertOrdersLoop (i + 1) n
+
+fn sumOrderRows : Array @sql.SqlRow -> Int -> Int -> Int ! [@sql.SqlError]
+fn sumOrderRows rows i acc =
+  if i < 0 || i >= @array.len rows then acc
+  else
+    let row = @array.at rows i
+    let oid = @sql.rowGetInt row "id"
+    let amt = @sql.rowGetInt row "amount_cents"
+    sumOrderRows rows (i + 1) (modNorm (acc * 31 + oid * 7 + amt))
+
+fn lookupLoop : Int -> Int -> Int -> Int ! [@sql.SqlError] with { @sql.SqlClient }
+fn lookupLoop i n acc =
+  if i >= n then acc
+  else
+    let uid = ((i * 13) % 1000) + 1
+    let st = if i % 2 == 0 then "paid" else "pending"
+    let uRows = @sql.SqlClient.query "SELECT id, region, tier FROM users WHERE id = ?" [@sql.PInt uid]
+    let uHash =
+      if @array.len uRows > 0 then
+        let r = @array.at uRows 0
+        let reg = @sql.rowGetString r "region"
+        let tier = @sql.rowGetInt r "tier"
+        modNorm (hashStr reg 0 0 + tier * 17)
+      else 0
+    let oRows = @sql.SqlClient.query "SELECT id, amount_cents FROM orders WHERE user_id = ? AND status = ? ORDER BY id" [@sql.PInt uid, @sql.PString st]
+    let oHash = sumOrderRows oRows 0 (@array.len oRows)
+    lookupLoop (i + 1) n (modNorm (acc * 131 + uHash + oHash))
+
+fn sumAggRows : Array @sql.SqlRow -> Int -> Int -> Int ! [@sql.SqlError]
+fn sumAggRows rows i acc =
+  if i < 0 || i >= @array.len rows then acc
+  else
+    let row = @array.at rows i
+    let reg = @sql.rowGetString row "region"
+    let cat = @sql.rowGetString row "category"
+    let cnt = @sql.rowGetInt row "cnt"
+    let tot = @sql.rowGetInt row "total_cents"
+    let h1 = hashStr reg 0 acc
+    let h2 = hashStr cat 0 h1
+    sumAggRows rows (i + 1) (modNorm (h2 * 131 + cnt * 31 + modNorm tot))
+
+fn aggLoop : Int -> Int -> Int -> Int ! [@sql.SqlError] with { @sql.SqlClient }
+fn aggLoop i n acc =
+  if i >= n then acc
+  else
+    let st = if i % 2 == 0 then "paid" else "pending"
+    let minTier = (i % 3) + 1
+    let sql = "SELECT u.region AS region, o.category AS category, COUNT(*) AS cnt, SUM(o.amount_cents) AS total_cents FROM orders o INNER JOIN users u ON o.user_id = u.id WHERE u.active = 1 AND o.status = ? AND u.tier >= ? GROUP BY u.region, o.category ORDER BY u.region, o.category"
+    let rows = @sql.SqlClient.query sql [@sql.PString st, @sql.PInt minTier]
+    let h = sumAggRows rows 0 (@array.len rows)
+    aggLoop (i + 1) n (modNorm (acc * 131 + h))
+
+fn runWorkload : Unit -> Int ! [@sql.SqlError] with { @sql.SqlClient }
+fn runWorkload () =
+  let _ = @sql.SqlClient.exec "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL, region TEXT NOT NULL, tier INTEGER NOT NULL, active INTEGER NOT NULL)" []
+  let _ = @sql.SqlClient.exec "CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, category TEXT NOT NULL, amount_cents INTEGER NOT NULL, status TEXT NOT NULL)" []
+  let _ = @sql.SqlClient.exec "CREATE INDEX idx_users_region_tier ON users (region, tier)" []
+  let _ = @sql.SqlClient.exec "CREATE INDEX idx_orders_user_status ON orders (user_id, status)" []
+  let _ = @sql.withTransaction (\() ->
+    let _ = insertUsersLoop 1 1000
+    insertOrdersLoop 1 4000)
+  let s1 = lookupLoop 0 200 0
+  let s2 = aggLoop 0 50 0
+  modNorm (s1 + s2)
+
+pub fn main : Unit -> Unit ! Never with { Async, Ffi, Io }
+pub fn main () =
+  let res =
+    (Ok (runWorkload ()))
+      |> Effect.provide @sql_sqlite.LayerNativeMemory
+      |> catch
+        | @sql.SqlError { message } -> Err message
+  match res with
+    | Ok total -> @io.println ("sql_sqlite=" ++ @int.toString total)
+    | Err msg -> @io.println ("ERR sqlite: " ++ msg)

@@ -8,7 +8,11 @@ publish = false
 
 [dependencies]
 globset = "0.4"
+memchr = "2"
 regex = "1"
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
+unicode-width = "0.2"
 
 [profile.release]
 opt-level = 3
