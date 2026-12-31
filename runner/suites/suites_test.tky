@@ -20,6 +20,17 @@ test "buildCliCorpusText and pad4 are deterministic" =
   @test.assertTrue (@str.contains txt "file=0 line=0 worker=0 status=ready")
   @test.assertEq (@suites.countNonEmptyLines txt) 40
 
+fn hasEnvEntry : Array (String, String) -> String -> String -> Bool
+fn hasEnvEntry xs key val = hasEnvEntryLoop xs key val 0 (@array.len xs)
+
+fn hasEnvEntryLoop : Array (String, String) -> String -> String -> Int -> Int -> Bool
+fn hasEnvEntryLoop xs key val i n =
+  if i < 0 || i >= n || i >= @array.len xs then false
+  else
+    let pair = @array.at xs i
+    if pair.0 == key && pair.1 == val then true
+    else hasEnvEntryLoop xs key val (i + 1) n
+
 test "cache path helpers and wasm skip diagnostics work cleanly" =
   let tools = @exec.resolveTools "." None None None
   let opts = @suites.SuiteExecOptions {
@@ -35,6 +46,12 @@ test "cache path helpers and wasm skip diagnostics work cleanly" =
   @test.assertEq (@suites.defaultTkyCacheDir opts) "/tmp/stage-x/tky-cache"
   @test.assertEq (@suites.tkyCacheSlotDir opts "dag_12pkg-rel") "/tmp/stage-x/tky-cache/dag_12pkg-rel"
   @test.assertEq (@suites.makeTkyCacheEnv "/tmp/stage-x/tky-cache") [("TKY_CACHE_DIR", "/tmp/stage-x/tky-cache")]
+  @test.assertEq (@suites.defaultBloodCacheDir opts) "/tmp/stage-x/blood-cache"
+  @test.assertEq (@suites.bloodCacheSlotDir opts "dag_12pkg-blood-rel") "/tmp/stage-x/blood-cache/dag_12pkg-blood-rel"
+  let bloodEnvDefault = @suites.makeBloodEnv opts
+  @test.assertTrue (hasEnvEntry bloodEnvDefault "BLOOD_CACHE_DIR" "/tmp/stage-x/blood-cache")
+  let bloodEnvSlot = @suites.makeBloodEnvWithCache opts "/tmp/stage-x/blood-cache/slot-a"
+  @test.assertTrue (hasEnvEntry bloodEnvSlot "BLOOD_CACHE_DIR" "/tmp/stage-x/blood-cache/slot-a")
   let jspiMsg = @suites.formatWasmSkipMessage "w1_pure_cpu" "tky-wasm-jspi" 1 "Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'effect'"
   @test.assertTrue (@str.contains jspiMsg "--effect-entry")
   @test.assertTrue (@str.contains jspiMsg "TKY_EFFECT_ENTRY")

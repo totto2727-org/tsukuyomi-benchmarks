@@ -159,20 +159,26 @@ fn measureExtraMinHello opts minRoot outRoot =
     let bRel = @platform.pathJoin outRoot "blood-rel-db"
     let bDev = @platform.pathJoin outRoot "blood-dev-db"
     let bWasm = @platform.pathJoin outRoot "blood-wasm-db"
+    let bRelCache = bloodCacheSlotDir opts "minimal-blood-rel"
+    let bDevCache = bloodCacheSlotDir opts "minimal-blood-dev"
+    let bWasmCache = bloodCacheSlotDir opts "minimal-blood-wasm"
     let _ = resetDir bRel
     let _ = resetDir bDev
     let _ = resetDir bWasm
+    let _ = resetDir bRelCache
+    let _ = resetDir bDevCache
+    let _ = resetDir bWasmCache
     let bNatRows =
-      match buildOptionalBloodNative opts bDir None (@platform.pathJoin outRoot "blood_hello") false (Some bRel) with
+      match buildOptionalBloodNativeWithCache opts bDir None (@platform.pathJoin outRoot "blood_hello") false (Some bRel) bRelCache with
         | None -> @array.empty ()
         | Some art ->
           let devOpt =
-            match buildOptionalBloodNative opts bDir None (@platform.pathJoin outRoot "blood_hello_dev") true (Some bDev) with
+            match buildOptionalBloodNativeWithCache opts bDir None (@platform.pathJoin outRoot "blood_hello_dev") true (Some bDev) bDevCache with
               | Some da -> Some (@exec.round2 da.compileMs)
               | None -> None
           [mkMinMetric "blood-native" art.compileMs devOpt art.size]
     let bWasmRows =
-      match buildOptionalBloodWasm opts bDir None (@platform.pathJoin outRoot "blood_hello.wasm") (Some bWasm) with
+      match buildOptionalBloodWasmWithCache opts bDir None (@platform.pathJoin outRoot "blood_hello.wasm") (Some bWasm) bWasmCache with
         | Some art -> [mkMinMetric "blood-wasm" art.compileMs None art.size]
         | None -> @array.empty ()
     @array.concat rustRows (@array.concat goRows (@array.concat mbtNatRows (@array.concat mbtWasmRows (@array.concat bNatRows bWasmRows))))
@@ -305,16 +311,23 @@ fn measureExtraDagCli opts dagDir workload suffix appPkg scratch =
             let bc = @platform.pathJoin scratch "blood-check-db"
             let bt = @platform.pathJoin scratch "blood-test-db"
             let bp = @platform.pathJoin scratch "blood-prove-db"
+            let bcCache = bloodCacheSlotDir opts (workload ++ "-blood-cli-check")
+            let btCache = bloodCacheSlotDir opts (workload ++ "-blood-cli-test")
+            let bpCache = bloodCacheSlotDir opts (workload ++ "-blood-cli-prove")
             let _ = resetDir bc
             let _ = resetDir bt
             let _ = resetDir bp
-            let baseEnv = makeBloodEnv opts
-            let coldEnv = @array.push baseEnv ("BLOOD_NO_VERDICT_CACHE", "1")
+            let _ = resetDir bcCache
+            let _ = resetDir btCache
+            let _ = resetDir bpCache
+            let checkEnv = makeBloodEnvWithCache opts bcCache
+            let testEnv = @array.push (makeBloodEnvWithCache opts btCache) ("BLOOD_NO_VERDICT_CACHE", "1")
+            let proveEnv = makeBloodEnvWithCache opts bpCache
             let entry = appPkg ++ ".main"
             [
-              measureCliPair workload "check" "blood-native" "blood check" bloodBin ["--db", bc, "check"] ["--db", bc, "check"] bloodDir baseEnv false opts.timeoutMs,
-              measureCliPair workload "test" "blood-native" "blood test" bloodBin ["--db", bt, "test"] ["--db", bt, "test"] bloodDir coldEnv false opts.timeoutMs,
-              measureCliPair workload "prove" "blood-native" ("blood profile " ++ entry ++ " --prove") bloodBin ["--db", bp, "profile", entry, "--prove"] ["--db", bp, "profile", entry, "--prove"] bloodDir baseEnv false opts.timeoutMs
+              measureCliPair workload "check" "blood-native" "blood check" bloodBin ["--db", bc, "check"] ["--db", bc, "check"] bloodDir checkEnv false opts.timeoutMs,
+              measureCliPair workload "test" "blood-native" "blood test" bloodBin ["--db", bt, "test"] ["--db", bt, "test"] bloodDir testEnv false opts.timeoutMs,
+              measureCliPair workload "prove" "blood-native" ("blood profile " ++ entry ++ " --prove") bloodBin ["--db", bp, "profile", entry, "--prove"] ["--db", bp, "profile", entry, "--prove"] bloodDir proveEnv false opts.timeoutMs
             ]
         | None -> @array.empty ()
     let jsRows =
@@ -433,11 +446,15 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
     let bDir = @platform.pathJoin dagDir ("blood_" ++ suffix)
     let bRel = @platform.pathJoin workDir "blood-rel-db"
     let bWasm = @platform.pathJoin workDir "blood-wasm-db"
+    let bRelCache = bloodCacheSlotDir opts (workload ++ "-blood-rel")
+    let bWasmCache = bloodCacheSlotDir opts (workload ++ "-blood-wasm")
     let _ = resetDir bRel
     let _ = resetDir bWasm
+    let _ = resetDir bRelCache
+    let _ = resetDir bWasmCache
     let entry = appPkg ++ ".main"
     let bNatRows =
-      match buildOptionalBloodNative opts bDir (Some entry) (@platform.pathJoin workDir "blood_app") false (Some bRel) with
+      match buildOptionalBloodNativeWithCache opts bDir (Some entry) (@platform.pathJoin workDir "blood_app") false (Some bRel) bRelCache with
         | None -> @array.empty ()
         | Some art ->
           let sum = captureSum art.path bDir checksumKey opts.timeoutMs
@@ -448,7 +465,7 @@ fn measurePeerDags opts dagDir workload suffix appPkg checksumKey workDir expect
             checkMs = None, proveMs = None, size = art.size, verified = ok
           }]
     let bWasmRows =
-      match buildOptionalBloodWasm opts bDir (Some entry) (@platform.pathJoin workDir "blood_app.wasm") (Some bWasm) with
+      match buildOptionalBloodWasmWithCache opts bDir (Some entry) (@platform.pathJoin workDir "blood_app.wasm") (Some bWasm) bWasmCache with
         | Some art ->
           [@model.CompileMetric {
             workload = workload, target = "blood-wasm", coldReleaseMs = Some (@exec.round2 art.compileMs),

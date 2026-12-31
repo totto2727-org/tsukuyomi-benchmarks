@@ -134,15 +134,26 @@ pub fn measureArtifact opts artifactPath isWasm =
   else
     @exec.measureNativeSize artifactPath opts.tools.strip opts.workDir
 
-pub fn makeBloodEnv : SuiteExecOptions -> Array (String, String)
-pub fn makeBloodEnv opts =
+pub fn defaultBloodCacheDir : SuiteExecOptions -> String
+pub fn defaultBloodCacheDir opts = @platform.pathJoin opts.workDir "blood-cache"
+
+pub fn bloodCacheSlotDir : SuiteExecOptions -> String -> String
+pub fn bloodCacheSlotDir opts slot = joinPaths [opts.workDir, "blood-cache", slot]
+
+pub fn makeBloodEnvWithCache : SuiteExecOptions -> String -> Array (String, String)
+pub fn makeBloodEnvWithCache opts cacheDir =
   let e1 =
     match opts.tools.bloodCc with
       | Some cc -> [("BLOOD_CC", cc)]
       | None -> @array.empty ()
-  match opts.tools.wasmLd with
-    | Some ld -> @array.push e1 ("BLOOD_WASM_LD", ld)
-    | None -> e1
+  let e2 =
+    match opts.tools.wasmLd with
+      | Some ld -> @array.push e1 ("BLOOD_WASM_LD", ld)
+      | None -> e1
+  @array.push e2 ("BLOOD_CACHE_DIR", cacheDir)
+
+pub fn makeBloodEnv : SuiteExecOptions -> Array (String, String)
+pub fn makeBloodEnv opts = makeBloodEnvWithCache opts (defaultBloodCacheDir opts)
 
 pub fn makeMoonEnv : SuiteExecOptions -> Array (String, String)
 pub fn makeMoonEnv opts =
@@ -396,8 +407,8 @@ fn hasBloodProject projectDir =
   @fs.exists (@platform.pathJoin projectDir "package.blood") ||
   @fs.exists (@platform.pathJoin projectDir "workspace.blood")
 
-pub fn buildOptionalBloodWasm : SuiteExecOptions -> String -> Option String -> String -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
-pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
+pub fn buildOptionalBloodWasmWithCache : SuiteExecOptions -> String -> Option String -> String -> Option String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodWasmWithCache opts projectDir entryOpt outputPath dbDirOpt cacheDir =
   if opts.tsukuyomiOnly then None
   else
     match (opts.tools.blood, opts.tools.wasmLd) with
@@ -405,6 +416,7 @@ pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
         if not (hasBloodProject projectDir) then None
         else
           let _ = ensureDir (parentDir outputPath)
+          let _ = ensureDir cacheDir
           let dbPart =
             match dbDirOpt with
               | Some db -> ["--db", db]
@@ -414,7 +426,7 @@ pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
               | Some e -> [e]
               | None -> @array.empty ()
           let args = @array.concat dbPart (@array.concat ["build"] (@array.concat entryPart ["--release", "--opt", "3", "--lto", "thin", "--target", "wasm32-wasip1", "-o", outputPath]))
-          match @exec.runCmdWithTimeout bloodBin args (Some projectDir) (makeBloodEnv opts) None false opts.timeoutMs with
+          match @exec.runCmdWithTimeout bloodBin args (Some projectDir) (makeBloodEnvWithCache opts cacheDir) None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let szOpt =
@@ -425,6 +437,10 @@ pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
               else None
             | Err _ -> None
       | _ -> None
+
+pub fn buildOptionalBloodWasm : SuiteExecOptions -> String -> Option String -> String -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodWasm opts projectDir entryOpt outputPath dbDirOpt =
+  buildOptionalBloodWasmWithCache opts projectDir entryOpt outputPath dbDirOpt (defaultBloodCacheDir opts)
 
 pub fn buildOptionalGo : SuiteExecOptions -> String -> String -> String -> Bool -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalGo opts projectDir outputPath pkgPath isDev gocacheOpt =
@@ -483,8 +499,8 @@ pub fn buildOptionalMoonNative opts projectDir targetDir isDev =
               else None
             | Err _ -> None
 
-pub fn buildOptionalBloodNative : SuiteExecOptions -> String -> Option String -> String -> Bool -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
-pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirOpt =
+pub fn buildOptionalBloodNativeWithCache : SuiteExecOptions -> String -> Option String -> String -> Bool -> Option String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodNativeWithCache opts projectDir entryOpt outputPath isDev dbDirOpt cacheDir =
   if opts.tsukuyomiOnly then None
   else
     match opts.tools.blood with
@@ -493,6 +509,7 @@ pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirO
         if not (hasBloodProject projectDir) then None
         else
           let _ = ensureDir (parentDir outputPath)
+          let _ = ensureDir cacheDir
           let dbPart =
             match dbDirOpt with
               | Some db -> ["--db", db]
@@ -505,7 +522,7 @@ pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirO
             if isDev then ["--dev", "-o", outputPath]
             else ["--release", "--opt", "3", "--lto", "thin", "-o", outputPath]
           let args = @array.concat dbPart (@array.concat ["build"] (@array.concat entryPart modePart))
-          match @exec.runCmdWithTimeout bloodBin args (Some projectDir) (makeBloodEnv opts) None false opts.timeoutMs with
+          match @exec.runCmdWithTimeout bloodBin args (Some projectDir) (makeBloodEnvWithCache opts cacheDir) None false opts.timeoutMs with
             | Ok r ->
               if r.exitCode == 0 then
                 let szOpt =
@@ -515,6 +532,10 @@ pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirO
                 Some (BuiltArtifact { path = outputPath, size = szOpt, compileMs = @exec.nsToMs r.wallNs })
               else None
             | Err _ -> None
+
+pub fn buildOptionalBloodNative : SuiteExecOptions -> String -> Option String -> String -> Bool -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalBloodNative opts projectDir entryOpt outputPath isDev dbDirOpt =
+  buildOptionalBloodNativeWithCache opts projectDir entryOpt outputPath isDev dbDirOpt (defaultBloodCacheDir opts)
 
 pub fn countNonEmptyLines : String -> Int
 pub fn countNonEmptyLines txt =
