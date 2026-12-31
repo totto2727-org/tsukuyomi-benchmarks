@@ -284,17 +284,46 @@ pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> 
 pub fn buildOptionalTkyWasm opts projectDir stem outDir =
   buildOptionalTkyWasmModes opts projectDir stem outDir true true
 
-pub fn buildRustTarget : SuiteExecOptions -> String -> Option String -> Bool -> Bool -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
-pub fn buildRustTarget opts crateDir targetTriple locked isDev =
+fn joinCommaLoop : Array String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn joinCommaLoop items i n buf =
+  if i < 0 || i >= n || i >= @array.len items then ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushByte buf 44 else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at items i)
+    joinCommaLoop items (i + 1) n buf
+
+fn joinCommaStrings : Array String -> String
+fn joinCommaStrings items =
+  let n = @array.len items
+  if n == 0 then ""
+  else
+    @mut.withLocalMut (\() ->
+      let buf = @mutableBuffer.new ()
+      let _ = joinCommaLoop items 0 n buf
+      let res = @mutableBuffer.toString buf
+      let _ = @mutableBuffer.clear buf
+      res)
+
+pub fn buildRustTargetWithOpts : SuiteExecOptions -> String -> Option String -> Bool -> Bool -> Array String -> Option String -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
+pub fn buildRustTargetWithOpts opts crateDir targetTriple locked isDev features targetDirOpt =
   match opts.tools.cargo with
     | None -> Err "cargo binary not found"
     | Some cargoBin ->
       let base = if isDev then ["build"] else ["build", "--release"]
       let withLock = if locked then @array.push base "--locked" else base
-      let args =
+      let withFeatures =
+        if @array.len features > 0 then
+          @array.concat withLock ["--features", joinCommaStrings features]
+        else
+          withLock
+      let withTriple =
         match targetTriple with
-          | Some tr -> @array.concat withLock ["--target", tr]
-          | None -> withLock
+          | Some tr -> @array.concat withFeatures ["--target", tr]
+          | None -> withFeatures
+      let args =
+        match targetDirOpt with
+          | Some td -> @array.concat withTriple ["--target-dir", td]
+          | None -> withTriple
       let env =
         match opts.tools.rustc with
           | Some r -> [("RUSTC", r)]
@@ -304,6 +333,10 @@ pub fn buildRustTarget opts crateDir targetTriple locked isDev =
         | Ok r ->
           if r.exitCode == 0 then Ok (@exec.nsToMs r.wallNs)
           else Err ("cargo build failed: " ++ @str.trim r.stderr)
+
+pub fn buildRustTarget : SuiteExecOptions -> String -> Option String -> Bool -> Bool -> Result F64 String with { Async, Clock, Fs, Mut, Proc }
+pub fn buildRustTarget opts crateDir targetTriple locked isDev =
+  buildRustTargetWithOpts opts crateDir targetTriple locked isDev (@array.empty ()) None
 
 pub fn measureGoSize : SuiteExecOptions -> String -> String -> String -> Option String -> Option @model.ArtifactSize with { Async, Clock, Fs, Mut, Proc }
 pub fn measureGoSize opts projectDir strippedPath pkgPath gocacheOpt =
@@ -340,14 +373,18 @@ pub fn measureGoSize opts projectDir strippedPath pkgPath gocacheOpt =
             sectionBreakdown = None
           })
 
-pub fn buildOptionalRustWasi : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
-pub fn buildOptionalRustWasi opts crateDir binName outDir =
+pub fn buildOptionalRustWasiWithOpts : SuiteExecOptions -> String -> String -> String -> Array String -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalRustWasiWithOpts opts crateDir binName outDir features targetDirOpt =
   if opts.tsukuyomiOnly then None
   else
-    match buildRustTarget opts crateDir (Some "wasm32-wasip2") true false with
+    match buildRustTargetWithOpts opts crateDir (Some "wasm32-wasip2") true false features targetDirOpt with
       | Err _ -> None
       | Ok ms ->
-        let rawWasm = joinPaths [crateDir, "target", "wasm32-wasip2", "release", binName ++ ".wasm"]
+        let targetRoot =
+          match targetDirOpt with
+            | Some td -> td
+            | None -> @platform.pathJoin crateDir "target"
+        let rawWasm = joinPaths [targetRoot, "wasm32-wasip2", "release", binName ++ ".wasm"]
         let optWasm = @platform.pathJoin outDir (binName ++ "_wasi_opt.wasm")
         match optimizeWasm opts rawWasm optWasm with
           | Err _ -> None
@@ -357,6 +394,10 @@ pub fn buildOptionalRustWasi opts crateDir binName outDir =
                 | Ok s -> Some s
                 | Err _ -> None
             Some (BuiltArtifact { path = finalWasm, size = szOpt, compileMs = ms })
+
+pub fn buildOptionalRustWasi : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalRustWasi opts crateDir binName outDir =
+  buildOptionalRustWasiWithOpts opts crateDir binName outDir (@array.empty ()) None
 
 pub fn buildOptionalMoonWasmGc : SuiteExecOptions -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
 pub fn buildOptionalMoonWasmGc opts projectDir targetDir =

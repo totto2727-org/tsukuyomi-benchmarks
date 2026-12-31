@@ -2,7 +2,7 @@
 -- Covers std/map, std/mutable_map, std/set, std/mutable_set, std/deque (persistent + mutable, push+pop),
 -- std/heap (persistent + mutable, push+pop/extractMin), std/slab, std/cache (WeightedCache strict LRU),
 -- and std/random (PRNG + shuffle).
--- Hook: std/sorted_map is not present on tsukuyomi-lang origin/main (Workstream B Item #599).
+-- Note: std/sorted_map (persistent Hirai-Yamamoto weight-balanced BST) is benchmarked in suite-std/graph_algo.
 -- Note: std/set currently lacks intersect; computed as @set.diff a (@set.diff a b).
 
 fn nextLcg : Int -> Int

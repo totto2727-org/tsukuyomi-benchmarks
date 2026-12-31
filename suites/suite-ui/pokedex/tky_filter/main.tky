@@ -1,0 +1,128 @@
+-- Standalone non-UI Pokédex filter benchmark using idiomatic @json.parseDoc (no std/ui or std/ui_web)
+
+pub(all) record Pokemon {
+  id : Int,
+  name : String,
+  types : Array String,
+  hp : Int,
+  attack : Int,
+  defense : Int,
+  speed : Int
+}
+
+fn docStrArrayLoop : Array @json.Doc -> Int -> Int -> MutableArray String -> Array String with { Mut }
+  requires i >= 0 && n == @array.len xs
+fn docStrArrayLoop xs i n out =
+  if i >= n then @mutableArray.toArray out
+  else
+    let _ =
+      match @array.at xs i with
+        | @json.JdString s -> @mutableArray.push out s
+        | _ -> ()
+    docStrArrayLoop xs (i + 1) n out
+
+fn docIntOf : @json.Doc -> Int
+fn docIntOf v =
+  match v with
+    | @json.JdInt n -> n
+    | _ -> 0
+
+fn docStrOf : @json.Doc -> String
+fn docStrOf v =
+  match v with
+    | @json.JdString s -> s
+    | _ -> ""
+
+fn docStrArrOf : @json.Doc -> Array String with { Mut }
+fn docStrArrOf v =
+  match v with
+    | @json.JdArray xs -> docStrArrayLoop xs 0 (@array.len xs) (@mutableArray.new ())
+    | _ -> @array.empty ()
+
+fn decodePokemonFields :
+  Array (String, @json.Doc) -> Int -> Int -> Int -> String -> Array String -> Int -> Int -> Int -> Int -> Pokemon with { Mut }
+  requires i >= 0 && n == @array.len fields
+fn decodePokemonFields fields i n id name types hp atk def spd =
+  if i >= n then
+    Pokemon { id = id, name = name, types = types, hp = hp, attack = atk, defense = def, speed = spd }
+  else
+    let (k, v) = @array.at fields i
+    if k == "id" then decodePokemonFields fields (i + 1) n (docIntOf v) name types hp atk def spd
+    else if k == "name" then decodePokemonFields fields (i + 1) n id (docStrOf v) types hp atk def spd
+    else if k == "types" then decodePokemonFields fields (i + 1) n id name (docStrArrOf v) hp atk def spd
+    else if k == "hp" then decodePokemonFields fields (i + 1) n id name types (docIntOf v) atk def spd
+    else if k == "attack" then decodePokemonFields fields (i + 1) n id name types hp (docIntOf v) def spd
+    else if k == "defense" then decodePokemonFields fields (i + 1) n id name types hp atk (docIntOf v) spd
+    else if k == "speed" then decodePokemonFields fields (i + 1) n id name types hp atk def (docIntOf v)
+    else decodePokemonFields fields (i + 1) n id name types hp atk def spd
+
+fn parsePokemonDocListLoop : Array @json.Doc -> Int -> Int -> MutableArray Pokemon -> Array Pokemon with { Mut }
+  requires i >= 0 && n == @array.len xs
+fn parsePokemonDocListLoop xs i n out =
+  if i >= n then @mutableArray.toArray out
+  else
+    let p =
+      match @array.at xs i with
+        | @json.JdObject fields ->
+          decodePokemonFields fields 0 (@array.len fields) 0 "" (@array.empty ()) 0 0 0 0
+        | _ ->
+          Pokemon { id = 0, name = "", types = @array.empty (), hp = 0, attack = 0, defense = 0, speed = 0 }
+    let _ = @mutableArray.push out p
+    parsePokemonDocListLoop xs (i + 1) n out
+
+fn parseDataset : String -> Array Pokemon with { Mut }
+fn parseDataset raw =
+  match @json.parseDoc raw with
+    | Ok val ->
+      match val with
+        | @json.JdArray xs -> parsePokemonDocListLoop xs 0 (@array.len xs) (@mutableArray.new ())
+        | _ -> @array.empty ()
+    | Err _ -> @array.empty ()
+
+fn hasTypeExact : Array String -> String -> Int -> Int -> Bool
+  requires i >= 0 && n == @array.len ts
+fn hasTypeExact ts needle i n =
+  if i >= n then false
+  else if @array.at ts i == needle then true
+  else hasTypeExact ts needle (i + 1) n
+
+fn filterCountOnly : Array Pokemon -> String -> String -> Int -> Int -> Int -> Int
+  requires i >= 0 && n == @array.len all
+fn filterCountOnly all q ty i n acc =
+  if i >= n then acc
+  else
+    let p = @array.at all i
+    let typeOk = ty == "" || ty == "all" || hasTypeExact p.types ty 0 (@array.len p.types)
+    let queryOk = q == "" || @str.contains p.name q || @str.contains (@int.toString p.id) q
+    filterCountOnly all q ty (i + 1) n (if typeOk && queryOk then acc + 1 else acc)
+
+fn runFilterOnlyOps : Array Pokemon -> Int -> Int -> Int -> Int -> Int -> Int
+fn runFilterOnlyOps items i ops sSum tSum dSum =
+  if i >= ops then sSum * 1000003 + tSum * 1009 + dSum
+  else
+    let q =
+      let m = i % 5
+      if m == 0 then "pika" else if m == 1 then "char" else if m == 2 then "bulba" else if m == 3 then "mew" else ""
+    let ty =
+      let m = i % 5
+      if m == 0 then "fire" else if m == 1 then "water" else if m == 2 then "grass" else if m == 3 then "electric" else "all"
+    let n = @array.len items
+    let sC = filterCountOnly items q "all" 0 n 0
+    let tC = filterCountOnly items "" ty 0 n 0
+    let sel = (i % 151) + 1
+    runFilterOnlyOps items (i + 1) ops (sSum + sC) (tSum + tC) (dSum + sel)
+
+pub fn main : Unit -> Unit ! Never with { Io, Fs, Env, Mut, Proc }
+pub fn main () =
+  let args = @env.args ()
+  let dataPath = @array.getOr args 0 "suites/suite-ui/pokedex/data/pokedex_151.json"
+  (
+    let raw = @fs.readFile dataPath
+    let items = parseDataset raw
+    let checksum = runFilterOnlyOps items 0 200 0 0 0
+    @io.println ("pokedex_checksum=" ++ @int.toString checksum)
+  )
+    |> catch
+      | IoError _ ->
+        let _ = @io.eprintln ("cannot read " ++ dataPath)
+        @proc.setExitCode 1

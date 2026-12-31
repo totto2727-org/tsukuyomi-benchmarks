@@ -66,12 +66,12 @@ fn hasNaTargetLoop xs target i n =
   else if (@array.at xs i).target == target then true
   else hasNaTargetLoop xs target (i + 1) n
 
-test "manifest covers all 6 suites with 50 workloads and zero stubs" =
+test "manifest covers all 6 suites with 51 workloads and zero stubs" =
   let manifest = @model.buildSuiteManifest ()
   let _ = @test.assertEq manifest.schemaVersion "2.0.0"
   let _ = @test.assertEq manifest.cliLayout "hierarchical-24"
   let _ = @test.assertEq manifest.remainingStubs 0
-  let _ = @test.assertEq (@array.len manifest.workloads) 50
+  let _ = @test.assertEq (@array.len manifest.workloads) 51
   let suites = @model.dedupeSortedStrings (@array.map entrySuite manifest.workloads)
   let _ = @test.assertEq suites (@model.allSuites ())
   let _ = @test.assertTrue (@model.isTightComputeWorkload "suite-core" "w1_pure_cpu")
@@ -88,6 +88,7 @@ test "manifest covers all 6 suites with 50 workloads and zero stubs" =
     ("suite-std", "math_stats_spatial"),
     ("suite-std", "cred_i18n_obs"),
     ("suite-std", "parser_highlight"),
+    ("suite-std", "serde_schema_formats_canonical"),
     ("suite-std", "binary_codecs"),
     ("suite-std", "sql_sqlite"),
     ("suite-parallel", "concurrent_sync_pool"),

@@ -6,6 +6,10 @@ publish = false
 
 [workspace]
 
+[features]
+default = []
+preserve_order = ["serde_json/preserve_order"]
+
 [dependencies]
 csv = "1"
 quick-xml = { version = "0.37", features = ["serialize"] }

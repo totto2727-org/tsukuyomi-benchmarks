@@ -317,6 +317,8 @@ test "single-run report surfaces all 4 gap categories, separates JSPI/Wasm-GC no
   @test.assertTrue (@str.contains md "### 3. --dev Runtime (`tky-native` `__dev`)")
   @test.assertTrue (@str.contains md "### 4. Parallel Scaling, Compile (`suite-compile`), & CLI Commands (`cli_commands`)")
   @test.assertTrue (@str.contains md "### Separated Structural Noise (JSPI Startup Floor & Wasm-GC Size)")
+  @test.assertTrue (@str.contains md "26.09–46.76 ms startup floor")
+  @test.assertEq (@str.contains md "~105 ms") false
   @test.assertTrue (@str.contains md "Separated `tky-wasm-jspi` runtime rows (1 items)")
 
 test "comparison report surfaces competitor speed gaps with self trend immediately after regressions" =
@@ -382,3 +384,5 @@ test "comparison report surfaces competitor speed gaps with self trend immediate
       @test.assertTrue (@str.contains md "### Parallel Scaling Gaps (`work_stealing_scale` 8T)")
       @test.assertTrue (@str.contains md "regressed 4.86x -> 4.10x")
       @test.assertTrue (@str.contains md "Separated structural noise: 1 `tky-wasm-jspi` rows")
+      @test.assertTrue (@str.contains md "26.09–46.76 ms startup floor")
+      @test.assertEq (@str.contains md "~105 ms") false

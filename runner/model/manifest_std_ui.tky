@@ -186,6 +186,25 @@ pub fn stdAndUiWorkloads () =
     },
     WorkloadCatalogEntry {
       suite = "suite-std",
+      workload = "serde_schema_formats_canonical",
+      tightCompute = false,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native"
+      ],
+      na = [
+        mkNa "suite-std" "serde_schema_formats_canonical" "moonbit-native" (noStdlibSerdeReason ()),
+        mkNa "suite-std" "serde_schema_formats_canonical" "moonbit-wasm-gc" (noStdlibSerdeReason ()),
+        mkNa "suite-std" "serde_schema_formats_canonical" "blood-native" "JSON CLI covered via bjq; no built-in YAML/TOML/XML/CSV parsers in Blood 0.0.28 std",
+        mkNa "suite-std" "serde_schema_formats_canonical" "js-node" (noStdlibSerdeReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
       workload = "binary_codecs",
       tightCompute = false,
       targets = [

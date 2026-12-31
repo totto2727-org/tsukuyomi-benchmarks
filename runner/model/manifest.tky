@@ -1,4 +1,4 @@
--- Full 6-suite, 50-workload catalog manifest
+-- Full 6-suite, 51-workload catalog manifest
 
 fn singleThreadWasmReason : Unit -> String
 fn singleThreadWasmReason () =

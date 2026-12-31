@@ -17,68 +17,72 @@ pub(all) record BenchModel {
   selectedId : Int
 }
 
-fn jsonIntField : @json.JsonValue -> String -> Int
-fn jsonIntField obj key =
-  match @json.getField obj key with
-    | Some v ->
-      match v with
-        | @json.JInt n -> n
-        | _ -> 0
-    | None -> 0
-
-fn jsonStrField : @json.JsonValue -> String -> String
-fn jsonStrField obj key =
-  match @json.getField obj key with
-    | Some v ->
-      match v with
-        | @json.JString s -> s
-        | _ -> ""
-    | None -> ""
-
-fn jsonStrArrayLoop : Array @json.JsonValue -> Int -> Int -> MutableArray String -> Array String with { Mut }
+fn docStrArrayLoop : Array @json.Doc -> Int -> Int -> MutableArray String -> Array String with { Mut }
   requires i >= 0 && n == @array.len xs
-fn jsonStrArrayLoop xs i n out =
+fn docStrArrayLoop xs i n out =
   if i >= n then @mutableArray.toArray out
   else
     let _ =
       match @array.at xs i with
-        | @json.JString s -> @mutableArray.push out s
+        | @json.JdString s -> @mutableArray.push out s
         | _ -> ()
-    jsonStrArrayLoop xs (i + 1) n out
+    docStrArrayLoop xs (i + 1) n out
 
-fn jsonStrArrayField : @json.JsonValue -> String -> Array String with { Mut }
-fn jsonStrArrayField obj key =
-  match @json.getField obj key with
-    | Some v ->
-      match v with
-        | @json.JArray xs -> jsonStrArrayLoop xs 0 (@array.len xs) (@mutableArray.new ())
-        | _ -> @array.empty ()
-    | None -> @array.empty ()
+fn docIntOf : @json.Doc -> Int
+fn docIntOf v =
+  match v with
+    | @json.JdInt n -> n
+    | _ -> 0
 
-fn parsePokemonListLoop : Array @json.JsonValue -> Int -> Int -> MutableArray Pokemon -> Array Pokemon with { Mut }
+fn docStrOf : @json.Doc -> String
+fn docStrOf v =
+  match v with
+    | @json.JdString s -> s
+    | _ -> ""
+
+fn docStrArrOf : @json.Doc -> Array String with { Mut }
+fn docStrArrOf v =
+  match v with
+    | @json.JdArray xs -> docStrArrayLoop xs 0 (@array.len xs) (@mutableArray.new ())
+    | _ -> @array.empty ()
+
+fn decodePokemonFields :
+  Array (String, @json.Doc) -> Int -> Int -> Int -> String -> Array String -> Int -> Int -> Int -> Int -> Pokemon with { Mut }
+  requires i >= 0 && n == @array.len fields
+fn decodePokemonFields fields i n id name types hp atk def spd =
+  if i >= n then
+    Pokemon { id = id, name = name, types = types, hp = hp, attack = atk, defense = def, speed = spd }
+  else
+    let (k, v) = @array.at fields i
+    if k == "id" then decodePokemonFields fields (i + 1) n (docIntOf v) name types hp atk def spd
+    else if k == "name" then decodePokemonFields fields (i + 1) n id (docStrOf v) types hp atk def spd
+    else if k == "types" then decodePokemonFields fields (i + 1) n id name (docStrArrOf v) hp atk def spd
+    else if k == "hp" then decodePokemonFields fields (i + 1) n id name types (docIntOf v) atk def spd
+    else if k == "attack" then decodePokemonFields fields (i + 1) n id name types hp (docIntOf v) def spd
+    else if k == "defense" then decodePokemonFields fields (i + 1) n id name types hp atk (docIntOf v) spd
+    else if k == "speed" then decodePokemonFields fields (i + 1) n id name types hp atk def (docIntOf v)
+    else decodePokemonFields fields (i + 1) n id name types hp atk def spd
+
+fn parsePokemonDocListLoop : Array @json.Doc -> Int -> Int -> MutableArray Pokemon -> Array Pokemon with { Mut }
   requires i >= 0 && n == @array.len xs
-fn parsePokemonListLoop xs i n out =
+fn parsePokemonDocListLoop xs i n out =
   if i >= n then @mutableArray.toArray out
   else
-    let item = @array.at xs i
-    let p = Pokemon {
-      id = jsonIntField item "id",
-      name = jsonStrField item "name",
-      types = jsonStrArrayField item "types",
-      hp = jsonIntField item "hp",
-      attack = jsonIntField item "attack",
-      defense = jsonIntField item "defense",
-      speed = jsonIntField item "speed"
-    }
+    let p =
+      match @array.at xs i with
+        | @json.JdObject fields ->
+          decodePokemonFields fields 0 (@array.len fields) 0 "" (@array.empty ()) 0 0 0 0
+        | _ ->
+          Pokemon { id = 0, name = "", types = @array.empty (), hp = 0, attack = 0, defense = 0, speed = 0 }
     let _ = @mutableArray.push out p
-    parsePokemonListLoop xs (i + 1) n out
+    parsePokemonDocListLoop xs (i + 1) n out
 
 fn parseDataset : String -> Array Pokemon with { Mut }
 fn parseDataset raw =
-  match @json.parse raw with
+  match @json.parseDoc raw with
     | Ok val ->
       match val with
-        | @json.JArray xs -> parsePokemonListLoop xs 0 (@array.len xs) (@mutableArray.new ())
+        | @json.JdArray xs -> parsePokemonDocListLoop xs 0 (@array.len xs) (@mutableArray.new ())
         | _ -> @array.empty ()
     | Err _ -> @array.empty ()
 

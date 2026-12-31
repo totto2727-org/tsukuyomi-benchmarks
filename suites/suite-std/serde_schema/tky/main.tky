@@ -41,19 +41,19 @@ fn jsonExtract v =
       | None -> 0
   modNorm (id * 1009 + nameH * 31 + tagsLen * 13 + spd)
 
-fn jsonLoop : String -> Int -> Int -> Int
-fn jsonLoop raw n acc =
+fn jsonLoop : String -> Int -> Int -> Bool -> Int
+fn jsonLoop raw n acc canonical =
   if n <= 0 then acc
   else
     let delta =
       match @json.parse raw with
         | Err _ -> 0
         | Ok v1 ->
-          let encoded = @json.stringify v1
+          let encoded = if canonical then @json.stringifyCanonical v1 else @json.stringify v1
           match @json.parse encoded with
             | Ok v2 -> jsonExtract v2
             | Err _ -> 0
-    jsonLoop raw (n - 1) (modNorm (acc * 131 + delta))
+    jsonLoop raw (n - 1) (modNorm (acc * 131 + delta)) canonical
 
 fn yamlExtract : @yaml.Value -> Int
 fn yamlExtract v =
@@ -217,8 +217,10 @@ fn schemaLoop goodJson badPortJson badEmailJson n acc =
     let checks = rej1 + rej2 * 2 + v1 * 4 + v2 * 8 + v3 * 16 + v4 * 32 + v5 * 64
     schemaLoop goodJson badPortJson badEmailJson (n - 1) (modNorm (acc * 131 + okScore + checks))
 
-pub fn main : Unit -> Unit ! Never with { Io }
+pub fn main : Unit -> Unit ! Never with { Env, Io }
 pub fn main () =
+  let args = @env.args ()
+  let canonical = @array.getOr args 0 "" == "--canonical"
   (
     let j = "{\"id\":25,\"name\":\"pikachu-東京\",\"tags\":[\"electric\",\"fast\"],\"stats\":{\"hp\":35,\"atk\":55,\"def\":40,\"spd\":90}}"
     let y = "service: gateway\nenabled: true\nport: 8443\nregions:\n  - ap-northeast-1\n  - us-east-1\n  - eu-central-1\nmeta:\n  note: \"hello: world\"\n"
@@ -229,7 +231,7 @@ pub fn main () =
     let badPort = "{\"name\":\"gateway\",\"contact\":\"ops@example.org\",\"port\":70000,\"replicas\":3}"
     let badEmail = "{\"name\":\"gateway\",\"contact\":\"not..valid@bad\",\"port\":8080,\"replicas\":3}"
 
-    let s1 = jsonLoop j 3000 0
+    let s1 = jsonLoop j 3000 0 canonical
     let s2 = yamlLoop y 2000 0
     let s3 = tomlLoop t 2000 0
     let s4 = xmlLoop x 2000 0

@@ -975,7 +975,7 @@ fn gapRenderStructuralNoiseSingle noise out =
     let _ =
       if hasJspi then
         let _ = @mutableArray.push out (
-          "- **`tky-wasm-jspi` (Node.js ~105 ms startup floor)**: **" ++
+          "- **`tky-wasm-jspi` (Node.js 26.09–46.76 ms startup floor)**: **" ++
           @int.toString (@array.len noise.jspiRows) ++
           "** workload(s) >= 1.50x separated from runtime gaps (median " ++
           formatFixedOpt noise.jspiMinMs ++ "–" ++ formatFixedOpt noise.jspiMaxMs ++
@@ -1172,7 +1172,7 @@ pub fn renderComparisonCompetitorGapsSection cg =
             @int.toString (@array.len noise.jspiRows) ++
             " `tky-wasm-jspi` rows (" ++ formatFixedOpt noise.jspiMinMs ++ "–" ++
             formatFixedOpt noise.jspiMaxMs ++ " ms, " ++ formatFixedOpt noise.jspiMinRatio ++
-            "x–" ++ formatFixedOpt noise.jspiMaxRatio ++ "x; Node.js ~105 ms startup floor)"
+            "x–" ++ formatFixedOpt noise.jspiMaxRatio ++ "x; Node.js 26.09–46.76 ms startup floor)"
           else "0 `tky-wasm-jspi` rows"
         let sizeNote =
           @int.toString noise.wasmSizeTriageCount ++ " Wasm `size_*` findings" ++

@@ -1,10 +1,9 @@
 -- Suite D: Graph Algorithms (MOD = 1000000000039)
--- Directly benchmarks Graph, RedBlackTree, and Trie exported by toolchain/std/graph/:
+-- Directly benchmarks Graph and Trie exported by toolchain/std/graph/ and SortedMap from toolchain/std/sorted_map/:
 -- graph.tky: directed, undirected, addNode, addEdge, removeNode, hasNode, nodes, nodeCount,
 --   neighbors, edgeCount, bfs, dfs, topoSort, hasCycle, dijkstraAll, dijkstra, scc.
--- rbtree.tky: rbtEmptyInt, rbtInsert, rbtGet, rbtHas, rbtMin, rbtMax, rbtRange, rbtRemove,
---   rbtSize, rbtEntries, rbtKeys, rbtValues, rbtBlackHeight, rbtValidateInvariants
---   (bridges until Workstream B #599 std/sorted_map).
+-- std/sorted_map: empty, set, get, has, minEntry, maxEntry, range, remove, len, entries,
+--   keys, values, isEmpty (replacing the std/graph/rbtree.tky bridge).
 -- trie.tky: trieEmpty, trieInsert, trieGet, trieHas, trieHasPrefix, trieAutocomplete,
 --   trieAutocompleteLimit, trieKeysWithPrefix, trieRemove, trieSize.
 
@@ -369,87 +368,88 @@ fn strHashLoop s i n acc =
 fn strHash : String -> Int
 fn strHash s = strHashLoop s 0 (@str.len s) 0
 
--- Graph 4: RedBlackTree (insert/update, lookup, min/max, range, remove, in-order scan, invariants)
-fn rbtInsertLoop : @graph.RedBlackTree Int Int -> Int -> Int -> Int -> (@graph.RedBlackTree Int Int, Int)
-fn rbtInsertLoop t i n s =
+-- Graph 4: SortedMap (std/sorted_map: insert/update, lookup, min/max, range, remove, in-order scan)
+fn sortedMapInsertLoop : @sorted_map.SortedMap Int Int -> Int -> Int -> Int -> (@sorted_map.SortedMap Int Int, Int)
+fn sortedMapInsertLoop t i n s =
   if i >= n then (t, s)
   else
     let s1 = nextLcg s
     let k = s1 % 3000
     let v = (i * 17 + k) % 1000003
-    rbtInsertLoop (@graph.rbtInsert t k v) (i + 1) n s1
+    sortedMapInsertLoop (@sorted_map.set t k v) (i + 1) n s1
 
-fn rbtLookupLoop : @graph.RedBlackTree Int Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int)
-fn rbtLookupLoop t q n s hits acc =
+fn sortedMapLookupLoop : @sorted_map.SortedMap Int Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int)
+fn sortedMapLookupLoop t q n s hits acc =
   if q >= n then (s, hits, acc)
   else
     let s1 = nextLcg s
     let k = s1 % 3500
-    let has = @graph.rbtHas t k
-    match @graph.rbtGet t k with
+    let has = @sorted_map.has t k
+    match @sorted_map.get t k with
       | Some v ->
         let nh = if has then hits + 1 else hits
-        rbtLookupLoop t (q + 1) n s1 nh ((acc * 131 + v + 2) % 1000000000039)
+        sortedMapLookupLoop t (q + 1) n s1 nh ((acc * 131 + v + 2) % 1000000000039)
       | None ->
-        rbtLookupLoop t (q + 1) n s1 hits ((acc * 131 + 1) % 1000000000039)
+        sortedMapLookupLoop t (q + 1) n s1 hits ((acc * 131 + 1) % 1000000000039)
 
-fn rbtRemoveLoop : @graph.RedBlackTree Int Int -> Int -> Int -> Int -> @graph.RedBlackTree Int Int
-fn rbtRemoveLoop t d n s =
+fn sortedMapRemoveLoop : @sorted_map.SortedMap Int Int -> Int -> Int -> Int -> @sorted_map.SortedMap Int Int
+fn sortedMapRemoveLoop t d n s =
   if d >= n then t
   else
     let s1 = nextLcg s
     let k = s1 % 3000
-    rbtRemoveLoop (@graph.rbtRemove t k) (d + 1) n s1
+    sortedMapRemoveLoop (@sorted_map.remove t k) (d + 1) n s1
 
-fn hashRbtRangeLoop : Array (Int, Int) -> Int -> Int -> Int -> Int
-fn hashRbtRangeLoop arr i n acc =
+fn hashSortedRangeLoop : Array (Int, Int) -> Int -> Int -> Int -> Int
+fn hashSortedRangeLoop arr i n acc =
   if i < 0 || i >= n || i >= @array.len arr then acc
   else
     let (k, v) = @array.at arr i
-    hashRbtRangeLoop arr (i + 1) n ((acc * 131 + k * 7 + v + 1) % 1000000000039)
+    hashSortedRangeLoop arr (i + 1) n ((acc * 131 + k * 7 + v + 1) % 1000000000039)
 
-fn hashRbtRange : Array (Int, Int) -> Int
-fn hashRbtRange arr =
+fn hashSortedRange : Array (Int, Int) -> Int
+fn hashSortedRange arr =
   let n = @array.len arr
-  let acc = hashRbtRangeLoop arr 0 n 0
+  let acc = hashSortedRangeLoop arr 0 n 0
   (n * 1000003 + acc) % 1000000000039
 
-fn hashRbtEntriesLoop : Array (Int, Int) -> Int -> Int -> Int -> Int
-fn hashRbtEntriesLoop arr i n acc =
+fn hashSortedEntriesLoop : Array (Int, Int) -> Int -> Int -> Int -> Int
+fn hashSortedEntriesLoop arr i n acc =
   if i < 0 || i >= n || i >= @array.len arr then acc
   else
     let (k, v) = @array.at arr i
-    hashRbtEntriesLoop arr (i + 1) n ((acc * 131 + k * 13 + v + 3) % 1000000000039)
+    hashSortedEntriesLoop arr (i + 1) n ((acc * 131 + k * 13 + v + 3) % 1000000000039)
 
 fn sumIntsMod : Array Int -> Int -> Int -> Int -> Int
 fn sumIntsMod arr i n acc =
   if i < 0 || i >= n || i >= @array.len arr then acc
   else sumIntsMod arr (i + 1) n ((acc + @array.at arr i) % 1000000000039)
 
-fn rbtPairScore : Option (Int, Int) -> Int
-fn rbtPairScore opt =
+fn sortedPairScore : Option (Int, Int) -> Int
+fn sortedPairScore opt =
   match opt with
     | Some (k, v) -> k * 17 + v
     | None -> 0
 
-fn benchRbtree : Unit -> Int
-fn benchRbtree () =
-  let (t1, s1) = rbtInsertLoop (@graph.rbtEmptyInt ()) 0 2000 3141592
-  let (s2, hits, hitAcc) = rbtLookupLoop t1 0 1000 s1 0 0
-  let min1 = rbtPairScore (@graph.rbtMin t1)
-  let max1 = rbtPairScore (@graph.rbtMax t1)
-  let range1 = hashRbtRange (@graph.rbtRange t1 500 1500)
-  let t2 = rbtRemoveLoop t1 0 800 s2
-  let sz = @graph.rbtSize t2
-  let min2 = rbtPairScore (@graph.rbtMin t2)
-  let max2 = rbtPairScore (@graph.rbtMax t2)
-  let range2 = hashRbtRange (@graph.rbtRange t2 1000 2200)
-  let entries = @graph.rbtEntries t2
-  let eAcc = hashRbtEntriesLoop entries 0 (@array.len entries) 0
-  let kLen = @array.len (@graph.rbtKeys t2)
-  let vals = @graph.rbtValues t2
+fn benchSortedMap : Unit -> Int
+fn benchSortedMap () =
+  let emptyMap : @sorted_map.SortedMap Int Int = @sorted_map.empty ()
+  let (t1, s1) = sortedMapInsertLoop emptyMap 0 2000 3141592
+  let (s2, hits, hitAcc) = sortedMapLookupLoop t1 0 1000 s1 0 0
+  let min1 = sortedPairScore (@sorted_map.minEntry t1)
+  let max1 = sortedPairScore (@sorted_map.maxEntry t1)
+  let range1 = hashSortedRange (@sorted_map.range t1 500 1500)
+  let t2 = sortedMapRemoveLoop t1 0 800 s2
+  let sz = @sorted_map.len t2
+  let min2 = sortedPairScore (@sorted_map.minEntry t2)
+  let max2 = sortedPairScore (@sorted_map.maxEntry t2)
+  let range2 = hashSortedRange (@sorted_map.range t2 1000 2200)
+  let entries = @sorted_map.entries t2
+  let eAcc = hashSortedEntriesLoop entries 0 (@array.len entries) 0
+  let kLen = @array.len (@sorted_map.keys t2)
+  let vals = @sorted_map.values t2
   let vSum = sumIntsMod vals 0 (@array.len vals) 0
-  let valid = if @graph.rbtValidateInvariants t2 && @graph.rbtBlackHeight t2 > 0 then 1 else 0
+  let valid = if not (@sorted_map.isEmpty t2) && sz == kLen then 1 else 0
   (sz * 1000003 + hits * 131 + hitAcc + min1 * 3 + max1 * 5 + range1 + min2 * 7 + max2 * 11 + range2 + eAcc + kLen * 19 + vSum + valid * 29) % 1000000000039
 
 -- Graph 5: Byte-keyed Trie (insert, lookup, prefix, autocomplete, autocompleteLimit, keysWithPrefix, remove)
@@ -599,7 +599,7 @@ pub fn main () =
   let c1 = benchDag ()
   let c2 = benchCyclic ()
   let c3 = benchUndir ()
-  let c4 = benchRbtree ()
+  let c4 = benchSortedMap ()
   let c5 = benchTrie ()
   let total = (c1 + c2 + c3 + c4 + c5) % 1000000000039
   @io.println ("graph_algo=" ++ @int.toString total)

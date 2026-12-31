@@ -140,7 +140,7 @@ The catalog covers **50 workloads** across six suites. `suite-core` and `suite-m
 | `suite-core` | `suites/suite-core/` | `w1_pure_cpu`, `w2_adt_memory`, `w3_buffer_scan`, `w4_effect_handlers`, `w5_simd_math` (plus `__dev` baselines) |
 | `suite-mono` | `suites/suite-mono/` | `mono_aos_struct_scan`, `mono_narrow_array_i8_f32`, `mono_generic_hof_pipeline` |
 | `suite-parallel` | `suites/suite-parallel/` | Fibers, `parallelism.map`, work-stealing `1/2/4/8T` scaling, bounded multi-topic `rpc_pubsub`, `concurrent_sync_pool`, `stream_pipeline`, `jsonrpc_rpc_dispatch`, `http_router_event_loop` |
-| `suite-std` | `suites/suite-std/` | `std_sort`, `collections_core`, `graph_algo` (incl. RBTree/Trie), `math_stats_spatial`, `cred_i18n_obs`, `text_unicode_glob_regex`, `parser_highlight`, `serde_schema_formats`, `binary_codecs`, `value_parsers` (incl. cron/multipart), `crypto_compress` (round-trip), `sql_sqlite`, CLI comparisons, `wasm_boundary_arena` |
+| `suite-std` | `suites/suite-std/` | `std_sort`, `collections_core`, `graph_algo` (incl. SortedMap/Trie), `math_stats_spatial`, `cred_i18n_obs`, `text_unicode_glob_regex`, `parser_highlight`, `serde_schema_formats[_canonical]`, `binary_codecs`, `value_parsers` (incl. cron/multipart), `crypto_compress` (round-trip), `sql_sqlite`, CLI comparisons, `wasm_boundary_arena` |
 | `suite-ui` | `suites/suite-ui/` | Pokédex (`nsh_app` vs `tky_app` vs `rust_app`), `heavy_ui_plot_editor_term`, `media_svg_canvas`, `ui_markup_base_core` |
 
 ## Pure-Tsukuyomi Runner (`tky-bench`)

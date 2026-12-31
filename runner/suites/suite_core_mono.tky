@@ -46,15 +46,19 @@ fn makeOptionalNativePeerSpec opts target artOpt args checksumKey profile =
         runtime = Some "native"
       }]
 
-fn makeOptionalRustNativeSpec : SuiteExecOptions -> String -> String -> Array String -> String -> Bool -> Array ParticipantSpec with { Async, Clock, Fs, Mut, Proc }
-fn makeOptionalRustNativeSpec opts crateDir binName args checksumKey isDev =
+fn makeOptionalRustNativeSpecWithOpts : SuiteExecOptions -> String -> String -> Array String -> String -> Bool -> Array String -> Option String -> Array ParticipantSpec with { Async, Clock, Fs, Mut, Proc }
+fn makeOptionalRustNativeSpecWithOpts opts crateDir binName args checksumKey isDev features targetDirOpt =
   if opts.tsukuyomiOnly then @array.empty ()
   else
-    match buildRustTarget opts crateDir None true isDev with
+    match buildRustTargetWithOpts opts crateDir None true isDev features targetDirOpt with
       | Err _ -> @array.empty ()
       | Ok ms ->
+        let targetRoot =
+          match targetDirOpt with
+            | Some td -> td
+            | None -> @platform.pathJoin crateDir "target"
         let sub = if isDev then "debug" else "release"
-        let binPath = joinPaths [crateDir, "target", sub, binName]
+        let binPath = joinPaths [targetRoot, sub, binName]
         let szOpt =
           match measureArtifact opts binPath false with
             | Ok s -> Some s
@@ -74,6 +78,10 @@ fn makeOptionalRustNativeSpec opts crateDir binName args checksumKey isDev =
           buildProfile = Some (if isDev then "dev" else "release"),
           runtime = Some "native"
         }]
+
+fn makeOptionalRustNativeSpec : SuiteExecOptions -> String -> String -> Array String -> String -> Bool -> Array ParticipantSpec with { Async, Clock, Fs, Mut, Proc }
+fn makeOptionalRustNativeSpec opts crateDir binName args checksumKey isDev =
+  makeOptionalRustNativeSpecWithOpts opts crateDir binName args checksumKey isDev (@array.empty ()) None
 
 fn makeOptionalJsSpec : SuiteExecOptions -> String -> Array String -> String -> Array ParticipantSpec with { Fs }
 fn makeOptionalJsSpec opts jsPath args checksumKey =
