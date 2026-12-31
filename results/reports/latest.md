@@ -1,17 +1,17 @@
-# Tsukuyomi Benchmark Run Report (`20261231T002934Z-85d8d339`)
+# Tsukuyomi Benchmark Run Report (`20261231T091820Z-f438fb49`)
 
-- **Run ID**: `20261231T002934Z-85d8d339`
-- **Timestamp**: 2026-12-31T00:32:21Z
+- **Run ID**: `20261231T091820Z-f438fb49`
+- **Timestamp**: 2026-12-31T09:21:12Z
 - **Execution Mode**: `local`
 - **Suites**: `suite-compile`, `suite-core`, `suite-mono`, `suite-parallel`, `suite-std`, `suite-ui`
-- **Host**: `nixos` — **AMD Ryzen 5 9600X 6-Core Processor** (12 logical CPUs, linux/x86_64, kernel 6.18.71, load `0.19, 1.32, 2.05`)
+- **Host**: `nixos` — **AMD Ryzen 5 9600X 6-Core Processor** (12 logical CPUs, linux/x86_64, kernel 6.18.71, load `3.94, 3.26, 3.34`)
 - **CPU Pin**: `off`
 - **Single-host ABBA integrity**: All metrics in this report originate exclusively from `nixos`.
-- **Tsukuyomi**: `tky 0.3.0` (commit `85d8d339be63134703f27b08e2eb894ec26d56a4`)
-- **Go**: `go version go1.27.5 linux/amd64` | **MoonBit**: `moon 0.1.20261218 (6ec65ea 2026-12-18)` | **Blood**: `blood 0.0.22 (#22a8a91f, store vintage #97d9c993)` | **Rust**: `rustc 1.98.0 (88d9e12ae 2026-08-18)` | **Cargo**: `cargo 1.98.0 (797e8a9bc 2026-08-05)` | **Node**: `v26.15.1` | **NSH**: `0.6.0 (Cargo.lock)`
-- **Wasm tools**: `wasm-opt version 133` | `wasm-tools 1.263.0` | `LLD 23.1.8` | `wasmtime 50.0.1`
-- **Compression / Strip**: `GNU strip (GNU Binutils) 2.46` | `std/compress (gzip-9)` | `std/compress (brotli-11)` | zstd (`std/compress`)
-- **Benchmark Repo Commit**: `96890b0d4ecd6d64202333f46f317b2a44e024ee`
+- **Tsukuyomi**: `tky 0.3.0` (commit `f438fb49129a467c3168cb9c48f33331287d0d4f`)
+- **Go**: `go version go1.27.5 linux/amd64` | **MoonBit**: `moon 0.1.20261218 (6ec65ea 2026-12-18)` | **Blood**: `blood 0.0.28 (#de7e0ab5, store vintage #b6a0044a)` | **Rust**: `rustc 1.98.0 (88d9e12ae 2026-08-18)` | **Cargo**: `cargo 1.98.0 (797e8a9bc 2026-08-05)` | **Node**: `v26.15.1` | **NSH**: `0.6.0 (Cargo.lock)`
+- **Wasm tools**: `wasm-opt version 133` | `wasm-tools 1.263.0` | `LLD 23.1.8` | `wasmtime 52.0.1`
+- **Compression / Strip**: `GNU strip (GNU Binutils) 2.46.1` | `std/compress (gzip-9)` | `std/compress (brotli-11)` | zstd (`std/compress`)
+- **Benchmark Repo Commit**: `24c855a23ea3f714884d136416e85ea248c9232f`
 - **Rounds**: 5 ABBA rounds (warmup 1)
 
 ## Quality, Fairness & Cleanup Gates
@@ -21,8 +21,8 @@
 | Bit-exact checksums | PASS | 0 failure(s) |
 | Perceus RC leaks (`TKY_RT_STATS=1`) | PASS | 0 failure(s) |
 | Staging cleanup & lock release | PASS | `cleanupVerified=true` |
-| 4-axis fairness reverse-audit | PASS | 152 verified / 0 pending |
-| Inferiority triage counts | INFO | P0=74 (CRITICAL >=10x: 40), P1=75 |
+| 4-axis fairness reverse-audit | PASS | 149 verified / 0 pending |
+| Inferiority triage counts | INFO | P0=74 (CRITICAL >=10x: 40), P1=79 |
 | Submit allowed | YES | Eligible for submission |
 
 - All submit gates passed.
@@ -67,59 +67,59 @@ _Auto-generated from this run's JSON via `tky-bench charts`._
 
 | Severity | Suite | Workload | `tky-native` ms | Fastest Peer | Peer ms | Ratio |
 | --- | --- | --- | ---: | --- | ---: | ---: |
-| P1 | suite-std | collections_core | 5.19 | `blood-native` | 2.24 | **2.32x** |
-| P1 | suite-ui | heavy_ui_plot_editor_term | 4.23 | `rust-native` | 1.96 | **2.16x** |
-| Watch | suite-parallel | rpc_pubsub | 2.36 | `blood-native` | 1.45 | **1.63x** |
-| Watch | suite-ui | pokedex_filter | 3.50 | `rust-native` | 2.23 | **1.57x** |
-| Watch | suite-core | w2_adt_memory | 13.44 | `go-native` | 8.88 | **1.51x** |
+| P1 | suite-std | collections_core | 5.11 | `blood-native` | 2.14 | **2.39x** |
+| P1 | suite-ui | heavy_ui_plot_editor_term | 3.99 | `rust-native` | 1.72 | **2.32x** |
+| Watch | suite-parallel | rpc_pubsub | 2.43 | `blood-native` | 1.47 | **1.65x** |
+| Watch | suite-ui | pokedex_filter | 3.03 | `rust-native` | 1.97 | **1.54x** |
+| Watch | suite-std | serde_schema_formats | 24.28 | `rust-native` | 16.18 | **1.50x** |
 
 ### 2. Wasm-CM Runtime (`tky-wasm-cm`)
 
 | Severity | Suite | Workload | `tky-wasm-cm` ms | Fastest Peer | Peer ms | Ratio |
 | --- | --- | --- | ---: | --- | ---: | ---: |
-| P1 | suite-std | collections_core | 9.38 | `blood-wasm` | 4.58 | **2.05x** |
+| P1 | suite-std | collections_core | 10.19 | `blood-wasm` | 4.63 | **2.20x** |
 
 ### 3. --dev Runtime (`tky-native` `__dev`)
 
 | Severity | Suite | Workload | `tky-native` ms | Fastest Peer | Peer ms | Ratio |
 | --- | --- | --- | ---: | --- | ---: | ---: |
-| P1 | suite-std | collections_core__dev | 15.78 | `go-native` | 4.98 | **3.17x** |
+| P1 | suite-std | collections_core__dev | 15.23 | `go-native` | 4.74 | **3.21x** |
 
 ### 4. Parallel Scaling, Compile (`suite-compile`), & CLI Commands (`cli_commands`)
 
 | Severity | Source | Workload | Metric | Target | Current ms | Fastest Peer | Peer ms | Ratio |
 | --- | --- | --- | --- | --- | ---: | --- | ---: | ---: |
-| **P0** | `cli_commands` | dag_65pkg | `test (cold)` | `tky-native` | 1324.71 | `js-node` (compiled: `blood-native` 563.33 ms, 2.35x) | 68.36 | **19.38x** |
-| **P0** | `cli_commands` | dag_65pkg | `fmt (warm)` | `tky-native` | 30.62 | `moonbit-native` | 4.26 | **7.19x** |
-| **P0** | `cli_commands` | dag_12pkg | `test (cold)` | `tky-native` | 414.68 | `js-node` (compiled: `blood-native` 244.64 ms, 1.70x) | 64.65 | **6.41x** |
-| **P0** | `cli_commands` | dag_65pkg | `check (cold)` | `tky-native` | 904.07 | `rust-native` | 169.75 | **5.33x** |
-| P1 | `cli_commands` | dag_65pkg | `fmt (cold)` | `tky-native` | 31.34 | `go-native` | 9.56 | **3.28x** |
-| P1 | `cli_commands` | dag_12pkg | `fmt (warm)` | `tky-native` | 5.11 | `go-native` | 1.86 | **2.75x** |
-| P1 | `cli_commands` | dag_12pkg | `fmt (cold)` | `tky-native` | 6.27 | `go-native` | 2.57 | **2.44x** |
-| P1 | `suite-compile` | dag_65pkg | `cold_release_ms` | `tky-native` | 1254.88 | `blood-native` | 572.96 | **2.19x** |
-| P1 | `suite-compile` | minimal_hello | `cold_dev_ms` | `tky-native` | 163.06 | `rust-native` | 78.02 | **2.09x** |
-| Watch | `cli_commands` | dag_12pkg | `check (warm)` | `tky-native` | 4.35 | `blood-native` | 2.69 | **1.62x** |
-| Watch | `cli_commands` | dag_65pkg | `check (warm)` | `tky-native` | 5.82 | `blood-native` | 3.67 | **1.59x** |
+| **P0** | `cli_commands` | dag_65pkg | `test (cold)` | `tky-native` | 1097.45 | `js-node` | 71.23 | **15.41x** |
+| **P0** | `cli_commands` | dag_65pkg | `fmt (warm)` | `tky-native` | 33.32 | `moonbit-native` | 4.39 | **7.59x** |
+| P1 | `cli_commands` | dag_65pkg | `fmt (cold)` | `tky-native` | 34.95 | `go-native` | 8.59 | **4.07x** |
+| P1 | `cli_commands` | dag_12pkg | `test (cold)` | `tky-native` | 250.43 | `js-node` | 66.69 | **3.76x** |
+| P1 | `cli_commands` | dag_65pkg | `check (cold)` | `tky-native` | 584.39 | `rust-native` | 174.77 | **3.34x** |
+| P1 | `cli_commands` | dag_12pkg | `fmt (warm)` | `tky-native` | 5.75 | `go-native` | 1.89 | **3.04x** |
+| P1 | `cli_commands` | dag_12pkg | `fmt (cold)` | `tky-native` | 6.45 | `go-native` | 2.21 | **2.92x** |
+| P1 | `suite-compile` | minimal_hello | `cold_dev_ms` | `tky-native` | 146.29 | `rust-native` | 63.14 | **2.32x** |
+| P1 | `cli_commands` | dag_65pkg | `prove (cold)` | `tky-native` | 617.98 | `blood-native` | 290.87 | **2.12x** |
+| P1 | `cli_commands` | dag_65pkg | `prove (warm)` | `tky-native` | 577.81 | `blood-native` | 288.34 | **2.00x** |
+| Watch | `cli_commands` | dag_12pkg | `check (cold)` | `tky-native` | 73.37 | `blood-native` | 38.84 | **1.89x** |
 
 ### Separated Structural Noise (JSPI Startup Floor & Wasm-GC Size)
 
-- **`tky-wasm-jspi` (Node.js ~105 ms startup floor)**: **9** workload(s) >= 1.50x separated from runtime gaps (median 26.09–46.76 ms; ratio 1.94x–9.92x). Node.js process/JSPI startup dominates short workloads; see `tky-wasm-cm` above for pure Wasm execution speed.
-- **Wasm-GC binary size & JSPI RSS baseline differences**: **127** Wasm `size_*` finding(s) (P0=67, P1=60) are tracked separately in `Binary & Wasm Artifact Sizes` / `Unresolved P0/P1 Findings` below because host-GC Wasm (`moonbit-wasm-gc` ~369 B) vs linear-memory runtime bundling is structural and should not obscure execution-speed gaps.
+- **`tky-wasm-jspi` (Node.js ~105 ms startup floor)**: **9** workload(s) >= 1.50x separated from runtime gaps (median 26.88–48.50 ms; ratio 2.02x–9.74x). Node.js process/JSPI startup dominates short workloads; see `tky-wasm-cm` above for pure Wasm execution speed.
+- **Wasm-GC binary size & JSPI RSS baseline differences**: **129** Wasm `size_*` finding(s) (P0=67, P1=62) are tracked separately in `Binary & Wasm Artifact Sizes` / `Unresolved P0/P1 Findings` below because host-GC Wasm (`moonbit-wasm-gc` ~369 B) vs linear-memory runtime bundling is structural and should not obscure execution-speed gaps.
 
 <details>
 <summary>Separated `tky-wasm-jspi` runtime rows (9 items)</summary>
 
 | Suite | Workload | `tky-wasm-jspi` ms | Fastest Wasm Peer | Peer ms | Ratio |
 | --- | --- | ---: | --- | ---: | ---: |
-| suite-core | w4_effect_handlers | 26.09 | `blood-wasm` | 2.63 | 9.92x |
-| suite-std | collections_core | 41.53 | `blood-wasm` | 4.58 | 9.07x |
-| suite-core | w5_simd_math | 30.72 | `blood-wasm` | 5.47 | 5.62x |
-| suite-mono | mono_generic_hof_pipeline | 33.20 | `blood-wasm` | 8.38 | 3.96x |
-| suite-mono | mono_aos_struct_scan | 43.32 | `blood-wasm` | 13.00 | 3.33x |
-| suite-core | w3_buffer_scan | 34.95 | `moonbit-wasm-gc` | 11.40 | 3.07x |
-| suite-mono | mono_narrow_array_i8_f32 | 42.98 | `blood-wasm` | 15.00 | 2.87x |
-| suite-core | w2_adt_memory | 44.05 | `blood-wasm` | 15.38 | 2.86x |
-| suite-mono | mono_generic_container_sort | 46.76 | `blood-wasm` | 24.09 | 1.94x |
+| suite-core | w4_effect_handlers | 26.88 | `blood-wasm` | 2.76 | 9.74x |
+| suite-std | collections_core | 39.46 | `blood-wasm` | 4.63 | 8.52x |
+| suite-core | w5_simd_math | 30.60 | `blood-wasm` | 5.79 | 5.28x |
+| suite-mono | mono_generic_hof_pipeline | 33.97 | `blood-wasm` | 7.85 | 4.33x |
+| suite-mono | mono_aos_struct_scan | 46.11 | `blood-wasm` | 12.98 | 3.55x |
+| suite-core | w3_buffer_scan | 35.49 | `moonbit-wasm-gc` | 11.53 | 3.08x |
+| suite-mono | mono_narrow_array_i8_f32 | 42.45 | `blood-wasm` | 14.79 | 2.87x |
+| suite-core | w2_adt_memory | 42.74 | `moonbit-wasm-gc` | 15.06 | 2.84x |
+| suite-mono | mono_generic_container_sort | 48.50 | `blood-wasm` | 24.03 | 2.02x |
 
 </details>
 
@@ -158,7 +158,7 @@ _Auto-generated from this run's JSON via `tky-bench charts`._
 
 | Check | Value |
 | --- | --- |
-| Staging directory | `/tmp/tky-bench-auto-20261231T002934Z-85d8d339` |
+| Staging directory | `/tmp/tky-bench-auto-20261231T091820Z-f438fb49` |
 | Exclusive lock path | `/tmp/tky-nixos-bench-exclusive.lock` |
 | Staging removed | `true` |
 | Remaining `/tmp/tky-bench-*` | (empty) |
@@ -170,604 +170,608 @@ _Auto-generated from this run's JSON via `tky-bench charts`._
 
 | Workload | Target | Cold Release ms | Warm Leaf ms | Warm Root ms | Cold Dev ms | Warm Leaf Dev ms | Check ms | Raw B | Stripped B | Zstd B | Gzip B | Brotli B | Check |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| minimal_hello | `tky-native` | 254.02 | - | - | 163.06 | - | - | 33,744 | 33,728 | - | - | - | ok |
-| minimal_hello | `tky-wasm-jspi` | 147.66 | - | - | - | - | - | 17,767 | - | 7,287 | 7,661 | 6,853 | ok |
-| minimal_hello | `tky-wasm-cm` | 138.97 | - | - | - | - | - | 32,666 | - | 11,529 | 12,087 | 10,812 | ok |
-| minimal_hello | `rust-native` | 1357.43 | - | - | 78.02 | - | - | 429,712 | 336,384 | - | - | - | ok |
-| minimal_hello | `go-native` | 1364.84 | - | - | 983.66 | - | - | 2,337,804 | 1,507,488 | - | - | - | ok |
-| minimal_hello | `moonbit-native` | 960.36 | - | - | 845.42 | - | - | 304,376 | 174,576 | - | - | - | ok |
-| minimal_hello | `moonbit-wasm-gc` | 647.47 | - | - | - | - | - | 369 | - | 333 | 320 | 292 | ok |
-| minimal_hello | `blood-native` | 199.24 | - | - | 188.83 | - | - | 80,336 | 80,336 | - | - | - | ok |
-| minimal_hello | `blood-wasm` | 203.70 | - | - | - | - | - | 4,506 | - | 2,082 | 2,123 | 1,950 | ok |
-| dag_12pkg | `tky-native` | 314.42 | 92.86 | 54.75 | 228.18 | 62.20 | 112.32 | 73,520 | 73,504 | - | - | - | ok |
-| dag_12pkg | `rust-native` | 1477.93 | 1377.02 | - | - | - | - | 468,936 | 373,048 | - | - | - | ok |
-| dag_12pkg | `go-native` | 1393.67 | - | - | 997.14 | - | - | 2,433,484 | 1,568,928 | - | - | - | ok |
-| dag_12pkg | `moonbit-native` | 1368.07 | - | - | - | - | - | 345,864 | 211,568 | - | - | - | ok |
-| dag_12pkg | `moonbit-wasm-gc` | 715.06 | - | - | - | - | - | 14,069 | - | 6,162 | 6,557 | 5,866 | ok |
-| dag_12pkg | `blood-native` | 227.92 | - | - | - | - | - | 135,120 | 135,120 | - | - | - | ok |
-| dag_12pkg | `blood-wasm` | 274.62 | - | - | - | - | - | 45,353 | - | 13,937 | 15,297 | 12,875 | ok |
-| dag_65pkg | `tky-native` | 1254.88 | 319.92 | 282.38 | 848.52 | 303.47 | 904.94 | 946,064 | 946,048 | - | - | - | ok |
-| dag_65pkg | `rust-native` | 1768.81 | 1506.07 | - | - | - | - | 1,367,992 | 1,267,752 | - | - | - | ok |
-| dag_65pkg | `go-native` | 1485.66 | - | - | 1089.00 | - | - | 2,797,423 | 1,872,032 | - | - | - | ok |
-| dag_65pkg | `moonbit-native` | 7128.36 | - | - | - | - | - | 1,728,544 | 1,595,888 | - | - | - | ok |
-| dag_65pkg | `moonbit-wasm-gc` | 838.32 | - | - | - | - | - | 110,183 | - | 22,685 | 32,363 | 14,832 | ok |
-| dag_65pkg | `blood-native` | 572.96 | - | - | - | - | - | 294,928 | 294,928 | - | - | - | ok |
-| dag_65pkg | `blood-wasm` | 613.47 | - | - | - | - | - | 209,876 | - | 26,461 | 38,408 | 21,503 | ok |
+| minimal_hello | `tky-native` | 259.09 | - | - | 146.29 | - | - | 34,600 | 34,584 | - | - | - | ok |
+| minimal_hello | `tky-wasm-jspi` | 151.23 | - | - | - | - | - | 17,905 | - | 7,394 | 7,770 | 7,007 | ok |
+| minimal_hello | `tky-wasm-cm` | 140.59 | - | - | - | - | - | 32,863 | - | 11,673 | 12,246 | 10,926 | ok |
+| minimal_hello | `rust-native` | 1357.52 | - | - | 63.14 | - | - | 430,280 | 336,944 | - | - | - | ok |
+| minimal_hello | `go-native` | 1382.61 | - | - | 997.34 | - | - | 2,337,804 | 1,507,488 | - | - | - | ok |
+| minimal_hello | `moonbit-native` | 967.66 | - | - | 796.00 | - | - | 304,376 | 174,576 | - | - | - | ok |
+| minimal_hello | `moonbit-wasm-gc` | 650.58 | - | - | - | - | - | 369 | - | 333 | 320 | 292 | ok |
+| minimal_hello | `blood-native` | 627.88 | - | - | 228.20 | - | - | 99,656 | 99,648 | - | - | - | ok |
+| minimal_hello | `blood-wasm` | 3321.60 | - | - | - | - | - | 2,974 | - | 1,550 | 1,576 | 1,462 | ok |
+| dag_12pkg | `tky-native` | 325.50 | 93.84 | 54.91 | 235.10 | 63.65 | 73.16 | 75,192 | 75,176 | - | - | - | ok |
+| dag_12pkg | `rust-native` | 1462.95 | 1362.20 | - | - | - | - | 469,496 | 373,608 | - | - | - | ok |
+| dag_12pkg | `go-native` | 1402.95 | - | - | 995.80 | - | - | 2,433,484 | 1,568,928 | - | - | - | ok |
+| dag_12pkg | `moonbit-native` | 1362.35 | - | - | - | - | - | 345,864 | 211,568 | - | - | - | ok |
+| dag_12pkg | `moonbit-wasm-gc` | 729.09 | - | - | - | - | - | 14,069 | - | 6,162 | 6,557 | 5,866 | ok |
+| dag_12pkg | `blood-native` | 741.47 | - | - | - | - | - | 163,136 | 163,128 | - | - | - | ok |
+| dag_12pkg | `blood-wasm` | 3403.81 | - | - | - | - | - | 52,093 | - | 15,308 | 17,033 | 14,287 | ok |
+| dag_65pkg | `tky-native` | 1256.30 | 313.69 | 281.48 | 862.72 | 301.41 | 589.27 | 947,832 | 947,816 | - | - | - | ok |
+| dag_65pkg | `rust-native` | 1763.66 | 1495.16 | - | - | - | - | 1,368,560 | 1,268,312 | - | - | - | ok |
+| dag_65pkg | `go-native` | 1565.40 | - | - | 1083.96 | - | - | 2,797,423 | 1,872,032 | - | - | - | ok |
+| dag_65pkg | `moonbit-native` | 7240.72 | - | - | - | - | - | 1,728,544 | 1,595,888 | - | - | - | ok |
+| dag_65pkg | `moonbit-wasm-gc` | 844.92 | - | - | - | - | - | 110,183 | - | 22,685 | 32,363 | 14,832 | ok |
+| dag_65pkg | `blood-native` | 1317.64 | - | - | - | - | - | 318,912 | 318,904 | - | - | - | ok |
+| dag_65pkg | `blood-wasm` | 3967.96 | - | - | - | - | - | 185,140 | - | 29,145 | 38,901 | 21,868 | ok |
 
 ## Basic CLI Commands (fmt / check / test / prove)
 
 | Workload | Command | Target | Invocation | Cold ms | Warm ms | Check | Note |
 | --- | --- | --- | --- | ---: | ---: | --- | --- |
-| dag_12pkg | `fmt` | `tky-native` | `tky fmt --check` | 6.27 | 5.11 | ok |  |
-| dag_12pkg | `check` | `tky-native` | `tky check` | 112.11 | 4.35 | ok |  |
-| dag_12pkg | `test` | `tky-native` | `tky test` | 414.68 | 11.13 | ok |  |
-| dag_12pkg | `prove` | `tky-native` | `tky prove --no-sync` | 34.96 | 34.77 | ok |  |
-| dag_12pkg | `fmt` | `go-native` | `gofmt -l .` | 2.57 | 1.86 | ok |  |
-| dag_12pkg | `check` | `go-native` | `go vet ./...` | 1652.79 | 21.63 | ok |  |
-| dag_12pkg | `test` | `go-native` | `go test -count=1 / go test` | 771.06 | 67.74 | ok |  |
-| dag_12pkg | `check` | `rust-native` | `cargo check` | 135.25 | 11.34 | ok |  |
-| dag_12pkg | `test` | `rust-native` | `cargo test` | 321.85 | 95.41 | ok |  |
-| dag_12pkg | `fmt` | `moonbit-native` | `moon fmt --check` | 16.90 | 2.33 | ok |  |
-| dag_12pkg | `check` | `moonbit-native` | `moon check` | 595.22 | 24.35 | ok |  |
-| dag_12pkg | `test` | `moonbit-native` | `moon test --target native` | 1210.02 | 66.55 | ok |  |
-| dag_12pkg | `check` | `blood-native` | `blood check` | 114.87 | 2.69 | ok |  |
-| dag_12pkg | `test` | `blood-native` | `blood test` | 244.64 | 131.69 | ok |  |
-| dag_12pkg | `prove` | `blood-native` | `blood profile p11_app.main --prove` | 688.30 | 660.42 | ok |  |
-| dag_12pkg | `test` | `js-node` | `node --test` | 64.65 | 62.56 | ok |  |
-| dag_65pkg | `fmt` | `tky-native` | `tky fmt --check` | 31.34 | 30.62 | ok |  |
-| dag_65pkg | `check` | `tky-native` | `tky check` | 904.07 | 5.82 | ok |  |
-| dag_65pkg | `test` | `tky-native` | `tky test` | 1324.71 | 9.74 | ok |  |
-| dag_65pkg | `prove` | `tky-native` | `tky prove --no-sync` | 551.14 | 552.41 | ok |  |
-| dag_65pkg | `fmt` | `go-native` | `gofmt -l .` | 9.56 | 8.03 | ok |  |
-| dag_65pkg | `check` | `go-native` | `go vet ./...` | 1799.24 | 31.02 | ok |  |
-| dag_65pkg | `test` | `go-native` | `go test -count=1 / go test` | 799.48 | 78.89 | ok |  |
-| dag_65pkg | `check` | `rust-native` | `cargo check` | 169.75 | 17.06 | ok |  |
-| dag_65pkg | `test` | `rust-native` | `cargo test` | 1313.37 | 473.47 | ok |  |
-| dag_65pkg | `fmt` | `moonbit-native` | `moon fmt --check` | 83.38 | 4.26 | ok |  |
-| dag_65pkg | `check` | `moonbit-native` | `moon check` | 742.25 | 51.11 | ok |  |
-| dag_65pkg | `test` | `moonbit-native` | `moon test --target native` | 3049.78 | 142.55 | ok |  |
-| dag_65pkg | `check` | `blood-native` | `blood check` | 308.09 | 3.67 | ok |  |
-| dag_65pkg | `test` | `blood-native` | `blood test` | 563.33 | 234.70 | ok |  |
-| dag_65pkg | `prove` | `blood-native` | `blood profile p64_app.main --prove` | 1291.08 | 1209.77 | ok |  |
-| dag_65pkg | `test` | `js-node` | `node --test` | 68.36 | 66.16 | ok |  |
+| dag_12pkg | `fmt` | `tky-native` | `tky fmt --check` | 6.45 | 5.75 | ok |  |
+| dag_12pkg | `check` | `tky-native` | `tky check` | 73.37 | 4.57 | ok |  |
+| dag_12pkg | `test` | `tky-native` | `tky test` | 250.43 | 9.40 | ok |  |
+| dag_12pkg | `prove` | `tky-native` | `tky prove --no-sync` | 35.89 | 35.99 | ok |  |
+| dag_12pkg | `fmt` | `go-native` | `gofmt -l .` | 2.21 | 1.89 | ok |  |
+| dag_12pkg | `check` | `go-native` | `go vet ./...` | 1662.50 | 23.09 | ok |  |
+| dag_12pkg | `test` | `go-native` | `go test -count=1 / go test` | 783.35 | 68.97 | ok |  |
+| dag_12pkg | `check` | `rust-native` | `cargo check` | 138.54 | 11.85 | ok |  |
+| dag_12pkg | `test` | `rust-native` | `cargo test` | 302.18 | 98.51 | ok |  |
+| dag_12pkg | `fmt` | `moonbit-native` | `moon fmt --check` | 17.77 | 2.47 | ok |  |
+| dag_12pkg | `check` | `moonbit-native` | `moon check` | 597.96 | 24.84 | ok |  |
+| dag_12pkg | `test` | `moonbit-native` | `moon test --target native` | 1206.77 | 67.61 | ok |  |
+| dag_12pkg | `check` | `blood-native` | `blood check` | 38.84 | 3.12 | ok |  |
+| dag_12pkg | `test` | `blood-native` | `blood test` | 313.06 | 84.98 | ok |  |
+| dag_12pkg | `prove` | `blood-native` | `blood profile p11_app.main --prove` | 114.05 | 106.94 | ok |  |
+| dag_12pkg | `test` | `js-node` | `node --test` | 66.69 | 63.52 | ok |  |
+| dag_65pkg | `fmt` | `tky-native` | `tky fmt --check` | 34.95 | 33.32 | ok |  |
+| dag_65pkg | `check` | `tky-native` | `tky check` | 584.39 | 5.77 | ok |  |
+| dag_65pkg | `test` | `tky-native` | `tky test` | 1097.45 | 8.67 | ok |  |
+| dag_65pkg | `prove` | `tky-native` | `tky prove --no-sync` | 617.98 | 577.81 | ok |  |
+| dag_65pkg | `fmt` | `go-native` | `gofmt -l .` | 8.59 | 8.84 | ok |  |
+| dag_65pkg | `check` | `go-native` | `go vet ./...` | 1800.77 | 31.14 | ok |  |
+| dag_65pkg | `test` | `go-native` | `go test -count=1 / go test` | 812.95 | 80.77 | ok |  |
+| dag_65pkg | `check` | `rust-native` | `cargo check` | 174.77 | 16.89 | ok |  |
+| dag_65pkg | `test` | `rust-native` | `cargo test` | 1220.74 | 478.92 | ok |  |
+| dag_65pkg | `fmt` | `moonbit-native` | `moon fmt --check` | 84.25 | 4.39 | ok |  |
+| dag_65pkg | `check` | `moonbit-native` | `moon check` | 755.89 | 52.75 | ok |  |
+| dag_65pkg | `test` | `moonbit-native` | `moon test --target native` | 3073.12 | 143.26 | ok |  |
+| dag_65pkg | `check` | `blood-native` | `blood check` | 244.70 | 3.87 | ok |  |
+| dag_65pkg | `test` | `blood-native` | `blood test` | 787.14 | 114.61 | ok |  |
+| dag_65pkg | `prove` | `blood-native` | `blood profile p64_app.main --prove` | 290.87 | 288.34 | ok |  |
+| dag_65pkg | `test` | `js-node` | `node --test` | 71.23 | 65.94 | ok |  |
 
 ## Representative --dev vs --release Runtime Overhead
 
 | Suite | Workload | Target | Release ms | Dev ms | Dev/Release |
 | --- | --- | --- | ---: | ---: | ---: |
-| suite-core | w1_pure_cpu | `tky-native` | 99.29 | 132.13 | 1.33x |
-| suite-core | w1_pure_cpu | `rust-native` | 81.84 | 154.97 | 1.89x |
-| suite-core | w1_pure_cpu | `go-native` | 132.47 | 153.43 | 1.16x |
-| suite-core | w1_pure_cpu | `moonbit-native` | 81.66 | 129.92 | 1.59x |
-| suite-core | w1_pure_cpu | `blood-native` | 124.65 | 157.39 | 1.26x |
-| suite-core | w2_adt_memory | `tky-native` | 13.44 | 15.06 | 1.12x |
-| suite-core | w2_adt_memory | `rust-native` | 11.30 | 17.73 | 1.57x |
-| suite-core | w2_adt_memory | `go-native` | 8.88 | 14.21 | 1.60x |
-| suite-core | w2_adt_memory | `moonbit-native` | 14.64 | 16.40 | 1.12x |
-| suite-core | w2_adt_memory | `blood-native` | 11.52 | 14.44 | 1.25x |
-| suite-std | collections_core | `tky-native` | 5.19 | 15.78 | 3.04x |
-| suite-std | collections_core | `rust-native` | 4.49 | 10.09 | 2.25x |
-| suite-std | collections_core | `go-native` | 3.47 | 4.98 | 1.44x |
-| suite-std | collections_core | `moonbit-native` | 3.83 | 6.83 | 1.78x |
-| suite-std | collections_core | `blood-native` | 2.24 | 5.63 | 2.51x |
+| suite-core | w1_pure_cpu | `tky-native` | 100.05 | 140.62 | 1.41x |
+| suite-core | w1_pure_cpu | `rust-native` | 82.34 | 156.15 | 1.90x |
+| suite-core | w1_pure_cpu | `go-native` | 135.58 | 149.03 | 1.10x |
+| suite-core | w1_pure_cpu | `moonbit-native` | 81.91 | 130.78 | 1.60x |
+| suite-core | w1_pure_cpu | `blood-native` | 124.81 | 154.92 | 1.24x |
+| suite-core | w2_adt_memory | `tky-native` | 11.48 | 12.05 | 1.05x |
+| suite-core | w2_adt_memory | `rust-native` | 10.35 | 17.84 | 1.72x |
+| suite-core | w2_adt_memory | `go-native` | 8.71 | 14.29 | 1.64x |
+| suite-core | w2_adt_memory | `moonbit-native` | 15.74 | 16.96 | 1.08x |
+| suite-core | w2_adt_memory | `blood-native` | 12.03 | 13.57 | 1.13x |
+| suite-std | collections_core | `tky-native` | 5.11 | 15.23 | 2.98x |
+| suite-std | collections_core | `rust-native` | 4.48 | 9.63 | 2.15x |
+| suite-std | collections_core | `go-native` | 3.47 | 4.74 | 1.37x |
+| suite-std | collections_core | `moonbit-native` | 3.79 | 6.61 | 1.74x |
+| suite-std | collections_core | `blood-native` | 2.14 | 5.29 | 2.47x |
 
 ## Runtime & Competitor Ratios
 
 | Suite | Workload | Target | Profile | Runtime | Median ms | Min ms | P95 ms | Max ms | `tky/go` | `tky/mbt` | `tky/blood` | `tky/rust` | `tky/js` | `tky/nsh` | Compile ms | Peak RSS KiB | Peak RSS MiB | Live Allocs |
 | --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| suite-core | w1_pure_cpu | `tky-native` | release | native | 99.29 | 98.99 | 104.45 | 105.58 | 0.75x | 1.22x | 0.80x | 1.21x | 0.37x | - | 714.10 | 2352.00 | 2.30 | 0 |
-| suite-core | w1_pure_cpu | `tky-wasm-cm` | release | wasmtime | 127.68 | 126.41 | 132.12 | 132.57 | - | 0.82x | 0.78x | - | - | - | 581.16 | 20568.00 | 20.09 | - |
-| suite-core | w1_pure_cpu | `tky-wasm-jspi` | release | node-jspi | 153.23 | 152.91 | 155.21 | 155.65 | - | 0.99x | 0.94x | - | - | - | 554.16 | 65240.00 | 63.71 | - |
-| suite-core | w1_pure_cpu | `moonbit-wasm-gc` | release | wasmtime-gc | 155.04 | 154.24 | 155.42 | 155.47 | - | - | - | - | - | - | 664.29 | 17820.00 | 17.40 | - |
-| suite-core | w1_pure_cpu | `blood-wasm` | release | wasmtime-wasip1 | 162.70 | 159.59 | 163.81 | 164.05 | - | - | - | - | - | - | 218.60 | 18592.00 | 18.16 | - |
-| suite-core | w1_pure_cpu | `rust-native` | release | native | 81.84 | 81.68 | 81.97 | 81.99 | - | - | - | - | - | - | 10.52 | 2216.00 | 2.16 | - |
-| suite-core | w1_pure_cpu | `go-native` | release | native | 132.47 | 130.45 | 134.67 | 135.00 | - | - | - | - | - | - | 38.58 | 2136.00 | 2.09 | - |
-| suite-core | w1_pure_cpu | `moonbit-native` | release | native | 81.66 | 81.45 | 82.06 | 82.16 | - | - | - | - | - | - | 1143.20 | 2188.00 | 2.14 | - |
-| suite-core | w1_pure_cpu | `blood-native` | release | native | 124.65 | 124.41 | 125.75 | 125.96 | - | - | - | - | - | - | 72.28 | 1860.00 | 1.82 | - |
-| suite-core | w1_pure_cpu | `js-node` | release | node-v8 | 264.92 | 263.80 | 266.73 | 267.12 | - | - | - | - | - | - | - | 66912.00 | 65.34 | - |
-| suite-core | w2_adt_memory | `tky-native` | release | native | 13.44 | 13.32 | 15.01 | 15.04 | 1.51x | 0.92x | 1.17x | 1.19x | 0.22x | - | 714.10 | 23184.00 | 22.64 | 0 |
-| suite-core | w2_adt_memory | `tky-wasm-cm` | release | wasmtime | 15.18 | 13.91 | 16.81 | 16.84 | - | 0.68x | 0.99x | - | - | - | 581.16 | 38956.00 | 38.04 | - |
-| suite-core | w2_adt_memory | `tky-wasm-jspi` | release | node-jspi | 44.05 | 42.09 | 45.19 | 45.21 | - | 1.97x | 2.86x | - | - | - | 554.16 | 84404.00 | 82.43 | - |
-| suite-core | w2_adt_memory | `moonbit-wasm-gc` | release | wasmtime-gc | 22.36 | 22.01 | 23.16 | 23.22 | - | - | - | - | - | - | 664.29 | 45548.00 | 44.48 | - |
-| suite-core | w2_adt_memory | `blood-wasm` | release | wasmtime-wasip1 | 15.38 | 14.13 | 16.56 | 16.85 | - | - | - | - | - | - | 820.88 | 30872.00 | 30.15 | - |
-| suite-core | w2_adt_memory | `rust-native` | release | native | 11.30 | 10.88 | 11.39 | 11.40 | - | - | - | - | - | - | 10.52 | 14488.00 | 14.15 | - |
-| suite-core | w2_adt_memory | `go-native` | release | native | 8.88 | 8.74 | 8.98 | 9.00 | - | - | - | - | - | - | 38.58 | 12632.00 | 12.34 | - |
-| suite-core | w2_adt_memory | `moonbit-native` | release | native | 14.64 | 11.85 | 16.08 | 16.33 | - | - | - | - | - | - | 1143.20 | 20684.00 | 20.20 | - |
-| suite-core | w2_adt_memory | `blood-native` | release | native | 11.52 | 9.93 | 11.88 | 11.92 | - | - | - | - | - | - | 72.28 | 14404.00 | 14.07 | - |
-| suite-core | w2_adt_memory | `js-node` | release | node-v8 | 61.81 | 59.98 | 64.99 | 65.64 | - | - | - | - | - | - | - | 106732.00 | 104.23 | - |
-| suite-core | w3_buffer_scan | `tky-native` | release | native | 7.74 | 7.61 | 8.65 | 8.76 | 0.96x | 1.06x | 1.13x | 1.01x | 0.14x | - | 714.10 | 9984.00 | 9.75 | 0 |
-| suite-core | w3_buffer_scan | `tky-wasm-cm` | release | wasmtime | 10.38 | 10.01 | 10.75 | 10.79 | - | 0.91x | 0.77x | - | - | - | 581.16 | 28328.00 | 27.66 | - |
-| suite-core | w3_buffer_scan | `tky-wasm-jspi` | release | node-jspi | 34.95 | 34.68 | 37.37 | 37.72 | - | 3.07x | 2.59x | - | - | - | 554.16 | 72652.00 | 70.95 | - |
-| suite-core | w3_buffer_scan | `moonbit-wasm-gc` | release | wasmtime-gc | 11.40 | 10.94 | 12.06 | 12.17 | - | - | - | - | - | - | 664.29 | 25208.00 | 24.62 | - |
-| suite-core | w3_buffer_scan | `blood-wasm` | release | wasmtime-wasip1 | 13.52 | 13.27 | 13.59 | 13.61 | - | - | - | - | - | - | 833.70 | 26040.00 | 25.43 | - |
-| suite-core | w3_buffer_scan | `rust-native` | release | native | 7.63 | 7.26 | 7.71 | 7.72 | - | - | - | - | - | - | 10.52 | 9884.00 | 9.65 | - |
-| suite-core | w3_buffer_scan | `go-native` | release | native | 8.03 | 7.77 | 8.25 | 8.29 | - | - | - | - | - | - | 38.58 | 10328.00 | 10.09 | - |
-| suite-core | w3_buffer_scan | `moonbit-native` | release | native | 7.30 | 7.07 | 7.75 | 7.80 | - | - | - | - | - | - | 1143.20 | 9792.00 | 9.56 | - |
-| suite-core | w3_buffer_scan | `blood-native` | release | native | 6.85 | 6.83 | 7.82 | 7.84 | - | - | - | - | - | - | 72.28 | 9604.00 | 9.38 | - |
-| suite-core | w3_buffer_scan | `js-node` | release | node-v8 | 54.99 | 54.59 | 55.47 | 55.54 | - | - | - | - | - | - | - | 76020.00 | 74.24 | - |
-| suite-core | w4_effect_handlers | `tky-native` | release | native | 1.13 | 1.08 | 1.69 | 1.82 | 0.83x | 1.01x | 1.02x | 1.01x | 0.04x | - | 714.10 | 2484.00 | 2.43 | 0 |
-| suite-core | w4_effect_handlers | `tky-wasm-cm` | release | wasmtime | 3.30 | 3.00 | 3.56 | 3.58 | - | 1.07x | 1.25x | - | - | - | 581.16 | 20560.00 | 20.08 | - |
-| suite-core | w4_effect_handlers | `tky-wasm-jspi` | release | node-jspi | 26.09 | 25.50 | 30.14 | 30.79 | - | 8.44x | 9.92x | - | - | - | 554.16 | 63640.00 | 62.15 | - |
-| suite-core | w4_effect_handlers | `moonbit-wasm-gc` | release | wasmtime-gc | 3.09 | 2.53 | 3.32 | 3.37 | - | - | - | - | - | - | 664.29 | 17748.00 | 17.33 | - |
-| suite-core | w4_effect_handlers | `blood-wasm` | release | wasmtime-wasip1 | 2.63 | 2.50 | 2.94 | 2.95 | - | - | - | - | - | - | 806.28 | 18448.00 | 18.02 | - |
-| suite-core | w4_effect_handlers | `rust-native` | release | native | 1.12 | 1.11 | 1.12 | 1.12 | - | - | - | - | - | - | 10.52 | 2240.00 | 2.19 | - |
-| suite-core | w4_effect_handlers | `go-native` | release | native | 1.36 | 1.35 | 1.41 | 1.42 | - | - | - | - | - | - | 38.58 | 2136.00 | 2.09 | - |
-| suite-core | w4_effect_handlers | `moonbit-native` | release | native | 1.12 | 1.05 | 1.28 | 1.29 | - | - | - | - | - | - | 1143.20 | 2188.00 | 2.14 | - |
-| suite-core | w4_effect_handlers | `blood-native` | release | native | 1.11 | 1.08 | 1.75 | 1.83 | - | - | - | - | - | - | 72.28 | 1860.00 | 1.82 | - |
-| suite-core | w4_effect_handlers | `js-node` | release | node-v8 | 28.55 | 28.04 | 29.32 | 29.45 | - | - | - | - | - | - | - | 61152.00 | 59.72 | - |
-| suite-core | w5_simd_math | `tky-native` | release | native | 3.64 | 3.55 | 4.31 | 4.48 | 0.95x | 1.04x | 1.27x | 0.97x | 0.09x | - | 714.10 | 2356.00 | 2.30 | 0 |
-| suite-core | w5_simd_math | `tky-wasm-cm` | release | wasmtime | 6.70 | 6.18 | 6.91 | 6.94 | - | 1.11x | 1.22x | - | - | - | 581.16 | 20168.00 | 19.70 | - |
-| suite-core | w5_simd_math | `tky-wasm-jspi` | release | node-jspi | 30.72 | 29.41 | 30.85 | 30.86 | - | 5.10x | 5.62x | - | - | - | 554.16 | 64940.00 | 63.42 | - |
-| suite-core | w5_simd_math | `moonbit-wasm-gc` | release | wasmtime-gc | 6.02 | 5.31 | 6.25 | 6.28 | - | - | - | - | - | - | 664.29 | 17612.00 | 17.20 | - |
-| suite-core | w5_simd_math | `blood-wasm` | release | wasmtime-wasip1 | 5.47 | 5.20 | 5.81 | 5.84 | - | - | - | - | - | - | 810.26 | 18648.00 | 18.21 | - |
-| suite-core | w5_simd_math | `rust-native` | release | native | 3.75 | 3.64 | 3.86 | 3.87 | - | - | - | - | - | - | 10.52 | 2232.00 | 2.18 | - |
-| suite-core | w5_simd_math | `go-native` | release | native | 3.85 | 3.82 | 3.91 | 3.92 | - | - | - | - | - | - | 38.58 | 2136.00 | 2.09 | - |
-| suite-core | w5_simd_math | `moonbit-native` | release | native | 3.50 | 3.47 | 3.57 | 3.58 | - | - | - | - | - | - | 1143.20 | 2156.00 | 2.11 | - |
-| suite-core | w5_simd_math | `blood-native` | release | native | 2.87 | 2.82 | 3.75 | 3.79 | - | - | - | - | - | - | 72.28 | 1860.00 | 1.82 | - |
-| suite-core | w5_simd_math | `js-node` | release | node-v8 | 39.35 | 38.26 | 39.90 | 39.93 | - | - | - | - | - | - | - | 69148.00 | 67.53 | - |
-| suite-core | w1_pure_cpu__dev | `tky-native` | dev | native | 132.13 | 132.00 | 132.99 | 133.02 | 0.86x | 1.02x | 0.84x | 0.85x | - | - | 498.24 | 2340.00 | 2.29 | 0 |
-| suite-core | w1_pure_cpu__dev | `rust-native` | dev | native | 154.97 | 154.32 | 156.44 | 156.62 | - | - | - | - | - | - | 10.41 | 2200.00 | 2.15 | - |
-| suite-core | w1_pure_cpu__dev | `go-native` | dev | native | 153.43 | 149.22 | 156.31 | 156.83 | - | - | - | - | - | - | 50.72 | 2264.00 | 2.21 | - |
-| suite-core | w1_pure_cpu__dev | `moonbit-native` | dev | native | 129.92 | 129.29 | 138.14 | 139.97 | - | - | - | - | - | - | 826.91 | 2380.00 | 2.32 | - |
-| suite-core | w1_pure_cpu__dev | `blood-native` | dev | native | 157.39 | 152.63 | 158.83 | 159.02 | - | - | - | - | - | - | 73.09 | 2292.00 | 2.24 | - |
-| suite-core | w2_adt_memory__dev | `tky-native` | dev | native | 15.06 | 11.74 | 16.33 | 16.54 | 1.06x | 0.92x | 1.04x | 0.85x | - | - | 498.24 | 23260.00 | 22.71 | 0 |
-| suite-core | w2_adt_memory__dev | `rust-native` | dev | native | 17.73 | 16.82 | 18.20 | 18.29 | - | - | - | - | - | - | 10.81 | 14632.00 | 14.29 | - |
-| suite-core | w2_adt_memory__dev | `go-native` | dev | native | 14.21 | 13.84 | 14.40 | 14.41 | - | - | - | - | - | - | 15.29 | 12760.00 | 12.46 | - |
-| suite-core | w2_adt_memory__dev | `moonbit-native` | dev | native | 16.40 | 14.67 | 17.25 | 17.31 | - | - | - | - | - | - | 41.68 | 20704.00 | 20.22 | - |
-| suite-core | w2_adt_memory__dev | `blood-native` | dev | native | 14.44 | 13.30 | 14.97 | 15.00 | - | - | - | - | - | - | 3.35 | 14708.00 | 14.36 | - |
-| suite-mono | mono_aos_struct_scan | `tky-native` | release | native | 9.04 | 8.97 | 10.16 | 10.40 | 1.02x | 0.39x | 1.34x | 1.10x | 0.06x | - | 574.88 | 9576.00 | 9.35 | 0 |
-| suite-mono | mono_aos_struct_scan | `tky-wasm-cm` | release | wasmtime | 10.15 | 9.54 | 11.19 | 11.23 | - | 0.09x | 0.78x | - | - | - | 454.65 | 28212.00 | 27.55 | - |
-| suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` | release | node-jspi | 43.32 | 42.63 | 46.33 | 46.39 | - | 0.39x | 3.33x | - | - | - | 408.34 | 73424.00 | 71.70 | - |
-| suite-mono | mono_aos_struct_scan | `moonbit-wasm-gc` | release | wasmtime-gc | 110.92 | 109.51 | 112.67 | 113.01 | - | - | - | - | - | - | 679.19 | 50608.00 | 49.42 | - |
-| suite-mono | mono_aos_struct_scan | `blood-wasm` | release | wasmtime-wasip1 | 13.00 | 12.65 | 13.70 | 13.86 | - | - | - | - | - | - | 220.10 | 26228.00 | 25.61 | - |
-| suite-mono | mono_aos_struct_scan | `rust-native` | release | native | 8.20 | 8.10 | 8.35 | 8.38 | - | - | - | - | - | - | 10.82 | 9884.00 | 9.65 | - |
-| suite-mono | mono_aos_struct_scan | `go-native` | release | native | 8.82 | 8.41 | 9.14 | 9.16 | - | - | - | - | - | - | 38.97 | 10388.00 | 10.14 | - |
-| suite-mono | mono_aos_struct_scan | `moonbit-native` | release | native | 23.17 | 23.07 | 23.52 | 23.57 | - | - | - | - | - | - | 1188.84 | 15568.00 | 15.20 | - |
-| suite-mono | mono_aos_struct_scan | `blood-native` | release | native | 6.73 | 6.55 | 7.10 | 7.11 | - | - | - | - | - | - | 74.35 | 9616.00 | 9.39 | - |
-| suite-mono | mono_aos_struct_scan | `js-node` | release | node-v8 | 140.12 | 139.12 | 163.19 | 166.57 | - | - | - | - | - | - | - | 278664.00 | 272.13 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `tky-native` | release | native | 12.38 | 11.82 | 13.20 | 13.39 | 0.84x | 0.88x | 1.17x | 0.92x | 0.16x | - | 574.88 | 9612.00 | 9.39 | 0 |
-| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` | release | wasmtime | 15.67 | 14.96 | 16.81 | 16.84 | - | 0.65x | 1.04x | - | - | - | 454.65 | 30220.00 | 29.51 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` | release | node-jspi | 42.98 | 41.10 | 44.22 | 44.51 | - | 1.78x | 2.87x | - | - | - | 408.34 | 75808.00 | 74.03 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `moonbit-wasm-gc` | release | wasmtime-gc | 24.14 | 23.10 | 25.58 | 25.90 | - | - | - | - | - | - | 679.19 | 27364.00 | 26.72 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `blood-wasm` | release | wasmtime-wasip1 | 15.00 | 14.20 | 15.07 | 15.08 | - | - | - | - | - | - | 800.21 | 26032.00 | 25.42 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `rust-native` | release | native | 13.52 | 13.16 | 13.77 | 13.83 | - | - | - | - | - | - | 10.82 | 11804.00 | 11.53 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `go-native` | release | native | 14.73 | 14.58 | 14.96 | 14.98 | - | - | - | - | - | - | 38.97 | 12308.00 | 12.02 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `moonbit-native` | release | native | 14.12 | 13.94 | 14.17 | 14.18 | - | - | - | - | - | - | 1188.84 | 9764.00 | 9.54 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `blood-native` | release | native | 10.57 | 9.99 | 11.30 | 11.33 | - | - | - | - | - | - | 74.35 | 9616.00 | 9.39 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `js-node` | release | node-v8 | 77.79 | 77.17 | 78.77 | 78.91 | - | - | - | - | - | - | - | 78296.00 | 76.46 | - |
-| suite-mono | mono_generic_hof_pipeline | `tky-native` | release | native | 5.14 | 4.76 | 5.92 | 6.11 | 0.99x | 0.56x | 1.18x | 1.05x | 0.07x | - | 574.88 | 8988.00 | 8.78 | 0 |
-| suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` | release | wasmtime | 7.84 | 7.13 | 8.84 | 8.84 | - | 0.30x | 0.94x | - | - | - | 454.65 | 29820.00 | 29.12 | - |
-| suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` | release | node-jspi | 33.20 | 31.81 | 35.46 | 36.00 | - | 1.25x | 3.96x | - | - | - | 408.34 | 75016.00 | 73.26 | - |
-| suite-mono | mono_generic_hof_pipeline | `moonbit-wasm-gc` | release | wasmtime-gc | 26.53 | 25.56 | 27.03 | 27.05 | - | - | - | - | - | - | 679.19 | 43272.00 | 42.26 | - |
-| suite-mono | mono_generic_hof_pipeline | `blood-wasm` | release | wasmtime-wasip1 | 8.38 | 7.87 | 8.54 | 8.55 | - | - | - | - | - | - | 822.54 | 26236.00 | 25.62 | - |
-| suite-mono | mono_generic_hof_pipeline | `rust-native` | release | native | 4.89 | 4.34 | 5.14 | 5.16 | - | - | - | - | - | - | 10.82 | 13980.00 | 13.65 | - |
-| suite-mono | mono_generic_hof_pipeline | `go-native` | release | native | 5.21 | 5.08 | 5.40 | 5.43 | - | - | - | - | - | - | 38.97 | 14740.00 | 14.39 | - |
-| suite-mono | mono_generic_hof_pipeline | `moonbit-native` | release | native | 9.14 | 8.93 | 9.49 | 9.50 | - | - | - | - | - | - | 1188.84 | 17528.00 | 17.12 | - |
-| suite-mono | mono_generic_hof_pipeline | `blood-native` | release | native | 4.37 | 3.78 | 5.05 | 5.08 | - | - | - | - | - | - | 74.35 | 9680.00 | 9.45 | - |
-| suite-mono | mono_generic_hof_pipeline | `js-node` | release | node-v8 | 68.66 | 68.10 | 69.10 | 69.21 | - | - | - | - | - | - | - | 132232.00 | 129.13 | - |
-| suite-mono | mono_generic_container_sort | `tky-native` | release | native | 14.84 | 14.31 | 15.34 | 15.44 | 0.96x | 0.69x | 0.93x | 1.25x | 0.17x | - | 574.88 | 6376.00 | 6.23 | 0 |
-| suite-mono | mono_generic_container_sort | `tky-wasm-cm` | release | wasmtime | 23.04 | 22.96 | 24.17 | 24.24 | - | 0.35x | 0.96x | - | - | - | 454.65 | 25092.00 | 24.50 | - |
-| suite-mono | mono_generic_container_sort | `tky-wasm-jspi` | release | node-jspi | 46.76 | 46.44 | 49.75 | 50.28 | - | 0.71x | 1.94x | - | - | - | 408.34 | 70380.00 | 68.73 | - |
-| suite-mono | mono_generic_container_sort | `moonbit-wasm-gc` | release | wasmtime-gc | 66.09 | 65.20 | 66.59 | 66.61 | - | - | - | - | - | - | 679.19 | 31876.00 | 31.13 | - |
-| suite-mono | mono_generic_container_sort | `blood-wasm` | release | wasmtime-wasip1 | 24.09 | 23.43 | 24.44 | 24.52 | - | - | - | - | - | - | 829.55 | 22704.00 | 22.17 | - |
-| suite-mono | mono_generic_container_sort | `rust-native` | release | native | 11.83 | 11.76 | 11.88 | 11.89 | - | - | - | - | - | - | 10.82 | 6684.00 | 6.53 | - |
-| suite-mono | mono_generic_container_sort | `go-native` | release | native | 15.53 | 15.23 | 15.67 | 15.69 | - | - | - | - | - | - | 38.97 | 7188.00 | 7.02 | - |
-| suite-mono | mono_generic_container_sort | `moonbit-native` | release | native | 21.49 | 21.13 | 21.62 | 21.63 | - | - | - | - | - | - | 1188.84 | 8148.00 | 7.96 | - |
-| suite-mono | mono_generic_container_sort | `blood-native` | release | native | 16.03 | 15.86 | 16.95 | 16.96 | - | - | - | - | - | - | 74.35 | 6608.00 | 6.45 | - |
-| suite-mono | mono_generic_container_sort | `js-node` | release | node-v8 | 88.82 | 85.82 | 90.97 | 91.00 | - | - | - | - | - | - | - | 106276.00 | 103.79 | - |
-| suite-parallel | fiber_spawn_join | `tky-native` | release | native | 3.45 | 3.14 | 3.47 | 3.47 | 1.19x | - | 1.21x | 0.93x | - | - | 2271.71 | 7868.00 | 7.68 | 0 |
-| suite-parallel | fiber_spawn_join | `rust-native` | release | native | 3.72 | 3.64 | 3.81 | 3.82 | - | - | - | - | - | - | 16.47 | 5688.00 | 5.55 | - |
-| suite-parallel | fiber_spawn_join | `go-native` | release | native | 2.90 | 2.85 | 2.97 | 2.97 | - | - | - | - | - | - | 39.02 | 5084.00 | 4.96 | - |
-| suite-parallel | fiber_spawn_join | `blood-native` | release | native | 2.86 | 2.74 | 3.14 | 3.16 | - | - | - | - | - | - | 118.52 | 3712.00 | 3.63 | - |
-| suite-parallel | parallel_map_chunked | `tky-native` | release | native | 2.62 | 2.55 | 3.07 | 3.09 | 0.95x | - | 0.99x | 1.03x | - | - | 2271.71 | 3132.00 | 3.06 | 0 |
-| suite-parallel | parallel_map_chunked | `rust-native` | release | native | 2.55 | 2.51 | 2.62 | 2.62 | - | - | - | - | - | - | 16.47 | 3436.00 | 3.36 | - |
-| suite-parallel | parallel_map_chunked | `go-native` | release | native | 2.76 | 2.74 | 3.40 | 3.54 | - | - | - | - | - | - | 39.02 | 2652.00 | 2.59 | - |
-| suite-parallel | parallel_map_chunked | `blood-native` | release | native | 2.65 | 2.47 | 3.42 | 3.45 | - | - | - | - | - | - | 118.52 | 2816.00 | 2.75 | - |
-| suite-parallel | work_stealing_scale | `tky-native` | release | native | 3.21 | 3.19 | 3.26 | 3.27 | 0.90x | - | 1.02x | 1.01x | - | - | 2271.71 | 3068.00 | 3.00 | 0 |
-| suite-parallel | work_stealing_scale | `rust-native` | release | native | 3.18 | 3.14 | 3.21 | 3.22 | - | - | - | - | - | - | 16.47 | 3100.00 | 3.03 | - |
-| suite-parallel | work_stealing_scale | `go-native` | release | native | 3.56 | 3.53 | 3.57 | 3.57 | - | - | - | - | - | - | 39.02 | 2780.00 | 2.71 | - |
-| suite-parallel | work_stealing_scale | `blood-native` | release | native | 3.16 | 3.12 | 3.19 | 3.20 | - | - | - | - | - | - | 118.52 | 2688.00 | 2.63 | - |
-| suite-parallel | rpc_pubsub | `tky-native` | release | native | 2.36 | 2.28 | 3.14 | 3.32 | 1.48x | - | 1.63x | 1.52x | 0.10x | - | 2271.71 | 2860.00 | 2.79 | 0 |
-| suite-parallel | rpc_pubsub | `rust-native` | release | native | 1.55 | 1.44 | 1.62 | 1.63 | - | - | - | - | - | - | 16.47 | 3296.00 | 3.22 | - |
-| suite-parallel | rpc_pubsub | `go-native` | release | native | 1.59 | 1.56 | 2.26 | 2.40 | - | - | - | - | - | - | 39.02 | 2268.00 | 2.21 | - |
-| suite-parallel | rpc_pubsub | `blood-native` | release | native | 1.45 | 1.40 | 1.98 | 2.00 | - | - | - | - | - | - | 118.52 | 2484.00 | 2.43 | - |
-| suite-parallel | rpc_pubsub | `js-node` | release | node-v8 | 24.02 | 23.24 | 24.50 | 24.54 | - | - | - | - | - | - | - | 59588.00 | 58.19 | - |
-| suite-std | collections_core | `tky-native` | release | native | 5.19 | 5.04 | 6.03 | 6.23 | 1.50x | 1.36x | 2.32x | 1.16x | 0.16x | - | 1968.27 | 4688.00 | 4.58 | 0 |
-| suite-std | collections_core | `tky-wasm-cm` | release | wasmtime | 9.38 | 8.93 | 10.61 | 10.63 | - | 0.65x | 2.05x | - | - | - | 1890.99 | 23828.00 | 23.27 | - |
-| suite-std | collections_core | `tky-wasm-jspi` | release | node-jspi | 41.53 | 39.74 | 43.18 | 43.43 | - | 2.88x | 9.07x | - | - | - | 1875.12 | 78556.00 | 76.71 | - |
-| suite-std | collections_core | `rust-native` | release | native | 4.49 | 3.49 | 4.93 | 4.96 | - | - | - | - | - | - | 11.58 | 3948.00 | 3.86 | - |
-| suite-std | collections_core | `go-native` | release | native | 3.47 | 3.35 | 3.56 | 3.56 | - | - | - | - | - | - | 38.32 | 4180.00 | 4.08 | - |
-| suite-std | collections_core | `moonbit-native` | release | native | 3.83 | 3.78 | 4.02 | 4.06 | - | - | - | - | - | - | 1169.13 | 4068.00 | 3.97 | - |
-| suite-std | collections_core | `moonbit-wasm-gc` | release | wasmtime-gc | 14.41 | 14.16 | 14.57 | 14.60 | - | - | - | - | - | - | 668.88 | 23700.00 | 23.14 | - |
-| suite-std | collections_core | `blood-native` | release | native | 2.24 | 2.21 | 2.56 | 2.63 | - | - | - | - | - | - | 233.67 | 2772.00 | 2.71 | - |
-| suite-std | collections_core | `blood-wasm` | release | wasmtime-wasip1 | 4.58 | 4.41 | 6.26 | 6.36 | - | - | - | - | - | - | 282.25 | 19464.00 | 19.01 | - |
-| suite-std | collections_core | `js-node` | release | node-v8 | 32.26 | 30.08 | 33.49 | 33.70 | - | - | - | - | - | - | - | 70344.00 | 68.70 | - |
-| suite-std | text_unicode_glob_regex | `tky-native` | release | native | 11.64 | 11.38 | 11.85 | 11.89 | 0.23x | - | - | 1.04x | 0.38x | - | 2226.10 | 2824.00 | 2.76 | 0 |
-| suite-std | text_unicode_glob_regex | `tky-wasm-cm` | release | wasmtime | 26.74 | 26.38 | 28.38 | 28.46 | - | - | - | - | - | - | 2170.49 | 21400.00 | 20.90 | - |
-| suite-std | text_unicode_glob_regex | `tky-wasm-jspi` | release | node-jspi | 52.42 | 51.52 | 56.03 | 56.04 | - | - | - | - | - | - | 2135.89 | 70120.00 | 68.48 | - |
-| suite-std | text_unicode_glob_regex | `rust-native` | release | native | 11.18 | 10.39 | 11.74 | 11.84 | - | - | - | - | - | - | 19.10 | 4040.00 | 3.95 | - |
-| suite-std | text_unicode_glob_regex | `go-native` | release | native | 50.31 | 50.07 | 52.24 | 52.52 | - | - | - | - | - | - | 43.03 | 2548.00 | 2.49 | - |
-| suite-std | text_unicode_glob_regex | `js-node` | release | node-v8 | 30.41 | 30.25 | 32.41 | 32.71 | - | - | - | - | - | - | - | 63672.00 | 62.18 | - |
-| suite-std | serde_schema_formats | `tky-native` | release | native | 21.29 | 20.96 | 22.13 | 22.33 | - | - | - | 1.28x | - | - | 2377.33 | 2520.00 | 2.46 | 0 |
-| suite-std | serde_schema_formats | `tky-wasm-cm` | release | wasmtime | 39.86 | 39.01 | 42.16 | 42.25 | - | - | - | - | - | - | 2223.45 | 21388.00 | 20.89 | - |
-| suite-std | serde_schema_formats | `tky-wasm-jspi` | release | node-jspi | 75.73 | 75.19 | 77.38 | 77.55 | - | - | - | - | - | - | 2218.03 | 77076.00 | 75.27 | - |
-| suite-std | serde_schema_formats | `rust-native` | release | native | 16.67 | 14.91 | 17.38 | 17.55 | - | - | - | - | - | - | 27.10 | 2688.00 | 2.63 | - |
-| suite-std | value_parsers | `tky-native` | release | native | 8.53 | 8.47 | 10.54 | 11.00 | 1.09x | 0.56x | - | 1.00x | 0.17x | - | 1678.38 | 2024.00 | 1.98 | 0 |
-| suite-std | value_parsers | `tky-wasm-cm` | release | wasmtime | 15.16 | 14.45 | 16.41 | 16.44 | - | 0.32x | - | - | - | - | 1569.67 | 20008.00 | 19.54 | - |
-| suite-std | value_parsers | `tky-wasm-jspi` | release | node-jspi | 39.26 | 38.78 | 42.12 | 42.73 | - | 0.82x | - | - | - | - | 1757.81 | 66352.00 | 64.80 | - |
-| suite-std | value_parsers | `rust-native` | release | native | 8.56 | 7.27 | 9.10 | 9.20 | - | - | - | - | - | - | 16.97 | 2240.00 | 2.19 | - |
-| suite-std | value_parsers | `go-native` | release | native | 7.84 | 7.65 | 7.99 | 7.99 | - | - | - | - | - | - | 41.13 | 7120.00 | 6.95 | - |
-| suite-std | value_parsers | `moonbit-native` | release | native | 15.35 | 15.22 | 15.83 | 15.88 | - | - | - | - | - | - | 1077.22 | 2156.00 | 2.11 | - |
-| suite-std | value_parsers | `moonbit-wasm-gc` | release | wasmtime-gc | 48.08 | 46.18 | 49.33 | 49.45 | - | - | - | - | - | - | 678.39 | 18056.00 | 17.63 | - |
-| suite-std | value_parsers | `js-node` | release | node-v8 | 49.73 | 45.75 | 51.91 | 51.93 | - | - | - | - | - | - | - | 68276.00 | 66.68 | - |
-| suite-std | crypto_compress | `tky-native` | release | native | 4.38 | 4.32 | 4.51 | 4.52 | - | - | - | 1.32x | - | - | 1556.09 | 5356.00 | 5.23 | 0 |
-| suite-std | crypto_compress | `rust-native` | release | native | 3.33 | 3.27 | 3.34 | 3.35 | - | - | - | - | - | - | 19.53 | 2712.00 | 2.65 | - |
-| suite-std | wasm_boundary_arena | `tky-native` | release | native | 2.29 | 2.23 | 3.87 | 4.26 | 0.90x | 1.00x | 1.00x | 1.00x | 0.08x | - | 529.89 | 2020.00 | 1.97 | 0 |
-| suite-std | wasm_boundary_arena | `tky-wasm-cm` | release | wasmtime | 4.29 | 4.26 | 4.75 | 4.85 | - | 0.81x | 1.11x | - | - | - | 438.76 | 20316.00 | 19.84 | - |
-| suite-std | wasm_boundary_arena | `rust-native` | release | native | 2.30 | 2.21 | 2.31 | 2.31 | - | - | - | - | - | - | 11.31 | 2208.00 | 2.16 | - |
-| suite-std | wasm_boundary_arena | `go-native` | release | native | 2.55 | 2.51 | 2.57 | 2.57 | - | - | - | - | - | - | 40.06 | 2120.00 | 2.07 | - |
-| suite-std | wasm_boundary_arena | `moonbit-native` | release | native | 2.30 | 2.27 | 2.39 | 2.40 | - | - | - | - | - | - | 1069.70 | 2176.00 | 2.13 | - |
-| suite-std | wasm_boundary_arena | `moonbit-wasm-gc` | release | wasmtime-gc | 5.32 | 5.19 | 5.41 | 5.41 | - | - | - | - | - | - | 662.20 | 17896.00 | 17.48 | - |
-| suite-std | wasm_boundary_arena | `blood-native` | release | native | 2.29 | 2.27 | 2.40 | 2.41 | - | - | - | - | - | - | 203.70 | 1856.00 | 1.81 | - |
-| suite-std | wasm_boundary_arena | `blood-wasm` | release | wasmtime-wasip1 | 3.85 | 3.63 | 5.66 | 5.67 | - | - | - | - | - | - | 215.72 | 18620.00 | 18.18 | - |
-| suite-std | wasm_boundary_arena | `js-node` | release | node-v8 | 28.27 | 27.96 | 29.11 | 29.22 | - | - | - | - | - | - | - | 64176.00 | 62.67 | - |
-| suite-std | collections_core__dev | `tky-native` | dev | native | 15.78 | 15.73 | 15.84 | 15.85 | 3.17x | 2.31x | 2.80x | 1.56x | - | - | 1404.22 | 4972.00 | 4.86 | 0 |
-| suite-std | collections_core__dev | `rust-native` | dev | native | 10.09 | 9.79 | 10.41 | 10.47 | - | - | - | - | - | - | 11.11 | 3976.00 | 3.88 | - |
-| suite-std | collections_core__dev | `go-native` | dev | native | 4.98 | 4.89 | 5.40 | 5.49 | - | - | - | - | - | - | 52.43 | 4300.00 | 4.20 | - |
-| suite-std | collections_core__dev | `moonbit-native` | dev | native | 6.83 | 6.78 | 7.02 | 7.04 | - | - | - | - | - | - | 828.96 | 4204.00 | 4.11 | - |
-| suite-std | collections_core__dev | `blood-native` | dev | native | 5.63 | 5.55 | 5.68 | 5.69 | - | - | - | - | - | - | 75.46 | 3040.00 | 2.97 | - |
-| suite-ui | pokedex_ui | `tky-native` | release | native | 59.55 | 58.99 | 60.24 | 60.35 | - | - | - | - | - | 0.35x | 6942.78 | 4500.00 | 4.39 | 0 |
-| suite-ui | pokedex_ui | `nsh-native` | release | native | 170.78 | 169.28 | 171.80 | 172.01 | - | - | - | - | - | - | 80.88 | 15344.00 | 14.98 | - |
-| suite-ui | pokedex_filter | `tky-native` | release | native | 3.50 | 3.44 | 3.55 | 3.56 | - | - | - | 1.57x | - | - | 557.01 | 3120.00 | 3.05 | 0 |
-| suite-ui | pokedex_filter | `rust-native` | release | native | 2.23 | 2.21 | 2.27 | 2.27 | - | - | - | - | - | - | 15.94 | 2320.00 | 2.27 | - |
-| suite-ui | heavy_ui_plot_editor_term | `tky-native` | release | native | 4.23 | 4.22 | 4.28 | 4.28 | - | - | - | 2.16x | - | - | 1579.80 | 2172.00 | 2.12 | 0 |
-| suite-ui | heavy_ui_plot_editor_term | `rust-native` | release | native | 1.96 | 1.95 | 2.00 | 2.01 | - | - | - | - | - | - | 11.17 | 2216.00 | 2.16 | - |
-| suite-ui | media_svg_canvas | `tky-native` | release | native | 5.48 | 5.44 | 5.58 | 5.58 | - | - | - | 1.13x | - | - | 2343.00 | 1972.00 | 1.93 | 0 |
-| suite-ui | media_svg_canvas | `tky-wasm-cm` | release | wasmtime | 10.57 | 10.45 | 10.72 | 10.73 | - | - | - | - | - | - | 2266.09 | 20140.00 | 19.67 | - |
-| suite-ui | media_svg_canvas | `rust-native` | release | native | 4.87 | 4.75 | 4.89 | 4.90 | - | - | - | - | - | - | 12.13 | 2216.00 | 2.16 | - |
+| suite-core | w1_pure_cpu | `tky-native` | release | native | 100.05 | 99.07 | 102.56 | 102.98 | 0.74x | 1.22x | 0.80x | 1.22x | 0.38x | - | 725.08 | 2328.00 | 2.27 | 0 |
+| suite-core | w1_pure_cpu | `tky-wasm-cm` | release | wasmtime | 129.25 | 128.92 | 131.79 | 132.23 | - | 0.97x | 0.87x | - | - | - | 591.29 | 21556.00 | 21.05 | - |
+| suite-core | w1_pure_cpu | `tky-wasm-jspi` | release | node-jspi | 155.33 | 153.94 | 157.56 | 157.64 | - | 1.17x | 1.04x | - | - | - | 560.99 | 65352.00 | 63.82 | - |
+| suite-core | w1_pure_cpu | `moonbit-wasm-gc` | release | wasmtime-gc | 132.98 | 131.37 | 133.27 | 133.33 | - | - | - | - | - | - | 682.40 | 18868.00 | 18.43 | - |
+| suite-core | w1_pure_cpu | `blood-wasm` | release | wasmtime-wasip1 | 148.91 | 147.77 | 149.37 | 149.44 | - | - | - | - | - | - | 3314.08 | 19820.00 | 19.36 | - |
+| suite-core | w1_pure_cpu | `rust-native` | release | native | 82.34 | 81.26 | 83.18 | 83.28 | - | - | - | - | - | - | 10.87 | 2264.00 | 2.21 | - |
+| suite-core | w1_pure_cpu | `go-native` | release | native | 135.58 | 133.90 | 141.81 | 143.05 | - | - | - | - | - | - | 38.41 | 2136.00 | 2.09 | - |
+| suite-core | w1_pure_cpu | `moonbit-native` | release | native | 81.91 | 81.72 | 82.76 | 82.92 | - | - | - | - | - | - | 1139.27 | 2164.00 | 2.11 | - |
+| suite-core | w1_pure_cpu | `blood-native` | release | native | 124.81 | 123.99 | 126.22 | 126.44 | - | - | - | - | - | - | 720.96 | 1884.00 | 1.84 | - |
+| suite-core | w1_pure_cpu | `js-node` | release | node-v8 | 265.13 | 264.62 | 267.22 | 267.67 | - | - | - | - | - | - | - | 67460.00 | 65.88 | - |
+| suite-core | w2_adt_memory | `tky-native` | release | native | 11.48 | 9.32 | 12.75 | 12.79 | 1.32x | 0.73x | 0.95x | 1.11x | 0.19x | - | 725.08 | 20956.00 | 20.46 | 0 |
+| suite-core | w2_adt_memory | `tky-wasm-cm` | release | wasmtime | 14.91 | 14.45 | 17.20 | 17.34 | - | 0.99x | 0.98x | - | - | - | 591.29 | 40308.00 | 39.36 | - |
+| suite-core | w2_adt_memory | `tky-wasm-jspi` | release | node-jspi | 42.74 | 41.77 | 44.89 | 45.15 | - | 2.84x | 2.82x | - | - | - | 560.99 | 84620.00 | 82.64 | - |
+| suite-core | w2_adt_memory | `moonbit-wasm-gc` | release | wasmtime-gc | 15.06 | 14.44 | 15.26 | 15.28 | - | - | - | - | - | - | 682.40 | 37336.00 | 36.46 | - |
+| suite-core | w2_adt_memory | `blood-wasm` | release | wasmtime-wasip1 | 15.16 | 14.08 | 15.52 | 15.60 | - | - | - | - | - | - | 141.59 | 31776.00 | 31.03 | - |
+| suite-core | w2_adt_memory | `rust-native` | release | native | 10.35 | 9.95 | 12.37 | 12.62 | - | - | - | - | - | - | 10.87 | 14496.00 | 14.16 | - |
+| suite-core | w2_adt_memory | `go-native` | release | native | 8.71 | 8.63 | 9.39 | 9.41 | - | - | - | - | - | - | 38.41 | 12632.00 | 12.34 | - |
+| suite-core | w2_adt_memory | `moonbit-native` | release | native | 15.74 | 14.41 | 16.19 | 16.20 | - | - | - | - | - | - | 1139.27 | 20616.00 | 20.13 | - |
+| suite-core | w2_adt_memory | `blood-native` | release | native | 12.03 | 10.96 | 13.18 | 13.42 | - | - | - | - | - | - | 720.96 | 14424.00 | 14.09 | - |
+| suite-core | w2_adt_memory | `js-node` | release | node-v8 | 61.48 | 58.14 | 62.33 | 62.44 | - | - | - | - | - | - | - | 106592.00 | 104.09 | - |
+| suite-core | w3_buffer_scan | `tky-native` | release | native | 7.85 | 7.73 | 8.31 | 8.40 | 0.96x | 1.04x | 1.15x | 1.05x | 0.14x | - | 725.08 | 10000.00 | 9.77 | 0 |
+| suite-core | w3_buffer_scan | `tky-wasm-cm` | release | wasmtime | 10.50 | 10.20 | 11.01 | 11.08 | - | 0.91x | 0.75x | - | - | - | 591.29 | 29268.00 | 28.58 | - |
+| suite-core | w3_buffer_scan | `tky-wasm-jspi` | release | node-jspi | 35.49 | 34.75 | 36.20 | 36.28 | - | 3.08x | 2.55x | - | - | - | 560.99 | 72768.00 | 71.06 | - |
+| suite-core | w3_buffer_scan | `moonbit-wasm-gc` | release | wasmtime-gc | 11.53 | 11.37 | 11.81 | 11.85 | - | - | - | - | - | - | 682.40 | 26216.00 | 25.60 | - |
+| suite-core | w3_buffer_scan | `blood-wasm` | release | wasmtime-wasip1 | 13.93 | 13.85 | 14.08 | 14.10 | - | - | - | - | - | - | 141.94 | 27156.00 | 26.52 | - |
+| suite-core | w3_buffer_scan | `rust-native` | release | native | 7.45 | 7.32 | 7.76 | 7.78 | - | - | - | - | - | - | 10.87 | 9860.00 | 9.63 | - |
+| suite-core | w3_buffer_scan | `go-native` | release | native | 8.17 | 8.03 | 8.37 | 8.41 | - | - | - | - | - | - | 38.41 | 10200.00 | 9.96 | - |
+| suite-core | w3_buffer_scan | `moonbit-native` | release | native | 7.56 | 7.25 | 7.81 | 7.88 | - | - | - | - | - | - | 1139.27 | 9696.00 | 9.47 | - |
+| suite-core | w3_buffer_scan | `blood-native` | release | native | 6.85 | 6.71 | 8.12 | 8.18 | - | - | - | - | - | - | 720.96 | 9680.00 | 9.45 | - |
+| suite-core | w3_buffer_scan | `js-node` | release | node-v8 | 55.58 | 55.16 | 55.74 | 55.76 | - | - | - | - | - | - | - | 75848.00 | 74.07 | - |
+| suite-core | w4_effect_handlers | `tky-native` | release | native | 1.17 | 1.12 | 1.55 | 1.65 | 0.82x | 1.04x | 1.05x | 0.97x | 0.04x | - | 725.08 | 2448.00 | 2.39 | 0 |
+| suite-core | w4_effect_handlers | `tky-wasm-cm` | release | wasmtime | 3.34 | 3.08 | 3.80 | 3.80 | - | 1.11x | 1.21x | - | - | - | 591.29 | 21600.00 | 21.09 | - |
+| suite-core | w4_effect_handlers | `tky-wasm-jspi` | release | node-jspi | 26.88 | 25.91 | 27.09 | 27.12 | - | 8.96x | 9.74x | - | - | - | 560.99 | 63632.00 | 62.14 | - |
+| suite-core | w4_effect_handlers | `moonbit-wasm-gc` | release | wasmtime-gc | 3.00 | 2.61 | 3.34 | 3.36 | - | - | - | - | - | - | 682.40 | 19136.00 | 18.69 | - |
+| suite-core | w4_effect_handlers | `blood-wasm` | release | wasmtime-wasip1 | 2.76 | 2.62 | 2.99 | 2.99 | - | - | - | - | - | - | 113.95 | 19948.00 | 19.48 | - |
+| suite-core | w4_effect_handlers | `rust-native` | release | native | 1.21 | 1.15 | 1.23 | 1.23 | - | - | - | - | - | - | 10.87 | 2276.00 | 2.22 | - |
+| suite-core | w4_effect_handlers | `go-native` | release | native | 1.42 | 1.40 | 1.60 | 1.64 | - | - | - | - | - | - | 38.41 | 2136.00 | 2.09 | - |
+| suite-core | w4_effect_handlers | `moonbit-native` | release | native | 1.12 | 1.10 | 1.15 | 1.15 | - | - | - | - | - | - | 1139.27 | 2180.00 | 2.13 | - |
+| suite-core | w4_effect_handlers | `blood-native` | release | native | 1.11 | 1.10 | 1.81 | 1.85 | - | - | - | - | - | - | 720.96 | 1936.00 | 1.89 | - |
+| suite-core | w4_effect_handlers | `js-node` | release | node-v8 | 28.51 | 27.06 | 28.96 | 28.98 | - | - | - | - | - | - | - | 61376.00 | 59.94 | - |
+| suite-core | w5_simd_math | `tky-native` | release | native | 3.70 | 3.62 | 4.23 | 4.33 | 0.94x | 1.05x | 1.28x | 0.93x | 0.09x | - | 725.08 | 2348.00 | 2.29 | 0 |
+| suite-core | w5_simd_math | `tky-wasm-cm` | release | wasmtime | 6.77 | 6.25 | 7.06 | 7.07 | - | 1.13x | 1.17x | - | - | - | 591.29 | 21244.00 | 20.75 | - |
+| suite-core | w5_simd_math | `tky-wasm-jspi` | release | node-jspi | 30.60 | 30.20 | 31.24 | 31.36 | - | 5.09x | 5.28x | - | - | - | 560.99 | 64784.00 | 63.27 | - |
+| suite-core | w5_simd_math | `moonbit-wasm-gc` | release | wasmtime-gc | 6.01 | 5.37 | 6.43 | 6.51 | - | - | - | - | - | - | 682.40 | 19108.00 | 18.66 | - |
+| suite-core | w5_simd_math | `blood-wasm` | release | wasmtime-wasip1 | 5.79 | 5.50 | 5.94 | 5.95 | - | - | - | - | - | - | 135.09 | 19968.00 | 19.50 | - |
+| suite-core | w5_simd_math | `rust-native` | release | native | 4.00 | 3.88 | 4.10 | 4.11 | - | - | - | - | - | - | 10.87 | 2196.00 | 2.14 | - |
+| suite-core | w5_simd_math | `go-native` | release | native | 3.92 | 3.69 | 4.03 | 4.05 | - | - | - | - | - | - | 38.41 | 2136.00 | 2.09 | - |
+| suite-core | w5_simd_math | `moonbit-native` | release | native | 3.54 | 3.51 | 3.79 | 3.85 | - | - | - | - | - | - | 1139.27 | 2152.00 | 2.10 | - |
+| suite-core | w5_simd_math | `blood-native` | release | native | 2.89 | 2.85 | 3.88 | 3.91 | - | - | - | - | - | - | 720.96 | 1936.00 | 1.89 | - |
+| suite-core | w5_simd_math | `js-node` | release | node-v8 | 39.87 | 37.98 | 40.05 | 40.08 | - | - | - | - | - | - | - | 69124.00 | 67.50 | - |
+| suite-core | w1_pure_cpu__dev | `tky-native` | dev | native | 140.62 | 134.42 | 142.49 | 142.76 | 0.94x | 1.08x | 0.91x | 0.90x | - | - | 503.71 | 2332.00 | 2.28 | 0 |
+| suite-core | w1_pure_cpu__dev | `rust-native` | dev | native | 156.15 | 156.05 | 157.20 | 157.40 | - | - | - | - | - | - | 10.58 | 2160.00 | 2.11 | - |
+| suite-core | w1_pure_cpu__dev | `go-native` | dev | native | 149.03 | 145.83 | 152.65 | 153.11 | - | - | - | - | - | - | 50.00 | 2264.00 | 2.21 | - |
+| suite-core | w1_pure_cpu__dev | `moonbit-native` | dev | native | 130.78 | 130.28 | 133.11 | 133.64 | - | - | - | - | - | - | 829.90 | 2292.00 | 2.24 | - |
+| suite-core | w1_pure_cpu__dev | `blood-native` | dev | native | 154.92 | 153.12 | 158.57 | 158.99 | - | - | - | - | - | - | 154.18 | 2112.00 | 2.06 | - |
+| suite-core | w2_adt_memory__dev | `tky-native` | dev | native | 12.05 | 11.01 | 14.14 | 14.55 | 0.84x | 0.71x | 0.89x | 0.68x | - | - | 503.71 | 21008.00 | 20.52 | 0 |
+| suite-core | w2_adt_memory__dev | `rust-native` | dev | native | 17.84 | 16.91 | 18.36 | 18.48 | - | - | - | - | - | - | 10.93 | 14640.00 | 14.30 | - |
+| suite-core | w2_adt_memory__dev | `go-native` | dev | native | 14.29 | 13.73 | 15.53 | 15.59 | - | - | - | - | - | - | 14.91 | 12768.00 | 12.47 | - |
+| suite-core | w2_adt_memory__dev | `moonbit-native` | dev | native | 16.96 | 12.85 | 19.38 | 19.87 | - | - | - | - | - | - | 41.05 | 20784.00 | 20.30 | - |
+| suite-core | w2_adt_memory__dev | `blood-native` | dev | native | 13.57 | 12.99 | 14.49 | 14.57 | - | - | - | - | - | - | 16.90 | 14644.00 | 14.30 | - |
+| suite-mono | mono_aos_struct_scan | `tky-native` | release | native | 9.29 | 8.84 | 10.01 | 10.18 | 1.02x | 0.40x | 1.39x | 1.14x | 0.06x | - | 568.50 | 9580.00 | 9.36 | 0 |
+| suite-mono | mono_aos_struct_scan | `tky-wasm-cm` | release | wasmtime | 11.00 | 10.39 | 11.89 | 12.07 | - | 0.25x | 0.85x | - | - | - | 437.70 | 29004.00 | 28.32 | - |
+| suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` | release | node-jspi | 46.11 | 42.56 | 50.54 | 51.30 | - | 1.04x | 3.55x | - | - | - | 390.12 | 73536.00 | 71.81 | - |
+| suite-mono | mono_aos_struct_scan | `moonbit-wasm-gc` | release | wasmtime-gc | 44.32 | 43.19 | 45.20 | 45.36 | - | - | - | - | - | - | 714.09 | 84048.00 | 82.08 | - |
+| suite-mono | mono_aos_struct_scan | `blood-wasm` | release | wasmtime-wasip1 | 12.98 | 12.10 | 13.74 | 13.85 | - | - | - | - | - | - | 133.18 | 26976.00 | 26.34 | - |
+| suite-mono | mono_aos_struct_scan | `rust-native` | release | native | 8.13 | 7.82 | 8.86 | 8.96 | - | - | - | - | - | - | 11.05 | 9848.00 | 9.62 | - |
+| suite-mono | mono_aos_struct_scan | `go-native` | release | native | 9.13 | 9.00 | 9.49 | 9.56 | - | - | - | - | - | - | 38.97 | 10324.00 | 10.08 | - |
+| suite-mono | mono_aos_struct_scan | `moonbit-native` | release | native | 23.18 | 22.50 | 23.69 | 23.76 | - | - | - | - | - | - | 1186.23 | 15572.00 | 15.21 | - |
+| suite-mono | mono_aos_struct_scan | `blood-native` | release | native | 6.69 | 6.53 | 7.73 | 7.79 | - | - | - | - | - | - | 606.06 | 9700.00 | 9.47 | - |
+| suite-mono | mono_aos_struct_scan | `js-node` | release | node-v8 | 147.42 | 137.86 | 155.41 | 157.27 | - | - | - | - | - | - | - | 278988.00 | 272.45 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-native` | release | native | 12.31 | 11.88 | 13.18 | 13.38 | 0.83x | 0.87x | 1.18x | 0.88x | 0.16x | - | 568.50 | 9600.00 | 9.38 | 0 |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` | release | wasmtime | 15.66 | 15.16 | 16.54 | 16.58 | - | 0.66x | 1.06x | - | - | - | 437.70 | 31464.00 | 30.73 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` | release | node-jspi | 42.45 | 41.64 | 47.45 | 48.08 | - | 1.79x | 2.87x | - | - | - | 390.12 | 75996.00 | 74.21 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `moonbit-wasm-gc` | release | wasmtime-gc | 23.73 | 22.44 | 24.23 | 24.27 | - | - | - | - | - | - | 714.09 | 28320.00 | 27.66 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `blood-wasm` | release | wasmtime-wasip1 | 14.79 | 14.24 | 14.87 | 14.88 | - | - | - | - | - | - | 129.46 | 27064.00 | 26.43 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `rust-native` | release | native | 13.96 | 13.85 | 14.18 | 14.23 | - | - | - | - | - | - | 11.05 | 11816.00 | 11.54 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `go-native` | release | native | 14.85 | 14.67 | 14.95 | 14.95 | - | - | - | - | - | - | 38.97 | 12244.00 | 11.96 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `moonbit-native` | release | native | 14.07 | 13.71 | 14.29 | 14.30 | - | - | - | - | - | - | 1186.23 | 9776.00 | 9.55 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `blood-native` | release | native | 10.43 | 10.11 | 11.33 | 11.38 | - | - | - | - | - | - | 606.06 | 9700.00 | 9.47 | - |
+| suite-mono | mono_narrow_array_i8_f32 | `js-node` | release | node-v8 | 78.93 | 77.23 | 79.96 | 80.21 | - | - | - | - | - | - | - | 78396.00 | 76.56 | - |
+| suite-mono | mono_generic_hof_pipeline | `tky-native` | release | native | 4.97 | 4.76 | 5.59 | 5.73 | 0.96x | 0.54x | 1.08x | 0.97x | 0.07x | - | 568.50 | 8984.00 | 8.77 | 0 |
+| suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` | release | wasmtime | 7.96 | 7.55 | 8.47 | 8.51 | - | 0.40x | 1.01x | - | - | - | 437.70 | 30968.00 | 30.24 | - |
+| suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` | release | node-jspi | 33.97 | 31.33 | 34.70 | 34.72 | - | 1.72x | 4.33x | - | - | - | 390.12 | 75572.00 | 73.80 | - |
+| suite-mono | mono_generic_hof_pipeline | `moonbit-wasm-gc` | release | wasmtime-gc | 19.71 | 18.04 | 20.94 | 21.02 | - | - | - | - | - | - | 714.09 | 34128.00 | 33.33 | - |
+| suite-mono | mono_generic_hof_pipeline | `blood-wasm` | release | wasmtime-wasip1 | 7.85 | 7.53 | 8.02 | 8.03 | - | - | - | - | - | - | 164.37 | 27272.00 | 26.63 | - |
+| suite-mono | mono_generic_hof_pipeline | `rust-native` | release | native | 5.13 | 4.81 | 5.49 | 5.53 | - | - | - | - | - | - | 11.05 | 13992.00 | 13.66 | - |
+| suite-mono | mono_generic_hof_pipeline | `go-native` | release | native | 5.16 | 4.92 | 5.48 | 5.51 | - | - | - | - | - | - | 38.97 | 14676.00 | 14.33 | - |
+| suite-mono | mono_generic_hof_pipeline | `moonbit-native` | release | native | 9.17 | 8.80 | 9.46 | 9.48 | - | - | - | - | - | - | 1186.23 | 17492.00 | 17.08 | - |
+| suite-mono | mono_generic_hof_pipeline | `blood-native` | release | native | 4.61 | 4.42 | 4.85 | 4.86 | - | - | - | - | - | - | 606.06 | 9752.00 | 9.52 | - |
+| suite-mono | mono_generic_hof_pipeline | `js-node` | release | node-v8 | 69.04 | 68.68 | 70.38 | 70.43 | - | - | - | - | - | - | - | 131944.00 | 128.85 | - |
+| suite-mono | mono_generic_container_sort | `tky-native` | release | native | 14.99 | 14.58 | 15.88 | 16.04 | 0.95x | 0.69x | 0.89x | 1.19x | 0.17x | - | 568.50 | 6380.00 | 6.23 | 0 |
+| suite-mono | mono_generic_container_sort | `tky-wasm-cm` | release | wasmtime | 23.07 | 22.45 | 24.57 | 24.58 | - | 0.38x | 0.96x | - | - | - | 437.70 | 26248.00 | 25.63 | - |
+| suite-mono | mono_generic_container_sort | `tky-wasm-jspi` | release | node-jspi | 48.50 | 47.03 | 48.84 | 48.92 | - | 0.80x | 2.02x | - | - | - | 390.12 | 70344.00 | 68.70 | - |
+| suite-mono | mono_generic_container_sort | `moonbit-wasm-gc` | release | wasmtime-gc | 60.74 | 59.93 | 61.76 | 61.91 | - | - | - | - | - | - | 714.09 | 28960.00 | 28.28 | - |
+| suite-mono | mono_generic_container_sort | `blood-wasm` | release | wasmtime-wasip1 | 24.03 | 23.63 | 24.42 | 24.43 | - | - | - | - | - | - | 160.10 | 24136.00 | 23.57 | - |
+| suite-mono | mono_generic_container_sort | `rust-native` | release | native | 12.62 | 12.34 | 12.75 | 12.75 | - | - | - | - | - | - | 11.05 | 6696.00 | 6.54 | - |
+| suite-mono | mono_generic_container_sort | `go-native` | release | native | 15.76 | 15.57 | 15.98 | 16.04 | - | - | - | - | - | - | 38.97 | 7124.00 | 6.96 | - |
+| suite-mono | mono_generic_container_sort | `moonbit-native` | release | native | 21.76 | 21.35 | 22.48 | 22.56 | - | - | - | - | - | - | 1186.23 | 8156.00 | 7.96 | - |
+| suite-mono | mono_generic_container_sort | `blood-native` | release | native | 16.88 | 16.35 | 18.10 | 18.26 | - | - | - | - | - | - | 606.06 | 6612.00 | 6.46 | - |
+| suite-mono | mono_generic_container_sort | `js-node` | release | node-v8 | 90.16 | 89.51 | 91.48 | 91.67 | - | - | - | - | - | - | - | 105272.00 | 102.80 | - |
+| suite-parallel | fiber_spawn_join | `tky-native` | release | native | 3.20 | 3.07 | 3.41 | 3.41 | 1.08x | - | 1.07x | 0.85x | - | - | 2262.24 | 7300.00 | 7.13 | 0 |
+| suite-parallel | fiber_spawn_join | `rust-native` | release | native | 3.78 | 3.49 | 3.89 | 3.91 | - | - | - | - | - | - | 14.86 | 5764.00 | 5.63 | - |
+| suite-parallel | fiber_spawn_join | `go-native` | release | native | 2.96 | 2.78 | 3.07 | 3.08 | - | - | - | - | - | - | 37.56 | 5724.00 | 5.59 | - |
+| suite-parallel | fiber_spawn_join | `blood-native` | release | native | 3.00 | 2.88 | 3.18 | 3.19 | - | - | - | - | - | - | 1346.30 | 3672.00 | 3.59 | - |
+| suite-parallel | parallel_map_chunked | `tky-native` | release | native | 2.73 | 2.63 | 3.12 | 3.12 | 0.97x | - | 1.08x | 1.04x | - | - | 2262.24 | 3076.00 | 3.00 | 0 |
+| suite-parallel | parallel_map_chunked | `rust-native` | release | native | 2.62 | 2.58 | 2.69 | 2.70 | - | - | - | - | - | - | 14.86 | 3512.00 | 3.43 | - |
+| suite-parallel | parallel_map_chunked | `go-native` | release | native | 2.81 | 2.79 | 2.97 | 3.01 | - | - | - | - | - | - | 37.56 | 2780.00 | 2.71 | - |
+| suite-parallel | parallel_map_chunked | `blood-native` | release | native | 2.52 | 2.46 | 3.32 | 3.32 | - | - | - | - | - | - | 1346.30 | 2904.00 | 2.84 | - |
+| suite-parallel | work_stealing_scale | `tky-native` | release | native | 3.23 | 3.22 | 3.28 | 3.29 | 0.90x | - | 1.02x | 0.99x | - | - | 2262.24 | 2928.00 | 2.86 | 0 |
+| suite-parallel | work_stealing_scale | `rust-native` | release | native | 3.25 | 3.22 | 3.31 | 3.32 | - | - | - | - | - | - | 14.86 | 3396.00 | 3.32 | - |
+| suite-parallel | work_stealing_scale | `go-native` | release | native | 3.59 | 3.52 | 3.61 | 3.61 | - | - | - | - | - | - | 37.56 | 2652.00 | 2.59 | - |
+| suite-parallel | work_stealing_scale | `blood-native` | release | native | 3.17 | 3.14 | 3.21 | 3.21 | - | - | - | - | - | - | 1346.30 | 2776.00 | 2.71 | - |
+| suite-parallel | rpc_pubsub | `tky-native` | release | native | 2.43 | 2.37 | 2.85 | 2.94 | 1.54x | - | 1.65x | 1.55x | 0.10x | - | 2262.24 | 2624.00 | 2.56 | 0 |
+| suite-parallel | rpc_pubsub | `rust-native` | release | native | 1.57 | 1.53 | 2.10 | 2.23 | - | - | - | - | - | - | 14.86 | 3240.00 | 3.16 | - |
+| suite-parallel | rpc_pubsub | `go-native` | release | native | 1.58 | 1.52 | 1.68 | 1.69 | - | - | - | - | - | - | 37.56 | 2268.00 | 2.21 | - |
+| suite-parallel | rpc_pubsub | `blood-native` | release | native | 1.47 | 1.43 | 2.48 | 2.65 | - | - | - | - | - | - | 1346.30 | 2488.00 | 2.43 | - |
+| suite-parallel | rpc_pubsub | `js-node` | release | node-v8 | 23.94 | 23.27 | 24.83 | 24.89 | - | - | - | - | - | - | - | 59588.00 | 58.19 | - |
+| suite-std | collections_core | `tky-native` | release | native | 5.11 | 5.06 | 5.81 | 5.97 | 1.47x | 1.35x | 2.39x | 1.14x | 0.16x | - | 1811.65 | 4312.00 | 4.21 | 0 |
+| suite-std | collections_core | `tky-wasm-cm` | release | wasmtime | 10.19 | 9.04 | 10.50 | 10.58 | - | 1.18x | 2.20x | - | - | - | 1678.85 | 24696.00 | 24.12 | - |
+| suite-std | collections_core | `tky-wasm-jspi` | release | node-jspi | 39.46 | 39.02 | 42.30 | 42.81 | - | 4.58x | 8.52x | - | - | - | 1677.32 | 77048.00 | 75.24 | - |
+| suite-std | collections_core | `rust-native` | release | native | 4.48 | 3.57 | 4.68 | 4.69 | - | - | - | - | - | - | 13.03 | 3868.00 | 3.78 | - |
+| suite-std | collections_core | `go-native` | release | native | 3.47 | 3.41 | 3.60 | 3.62 | - | - | - | - | - | - | 39.26 | 4244.00 | 4.14 | - |
+| suite-std | collections_core | `moonbit-native` | release | native | 3.79 | 3.68 | 3.96 | 3.98 | - | - | - | - | - | - | 1173.59 | 4128.00 | 4.03 | - |
+| suite-std | collections_core | `moonbit-wasm-gc` | release | wasmtime-gc | 8.61 | 8.49 | 8.81 | 8.85 | - | - | - | - | - | - | 673.78 | 24888.00 | 24.30 | - |
+| suite-std | collections_core | `blood-native` | release | native | 2.14 | 2.13 | 2.18 | 2.18 | - | - | - | - | - | - | 584.40 | 2788.00 | 2.72 | - |
+| suite-std | collections_core | `blood-wasm` | release | wasmtime-wasip1 | 4.63 | 4.56 | 5.94 | 5.97 | - | - | - | - | - | - | 249.38 | 20316.00 | 19.84 | - |
+| suite-std | collections_core | `js-node` | release | node-v8 | 31.04 | 29.96 | 34.28 | 35.01 | - | - | - | - | - | - | - | 70800.00 | 69.14 | - |
+| suite-std | text_unicode_glob_regex | `tky-native` | release | native | 11.52 | 11.32 | 11.92 | 12.01 | 0.23x | - | - | 1.05x | 0.39x | - | 2085.13 | 2644.00 | 2.58 | 0 |
+| suite-std | text_unicode_glob_regex | `tky-wasm-cm` | release | wasmtime | 24.42 | 23.42 | 24.94 | 24.94 | - | - | - | - | - | - | 2043.27 | 22364.00 | 21.84 | - |
+| suite-std | text_unicode_glob_regex | `tky-wasm-jspi` | release | node-jspi | 55.81 | 51.96 | 56.85 | 57.07 | - | - | - | - | - | - | 1968.05 | 70168.00 | 68.52 | - |
+| suite-std | text_unicode_glob_regex | `rust-native` | release | native | 11.02 | 10.44 | 11.26 | 11.31 | - | - | - | - | - | - | 15.49 | 4032.00 | 3.94 | - |
+| suite-std | text_unicode_glob_regex | `go-native` | release | native | 50.95 | 50.66 | 51.69 | 51.75 | - | - | - | - | - | - | 42.94 | 2656.00 | 2.59 | - |
+| suite-std | text_unicode_glob_regex | `js-node` | release | node-v8 | 29.55 | 29.37 | 30.60 | 30.84 | - | - | - | - | - | - | - | 63664.00 | 62.17 | - |
+| suite-std | serde_schema_formats | `tky-native` | release | native | 24.28 | 24.01 | 24.33 | 24.34 | - | - | - | 1.50x | - | - | 2229.12 | 2380.00 | 2.32 | 0 |
+| suite-std | serde_schema_formats | `tky-wasm-cm` | release | wasmtime | 44.70 | 42.84 | 45.46 | 45.55 | - | - | - | - | - | - | 2081.04 | 22388.00 | 21.86 | - |
+| suite-std | serde_schema_formats | `tky-wasm-jspi` | release | node-jspi | 78.90 | 78.06 | 82.13 | 82.78 | - | - | - | - | - | - | 2098.24 | 78036.00 | 76.21 | - |
+| suite-std | serde_schema_formats | `rust-native` | release | native | 16.18 | 14.60 | 16.50 | 16.54 | - | - | - | - | - | - | 18.75 | 2696.00 | 2.63 | - |
+| suite-std | value_parsers | `tky-native` | release | native | 8.83 | 8.42 | 9.78 | 9.82 | 1.15x | 0.57x | - | 1.10x | 0.18x | - | 1448.85 | 2024.00 | 1.98 | 0 |
+| suite-std | value_parsers | `tky-wasm-cm` | release | wasmtime | 14.19 | 13.37 | 15.06 | 15.08 | - | 0.31x | - | - | - | - | 1340.23 | 21408.00 | 20.91 | - |
+| suite-std | value_parsers | `tky-wasm-jspi` | release | node-jspi | 38.76 | 37.91 | 40.34 | 40.72 | - | 0.84x | - | - | - | - | 1473.41 | 65684.00 | 64.14 | - |
+| suite-std | value_parsers | `rust-native` | release | native | 8.04 | 7.14 | 8.67 | 8.78 | - | - | - | - | - | - | 16.65 | 2232.00 | 2.18 | - |
+| suite-std | value_parsers | `go-native` | release | native | 7.69 | 7.59 | 7.69 | 7.69 | - | - | - | - | - | - | 39.54 | 7248.00 | 7.08 | - |
+| suite-std | value_parsers | `moonbit-native` | release | native | 15.48 | 15.16 | 15.60 | 15.62 | - | - | - | - | - | - | 1082.95 | 2140.00 | 2.09 | - |
+| suite-std | value_parsers | `moonbit-wasm-gc` | release | wasmtime-gc | 46.02 | 45.88 | 47.24 | 47.26 | - | - | - | - | - | - | 661.40 | 18904.00 | 18.46 | - |
+| suite-std | value_parsers | `js-node` | release | node-v8 | 50.01 | 45.57 | 51.25 | 51.46 | - | - | - | - | - | - | - | 68408.00 | 66.80 | - |
+| suite-std | crypto_compress | `tky-native` | release | native | 4.19 | 4.08 | 4.24 | 4.24 | - | - | - | 1.37x | - | - | 1442.00 | 5476.00 | 5.35 | 0 |
+| suite-std | crypto_compress | `rust-native` | release | native | 3.06 | 2.98 | 3.10 | 3.10 | - | - | - | - | - | - | 16.50 | 2732.00 | 2.67 | - |
+| suite-std | wasm_boundary_arena | `tky-native` | release | native | 1.98 | 1.96 | 3.39 | 3.74 | 0.86x | 0.98x | 1.03x | 0.96x | 0.07x | - | 463.55 | 1972.00 | 1.93 | 0 |
+| suite-std | wasm_boundary_arena | `tky-wasm-cm` | release | wasmtime | 4.21 | 3.90 | 4.48 | 4.54 | - | 0.84x | 1.21x | - | - | - | 365.18 | 21564.00 | 21.06 | - |
+| suite-std | wasm_boundary_arena | `rust-native` | release | native | 2.06 | 2.03 | 2.08 | 2.08 | - | - | - | - | - | - | 11.00 | 2240.00 | 2.19 | - |
+| suite-std | wasm_boundary_arena | `go-native` | release | native | 2.30 | 2.18 | 2.36 | 2.36 | - | - | - | - | - | - | 38.95 | 2120.00 | 2.07 | - |
+| suite-std | wasm_boundary_arena | `moonbit-native` | release | native | 2.02 | 1.97 | 2.05 | 2.05 | - | - | - | - | - | - | 1082.70 | 2144.00 | 2.09 | - |
+| suite-std | wasm_boundary_arena | `moonbit-wasm-gc` | release | wasmtime-gc | 5.01 | 4.85 | 5.11 | 5.11 | - | - | - | - | - | - | 678.91 | 18900.00 | 18.46 | - |
+| suite-std | wasm_boundary_arena | `blood-native` | release | native | 1.92 | 1.91 | 2.41 | 2.51 | - | - | - | - | - | - | 492.29 | 1920.00 | 1.88 | - |
+| suite-std | wasm_boundary_arena | `blood-wasm` | release | wasmtime-wasip1 | 3.48 | 3.26 | 5.30 | 5.40 | - | - | - | - | - | - | 139.04 | 19792.00 | 19.33 | - |
+| suite-std | wasm_boundary_arena | `js-node` | release | node-v8 | 28.19 | 27.28 | 28.74 | 28.86 | - | - | - | - | - | - | - | 64192.00 | 62.69 | - |
+| suite-std | collections_core__dev | `tky-native` | dev | native | 15.23 | 15.03 | 15.54 | 15.61 | 3.21x | 2.30x | 2.88x | 1.58x | - | - | 1307.88 | 4488.00 | 4.38 | 0 |
+| suite-std | collections_core__dev | `rust-native` | dev | native | 9.63 | 9.58 | 9.85 | 9.87 | - | - | - | - | - | - | 10.77 | 3984.00 | 3.89 | - |
+| suite-std | collections_core__dev | `go-native` | dev | native | 4.74 | 4.59 | 4.77 | 4.77 | - | - | - | - | - | - | 50.59 | 4236.00 | 4.14 | - |
+| suite-std | collections_core__dev | `moonbit-native` | dev | native | 6.61 | 6.50 | 6.76 | 6.79 | - | - | - | - | - | - | 820.42 | 4188.00 | 4.09 | - |
+| suite-std | collections_core__dev | `blood-native` | dev | native | 5.29 | 5.14 | 5.32 | 5.33 | - | - | - | - | - | - | 255.90 | 3016.00 | 2.95 | - |
+| suite-ui | pokedex_ui | `tky-native` | release | native | 54.35 | 54.02 | 55.18 | 55.30 | - | - | - | - | - | 0.32x | 7006.00 | 4572.00 | 4.46 | 0 |
+| suite-ui | pokedex_ui | `nsh-native` | release | native | 169.46 | 167.05 | 170.75 | 171.00 | - | - | - | - | - | - | 81.63 | 15516.00 | 15.15 | - |
+| suite-ui | pokedex_filter | `tky-native` | release | native | 3.03 | 3.01 | 3.04 | 3.05 | - | - | - | 1.54x | - | - | 415.90 | 2996.00 | 2.93 | 0 |
+| suite-ui | pokedex_filter | `rust-native` | release | native | 1.97 | 1.96 | 2.02 | 2.02 | - | - | - | - | - | - | 16.21 | 2392.00 | 2.34 | - |
+| suite-ui | heavy_ui_plot_editor_term | `tky-native` | release | native | 3.99 | 3.95 | 4.00 | 4.00 | - | - | - | 2.32x | - | - | 1591.33 | 2100.00 | 2.05 | 0 |
+| suite-ui | heavy_ui_plot_editor_term | `rust-native` | release | native | 1.72 | 1.71 | 1.78 | 1.79 | - | - | - | - | - | - | 10.89 | 2192.00 | 2.14 | - |
+| suite-ui | media_svg_canvas | `tky-native` | release | native | 5.05 | 4.99 | 5.20 | 5.24 | - | - | - | 1.04x | - | - | 2248.08 | 1972.00 | 1.93 | 0 |
+| suite-ui | media_svg_canvas | `tky-wasm-cm` | release | wasmtime | 10.18 | 10.01 | 10.24 | 10.24 | - | - | - | - | - | - | 2179.12 | 21500.00 | 21.00 | - |
+| suite-ui | media_svg_canvas | `rust-native` | release | native | 4.84 | 4.79 | 4.87 | 4.88 | - | - | - | - | - | - | 11.65 | 2272.00 | 2.22 | - |
 
 ## Binary & Wasm Artifact Sizes
 
 | Suite | Workload | Target | Raw B | Stripped B | Zstd B | Gzip B | Brotli B | Wasm Imports |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| suite-core | w1_pure_cpu | `tky-native` | 86,424 | 86,408 | - | - | - | - |
-| suite-core | w1_pure_cpu | `tky-wasm-cm` | 85,041 | - | 26,544 | 29,220 | 24,941 | 42 |
-| suite-core | w1_pure_cpu | `tky-wasm-jspi` | 61,219 | - | 21,163 | 23,297 | 19,914 | 5 |
+| suite-core | w1_pure_cpu | `tky-native` | 88,080 | 88,064 | - | - | - | - |
+| suite-core | w1_pure_cpu | `tky-wasm-cm` | 85,203 | - | 26,694 | 29,362 | 25,079 | 42 |
+| suite-core | w1_pure_cpu | `tky-wasm-jspi` | 61,323 | - | 21,267 | 23,396 | 20,014 | 5 |
 | suite-core | w1_pure_cpu | `moonbit-wasm-gc` | 2,456 | - | 1,399 | 1,422 | 1,337 | - |
-| suite-core | w1_pure_cpu | `blood-wasm` | 17,819 | - | 7,445 | 8,016 | 6,813 | 2 |
-| suite-core | w1_pure_cpu | `rust-native` | 444,280 | 346,512 | - | - | - | - |
+| suite-core | w1_pure_cpu | `blood-wasm` | 20,548 | - | 8,277 | 9,082 | 7,644 | 2 |
+| suite-core | w1_pure_cpu | `rust-native` | 444,840 | 347,072 | - | - | - | - |
 | suite-core | w1_pure_cpu | `go-native` | 2,378,747 | 1,536,160 | - | - | - | - |
 | suite-core | w1_pure_cpu | `moonbit-native` | 320,848 | 186,912 | - | - | - | - |
-| suite-core | w1_pure_cpu | `blood-native` | 129,104 | 129,104 | - | - | - | - |
+| suite-core | w1_pure_cpu | `blood-native` | 151,136 | 151,128 | - | - | - | - |
 | suite-core | w1_pure_cpu | `js-node` | - | - | - | - | - | - |
-| suite-core | w2_adt_memory | `tky-native` | 86,424 | 86,408 | - | - | - | - |
-| suite-core | w2_adt_memory | `tky-wasm-cm` | 85,041 | - | 26,544 | 29,220 | 24,941 | 42 |
-| suite-core | w2_adt_memory | `tky-wasm-jspi` | 61,219 | - | 21,163 | 23,297 | 19,914 | 5 |
+| suite-core | w2_adt_memory | `tky-native` | 88,080 | 88,064 | - | - | - | - |
+| suite-core | w2_adt_memory | `tky-wasm-cm` | 85,203 | - | 26,694 | 29,362 | 25,079 | 42 |
+| suite-core | w2_adt_memory | `tky-wasm-jspi` | 61,323 | - | 21,267 | 23,396 | 20,014 | 5 |
 | suite-core | w2_adt_memory | `moonbit-wasm-gc` | 2,456 | - | 1,399 | 1,422 | 1,337 | - |
-| suite-core | w2_adt_memory | `blood-wasm` | 19,153 | - | 7,914 | 8,556 | 7,273 | 2 |
-| suite-core | w2_adt_memory | `rust-native` | 444,280 | 346,512 | - | - | - | - |
+| suite-core | w2_adt_memory | `blood-wasm` | 21,694 | - | 8,718 | 9,593 | 8,009 | 2 |
+| suite-core | w2_adt_memory | `rust-native` | 444,840 | 347,072 | - | - | - | - |
 | suite-core | w2_adt_memory | `go-native` | 2,378,747 | 1,536,160 | - | - | - | - |
 | suite-core | w2_adt_memory | `moonbit-native` | 320,848 | 186,912 | - | - | - | - |
-| suite-core | w2_adt_memory | `blood-native` | 129,104 | 129,104 | - | - | - | - |
+| suite-core | w2_adt_memory | `blood-native` | 151,136 | 151,128 | - | - | - | - |
 | suite-core | w2_adt_memory | `js-node` | - | - | - | - | - | - |
-| suite-core | w3_buffer_scan | `tky-native` | 86,424 | 86,408 | - | - | - | - |
-| suite-core | w3_buffer_scan | `tky-wasm-cm` | 85,041 | - | 26,544 | 29,220 | 24,941 | 42 |
-| suite-core | w3_buffer_scan | `tky-wasm-jspi` | 61,219 | - | 21,163 | 23,297 | 19,914 | 5 |
+| suite-core | w3_buffer_scan | `tky-native` | 88,080 | 88,064 | - | - | - | - |
+| suite-core | w3_buffer_scan | `tky-wasm-cm` | 85,203 | - | 26,694 | 29,362 | 25,079 | 42 |
+| suite-core | w3_buffer_scan | `tky-wasm-jspi` | 61,323 | - | 21,267 | 23,396 | 20,014 | 5 |
 | suite-core | w3_buffer_scan | `moonbit-wasm-gc` | 2,456 | - | 1,399 | 1,422 | 1,337 | - |
-| suite-core | w3_buffer_scan | `blood-wasm` | 21,062 | - | 8,670 | 9,399 | 7,976 | 2 |
-| suite-core | w3_buffer_scan | `rust-native` | 444,280 | 346,512 | - | - | - | - |
+| suite-core | w3_buffer_scan | `blood-wasm` | 21,282 | - | 8,628 | 9,467 | 8,005 | 2 |
+| suite-core | w3_buffer_scan | `rust-native` | 444,840 | 347,072 | - | - | - | - |
 | suite-core | w3_buffer_scan | `go-native` | 2,378,747 | 1,536,160 | - | - | - | - |
 | suite-core | w3_buffer_scan | `moonbit-native` | 320,848 | 186,912 | - | - | - | - |
-| suite-core | w3_buffer_scan | `blood-native` | 129,104 | 129,104 | - | - | - | - |
+| suite-core | w3_buffer_scan | `blood-native` | 151,136 | 151,128 | - | - | - | - |
 | suite-core | w3_buffer_scan | `js-node` | - | - | - | - | - | - |
-| suite-core | w4_effect_handlers | `tky-native` | 86,424 | 86,408 | - | - | - | - |
-| suite-core | w4_effect_handlers | `tky-wasm-cm` | 85,041 | - | 26,544 | 29,220 | 24,941 | 42 |
-| suite-core | w4_effect_handlers | `tky-wasm-jspi` | 61,219 | - | 21,163 | 23,297 | 19,914 | 5 |
+| suite-core | w4_effect_handlers | `tky-native` | 88,080 | 88,064 | - | - | - | - |
+| suite-core | w4_effect_handlers | `tky-wasm-cm` | 85,203 | - | 26,694 | 29,362 | 25,079 | 42 |
+| suite-core | w4_effect_handlers | `tky-wasm-jspi` | 61,323 | - | 21,267 | 23,396 | 20,014 | 5 |
 | suite-core | w4_effect_handlers | `moonbit-wasm-gc` | 2,456 | - | 1,399 | 1,422 | 1,337 | - |
-| suite-core | w4_effect_handlers | `blood-wasm` | 17,870 | - | 7,382 | 7,967 | 6,790 | 2 |
-| suite-core | w4_effect_handlers | `rust-native` | 444,280 | 346,512 | - | - | - | - |
+| suite-core | w4_effect_handlers | `blood-wasm` | 20,637 | - | 8,259 | 9,074 | 7,623 | 2 |
+| suite-core | w4_effect_handlers | `rust-native` | 444,840 | 347,072 | - | - | - | - |
 | suite-core | w4_effect_handlers | `go-native` | 2,378,747 | 1,536,160 | - | - | - | - |
 | suite-core | w4_effect_handlers | `moonbit-native` | 320,848 | 186,912 | - | - | - | - |
-| suite-core | w4_effect_handlers | `blood-native` | 129,104 | 129,104 | - | - | - | - |
+| suite-core | w4_effect_handlers | `blood-native` | 151,136 | 151,128 | - | - | - | - |
 | suite-core | w4_effect_handlers | `js-node` | - | - | - | - | - | - |
-| suite-core | w5_simd_math | `tky-native` | 86,424 | 86,408 | - | - | - | - |
-| suite-core | w5_simd_math | `tky-wasm-cm` | 85,041 | - | 26,544 | 29,220 | 24,941 | 42 |
-| suite-core | w5_simd_math | `tky-wasm-jspi` | 61,219 | - | 21,163 | 23,297 | 19,914 | 5 |
+| suite-core | w5_simd_math | `tky-native` | 88,080 | 88,064 | - | - | - | - |
+| suite-core | w5_simd_math | `tky-wasm-cm` | 85,203 | - | 26,694 | 29,362 | 25,079 | 42 |
+| suite-core | w5_simd_math | `tky-wasm-jspi` | 61,323 | - | 21,267 | 23,396 | 20,014 | 5 |
 | suite-core | w5_simd_math | `moonbit-wasm-gc` | 2,456 | - | 1,399 | 1,422 | 1,337 | - |
-| suite-core | w5_simd_math | `blood-wasm` | 17,577 | - | 7,368 | 7,932 | 6,755 | 2 |
-| suite-core | w5_simd_math | `rust-native` | 444,280 | 346,512 | - | - | - | - |
+| suite-core | w5_simd_math | `blood-wasm` | 20,575 | - | 8,319 | 9,134 | 7,684 | 2 |
+| suite-core | w5_simd_math | `rust-native` | 444,840 | 347,072 | - | - | - | - |
 | suite-core | w5_simd_math | `go-native` | 2,378,747 | 1,536,160 | - | - | - | - |
 | suite-core | w5_simd_math | `moonbit-native` | 320,848 | 186,912 | - | - | - | - |
-| suite-core | w5_simd_math | `blood-native` | 129,104 | 129,104 | - | - | - | - |
+| suite-core | w5_simd_math | `blood-native` | 151,136 | 151,128 | - | - | - | - |
 | suite-core | w5_simd_math | `js-node` | - | - | - | - | - | - |
-| suite-core | w1_pure_cpu__dev | `tky-native` | 95,496 | 88,424 | - | - | - | - |
-| suite-core | w1_pure_cpu__dev | `rust-native` | 4,738,712 | 388,776 | - | - | - | - |
-| suite-core | w1_pure_cpu__dev | `go-native` | 2,323,942 | 1,601,592 | - | - | - | - |
-| suite-core | w1_pure_cpu__dev | `moonbit-native` | 865,808 | 163,568 | - | - | - | - |
-| suite-core | w1_pure_cpu__dev | `blood-native` | 459,912 | 386,432 | - | - | - | - |
-| suite-core | w2_adt_memory__dev | `tky-native` | 95,496 | 88,424 | - | - | - | - |
-| suite-core | w2_adt_memory__dev | `rust-native` | 4,738,712 | 388,776 | - | - | - | - |
-| suite-core | w2_adt_memory__dev | `go-native` | 2,323,942 | 1,601,592 | - | - | - | - |
-| suite-core | w2_adt_memory__dev | `moonbit-native` | 865,808 | 163,568 | - | - | - | - |
-| suite-core | w2_adt_memory__dev | `blood-native` | 459,912 | 386,432 | - | - | - | - |
-| suite-mono | mono_aos_struct_scan | `tky-native` | 93,280 | 93,264 | - | - | - | - |
-| suite-mono | mono_aos_struct_scan | `tky-wasm-cm` | 90,588 | - | 28,161 | 31,213 | 26,418 | 42 |
-| suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` | 71,409 | - | 23,703 | 26,320 | 22,275 | 5 |
+| suite-core | w1_pure_cpu__dev | `tky-native` | 97,320 | 90,224 | - | - | - | - |
+| suite-core | w1_pure_cpu__dev | `rust-native` | 4,739,288 | 389,352 | - | - | - | - |
+| suite-core | w1_pure_cpu__dev | `go-native` | 2,323,958 | 1,601,592 | - | - | - | - |
+| suite-core | w1_pure_cpu__dev | `moonbit-native` | 865,800 | 163,568 | - | - | - | - |
+| suite-core | w1_pure_cpu__dev | `blood-native` | 406,720 | 321,744 | - | - | - | - |
+| suite-core | w2_adt_memory__dev | `tky-native` | 97,320 | 90,224 | - | - | - | - |
+| suite-core | w2_adt_memory__dev | `rust-native` | 4,739,288 | 389,352 | - | - | - | - |
+| suite-core | w2_adt_memory__dev | `go-native` | 2,323,958 | 1,601,592 | - | - | - | - |
+| suite-core | w2_adt_memory__dev | `moonbit-native` | 865,800 | 163,568 | - | - | - | - |
+| suite-core | w2_adt_memory__dev | `blood-native` | 406,720 | 321,744 | - | - | - | - |
+| suite-mono | mono_aos_struct_scan | `tky-native` | 94,952 | 94,936 | - | - | - | - |
+| suite-mono | mono_aos_struct_scan | `tky-wasm-cm` | 90,754 | - | 28,291 | 31,348 | 26,500 | 42 |
+| suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` | 71,517 | - | 23,813 | 26,433 | 22,451 | 5 |
 | suite-mono | mono_aos_struct_scan | `moonbit-wasm-gc` | 9,029 | - | 3,992 | 4,198 | 3,827 | - |
-| suite-mono | mono_aos_struct_scan | `blood-wasm` | 21,958 | - | 9,077 | 9,834 | 8,371 | 2 |
-| suite-mono | mono_aos_struct_scan | `rust-native` | 447,272 | 350,864 | - | - | - | - |
+| suite-mono | mono_aos_struct_scan | `blood-wasm` | 22,162 | - | 9,021 | 9,894 | 8,403 | 2 |
+| suite-mono | mono_aos_struct_scan | `rust-native` | 447,840 | 351,424 | - | - | - | - |
 | suite-mono | mono_aos_struct_scan | `go-native` | 2,375,067 | 1,532,064 | - | - | - | - |
 | suite-mono | mono_aos_struct_scan | `moonbit-native` | 324,136 | 191,088 | - | - | - | - |
-| suite-mono | mono_aos_struct_scan | `blood-native` | 141,264 | 141,264 | - | - | - | - |
+| suite-mono | mono_aos_struct_scan | `blood-native` | 160,488 | 160,480 | - | - | - | - |
 | suite-mono | mono_aos_struct_scan | `js-node` | - | - | - | - | - | - |
-| suite-mono | mono_narrow_array_i8_f32 | `tky-native` | 93,280 | 93,264 | - | - | - | - |
-| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` | 90,588 | - | 28,161 | 31,213 | 26,418 | 42 |
-| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` | 71,409 | - | 23,703 | 26,320 | 22,275 | 5 |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-native` | 94,952 | 94,936 | - | - | - | - |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` | 90,754 | - | 28,291 | 31,348 | 26,500 | 42 |
+| suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` | 71,517 | - | 23,813 | 26,433 | 22,451 | 5 |
 | suite-mono | mono_narrow_array_i8_f32 | `moonbit-wasm-gc` | 9,029 | - | 3,992 | 4,198 | 3,827 | - |
-| suite-mono | mono_narrow_array_i8_f32 | `blood-wasm` | 24,509 | - | 9,660 | 10,510 | 8,886 | 2 |
-| suite-mono | mono_narrow_array_i8_f32 | `rust-native` | 447,272 | 350,864 | - | - | - | - |
+| suite-mono | mono_narrow_array_i8_f32 | `blood-wasm` | 25,734 | - | 9,427 | 10,434 | 8,749 | 2 |
+| suite-mono | mono_narrow_array_i8_f32 | `rust-native` | 447,840 | 351,424 | - | - | - | - |
 | suite-mono | mono_narrow_array_i8_f32 | `go-native` | 2,375,067 | 1,532,064 | - | - | - | - |
 | suite-mono | mono_narrow_array_i8_f32 | `moonbit-native` | 324,136 | 191,088 | - | - | - | - |
-| suite-mono | mono_narrow_array_i8_f32 | `blood-native` | 141,264 | 141,264 | - | - | - | - |
+| suite-mono | mono_narrow_array_i8_f32 | `blood-native` | 160,488 | 160,480 | - | - | - | - |
 | suite-mono | mono_narrow_array_i8_f32 | `js-node` | - | - | - | - | - | - |
-| suite-mono | mono_generic_hof_pipeline | `tky-native` | 93,280 | 93,264 | - | - | - | - |
-| suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` | 90,588 | - | 28,161 | 31,213 | 26,418 | 42 |
-| suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` | 71,409 | - | 23,703 | 26,320 | 22,275 | 5 |
+| suite-mono | mono_generic_hof_pipeline | `tky-native` | 94,952 | 94,936 | - | - | - | - |
+| suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` | 90,754 | - | 28,291 | 31,348 | 26,500 | 42 |
+| suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` | 71,517 | - | 23,813 | 26,433 | 22,451 | 5 |
 | suite-mono | mono_generic_hof_pipeline | `moonbit-wasm-gc` | 9,029 | - | 3,992 | 4,198 | 3,827 | - |
-| suite-mono | mono_generic_hof_pipeline | `blood-wasm` | 23,583 | - | 9,810 | 10,605 | 8,886 | 2 |
-| suite-mono | mono_generic_hof_pipeline | `rust-native` | 447,272 | 350,864 | - | - | - | - |
+| suite-mono | mono_generic_hof_pipeline | `blood-wasm` | 22,646 | - | 9,129 | 10,043 | 8,449 | 2 |
+| suite-mono | mono_generic_hof_pipeline | `rust-native` | 447,840 | 351,424 | - | - | - | - |
 | suite-mono | mono_generic_hof_pipeline | `go-native` | 2,375,067 | 1,532,064 | - | - | - | - |
 | suite-mono | mono_generic_hof_pipeline | `moonbit-native` | 324,136 | 191,088 | - | - | - | - |
-| suite-mono | mono_generic_hof_pipeline | `blood-native` | 141,264 | 141,264 | - | - | - | - |
+| suite-mono | mono_generic_hof_pipeline | `blood-native` | 160,488 | 160,480 | - | - | - | - |
 | suite-mono | mono_generic_hof_pipeline | `js-node` | - | - | - | - | - | - |
-| suite-mono | mono_generic_container_sort | `tky-native` | 93,280 | 93,264 | - | - | - | - |
-| suite-mono | mono_generic_container_sort | `tky-wasm-cm` | 90,588 | - | 28,161 | 31,213 | 26,418 | 42 |
-| suite-mono | mono_generic_container_sort | `tky-wasm-jspi` | 71,409 | - | 23,703 | 26,320 | 22,275 | 5 |
+| suite-mono | mono_generic_container_sort | `tky-native` | 94,952 | 94,936 | - | - | - | - |
+| suite-mono | mono_generic_container_sort | `tky-wasm-cm` | 90,754 | - | 28,291 | 31,348 | 26,500 | 42 |
+| suite-mono | mono_generic_container_sort | `tky-wasm-jspi` | 71,517 | - | 23,813 | 26,433 | 22,451 | 5 |
 | suite-mono | mono_generic_container_sort | `moonbit-wasm-gc` | 9,029 | - | 3,992 | 4,198 | 3,827 | - |
-| suite-mono | mono_generic_container_sort | `blood-wasm` | 25,238 | - | 10,349 | 11,288 | 9,525 | 2 |
-| suite-mono | mono_generic_container_sort | `rust-native` | 447,272 | 350,864 | - | - | - | - |
+| suite-mono | mono_generic_container_sort | `blood-wasm` | 24,580 | - | 9,865 | 10,855 | 9,136 | 2 |
+| suite-mono | mono_generic_container_sort | `rust-native` | 447,840 | 351,424 | - | - | - | - |
 | suite-mono | mono_generic_container_sort | `go-native` | 2,375,067 | 1,532,064 | - | - | - | - |
 | suite-mono | mono_generic_container_sort | `moonbit-native` | 324,136 | 191,088 | - | - | - | - |
-| suite-mono | mono_generic_container_sort | `blood-native` | 141,264 | 141,264 | - | - | - | - |
+| suite-mono | mono_generic_container_sort | `blood-native` | 160,488 | 160,480 | - | - | - | - |
 | suite-mono | mono_generic_container_sort | `js-node` | - | - | - | - | - | - |
-| suite-parallel | fiber_spawn_join | `tky-native` | 369,656 | 369,640 | - | - | - | - |
-| suite-parallel | fiber_spawn_join | `rust-native` | 980,120 | 692,816 | - | - | - | - |
+| suite-parallel | fiber_spawn_join | `tky-native` | 378,112 | 378,096 | - | - | - | - |
+| suite-parallel | fiber_spawn_join | `rust-native` | 980,784 | 693,472 | - | - | - | - |
 | suite-parallel | fiber_spawn_join | `go-native` | 2,384,542 | 1,540,256 | - | - | - | - |
-| suite-parallel | fiber_spawn_join | `blood-native` | 454,624 | 454,616 | - | - | - | - |
-| suite-parallel | parallel_map_chunked | `tky-native` | 369,656 | 369,640 | - | - | - | - |
-| suite-parallel | parallel_map_chunked | `rust-native` | 980,120 | 692,816 | - | - | - | - |
+| suite-parallel | fiber_spawn_join | `blood-native` | 487,536 | 487,536 | - | - | - | - |
+| suite-parallel | parallel_map_chunked | `tky-native` | 378,112 | 378,096 | - | - | - | - |
+| suite-parallel | parallel_map_chunked | `rust-native` | 980,784 | 693,472 | - | - | - | - |
 | suite-parallel | parallel_map_chunked | `go-native` | 2,384,542 | 1,540,256 | - | - | - | - |
-| suite-parallel | parallel_map_chunked | `blood-native` | 454,624 | 454,616 | - | - | - | - |
-| suite-parallel | work_stealing_scale | `tky-native` | 369,656 | 369,640 | - | - | - | - |
-| suite-parallel | work_stealing_scale | `rust-native` | 980,120 | 692,816 | - | - | - | - |
+| suite-parallel | parallel_map_chunked | `blood-native` | 487,536 | 487,536 | - | - | - | - |
+| suite-parallel | work_stealing_scale | `tky-native` | 378,112 | 378,096 | - | - | - | - |
+| suite-parallel | work_stealing_scale | `rust-native` | 980,784 | 693,472 | - | - | - | - |
 | suite-parallel | work_stealing_scale | `go-native` | 2,384,542 | 1,540,256 | - | - | - | - |
-| suite-parallel | work_stealing_scale | `blood-native` | 454,624 | 454,616 | - | - | - | - |
-| suite-parallel | rpc_pubsub | `tky-native` | 369,656 | 369,640 | - | - | - | - |
-| suite-parallel | rpc_pubsub | `rust-native` | 980,120 | 692,816 | - | - | - | - |
+| suite-parallel | work_stealing_scale | `blood-native` | 487,536 | 487,536 | - | - | - | - |
+| suite-parallel | rpc_pubsub | `tky-native` | 378,112 | 378,096 | - | - | - | - |
+| suite-parallel | rpc_pubsub | `rust-native` | 980,784 | 693,472 | - | - | - | - |
 | suite-parallel | rpc_pubsub | `go-native` | 2,384,542 | 1,540,256 | - | - | - | - |
-| suite-parallel | rpc_pubsub | `blood-native` | 454,624 | 454,616 | - | - | - | - |
+| suite-parallel | rpc_pubsub | `blood-native` | 487,536 | 487,536 | - | - | - | - |
 | suite-parallel | rpc_pubsub | `js-node` | - | - | - | - | - | - |
-| suite-std | collections_core | `tky-native` | 153,624 | 153,608 | - | - | - | - |
-| suite-std | collections_core | `tky-wasm-cm` | 153,923 | - | 39,043 | 44,772 | 36,551 | 42 |
-| suite-std | collections_core | `tky-wasm-jspi` | 137,703 | - | 34,953 | 40,379 | 32,883 | 5 |
-| suite-std | collections_core | `rust-native` | 458,896 | 359,328 | - | - | - | - |
+| suite-std | collections_core | `tky-native` | 146,720 | 146,704 | - | - | - | - |
+| suite-std | collections_core | `tky-wasm-cm` | 143,007 | - | 37,478 | 42,752 | 34,972 | 42 |
+| suite-std | collections_core | `tky-wasm-jspi` | 128,900 | - | 33,469 | 38,463 | 31,555 | 5 |
+| suite-std | collections_core | `rust-native` | 459,480 | 359,904 | - | - | - | - |
 | suite-std | collections_core | `go-native` | 2,373,618 | 1,532,064 | - | - | - | - |
 | suite-std | collections_core | `moonbit-native` | 319,400 | 186,912 | - | - | - | - |
 | suite-std | collections_core | `moonbit-wasm-gc` | 10,947 | - | 4,543 | 4,862 | 4,355 | - |
-| suite-std | collections_core | `blood-native` | 145,616 | 145,616 | - | - | - | - |
-| suite-std | collections_core | `blood-wasm` | 49,635 | - | 18,595 | 20,461 | 16,895 | 2 |
+| suite-std | collections_core | `blood-native` | 162,536 | 162,528 | - | - | - | - |
+| suite-std | collections_core | `blood-wasm` | 44,020 | - | 16,674 | 18,468 | 15,436 | 2 |
 | suite-std | collections_core | `js-node` | - | - | - | - | - | - |
-| suite-std | text_unicode_glob_regex | `tky-native` | 344,336 | 344,320 | - | - | - | - |
-| suite-std | text_unicode_glob_regex | `tky-wasm-cm` | 329,947 | - | 80,959 | 95,859 | 76,134 | 42 |
-| suite-std | text_unicode_glob_regex | `tky-wasm-jspi` | 315,732 | - | 78,639 | 93,885 | 73,915 | 5 |
-| suite-std | text_unicode_glob_regex | `rust-native` | 2,847,584 | 2,155,200 | - | - | - | - |
+| suite-std | text_unicode_glob_regex | `tky-native` | 346,064 | 346,048 | - | - | - | - |
+| suite-std | text_unicode_glob_regex | `tky-wasm-cm` | 329,976 | - | 81,052 | 96,167 | 76,064 | 42 |
+| suite-std | text_unicode_glob_regex | `tky-wasm-jspi` | 315,846 | - | 78,776 | 94,109 | 74,054 | 5 |
+| suite-std | text_unicode_glob_regex | `rust-native` | 2,848,160 | 2,155,776 | - | - | - | - |
 | suite-std | text_unicode_glob_regex | `go-native` | 2,765,362 | 1,818,784 | - | - | - | - |
 | suite-std | text_unicode_glob_regex | `js-node` | - | - | - | - | - | - |
-| suite-std | serde_schema_formats | `tky-native` | 425,400 | 425,384 | - | - | - | - |
-| suite-std | serde_schema_formats | `tky-wasm-cm` | 465,982 | - | 93,796 | 121,894 | 87,950 | 42 |
-| suite-std | serde_schema_formats | `tky-wasm-jspi` | 454,414 | - | 93,388 | 120,681 | 87,870 | 5 |
-| suite-std | serde_schema_formats | `rust-native` | 953,648 | 736,512 | - | - | - | - |
-| suite-std | value_parsers | `tky-native` | 46,272 | 46,256 | - | - | - | - |
-| suite-std | value_parsers | `tky-wasm-cm` | 43,040 | - | 15,056 | 15,922 | 14,115 | 42 |
-| suite-std | value_parsers | `tky-wasm-jspi` | 29,007 | - | 11,132 | 11,783 | 10,457 | 5 |
-| suite-std | value_parsers | `rust-native` | 437,944 | 343,336 | - | - | - | - |
+| suite-std | serde_schema_formats | `tky-native` | 413,656 | 413,640 | - | - | - | - |
+| suite-std | serde_schema_formats | `tky-wasm-cm` | 450,885 | - | 91,951 | 118,287 | 86,374 | 42 |
+| suite-std | serde_schema_formats | `tky-wasm-jspi` | 442,399 | - | 91,356 | 117,246 | 86,091 | 5 |
+| suite-std | serde_schema_formats | `rust-native` | 954,248 | 737,104 | - | - | - | - |
+| suite-std | value_parsers | `tky-native` | 48,144 | 48,128 | - | - | - | - |
+| suite-std | value_parsers | `tky-wasm-cm` | 43,224 | - | 15,206 | 16,085 | 14,241 | 42 |
+| suite-std | value_parsers | `tky-wasm-jspi` | 29,129 | - | 11,222 | 11,883 | 10,530 | 5 |
+| suite-std | value_parsers | `rust-native` | 438,512 | 343,896 | - | - | - | - |
 | suite-std | value_parsers | `go-native` | 2,367,769 | 1,527,968 | - | - | - | - |
 | suite-std | value_parsers | `moonbit-native` | 310,648 | 178,720 | - | - | - | - |
 | suite-std | value_parsers | `moonbit-wasm-gc` | 5,439 | - | 2,690 | 2,783 | 2,559 | - |
 | suite-std | value_parsers | `js-node` | - | - | - | - | - | - |
-| suite-std | crypto_compress | `tky-native` | 5,209,752 | 5,209,744 | - | - | - | - |
-| suite-std | crypto_compress | `rust-native` | 580,384 | 467,024 | - | - | - | - |
-| suite-std | wasm_boundary_arena | `tky-native` | 43,504 | 43,488 | - | - | - | - |
-| suite-std | wasm_boundary_arena | `tky-wasm-cm` | 40,781 | - | 14,002 | 14,761 | 13,142 | 42 |
-| suite-std | wasm_boundary_arena | `rust-native` | 431,280 | 337,752 | - | - | - | - |
+| suite-std | crypto_compress | `tky-native` | 5,211,384 | 5,211,376 | - | - | - | - |
+| suite-std | crypto_compress | `rust-native` | 582,624 | 468,616 | - | - | - | - |
+| suite-std | wasm_boundary_arena | `tky-native` | 45,376 | 45,360 | - | - | - | - |
+| suite-std | wasm_boundary_arena | `tky-wasm-cm` | 40,966 | - | 14,150 | 14,924 | 13,214 | 42 |
+| suite-std | wasm_boundary_arena | `rust-native` | 431,840 | 338,312 | - | - | - | - |
 | suite-std | wasm_boundary_arena | `go-native` | 2,355,049 | 1,519,776 | - | - | - | - |
-| suite-std | wasm_boundary_arena | `moonbit-native` | 310,312 | 178,720 | - | - | - | - |
+| suite-std | wasm_boundary_arena | `moonbit-native` | 310,304 | 178,720 | - | - | - | - |
 | suite-std | wasm_boundary_arena | `moonbit-wasm-gc` | 740 | - | 497 | 501 | 456 | - |
-| suite-std | wasm_boundary_arena | `blood-native` | 125,904 | 125,904 | - | - | - | - |
-| suite-std | wasm_boundary_arena | `blood-wasm` | 35,870 | - | 10,672 | 12,051 | 9,577 | 2 |
+| suite-std | wasm_boundary_arena | `blood-native` | 135,424 | 135,416 | - | - | - | - |
+| suite-std | wasm_boundary_arena | `blood-wasm` | 21,427 | - | 8,521 | 9,340 | 7,858 | 2 |
 | suite-std | wasm_boundary_arena | `js-node` | - | - | - | - | - | - |
-| suite-std | collections_core__dev | `tky-native` | 262,520 | 252,168 | - | - | - | - |
-| suite-std | collections_core__dev | `rust-native` | 5,040,816 | 429,576 | - | - | - | - |
-| suite-std | collections_core__dev | `go-native` | 2,309,096 | 1,589,272 | - | - | - | - |
-| suite-std | collections_core__dev | `moonbit-native` | 806,832 | 159,280 | - | - | - | - |
-| suite-std | collections_core__dev | `blood-native` | 505,008 | 421,568 | - | - | - | - |
-| suite-ui | pokedex_ui | `tky-native` | 1,964,072 | 1,964,056 | - | - | - | - |
-| suite-ui | pokedex_ui | `nsh-native` | 23,302,816 | 18,216,672 | - | - | - | - |
-| suite-ui | pokedex_filter | `tky-native` | 1,964,072 | 1,964,056 | - | - | - | - |
-| suite-ui | pokedex_filter | `rust-native` | 564,928 | 446,944 | - | - | - | - |
-| suite-ui | heavy_ui_plot_editor_term | `tky-native` | 122,128 | 122,112 | - | - | - | - |
-| suite-ui | heavy_ui_plot_editor_term | `rust-native` | 431,200 | 337,736 | - | - | - | - |
-| suite-ui | media_svg_canvas | `tky-native` | 45,040 | 45,024 | - | - | - | - |
-| suite-ui | media_svg_canvas | `tky-wasm-cm` | 40,977 | - | 14,637 | 15,461 | 13,673 | 42 |
-| suite-ui | media_svg_canvas | `rust-native` | 432,200 | 338,360 | - | - | - | - |
+| suite-std | collections_core__dev | `tky-native` | 241,608 | 231,344 | - | - | - | - |
+| suite-std | collections_core__dev | `rust-native` | 5,041,392 | 430,152 | - | - | - | - |
+| suite-std | collections_core__dev | `go-native` | 2,309,320 | 1,589,272 | - | - | - | - |
+| suite-std | collections_core__dev | `moonbit-native` | 806,816 | 159,280 | - | - | - | - |
+| suite-std | collections_core__dev | `blood-native` | 437,232 | 342,944 | - | - | - | - |
+| suite-ui | pokedex_ui | `tky-native` | 2,007,896 | 2,007,880 | - | - | - | - |
+| suite-ui | pokedex_ui | `nsh-native` | 23,311,440 | 18,190,424 | - | - | - | - |
+| suite-ui | pokedex_filter | `tky-native` | 2,007,896 | 2,007,880 | - | - | - | - |
+| suite-ui | pokedex_filter | `rust-native` | 565,528 | 447,536 | - | - | - | - |
+| suite-ui | heavy_ui_plot_editor_term | `tky-native` | 123,888 | 123,872 | - | - | - | - |
+| suite-ui | heavy_ui_plot_editor_term | `rust-native` | 431,768 | 338,296 | - | - | - | - |
+| suite-ui | media_svg_canvas | `tky-native` | 46,896 | 46,880 | - | - | - | - |
+| suite-ui | media_svg_canvas | `tky-wasm-cm` | 41,159 | - | 14,784 | 15,609 | 13,763 | 42 |
+| suite-ui | media_svg_canvas | `rust-native` | 432,760 | 338,920 | - | - | - | - |
 
 ## Parallel Scaling (1 / 2 / 4 / 8 Threads)
 
 | Suite | Workload | Target | 1T ms | 2T ms | 4T ms | 8T ms | Speedup 8T | Break? |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| suite-parallel | work_stealing_scale | `tky-native` | 14.98 | 8.13 | 4.78 | 3.19 | 4.70x | no |
-| suite-parallel | work_stealing_scale | `rust-native` | 14.76 | 8.10 | 4.70 | 3.16 | 4.67x | no |
-| suite-parallel | work_stealing_scale | `go-native` | 16.90 | 9.21 | 5.36 | 3.52 | 4.80x | no |
-| suite-parallel | work_stealing_scale | `blood-native` | 14.79 | 8.09 | 4.74 | 3.16 | 4.68x | no |
+| suite-parallel | work_stealing_scale | `tky-native` | 14.99 | 8.17 | 4.79 | 3.24 | 4.63x | no |
+| suite-parallel | work_stealing_scale | `rust-native` | 15.12 | 8.10 | 4.74 | 3.18 | 4.75x | no |
+| suite-parallel | work_stealing_scale | `go-native` | 16.89 | 9.23 | 5.44 | 3.52 | 4.80x | no |
+| suite-parallel | work_stealing_scale | `blood-native` | 14.80 | 8.07 | 4.74 | 3.13 | 4.73x | no |
 
 ## Unresolved P0 Findings
 
 | Severity | Category | Suite | Workload | Target vs Competitor | Ratio | Reason |
 | --- | --- | --- | --- | --- | ---: | --- |
-| P0 CRITICAL >=10x | size_raw | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.63x | CRITICAL >=10x size_raw regression (34.626x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.55x | CRITICAL >=10x size_gzip regression (20.549x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.65x | CRITICAL >=10x size_brotli regression (18.654x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.93x | CRITICAL >=10x size_raw regression (24.926x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.38x | CRITICAL >=10x size_gzip regression (16.383x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.90x | CRITICAL >=10x size_brotli regression (14.895x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w2_adt_memory | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.63x | CRITICAL >=10x size_raw regression (34.626x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w2_adt_memory | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.55x | CRITICAL >=10x size_gzip regression (20.549x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w2_adt_memory | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.65x | CRITICAL >=10x size_brotli regression (18.654x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.93x | CRITICAL >=10x size_raw regression (24.926x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.38x | CRITICAL >=10x size_gzip regression (16.383x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.90x | CRITICAL >=10x size_brotli regression (14.895x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.63x | CRITICAL >=10x size_raw regression (34.626x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.55x | CRITICAL >=10x size_gzip regression (20.549x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.65x | CRITICAL >=10x size_brotli regression (18.654x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.93x | CRITICAL >=10x size_raw regression (24.926x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.38x | CRITICAL >=10x size_gzip regression (16.383x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.90x | CRITICAL >=10x size_brotli regression (14.895x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.63x | CRITICAL >=10x size_raw regression (34.626x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.55x | CRITICAL >=10x size_gzip regression (20.549x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.65x | CRITICAL >=10x size_brotli regression (18.654x vs moonbit-wasm-gc) |
-| P0 | speed | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 8.44x | P0 >=5x speed regression (8.443x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.93x | CRITICAL >=10x size_raw regression (24.926x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.38x | CRITICAL >=10x size_gzip regression (16.383x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.90x | CRITICAL >=10x size_brotli regression (14.895x vs moonbit-wasm-gc) |
-| P0 | speed | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 9.92x | P0 >=5x speed regression (9.92x vs blood-wasm) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w5_simd_math | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.63x | CRITICAL >=10x size_raw regression (34.626x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w5_simd_math | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.55x | CRITICAL >=10x size_gzip regression (20.549x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w5_simd_math | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.65x | CRITICAL >=10x size_brotli regression (18.654x vs moonbit-wasm-gc) |
-| P0 | speed | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.10x | P0 >=5x speed regression (5.103x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.93x | CRITICAL >=10x size_raw regression (24.926x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.38x | CRITICAL >=10x size_gzip regression (16.383x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.90x | CRITICAL >=10x size_brotli regression (14.895x vs moonbit-wasm-gc) |
-| P0 | speed | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 5.62x | P0 >=5x speed regression (5.616x vs blood-wasm) |
-| P0 CRITICAL >=10x | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.03x | CRITICAL >=10x size_raw regression (10.033x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.44x | P0 >=5x size_gzip regression (7.435x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.90x | P0 >=5x size_brotli regression (6.903x vs moonbit-wasm-gc) |
-| P0 | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.91x | P0 >=5x size_raw regression (7.909x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.27x | P0 >=5x size_gzip regression (6.27x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.82x | P0 >=5x size_brotli regression (5.82x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.03x | CRITICAL >=10x size_raw regression (10.033x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.44x | P0 >=5x size_gzip regression (7.435x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.90x | P0 >=5x size_brotli regression (6.903x vs moonbit-wasm-gc) |
-| P0 | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.91x | P0 >=5x size_raw regression (7.909x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.27x | P0 >=5x size_gzip regression (6.27x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.82x | P0 >=5x size_brotli regression (5.82x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.03x | CRITICAL >=10x size_raw regression (10.033x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.44x | P0 >=5x size_gzip regression (7.435x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.90x | P0 >=5x size_brotli regression (6.903x vs moonbit-wasm-gc) |
-| P0 | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.91x | P0 >=5x size_raw regression (7.909x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.27x | P0 >=5x size_gzip regression (6.27x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.82x | P0 >=5x size_brotli regression (5.82x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.03x | CRITICAL >=10x size_raw regression (10.033x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.44x | P0 >=5x size_gzip regression (7.435x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.90x | P0 >=5x size_brotli regression (6.903x vs moonbit-wasm-gc) |
-| P0 | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.91x | P0 >=5x size_raw regression (7.909x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.27x | P0 >=5x size_gzip regression (6.27x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.82x | P0 >=5x size_brotli regression (5.82x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-std | collections_core | `tky-wasm-cm` vs `moonbit-wasm-gc` | 14.06x | CRITICAL >=10x size_raw regression (14.061x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-std | collections_core | `tky-wasm-cm` vs `moonbit-wasm-gc` | 9.21x | P0 >=5x size_gzip regression (9.209x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-std | collections_core | `tky-wasm-cm` vs `moonbit-wasm-gc` | 8.39x | P0 >=5x size_brotli regression (8.393x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_raw | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 12.58x | CRITICAL >=10x size_raw regression (12.579x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 8.31x | P0 >=5x size_gzip regression (8.305x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.55x | P0 >=5x size_brotli regression (7.551x vs moonbit-wasm-gc) |
-| P0 | speed | suite-std | collections_core | `tky-wasm-jspi` vs `blood-wasm` | 9.07x | P0 >=5x speed regression (9.068x vs blood-wasm) |
-| P0 | size_raw | suite-std | value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.91x | P0 >=5x size_raw regression (7.913x vs moonbit-wasm-gc) |
-| P0 | size_gzip | suite-std | value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 5.72x | P0 >=5x size_gzip regression (5.721x vs moonbit-wasm-gc) |
-| P0 | size_brotli | suite-std | value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 5.52x | P0 >=5x size_brotli regression (5.516x vs moonbit-wasm-gc) |
-| P0 | size_raw | suite-std | value_parsers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.33x | P0 >=5x size_raw regression (5.333x vs moonbit-wasm-gc) |
-| P0 | size_raw | suite-std | crypto_compress | `tky-native` vs `rust-native` | 8.98x | P0 >=5x size_raw regression (8.976x vs rust-native) |
-| P0 CRITICAL >=10x | size_stripped | suite-std | crypto_compress | `tky-native` vs `rust-native` | 11.16x | CRITICAL >=10x size_stripped regression (11.155x vs rust-native) |
-| P0 CRITICAL >=10x | size_raw | suite-std | wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | 55.11x | CRITICAL >=10x size_raw regression (55.109x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_gzip | suite-std | wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | 29.46x | CRITICAL >=10x size_gzip regression (29.463x vs moonbit-wasm-gc) |
-| P0 CRITICAL >=10x | size_brotli | suite-std | wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | 28.82x | CRITICAL >=10x size_brotli regression (28.82x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.69x | CRITICAL >=10x size_raw regression (34.692x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.65x | CRITICAL >=10x size_gzip regression (20.648x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.76x | CRITICAL >=10x size_brotli regression (18.758x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.97x | CRITICAL >=10x size_raw regression (24.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.45x | CRITICAL >=10x size_gzip regression (16.453x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.97x | CRITICAL >=10x size_brotli regression (14.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w2_adt_memory | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.69x | CRITICAL >=10x size_raw regression (34.692x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w2_adt_memory | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.65x | CRITICAL >=10x size_gzip regression (20.648x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w2_adt_memory | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.76x | CRITICAL >=10x size_brotli regression (18.758x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.97x | CRITICAL >=10x size_raw regression (24.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.45x | CRITICAL >=10x size_gzip regression (16.453x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.97x | CRITICAL >=10x size_brotli regression (14.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.69x | CRITICAL >=10x size_raw regression (34.692x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.65x | CRITICAL >=10x size_gzip regression (20.648x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.76x | CRITICAL >=10x size_brotli regression (18.758x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.97x | CRITICAL >=10x size_raw regression (24.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.45x | CRITICAL >=10x size_gzip regression (16.453x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.97x | CRITICAL >=10x size_brotli regression (14.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.69x | CRITICAL >=10x size_raw regression (34.692x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.65x | CRITICAL >=10x size_gzip regression (20.648x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.76x | CRITICAL >=10x size_brotli regression (18.758x vs moonbit-wasm-gc) |
+| P0 | speed | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 8.96x | P0 >=5x speed regression (8.96x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.97x | CRITICAL >=10x size_raw regression (24.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.45x | CRITICAL >=10x size_gzip regression (16.453x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.97x | CRITICAL >=10x size_brotli regression (14.969x vs moonbit-wasm-gc) |
+| P0 | speed | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 9.74x | P0 >=5x speed regression (9.739x vs blood-wasm) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w5_simd_math | `tky-wasm-cm` vs `moonbit-wasm-gc` | 34.69x | CRITICAL >=10x size_raw regression (34.692x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w5_simd_math | `tky-wasm-cm` vs `moonbit-wasm-gc` | 20.65x | CRITICAL >=10x size_gzip regression (20.648x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w5_simd_math | `tky-wasm-cm` vs `moonbit-wasm-gc` | 18.76x | CRITICAL >=10x size_brotli regression (18.758x vs moonbit-wasm-gc) |
+| P0 | speed | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.09x | P0 >=5x speed regression (5.092x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 24.97x | CRITICAL >=10x size_raw regression (24.969x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 16.45x | CRITICAL >=10x size_gzip regression (16.453x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-core | w5_simd_math | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 14.97x | CRITICAL >=10x size_brotli regression (14.969x vs moonbit-wasm-gc) |
+| P0 | speed | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 5.29x | P0 >=5x speed regression (5.285x vs blood-wasm) |
+| P0 CRITICAL >=10x | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.05x | CRITICAL >=10x size_raw regression (10.051x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.47x | P0 >=5x size_gzip regression (7.467x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.92x | P0 >=5x size_brotli regression (6.924x vs moonbit-wasm-gc) |
+| P0 | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.92x | P0 >=5x size_raw regression (7.921x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.30x | P0 >=5x size_gzip regression (6.297x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.87x | P0 >=5x size_brotli regression (5.866x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.05x | CRITICAL >=10x size_raw regression (10.051x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.47x | P0 >=5x size_gzip regression (7.467x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.92x | P0 >=5x size_brotli regression (6.924x vs moonbit-wasm-gc) |
+| P0 | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.92x | P0 >=5x size_raw regression (7.921x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.30x | P0 >=5x size_gzip regression (6.297x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.87x | P0 >=5x size_brotli regression (5.866x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.05x | CRITICAL >=10x size_raw regression (10.051x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.47x | P0 >=5x size_gzip regression (7.467x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.92x | P0 >=5x size_brotli regression (6.924x vs moonbit-wasm-gc) |
+| P0 | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.92x | P0 >=5x size_raw regression (7.921x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.30x | P0 >=5x size_gzip regression (6.297x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.87x | P0 >=5x size_brotli regression (5.866x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | 10.05x | CRITICAL >=10x size_raw regression (10.051x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.47x | P0 >=5x size_gzip regression (7.467x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | 6.92x | P0 >=5x size_brotli regression (6.924x vs moonbit-wasm-gc) |
+| P0 | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.92x | P0 >=5x size_raw regression (7.921x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 6.30x | P0 >=5x size_gzip regression (6.297x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.87x | P0 >=5x size_brotli regression (5.866x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-std | collections_core | `tky-wasm-cm` vs `moonbit-wasm-gc` | 13.06x | CRITICAL >=10x size_raw regression (13.064x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-std | collections_core | `tky-wasm-cm` vs `moonbit-wasm-gc` | 8.79x | P0 >=5x size_gzip regression (8.793x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-std | collections_core | `tky-wasm-cm` vs `moonbit-wasm-gc` | 8.03x | P0 >=5x size_brotli regression (8.03x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_raw | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 11.78x | CRITICAL >=10x size_raw regression (11.775x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.91x | P0 >=5x size_gzip regression (7.911x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 7.25x | P0 >=5x size_brotli regression (7.246x vs moonbit-wasm-gc) |
+| P0 | speed | suite-std | collections_core | `tky-wasm-jspi` vs `blood-wasm` | 8.52x | P0 >=5x speed regression (8.523x vs blood-wasm) |
+| P0 | size_raw | suite-std | value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 7.95x | P0 >=5x size_raw regression (7.947x vs moonbit-wasm-gc) |
+| P0 | size_gzip | suite-std | value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 5.78x | P0 >=5x size_gzip regression (5.78x vs moonbit-wasm-gc) |
+| P0 | size_brotli | suite-std | value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | 5.57x | P0 >=5x size_brotli regression (5.565x vs moonbit-wasm-gc) |
+| P0 | size_raw | suite-std | value_parsers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 5.36x | P0 >=5x size_raw regression (5.356x vs moonbit-wasm-gc) |
+| P0 | size_raw | suite-std | crypto_compress | `tky-native` vs `rust-native` | 8.95x | P0 >=5x size_raw regression (8.945x vs rust-native) |
+| P0 CRITICAL >=10x | size_stripped | suite-std | crypto_compress | `tky-native` vs `rust-native` | 11.12x | CRITICAL >=10x size_stripped regression (11.121x vs rust-native) |
+| P0 CRITICAL >=10x | size_raw | suite-std | wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | 55.36x | CRITICAL >=10x size_raw regression (55.359x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_gzip | suite-std | wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | 29.79x | CRITICAL >=10x size_gzip regression (29.788x vs moonbit-wasm-gc) |
+| P0 CRITICAL >=10x | size_brotli | suite-std | wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | 28.98x | CRITICAL >=10x size_brotli regression (28.978x vs moonbit-wasm-gc) |
 
 ## Unresolved P1 Findings
 
 | Severity | Category | Suite | Workload | Target vs Competitor | Ratio | Reason |
 | --- | --- | --- | --- | --- | ---: | --- |
-| P1 | size_raw | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `blood-wasm` | 4.77x | P1 2x-5x size_raw gap (4.772x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `blood-wasm` | 3.65x | P1 2x-5x size_gzip gap (3.645x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `blood-wasm` | 3.66x | P1 2x-5x size_brotli gap (3.661x vs blood-wasm) |
-| P1 | size_raw | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `blood-wasm` | 3.44x | P1 2x-5x size_raw gap (3.436x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `blood-wasm` | 2.91x | P1 2x-5x size_gzip gap (2.906x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `blood-wasm` | 2.92x | P1 2x-5x size_brotli gap (2.923x vs blood-wasm) |
-| P1 | size_raw | suite-core | w2_adt_memory | `tky-wasm-cm` vs `blood-wasm` | 4.44x | P1 2x-5x size_raw gap (4.44x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w2_adt_memory | `tky-wasm-cm` vs `blood-wasm` | 3.42x | P1 2x-5x size_gzip gap (3.415x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w2_adt_memory | `tky-wasm-cm` vs `blood-wasm` | 3.43x | P1 2x-5x size_brotli gap (3.429x vs blood-wasm) |
-| P1 | speed | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 2.86x | P1 2x-5x speed gap (2.864x vs blood-wasm) |
-| P1 | size_raw | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 3.20x | P1 2x-5x size_raw gap (3.196x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 2.72x | P1 2x-5x size_gzip gap (2.723x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 2.74x | P1 2x-5x size_brotli gap (2.738x vs blood-wasm) |
-| P1 | size_raw | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | 4.04x | P1 2x-5x size_raw gap (4.038x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | 3.11x | P1 2x-5x size_gzip gap (3.109x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | 3.13x | P1 2x-5x size_brotli gap (3.127x vs blood-wasm) |
-| P1 | speed | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 3.07x | P1 2x-5x speed gap (3.066x vs moonbit-wasm-gc) |
-| P1 | speed | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.59x | P1 2x-5x speed gap (2.585x vs blood-wasm) |
-| P1 | size_raw | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.91x | P1 2x-5x size_raw gap (2.907x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.48x | P1 2x-5x size_gzip gap (2.479x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.50x | P1 2x-5x size_brotli gap (2.497x vs blood-wasm) |
-| P1 | size_raw | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `blood-wasm` | 4.76x | P1 2x-5x size_raw gap (4.759x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `blood-wasm` | 3.67x | P1 2x-5x size_gzip gap (3.668x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `blood-wasm` | 3.67x | P1 2x-5x size_brotli gap (3.673x vs blood-wasm) |
-| P1 | size_raw | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 3.43x | P1 2x-5x size_raw gap (3.426x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 2.92x | P1 2x-5x size_gzip gap (2.924x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 2.93x | P1 2x-5x size_brotli gap (2.933x vs blood-wasm) |
-| P1 | size_raw | suite-core | w5_simd_math | `tky-wasm-cm` vs `blood-wasm` | 4.84x | P1 2x-5x size_raw gap (4.838x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w5_simd_math | `tky-wasm-cm` vs `blood-wasm` | 3.68x | P1 2x-5x size_gzip gap (3.684x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w5_simd_math | `tky-wasm-cm` vs `blood-wasm` | 3.69x | P1 2x-5x size_brotli gap (3.692x vs blood-wasm) |
-| P1 | size_raw | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 3.48x | P1 2x-5x size_raw gap (3.483x vs blood-wasm) |
-| P1 | size_gzip | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 2.94x | P1 2x-5x size_gzip gap (2.937x vs blood-wasm) |
-| P1 | size_brotli | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 2.95x | P1 2x-5x size_brotli gap (2.948x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | 4.13x | P1 2x-5x size_raw gap (4.126x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | 3.17x | P1 2x-5x size_gzip gap (3.174x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | 3.16x | P1 2x-5x size_brotli gap (3.156x vs blood-wasm) |
-| P1 | speed | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 3.33x | P1 2x-5x speed gap (3.332x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 3.25x | P1 2x-5x size_raw gap (3.252x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.68x | P1 2x-5x size_gzip gap (2.676x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.66x | P1 2x-5x size_brotli gap (2.661x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `blood-wasm` | 3.70x | P1 2x-5x size_raw gap (3.696x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `blood-wasm` | 2.97x | P1 2x-5x size_gzip gap (2.97x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `blood-wasm` | 2.97x | P1 2x-5x size_brotli gap (2.973x vs blood-wasm) |
-| P1 | speed | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.87x | P1 2x-5x speed gap (2.865x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.91x | P1 2x-5x size_raw gap (2.914x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.50x | P1 2x-5x size_gzip gap (2.504x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.51x | P1 2x-5x size_brotli gap (2.507x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `blood-wasm` | 3.84x | P1 2x-5x size_raw gap (3.841x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `blood-wasm` | 2.94x | P1 2x-5x size_gzip gap (2.943x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `blood-wasm` | 2.97x | P1 2x-5x size_brotli gap (2.973x vs blood-wasm) |
-| P1 | speed | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 3.96x | P1 2x-5x speed gap (3.962x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 3.03x | P1 2x-5x size_raw gap (3.028x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 2.48x | P1 2x-5x size_gzip gap (2.482x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 2.51x | P1 2x-5x size_brotli gap (2.507x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `blood-wasm` | 3.59x | P1 2x-5x size_raw gap (3.589x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `blood-wasm` | 2.77x | P1 2x-5x size_gzip gap (2.765x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `blood-wasm` | 2.77x | P1 2x-5x size_brotli gap (2.774x vs blood-wasm) |
-| P1 | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `blood-wasm` | 2.83x | P1 2x-5x size_raw gap (2.829x vs blood-wasm) |
-| P1 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `blood-wasm` | 2.33x | P1 2x-5x size_gzip gap (2.332x vs blood-wasm) |
-| P1 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `blood-wasm` | 2.34x | P1 2x-5x size_brotli gap (2.339x vs blood-wasm) |
-| P1 | speed | suite-std | collections_core | `tky-native` vs `blood-native` | 2.32x | P1 2x-5x speed gap (2.317x vs blood-native) |
-| P1 | speed | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 2.05x | P1 2x-5x speed gap (2.048x vs blood-wasm) |
-| P1 | size_raw | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 3.10x | P1 2x-5x size_raw gap (3.101x vs blood-wasm) |
-| P1 | size_gzip | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 2.19x | P1 2x-5x size_gzip gap (2.188x vs blood-wasm) |
-| P1 | size_brotli | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 2.16x | P1 2x-5x size_brotli gap (2.163x vs blood-wasm) |
-| P1 | speed | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 2.88x | P1 2x-5x speed gap (2.882x vs moonbit-wasm-gc) |
-| P1 | size_raw | suite-std | collections_core | `tky-wasm-jspi` vs `blood-wasm` | 2.77x | P1 2x-5x size_raw gap (2.774x vs blood-wasm) |
-| P1 | size_gzip | suite-std | value_parsers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 4.23x | P1 2x-5x size_gzip gap (4.234x vs moonbit-wasm-gc) |
-| P1 | size_brotli | suite-std | value_parsers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 4.09x | P1 2x-5x size_brotli gap (4.086x vs moonbit-wasm-gc) |
-| P1 | speed | suite-std | collections_core__dev | `tky-native` vs `go-native` | 3.17x | P1 2x-5x speed gap (3.169x vs go-native) |
-| P1 | speed | suite-std | collections_core__dev | `tky-native` vs `moonbit-native` | 2.31x | P1 2x-5x speed gap (2.31x vs moonbit-native) |
-| P1 | speed | suite-std | collections_core__dev | `tky-native` vs `blood-native` | 2.80x | P1 2x-5x speed gap (2.803x vs blood-native) |
-| P1 | size_raw | suite-ui | pokedex_filter | `tky-native` vs `rust-native` | 3.48x | P1 2x-5x size_raw gap (3.477x vs rust-native) |
-| P1 | size_stripped | suite-ui | pokedex_filter | `tky-native` vs `rust-native` | 4.39x | P1 2x-5x size_stripped gap (4.394x vs rust-native) |
-| P1 | speed | suite-ui | heavy_ui_plot_editor_term | `tky-native` vs `rust-native` | 2.16x | P1 2x-5x speed gap (2.158x vs rust-native) |
+| P1 | size_raw | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `blood-wasm` | 4.15x | P1 2x-5x size_raw gap (4.147x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `blood-wasm` | 3.23x | P1 2x-5x size_gzip gap (3.233x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-cm` vs `blood-wasm` | 3.28x | P1 2x-5x size_brotli gap (3.281x vs blood-wasm) |
+| P1 | size_raw | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `blood-wasm` | 2.98x | P1 2x-5x size_raw gap (2.984x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `blood-wasm` | 2.58x | P1 2x-5x size_gzip gap (2.576x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w1_pure_cpu | `tky-wasm-jspi` vs `blood-wasm` | 2.62x | P1 2x-5x size_brotli gap (2.618x vs blood-wasm) |
+| P1 | size_raw | suite-core | w2_adt_memory | `tky-wasm-cm` vs `blood-wasm` | 3.93x | P1 2x-5x size_raw gap (3.927x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w2_adt_memory | `tky-wasm-cm` vs `blood-wasm` | 3.06x | P1 2x-5x size_gzip gap (3.061x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w2_adt_memory | `tky-wasm-cm` vs `blood-wasm` | 3.13x | P1 2x-5x size_brotli gap (3.131x vs blood-wasm) |
+| P1 | speed | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 2.84x | P1 2x-5x speed gap (2.838x vs moonbit-wasm-gc) |
+| P1 | speed | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 2.82x | P1 2x-5x speed gap (2.819x vs blood-wasm) |
+| P1 | size_raw | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 2.83x | P1 2x-5x size_raw gap (2.827x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 2.44x | P1 2x-5x size_gzip gap (2.439x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w2_adt_memory | `tky-wasm-jspi` vs `blood-wasm` | 2.50x | P1 2x-5x size_brotli gap (2.499x vs blood-wasm) |
+| P1 | size_raw | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | 4.00x | P1 2x-5x size_raw gap (4.004x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | 3.10x | P1 2x-5x size_gzip gap (3.102x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | 3.13x | P1 2x-5x size_brotli gap (3.133x vs blood-wasm) |
+| P1 | speed | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 3.08x | P1 2x-5x speed gap (3.078x vs moonbit-wasm-gc) |
+| P1 | speed | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.55x | P1 2x-5x speed gap (2.548x vs blood-wasm) |
+| P1 | size_raw | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.88x | P1 2x-5x size_raw gap (2.881x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.47x | P1 2x-5x size_gzip gap (2.471x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w3_buffer_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.50x | P1 2x-5x size_brotli gap (2.5x vs blood-wasm) |
+| P1 | size_raw | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `blood-wasm` | 4.13x | P1 2x-5x size_raw gap (4.129x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `blood-wasm` | 3.24x | P1 2x-5x size_gzip gap (3.236x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-cm` vs `blood-wasm` | 3.29x | P1 2x-5x size_brotli gap (3.29x vs blood-wasm) |
+| P1 | size_raw | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 2.97x | P1 2x-5x size_raw gap (2.972x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 2.58x | P1 2x-5x size_gzip gap (2.578x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w4_effect_handlers | `tky-wasm-jspi` vs `blood-wasm` | 2.63x | P1 2x-5x size_brotli gap (2.625x vs blood-wasm) |
+| P1 | size_raw | suite-core | w5_simd_math | `tky-wasm-cm` vs `blood-wasm` | 4.14x | P1 2x-5x size_raw gap (4.141x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w5_simd_math | `tky-wasm-cm` vs `blood-wasm` | 3.22x | P1 2x-5x size_gzip gap (3.215x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w5_simd_math | `tky-wasm-cm` vs `blood-wasm` | 3.26x | P1 2x-5x size_brotli gap (3.264x vs blood-wasm) |
+| P1 | size_raw | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 2.98x | P1 2x-5x size_raw gap (2.98x vs blood-wasm) |
+| P1 | size_gzip | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 2.56x | P1 2x-5x size_gzip gap (2.561x vs blood-wasm) |
+| P1 | size_brotli | suite-core | w5_simd_math | `tky-wasm-jspi` vs `blood-wasm` | 2.61x | P1 2x-5x size_brotli gap (2.605x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | 4.10x | P1 2x-5x size_raw gap (4.095x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | 3.17x | P1 2x-5x size_gzip gap (3.168x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | 3.15x | P1 2x-5x size_brotli gap (3.154x vs blood-wasm) |
+| P1 | speed | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 3.55x | P1 2x-5x speed gap (3.552x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 3.23x | P1 2x-5x size_raw gap (3.227x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.67x | P1 2x-5x size_gzip gap (2.672x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_aos_struct_scan | `tky-wasm-jspi` vs `blood-wasm` | 2.67x | P1 2x-5x size_brotli gap (2.672x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `blood-wasm` | 3.53x | P1 2x-5x size_raw gap (3.527x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `blood-wasm` | 3.00x | P1 2x-5x size_gzip gap (3.004x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `blood-wasm` | 3.03x | P1 2x-5x size_brotli gap (3.029x vs blood-wasm) |
+| P1 | speed | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.87x | P1 2x-5x speed gap (2.87x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.78x | P1 2x-5x size_raw gap (2.779x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.53x | P1 2x-5x size_gzip gap (2.533x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_narrow_array_i8_f32 | `tky-wasm-jspi` vs `blood-wasm` | 2.57x | P1 2x-5x size_brotli gap (2.566x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `blood-wasm` | 4.01x | P1 2x-5x size_raw gap (4.008x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `blood-wasm` | 3.12x | P1 2x-5x size_gzip gap (3.121x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-cm` vs `blood-wasm` | 3.14x | P1 2x-5x size_brotli gap (3.136x vs blood-wasm) |
+| P1 | speed | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 4.33x | P1 2x-5x speed gap (4.327x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 3.16x | P1 2x-5x size_raw gap (3.158x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 2.63x | P1 2x-5x size_gzip gap (2.632x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_generic_hof_pipeline | `tky-wasm-jspi` vs `blood-wasm` | 2.66x | P1 2x-5x size_brotli gap (2.657x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `blood-wasm` | 3.69x | P1 2x-5x size_raw gap (3.692x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `blood-wasm` | 2.89x | P1 2x-5x size_gzip gap (2.888x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-cm` vs `blood-wasm` | 2.90x | P1 2x-5x size_brotli gap (2.901x vs blood-wasm) |
+| P1 | speed | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `blood-wasm` | 2.02x | P1 2x-5x speed gap (2.018x vs blood-wasm) |
+| P1 | size_raw | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `blood-wasm` | 2.91x | P1 2x-5x size_raw gap (2.91x vs blood-wasm) |
+| P1 | size_gzip | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `blood-wasm` | 2.44x | P1 2x-5x size_gzip gap (2.435x vs blood-wasm) |
+| P1 | size_brotli | suite-mono | mono_generic_container_sort | `tky-wasm-jspi` vs `blood-wasm` | 2.46x | P1 2x-5x size_brotli gap (2.457x vs blood-wasm) |
+| P1 | speed | suite-std | collections_core | `tky-native` vs `blood-native` | 2.39x | P1 2x-5x speed gap (2.388x vs blood-native) |
+| P1 | speed | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 2.20x | P1 2x-5x speed gap (2.201x vs blood-wasm) |
+| P1 | size_raw | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 3.25x | P1 2x-5x size_raw gap (3.249x vs blood-wasm) |
+| P1 | size_gzip | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 2.32x | P1 2x-5x size_gzip gap (2.315x vs blood-wasm) |
+| P1 | size_brotli | suite-std | collections_core | `tky-wasm-cm` vs `blood-wasm` | 2.27x | P1 2x-5x size_brotli gap (2.266x vs blood-wasm) |
+| P1 | speed | suite-std | collections_core | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 4.58x | P1 2x-5x speed gap (4.583x vs moonbit-wasm-gc) |
+| P1 | size_raw | suite-std | collections_core | `tky-wasm-jspi` vs `blood-wasm` | 2.93x | P1 2x-5x size_raw gap (2.928x vs blood-wasm) |
+| P1 | size_gzip | suite-std | collections_core | `tky-wasm-jspi` vs `blood-wasm` | 2.08x | P1 2x-5x size_gzip gap (2.083x vs blood-wasm) |
+| P1 | size_brotli | suite-std | collections_core | `tky-wasm-jspi` vs `blood-wasm` | 2.04x | P1 2x-5x size_brotli gap (2.044x vs blood-wasm) |
+| P1 | size_gzip | suite-std | value_parsers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 4.27x | P1 2x-5x size_gzip gap (4.27x vs moonbit-wasm-gc) |
+| P1 | size_brotli | suite-std | value_parsers | `tky-wasm-jspi` vs `moonbit-wasm-gc` | 4.12x | P1 2x-5x size_brotli gap (4.115x vs moonbit-wasm-gc) |
+| P1 | speed | suite-std | collections_core__dev | `tky-native` vs `go-native` | 3.21x | P1 2x-5x speed gap (3.213x vs go-native) |
+| P1 | speed | suite-std | collections_core__dev | `tky-native` vs `moonbit-native` | 2.30x | P1 2x-5x speed gap (2.304x vs moonbit-native) |
+| P1 | speed | suite-std | collections_core__dev | `tky-native` vs `blood-native` | 2.88x | P1 2x-5x speed gap (2.879x vs blood-native) |
+| P1 | size_raw | suite-ui | pokedex_filter | `tky-native` vs `rust-native` | 3.55x | P1 2x-5x size_raw gap (3.55x vs rust-native) |
+| P1 | size_stripped | suite-ui | pokedex_filter | `tky-native` vs `rust-native` | 4.49x | P1 2x-5x size_stripped gap (4.487x vs rust-native) |
+| P1 | speed | suite-ui | heavy_ui_plot_editor_term | `tky-native` vs `rust-native` | 2.32x | P1 2x-5x speed gap (2.32x vs rust-native) |
 
 ## Pending FAIRNESS_AUDIT_NEEDED
 
@@ -779,156 +783,153 @@ None.
 | --- | --- | --- | ---: | --- | --- | --- | --- | --- | --- |
 | w1_pure_cpu | `tky-native` vs `rust-native` | size_raw | 0.20x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w1_pure_cpu | `tky-native` vs `rust-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
-| w1_pure_cpu | `tky-native` vs `go-native` | speed | 0.75x | verified_fair | verified_clean (identical recursive fib(38), trial-division primes, and rolling mod loop; no extra allocations) | verified_clean (single stdout checksum line) | verified_equal (bit-exact checksum 872746227152) | verified_parity (go build -trimpath -ldflags=-s -w vs tky --release --backend c) | Clang -O3 thin-LTO native recursion vs Go goroutine stack-growth checks on fib(38) (tky=99.92ms vs go-native=134.83ms, 0.741x). |
+| w1_pure_cpu | `tky-native` vs `go-native` | speed | 0.74x | verified_fair | verified_clean (identical recursive fib(38), trial-division primes, and rolling mod loop; no extra allocations) | verified_clean (single stdout checksum line) | verified_equal (bit-exact checksum 872746227152) | verified_parity (go build -trimpath -ldflags=-s -w vs tky --release --backend c) | Clang -O3 thin-LTO native recursion vs Go goroutine stack-growth checks on fib(38) (tky=99.92ms vs go-native=134.83ms, 0.741x). |
 | w1_pure_cpu | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x). |
 | w1_pure_cpu | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x). |
-| w1_pure_cpu | `tky-native` vs `moonbit-native` | size_raw | 0.27x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
-| w1_pure_cpu | `tky-native` vs `moonbit-native` | size_stripped | 0.46x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
+| w1_pure_cpu | `tky-native` vs `moonbit-native` | size_raw | 0.28x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
+| w1_pure_cpu | `tky-native` vs `moonbit-native` | size_stripped | 0.47x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
 | w1_pure_cpu | `tky-native` vs `blood-native` | speed | 0.80x | verified_fair | verified_clean (zero heap allocs; tight while loops) | verified_clean (single stdout line) | verified_equal (fib 38 + trial-div primes 500k + 1M mod LCG) | verified_max (--release --opt 3 --lto thin; no extra march/unchecked flag in Blood 0.0.22) | Blood 0.0.22 beats tky on w2/w3/w4/w5; w1 0.795x is genuine codegen delta (Rust 82.47ms < tky 100.13ms < Blood 125.93ms). |
 | w1_pure_cpu | `tky-native` vs `js-node` | speed | 0.38x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=99.92ms vs js-node=267.3ms, 0.374x). |
-| w1_pure_cpu | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.82x | verified_fair | verified_clean (identical algorithms & bit-exact checksums) | verified_clean (single stdout line) | verified_equal (identical workload & checksum) | verified_parity (release optimization on both targets) | Wasmtime 50.0.1 Component Model vs MoonBit wasm-gc on fib(38)+primes (borderline <0.85x jitter guard). |
-| w1_pure_cpu | `tky-wasm-cm` vs `blood-wasm` | speed | 0.79x | verified_fair | verified_clean (identical algorithms & bit-exact checksums) | verified_clean (single stdout line) | verified_equal (identical workload & checksum) | verified_parity (release optimization on both targets) | Wasmtime 50.0.1 Component Model vs Blood wasm32-wasip1 on fib(38)+primes (borderline <0.85x jitter guard). |
 | w2_adt_memory | `tky-native` vs `rust-native` | size_raw | 0.20x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w2_adt_memory | `tky-native` vs `rust-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w2_adt_memory | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x). |
 | w2_adt_memory | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x). |
-| w2_adt_memory | `tky-native` vs `moonbit-native` | size_raw | 0.27x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
-| w2_adt_memory | `tky-native` vs `moonbit-native` | size_stripped | 0.46x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
-| w2_adt_memory | `tky-native` vs `js-node` | speed | 0.22x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=24.53ms vs js-node=60.42ms, 0.406x). |
-| w2_adt_memory | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.68x | verified_fair | verified_clean (200,000-node recursive binary ADT Tree; Wasm linear-memory Perceus RC vs Wasm-GC boxed enum allocations) | verified_clean (single stdout/invoke checksum) | verified_equal (identical recursive Tree build/transform/fold; bit-exact checksum=397279225400) | verified_parity (moon build --target wasm-gc --release vs tky build --target wasm-cm --release + wasm-opt -O3, both on Wasmtime 50.0.1) | Tsukuyomi Wasm linear-memory Perceus RC reuse outperforms MoonBit Wasm-GC ADT allocation on w2_adt_memory. |
+| w2_adt_memory | `tky-native` vs `moonbit-native` | speed | 0.73x | verified_fair | verified_clean (200,000-node recursive binary ADT Tree build, transform, and fold; Perceus RC with in-place reuse vs MoonBit native runtime) | verified_clean (single stdout checksum line) | verified_equal (identical split (n-1)/2, seed transitions, even/odd depth transforms, and fold; bit-exact checksum=397279225400) | verified_parity (moon build --target native --release vs tky build --release LLVM 23 ThinLTO) | Tsukuyomi Perceus RC in-place ADT reuse + LLVM 23 ThinLTO legitimately beats MoonBit native runtime on w2_adt_memory. |
+| w2_adt_memory | `tky-native` vs `moonbit-native` | size_raw | 0.28x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
+| w2_adt_memory | `tky-native` vs `moonbit-native` | size_stripped | 0.47x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
+| w2_adt_memory | `tky-native` vs `js-node` | speed | 0.19x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=24.53ms vs js-node=60.42ms, 0.406x). |
 | w3_buffer_scan | `tky-native` vs `rust-native` | size_raw | 0.20x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w3_buffer_scan | `tky-native` vs `rust-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w3_buffer_scan | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x). |
 | w3_buffer_scan | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x). |
-| w3_buffer_scan | `tky-native` vs `moonbit-native` | size_raw | 0.27x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
-| w3_buffer_scan | `tky-native` vs `moonbit-native` | size_stripped | 0.46x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
+| w3_buffer_scan | `tky-native` vs `moonbit-native` | size_raw | 0.28x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
+| w3_buffer_scan | `tky-native` vs `moonbit-native` | size_stripped | 0.47x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
 | w3_buffer_scan | `tky-native` vs `js-node` | speed | 0.14x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=16.25ms vs js-node=52.66ms, 0.309x). |
-| w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | speed | 0.77x | verified_fair | verified_clean (1,000,000-element i64 buffer fill, in-place transform, and weighted fold; MutableArray vs Vec<i64>.with_capacity) | verified_clean (single stdout checksum line) | verified_equal (identical 3-pass 1M-element buffer scan; bit-exact checksum=808221520636) | verified_parity (blood build --release --opt 3 --lto thin --target wasm32-wasip1 vs tky build --target wasm-cm --release + wasm-opt -O3, both on Wasmtime 50.0.1) | Tsukuyomi Wasm-CM LLVM 23 + wasm-opt -O3 legitimately outperforms Blood 0.0.22 wasm32-wasip1 on w3_buffer_scan. |
+| w3_buffer_scan | `tky-wasm-cm` vs `blood-wasm` | speed | 0.75x | verified_fair | verified_clean (1,000,000-element i64 buffer fill, in-place transform, and weighted fold; MutableArray vs Vec<i64>.with_capacity) | verified_clean (single stdout checksum line) | verified_equal (identical 3-pass 1M-element buffer scan; bit-exact checksum=808221520636) | verified_parity (blood build --release --opt 3 --lto thin --target wasm32-wasip1 vs tky build --target wasm-cm --release + wasm-opt -O3, both on Wasmtime 50.0.1) | Tsukuyomi Wasm-CM LLVM 23 + wasm-opt -O3 legitimately outperforms Blood 0.0.22 wasm32-wasip1 on w3_buffer_scan. |
 | w4_effect_handlers | `tky-native` vs `rust-native` | size_raw | 0.20x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w4_effect_handlers | `tky-native` vs `rust-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w4_effect_handlers | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x). |
 | w4_effect_handlers | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x). |
-| w4_effect_handlers | `tky-native` vs `moonbit-native` | size_raw | 0.27x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
-| w4_effect_handlers | `tky-native` vs `moonbit-native` | size_stripped | 0.46x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
+| w4_effect_handlers | `tky-native` vs `moonbit-native` | size_raw | 0.28x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
+| w4_effect_handlers | `tky-native` vs `moonbit-native` | size_stripped | 0.47x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
 | w4_effect_handlers | `tky-native` vs `js-node` | speed | 0.04x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=1.18ms vs js-node=26.08ms, 0.045x). |
 | w5_simd_math | `tky-native` vs `rust-native` | size_raw | 0.20x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w5_simd_math | `tky-native` vs `rust-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | w5_simd_math | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.033x). |
 | w5_simd_math | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.051x). |
-| w5_simd_math | `tky-native` vs `moonbit-native` | size_raw | 0.27x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
-| w5_simd_math | `tky-native` vs `moonbit-native` | size_stripped | 0.46x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
+| w5_simd_math | `tky-native` vs `moonbit-native` | size_raw | 0.28x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.242x). |
+| w5_simd_math | `tky-native` vs `moonbit-native` | size_stripped | 0.47x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.415x). |
 | w5_simd_math | `tky-native` vs `js-node` | speed | 0.09x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=3.74ms vs js-node=35.47ms, 0.105x). |
 | w1_pure_cpu__dev | `tky-native` vs `rust-native` | size_raw | 0.02x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (dev/debug build profile comparison) | verified_parity (cargo build debug vs tky build --backend c without --release) | Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.064x). |
 | w1_pure_cpu__dev | `tky-native` vs `rust-native` | size_stripped | 0.23x | verified_fair | verified_clean (identical workload algorithms & checksum=872746227152) | verified_clean (single stdout line) | verified_equal (same native workload under dev/debug profile) | verified_parity_strip_checked (cargo build debug + GNU strip 2.46.1 vs tky build LLVM 23 dev + GNU strip 2.46.1) | Rust debug binary retains larger std/panic/fmt runtime even after strip (389,352 B) vs slim tky LLVM 23 dev binary (155,520 B, ratio=0.399x). |
 | w1_pure_cpu__dev | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.131x). |
 | w1_pure_cpu__dev | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.169x). |
 | w1_pure_cpu__dev | `tky-native` vs `moonbit-native` | size_raw | 0.11x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.353x). |
-| w1_pure_cpu__dev | `tky-native` vs `blood-native` | speed | 0.84x | verified_fair | verified_clean (scalar recursive fib, trial-division prime count, and modular loop in suites/suite-core/blood/main.blood vs suites/suite-core/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (fib 38, count_primes 500000, 1M modular loop, checksum=872746227152) | verified_parity (blood build --dev vs tky build --dev) | Post-6gaps dev profile (132.74 ms) beats Blood --dev (154.77 ms, ratio=0.858x). |
-| w1_pure_cpu__dev | `tky-native` vs `blood-native` | size_raw | 0.21x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.301x). |
-| w1_pure_cpu__dev | `tky-native` vs `blood-native` | size_stripped | 0.23x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.401x). |
-| w2_adt_memory__dev | `tky-native` vs `rust-native` | speed | 0.85x | verified_fair | verified_clean (Option<Box<Node>> binary tree build/transform/fold in suites/suite-core/rust/src/main.rs vs Perceus ADT Tree in suites/suite-core/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400) | verified_parity (cargo build dev profile vs tky build --dev) | Post-6gaps dev profile (16.11 ms) beats Rust cargo build --dev (18.18 ms, ratio=0.886x). |
+| w1_pure_cpu__dev | `tky-native` vs `blood-native` | size_raw | 0.24x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.301x). |
+| w1_pure_cpu__dev | `tky-native` vs `blood-native` | size_stripped | 0.28x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.401x). |
+| w2_adt_memory__dev | `tky-native` vs `rust-native` | speed | 0.68x | verified_fair | verified_clean (Option<Box<Node>> binary tree build/transform/fold in suites/suite-core/rust/src/main.rs vs Perceus ADT Tree in suites/suite-core/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400) | verified_parity (cargo build dev profile vs tky build --dev) | Post-6gaps dev profile (16.11 ms) beats Rust cargo build --dev (18.18 ms, ratio=0.886x). |
 | w2_adt_memory__dev | `tky-native` vs `rust-native` | size_raw | 0.02x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (dev/debug build profile comparison) | verified_parity (cargo build debug vs tky build --backend c without --release) | Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.064x). |
 | w2_adt_memory__dev | `tky-native` vs `rust-native` | size_stripped | 0.23x | verified_fair | verified_clean (identical workload algorithms & checksum=397279225400) | verified_clean (single stdout line) | verified_equal (same native workload under dev/debug profile) | verified_parity_strip_checked (cargo build debug + GNU strip 2.46.1 vs tky build LLVM 23 dev + GNU strip 2.46.1) | Rust debug binary retains larger std/panic/fmt runtime even after strip (389,352 B) vs slim tky LLVM 23 dev binary (155,520 B, ratio=0.399x). |
+| w2_adt_memory__dev | `tky-native` vs `go-native` | speed | 0.84x | verified_fair | verified_clean (pointer-linked *node tree with go:noinline bbI64 in suites/suite-core/go/main.go vs Perceus ADT Tree in suites/suite-core/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400) | verified_parity (go build -gcflags=all=-N -l vs tky build --dev) | Pre-audited dev pair: tky-native --dev vs go-native -gcflags=all=-N -l in suites/suite-core/go/main.go. |
 | w2_adt_memory__dev | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.131x). |
 | w2_adt_memory__dev | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.169x). |
+| w2_adt_memory__dev | `tky-native` vs `moonbit-native` | speed | 0.71x | verified_fair | verified_clean (enum Tree build/transform/fold in suites/suite-core/moonbit/lib/core.mbt vs Perceus ADT Tree in suites/suite-core/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400) | verified_parity (moon build --target native --debug vs tky build --dev) | Post-6gaps dev profile (15.05 ms) vs MoonBit native --debug (16.76 ms, ratio=0.898x); pre-audited for borderline jitter. |
 | w2_adt_memory__dev | `tky-native` vs `moonbit-native` | size_raw | 0.11x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.353x). |
-| w2_adt_memory__dev | `tky-native` vs `blood-native` | size_raw | 0.21x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.301x). |
-| w2_adt_memory__dev | `tky-native` vs `blood-native` | size_stripped | 0.23x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.401x). |
+| w2_adt_memory__dev | `tky-native` vs `blood-native` | size_raw | 0.24x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.301x). |
+| w2_adt_memory__dev | `tky-native` vs `blood-native` | size_stripped | 0.28x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.401x). |
 | mono_aos_struct_scan | `tky-native` vs `rust-native` | size_raw | 0.21x | verified_fair | Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads. | No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line. | Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132. | tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin; Rust links std panic/formatting runtime (~448 KB raw), Tky links slim Zig tky_rt (~170 KB raw). | Tky smaller binary reflects slimmer C/Zig runtime vs Rust stdlib; algorithm and release flags are equivalent. |
 | mono_aos_struct_scan | `tky-native` vs `rust-native` | size_stripped | 0.27x | verified_fair | Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads. | No Bytes/MutableBuffer; no extra I/O buffering; single stdout checksum line. | Exact same LCG seed, 12 reflection/gravity passes, exact dyadic floats, checksum=290840730132. | Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B. | Verified fair under identical strip flags. |
 | mono_aos_struct_scan | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x). |
 | mono_aos_struct_scan | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x). |
-| mono_aos_struct_scan | `tky-native` vs `moonbit-native` | speed | 0.39x | verified_fair | verified_clean (250,000 Particle structs x 12 passes; MutableArray/Array vs FixedArray[Particle]; no extraneous copies) | verified_clean (single stdout checksum line) | verified_equal (identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO) | Stage 3 flat AoS struct storage + LLVM 23 ThinLTO (12.61 ms) beats MoonBit native C runtime (22.87 ms, ratio=0.551x). |
+| mono_aos_struct_scan | `tky-native` vs `moonbit-native` | speed | 0.40x | verified_fair | verified_clean (250,000 Particle structs x 12 passes; MutableArray/Array vs FixedArray[Particle]; no extraneous copies) | verified_clean (single stdout checksum line) | verified_equal (identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO) | Stage 3 flat AoS struct storage + LLVM 23 ThinLTO (12.61 ms) beats MoonBit native C runtime (22.87 ms, ratio=0.551x). |
 | mono_aos_struct_scan | `tky-native` vs `moonbit-native` | size_raw | 0.29x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=290840730132) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=290840730132) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw) | Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x). |
-| mono_aos_struct_scan | `tky-native` vs `moonbit-native` | size_stripped | 0.49x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=290840730132) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=290840730132) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
-| mono_aos_struct_scan | `tky-native` vs `js-node` | speed | 0.07x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=109.38ms vs js-node=143.39ms, 0.763x). |
-| mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.09x | verified_fair | verified_clean (250,000 Particle structs x 12 passes; flat linear-memory AoS vs Wasm-GC FixedArray[Particle]) | verified_clean (single stdout/invoke checksum) | verified_equal (identical algorithm and bit-exact checksum=290840730132) | verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1) | Stage 3 flat linear-memory AoS (75,788 B, 30.83 ms) avoids Wasm-GC boxed struct indirection (9,029 B, 111.69 ms, ratio=0.276x). |
-| mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | speed | 0.78x | verified_fair | verified_clean (Vec::with_capacity of Copy Particle structs with direct indexed updates in suites/suite-mono/blood/main.blood vs MutableArray Particle in suites/suite-mono/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (250,000 Particle structs x 12 passes, identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132) | verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1) | Post-6gaps flat linear-memory AoS tky-wasm-cm (10.34 ms) beats Blood wasm32-wasip1 (13.35 ms, ratio=0.775x) on Wasmtime 50.0.1. |
-| mono_aos_struct_scan | `tky-wasm-jspi` vs `moonbit-wasm-gc` | speed | 0.39x | verified_fair | verified_clean (flat linear-memory AoS vs Wasm-GC FixedArray[Particle] in suites/suite-mono/moonbit/lib/mono.mbt; no extraneous copies) | verified_clean (single stdout/invoke checksum line) | verified_equal (250,000 Particle structs x 12 passes, identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132) | verified_parity (tky build --release --target wasm-jspi direct-run on Node v26.15.1 vs moon build --target wasm-gc --release on Wasmtime 50.0.1) | Effect-free JSPI direct-run linear-memory AoS (44.83 ms on Node v26.15.1) beats MoonBit Wasm-GC boxed struct indirection (110.60 ms on Wasmtime 50.0.1, ratio=0.405x). |
+| mono_aos_struct_scan | `tky-native` vs `moonbit-native` | size_stripped | 0.50x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=290840730132) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=290840730132) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
+| mono_aos_struct_scan | `tky-native` vs `js-node` | speed | 0.06x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=109.38ms vs js-node=143.39ms, 0.763x). |
+| mono_aos_struct_scan | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.25x | verified_fair | verified_clean (250,000 Particle structs x 12 passes; flat linear-memory AoS vs Wasm-GC FixedArray[Particle]) | verified_clean (single stdout/invoke checksum) | verified_equal (identical algorithm and bit-exact checksum=290840730132) | verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1) | Stage 3 flat linear-memory AoS (75,788 B, 30.83 ms) avoids Wasm-GC boxed struct indirection (9,029 B, 111.69 ms, ratio=0.276x). |
+| mono_aos_struct_scan | `tky-wasm-cm` vs `blood-wasm` | speed | 0.85x | verified_fair | verified_clean (Vec::with_capacity of Copy Particle structs with direct indexed updates in suites/suite-mono/blood/main.blood vs MutableArray Particle in suites/suite-mono/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (250,000 Particle structs x 12 passes, identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132) | verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1) | Post-6gaps flat linear-memory AoS tky-wasm-cm (10.34 ms) beats Blood wasm32-wasip1 (13.35 ms, ratio=0.775x) on Wasmtime 50.0.1. |
 | mono_narrow_array_i8_f32 | `tky-native` vs `rust-native` | size_raw | 0.21x | verified_fair | Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer). | Direct array element reads/writes; single stdout checksum line. | Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608. | tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin. | Tky smaller binary reflects slimmer runtime vs Rust stdlib. |
 | mono_narrow_array_i8_f32 | `tky-native` vs `rust-native` | size_stripped | 0.27x | verified_fair | Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer). | Direct array element reads/writes; single stdout checksum line. | Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608. | Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B. | Verified fair under identical strip flags. |
-| mono_narrow_array_i8_f32 | `tky-native` vs `go-native` | speed | 0.84x | verified_fair | verified_clean (direct []uint8/[]float32 stencil loops with go:noinline bbInt barrier in suites/suite-mono/go/main.go vs MutableArray U8/F32 in suites/suite-mono/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608) | verified_parity (tky --release LLVM 23 ThinLTO vs go build -trimpath -ldflags=-s -w) | Post-6gaps narrow packed arrays + LLVM 23 ThinLTO (12.20 ms) beat Go native slices (14.94 ms, ratio=0.817x). |
+| mono_narrow_array_i8_f32 | `tky-native` vs `go-native` | speed | 0.83x | verified_fair | verified_clean (direct []uint8/[]float32 stencil loops with go:noinline bbInt barrier in suites/suite-mono/go/main.go vs MutableArray U8/F32 in suites/suite-mono/tky/main.tky) | verified_clean (single stdout checksum line) | verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608) | verified_parity (tky --release LLVM 23 ThinLTO vs go build -trimpath -ldflags=-s -w) | Post-6gaps narrow packed arrays + LLVM 23 ThinLTO (12.20 ms) beat Go native slices (14.94 ms, ratio=0.817x). |
 | mono_narrow_array_i8_f32 | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x). |
 | mono_narrow_array_i8_f32 | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x). |
 | mono_narrow_array_i8_f32 | `tky-native` vs `moonbit-native` | size_raw | 0.29x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=975099413608) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw) | Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x). |
-| mono_narrow_array_i8_f32 | `tky-native` vs `moonbit-native` | size_stripped | 0.49x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=975099413608) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
+| mono_narrow_array_i8_f32 | `tky-native` vs `moonbit-native` | size_stripped | 0.50x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=975099413608) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
 | mono_narrow_array_i8_f32 | `tky-native` vs `js-node` | speed | 0.16x | verified_fair | verified_clean (1,000,000 U8/F32 elements x 4 stencil passes; MutableArray U8/F32 vs Uint8Array/Float32Array) | verified_clean (single stdout checksum line) | verified_equal (identical stencil math and bit-exact checksum=975099413608) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release LLVM 23 ThinLTO) | Stage 1 narrow packed arrays + LLVM 23 AOT (29.00 ms) beat Node v26.15.1 V8 startup+JIT over typed arrays (76.74 ms, ratio=0.378x). |
-| mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.65x | verified_fair | verified_clean (FixedArray[Byte]/FixedArray[Float] in suites/suite-mono/moonbit/lib/mono.mbt vs flat linear-memory MutableArray U8/F32 in suites/suite-mono/tky/main.tky) | verified_clean (single stdout/invoke checksum line) | verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608) | verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs moon build --target wasm-gc --release, both on Wasmtime 50.0.1) | Post-6gaps linear-memory narrow packed arrays in tky-wasm-cm beat MoonBit Wasm-GC FixedArray[Byte]/FixedArray[Float] (ratio=0.653x) on Wasmtime 50.0.1. |
+| mono_narrow_array_i8_f32 | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.66x | verified_fair | verified_clean (FixedArray[Byte]/FixedArray[Float] in suites/suite-mono/moonbit/lib/mono.mbt vs flat linear-memory MutableArray U8/F32 in suites/suite-mono/tky/main.tky) | verified_clean (single stdout/invoke checksum line) | verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608) | verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs moon build --target wasm-gc --release, both on Wasmtime 50.0.1) | Post-6gaps linear-memory narrow packed arrays in tky-wasm-cm beat MoonBit Wasm-GC FixedArray[Byte]/FixedArray[Float] (ratio=0.653x) on Wasmtime 50.0.1. |
 | mono_generic_hof_pipeline | `tky-native` vs `rust-native` | size_raw | 0.21x | verified_fair | Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements). | User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line. | Exact same transformation pipeline, checksum=960118124459. | tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin. | Tky smaller binary reflects slimmer runtime vs Rust stdlib. |
 | mono_generic_hof_pipeline | `tky-native` vs `rust-native` | size_stripped | 0.27x | verified_fair | Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements). | User-defined generic myMap/myFilter/myFold + stdlib map/fold; single stdout checksum line. | Exact same transformation pipeline, checksum=960118124459. | Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B. | Verified fair under identical strip flags. |
 | mono_generic_hof_pipeline | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x). |
 | mono_generic_hof_pipeline | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x). |
-| mono_generic_hof_pipeline | `tky-native` vs `moonbit-native` | speed | 0.56x | verified_fair | verified_clean (200,000 elements; MutableArray.withCapacity + push vs Array(capacity=) + push; equivalent allocations) | verified_clean (single stdout checksum line) | verified_equal (identical myMap/myFilter/myFold pipeline and bit-exact checksum=960118124459) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO) | Stage 2 generic HOF/closure monomorphization + LLVM 23 ThinLTO (4.84 ms) beats MoonBit native (8.83 ms, ratio=0.548x). |
+| mono_generic_hof_pipeline | `tky-native` vs `moonbit-native` | speed | 0.54x | verified_fair | verified_clean (200,000 elements; MutableArray.withCapacity + push vs Array(capacity=) + push; equivalent allocations) | verified_clean (single stdout checksum line) | verified_equal (identical myMap/myFilter/myFold pipeline and bit-exact checksum=960118124459) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO) | Stage 2 generic HOF/closure monomorphization + LLVM 23 ThinLTO (4.84 ms) beats MoonBit native (8.83 ms, ratio=0.548x). |
 | mono_generic_hof_pipeline | `tky-native` vs `moonbit-native` | size_raw | 0.29x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=960118124459) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw) | Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x). |
-| mono_generic_hof_pipeline | `tky-native` vs `moonbit-native` | size_stripped | 0.49x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=960118124459) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
-| mono_generic_hof_pipeline | `tky-native` vs `js-node` | speed | 0.08x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=19.67ms vs js-node=67.76ms, 0.29x). |
-| mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.30x | verified_fair | verified_clean (200,000 elements; linear-memory Array/MutableArray vs Wasm-GC Array with identical capacity hints) | verified_clean (single stdout/invoke checksum) | verified_equal (identical myMap/myFilter/myFold pipeline and bit-exact checksum=960118124459) | verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1) | Stage 2 monomorphized HOF pipeline in linear memory (75,788 B, 12.36 ms) beats MoonBit wasm-gc (9,029 B, 25.67 ms, ratio=0.481x). |
+| mono_generic_hof_pipeline | `tky-native` vs `moonbit-native` | size_stripped | 0.50x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=960118124459) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
+| mono_generic_hof_pipeline | `tky-native` vs `js-node` | speed | 0.07x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=19.67ms vs js-node=67.76ms, 0.29x). |
+| mono_generic_hof_pipeline | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.40x | verified_fair | verified_clean (200,000 elements; linear-memory Array/MutableArray vs Wasm-GC Array with identical capacity hints) | verified_clean (single stdout/invoke checksum) | verified_equal (identical myMap/myFilter/myFold pipeline and bit-exact checksum=960118124459) | verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1) | Stage 2 monomorphized HOF pipeline in linear memory (75,788 B, 12.36 ms) beats MoonBit wasm-gc (9,029 B, 25.67 ms, ratio=0.481x). |
 | mono_generic_container_sort | `tky-native` vs `rust-native` | size_raw | 0.21x | verified_fair | Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort. | No stdlib sort; explicit user-supplied comparator and generic binary search. | Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299. | tky --release --backend c vs rust opt-level=3 lto=thin vs blood --release --opt 3 --lto thin. | Tky smaller binary reflects slimmer runtime vs Rust stdlib. |
 | mono_generic_container_sort | `tky-native` vs `rust-native` | size_stripped | 0.27x | verified_fair | Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort. | No stdlib sort; explicit user-supplied comparator and generic binary search. | Exact same top-down recursive merge sort and 100,000 binary search queries, checksum=110107654299. | Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B. | Verified fair under identical strip flags. |
 | mono_generic_container_sort | `tky-native` vs `go-native` | size_raw | 0.04x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.072x). |
 | mono_generic_container_sort | `tky-native` vs `go-native` | size_stripped | 0.06x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.111x). |
 | mono_generic_container_sort | `tky-native` vs `moonbit-native` | speed | 0.69x | verified_fair | verified_clean (100,000 Item structs; top-down generic merge sort + aux buffer + binary search) | verified_clean (single stdout checksum line) | verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO) | Stage 2/3 monomorphized comparator + flat AoS merge sort + LLVM 23 ThinLTO (15.13 ms) beats MoonBit native (21.32 ms, ratio=0.71x). |
 | mono_generic_container_sort | `tky-native` vs `moonbit-native` | size_raw | 0.29x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=110107654299) | verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO 83,520 B raw) | Tsukuyomi LLVM 23 ThinLTO emits a slimmer native runtime (83,520 B raw) than moonbit-native (324,192 B raw, ratio=0.258x). |
-| mono_generic_container_sort | `tky-native` vs `moonbit-native` | size_stripped | 0.49x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=110107654299) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
+| mono_generic_container_sort | `tky-native` vs `moonbit-native` | size_stripped | 0.50x | verified_fair | verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299) | verified_clean (single stdout line; no extra I/O buffering) | verified_equal (identical workload specs and bit-exact checksum=110107654299) | verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B) | Verified fair under identical GNU strip 2.46.1 flags (ratio=0.437x). |
 | mono_generic_container_sort | `tky-native` vs `js-node` | speed | 0.17x | verified_fair | verified_clean (100,000 Item objects/structs; top-down generic merge sort + aux buffer + binary search) | verified_clean (single stdout checksum line) | verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release LLVM 23 ThinLTO) | AOT LLVM 23 flat AoS merge sort (15.13 ms) beats Node v26.15.1 V8 heap-object merge sort + BigInt mod combine (86.15 ms, ratio=0.176x). |
-| mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.35x | verified_fair | verified_clean (100,000 Item structs; linear-memory AoS merge sort vs Wasm-GC FixedArray[Item] merge sort) | verified_clean (single stdout/invoke checksum) | verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299) | verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1) | Stage 2/3 linear-memory AoS merge sort (75,788 B, 45.78 ms) beats MoonBit wasm-gc (9,029 B, 65.64 ms, ratio=0.697x). |
-| mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | speed | 0.71x | verified_fair | verified_clean (FixedArray[Item] merge sort + binary search in suites/suite-mono/moonbit/lib/mono.mbt vs flat linear-memory AoS in suites/suite-mono/tky/main.tky) | verified_clean (single stdout/invoke checksum line) | verified_equal (100,000 Item structs, top-down generic merge sort + aux buffer + 100,000 binary search queries, checksum=110107654299) | verified_parity (tky build --release --target wasm-jspi direct-run on Node v26.15.1 vs moon build --target wasm-gc --release on Wasmtime 50.0.1) | Effect-free JSPI direct-run linear-memory AoS merge sort beats MoonBit Wasm-GC FixedArray[Item] merge sort (ratio=0.726x). |
-| fiber_spawn_join | `tky-native` vs `rust-native` | size_raw | 0.38x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
+| mono_generic_container_sort | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.38x | verified_fair | verified_clean (100,000 Item structs; linear-memory AoS merge sort vs Wasm-GC FixedArray[Item] merge sort) | verified_clean (single stdout/invoke checksum) | verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299) | verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1) | Stage 2/3 linear-memory AoS merge sort (75,788 B, 45.78 ms) beats MoonBit wasm-gc (9,029 B, 65.64 ms, ratio=0.697x). |
+| mono_generic_container_sort | `tky-wasm-jspi` vs `moonbit-wasm-gc` | speed | 0.80x | verified_fair | verified_clean (FixedArray[Item] merge sort + binary search in suites/suite-mono/moonbit/lib/mono.mbt vs flat linear-memory AoS in suites/suite-mono/tky/main.tky) | verified_clean (single stdout/invoke checksum line) | verified_equal (100,000 Item structs, top-down generic merge sort + aux buffer + 100,000 binary search queries, checksum=110107654299) | verified_parity (tky build --release --target wasm-jspi direct-run on Node v26.15.1 vs moon build --target wasm-gc --release on Wasmtime 50.0.1) | Effect-free JSPI direct-run linear-memory AoS merge sort beats MoonBit Wasm-GC FixedArray[Item] merge sort (ratio=0.726x). |
+| fiber_spawn_join | `tky-native` vs `rust-native` | size_raw | 0.39x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | fiber_spawn_join | `tky-native` vs `go-native` | size_raw | 0.16x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x). |
-| fiber_spawn_join | `tky-native` vs `go-native` | size_stripped | 0.24x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). |
-| parallel_map_chunked | `tky-native` vs `rust-native` | size_raw | 0.38x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
+| fiber_spawn_join | `tky-native` vs `go-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). |
+| parallel_map_chunked | `tky-native` vs `rust-native` | size_raw | 0.39x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | parallel_map_chunked | `tky-native` vs `go-native` | size_raw | 0.16x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x). |
-| parallel_map_chunked | `tky-native` vs `go-native` | size_stripped | 0.24x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). |
-| work_stealing_scale | `tky-native` vs `rust-native` | size_raw | 0.38x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
+| parallel_map_chunked | `tky-native` vs `go-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). |
+| work_stealing_scale | `tky-native` vs `rust-native` | size_raw | 0.39x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | work_stealing_scale | `tky-native` vs `go-native` | size_raw | 0.16x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x). |
-| work_stealing_scale | `tky-native` vs `go-native` | size_stripped | 0.24x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). |
-| rpc_pubsub | `tky-native` vs `rust-native` | size_raw | 0.38x | verified_fair | structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast::channel. |
+| work_stealing_scale | `tky-native` vs `go-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). |
+| rpc_pubsub | `tky-native` vs `rust-native` | size_raw | 0.39x | verified_fair | structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast::channel. |
 | rpc_pubsub | `tky-native` vs `go-native` | size_raw | 0.16x | verified_fair | structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Go SPSC chan int) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.076x). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Go single buffered SPSC chan int. |
-| rpc_pubsub | `tky-native` vs `go-native` | size_stripped | 0.24x | verified_fair | structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Go SPSC chan int) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Go single buffered SPSC chan int. |
+| rpc_pubsub | `tky-native` vs `go-native` | size_stripped | 0.25x | verified_fair | structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Go SPSC chan int) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.118x). Structural parity note: Tky std/pubsub provides topic PubSub fan-out and bounded/sliding/dropping strategy abstraction vs Go single buffered SPSC chan int. |
 | rpc_pubsub | `tky-native` vs `js-node` | speed | 0.10x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=3.93ms vs js-node=22.51ms, 0.175x). |
-| collections_core | `tky-native` vs `rust-native` | size_raw | 0.34x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity). |
-| collections_core | `tky-native` vs `rust-native` | size_stripped | 0.43x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity). |
-| collections_core | `tky-native` vs `go-native` | size_raw | 0.07x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.035x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap. |
+| collections_core | `tky-native` vs `rust-native` | size_raw | 0.32x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity). |
+| collections_core | `tky-native` vs `rust-native` | size_stripped | 0.41x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity). |
+| collections_core | `tky-native` vs `go-native` | size_raw | 0.06x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.035x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap. |
 | collections_core | `tky-native` vs `go-native` | size_stripped | 0.10x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.054x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap. |
-| collections_core | `tky-native` vs `moonbit-native` | size_raw | 0.48x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.259x). |
-| collections_core | `tky-native` vs `js-node` | speed | 0.16x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=17.71ms vs js-node=33.54ms, 0.528x). |
-| collections_core | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.65x | verified_fair | verified_clean (pre-sized map, deque, min-heap, graph, and RNG loops in both suites/suite-std/collections/{tky,moonbit}) | verified_clean (single stdout/invoke checksum) | verified_equal (identical operations, capacities, and bit-exact checksum parity) | verified_parity (moon build --target wasm-gc --release vs tky build --target wasm-cm --release + wasm-opt -O3, both on Wasmtime 50.0.1) | Tsukuyomi Wasm-CM linear-memory collections outperform MoonBit Wasm-GC boxed collections on collections_core. |
+| collections_core | `tky-native` vs `moonbit-native` | size_raw | 0.46x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.259x). |
+| collections_core | `tky-native` vs `js-node` | speed | 0.17x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=17.71ms vs js-node=33.54ms, 0.528x). |
 | text_unicode_glob_regex | `tky-native` vs `rust-native` | size_raw | 0.12x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | text_unicode_glob_regex | `tky-native` vs `rust-native` | size_stripped | 0.16x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | text_unicode_glob_regex | `tky-native` vs `go-native` | speed | 0.23x | verified_fair | verified_clean (4 regexes and 1 glob precompiled once outside loops; 50,000 hit+miss iterations per regex and 20,000 for glob) | verified_clean (single stdout checksum line) | verified_equal (identical ASCII/Unicode regex patterns, glob src/**/*.tky, inputs, iteration counts; bit-exact checksum=50058720000) | verified_parity (go build -trimpath -ldflags=-s -w on go1.27.5 vs tky build --release LLVM 23 ThinLTO) | Tsukuyomi native DFA/prefilter std/regex + dedicated std/glob legitimately outperforms Go stdlib regexp (NFA/RE2) and regex-emulated glob. |
 | text_unicode_glob_regex | `tky-native` vs `go-native` | size_raw | 0.13x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.128x). |
 | text_unicode_glob_regex | `tky-native` vs `go-native` | size_stripped | 0.19x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.194x). |
-| text_unicode_glob_regex | `tky-native` vs `js-node` | speed | 0.38x | verified_fair | verified_clean (4 precompiled Unicode RegExp literals + 1 compiled glob RegExp; identical 50,000 x 4 + 20,000 loops) | verified_clean (single stdout checksum line) | verified_equal (identical patterns, inputs, iteration counts, and modular sum; bit-exact checksum=50058720000) | verified_parity (Node v26.15.1 V8 default vs tky build --release LLVM 23 ThinLTO) | Native AOT binary + fast std/regex outperforms Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup. |
-| serde_schema_formats | `tky-native` vs `rust-native` | size_raw | 0.45x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
+| text_unicode_glob_regex | `tky-native` vs `js-node` | speed | 0.39x | verified_fair | verified_clean (4 precompiled Unicode RegExp literals + 1 compiled glob RegExp; identical 50,000 x 4 + 20,000 loops) | verified_clean (single stdout checksum line) | verified_equal (identical patterns, inputs, iteration counts, and modular sum; bit-exact checksum=50058720000) | verified_parity (Node v26.15.1 V8 default vs tky build --release LLVM 23 ThinLTO) | Native AOT binary + fast std/regex outperforms Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup. |
+| serde_schema_formats | `tky-native` vs `rust-native` | size_raw | 0.43x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | value_parsers | `tky-native` vs `rust-native` | size_raw | 0.11x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | value_parsers | `tky-native` vs `rust-native` | size_stripped | 0.14x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | value_parsers | `tky-native` vs `go-native` | size_raw | 0.02x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.019x). |
 | value_parsers | `tky-native` vs `go-native` | size_stripped | 0.03x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.03x). |
-| value_parsers | `tky-native` vs `moonbit-native` | size_raw | 0.15x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.148x). |
-| value_parsers | `tky-native` vs `moonbit-native` | size_stripped | 0.26x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.257x). |
-| value_parsers | `tky-native` vs `js-node` | speed | 0.17x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=10.07ms vs js-node=47.1ms, 0.214x). |
-| value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.32x | verified_fair | verified_clean (50,000 UUID parse+format, 50,000 RFC 3986 percent-encode, and 50,000 epoch-ms datetime add iterations) | verified_clean (single stdout/invoke checksum) | verified_equal (identical inputs, iteration counts, and modular accumulation; bit-exact checksum=762004345968) | verified_parity (moon build --target wasm-gc --release vs tky build --target wasm-cm --release + wasm-opt -O3, both on Wasmtime 50.0.1) | Tsukuyomi UTF-8 linear-memory std/uuid, std/url, and std/datetime legitimately outperform MoonBit Wasm-GC UTF-16 StringBuilder allocations. |
-| wasm_boundary_arena | `tky-native` vs `rust-native` | size_raw | 0.10x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
+| value_parsers | `tky-native` vs `moonbit-native` | size_raw | 0.16x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.148x). |
+| value_parsers | `tky-native` vs `moonbit-native` | size_stripped | 0.27x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.257x). |
+| value_parsers | `tky-native` vs `js-node` | speed | 0.18x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=10.07ms vs js-node=47.1ms, 0.214x). |
+| value_parsers | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.31x | verified_fair | verified_clean (50,000 UUID parse+format, 50,000 RFC 3986 percent-encode, and 50,000 epoch-ms datetime add iterations) | verified_clean (single stdout/invoke checksum) | verified_equal (identical inputs, iteration counts, and modular accumulation; bit-exact checksum=762004345968) | verified_parity (moon build --target wasm-gc --release vs tky build --target wasm-cm --release + wasm-opt -O3, both on Wasmtime 50.0.1) | Tsukuyomi UTF-8 linear-memory std/uuid, std/url, and std/datetime legitimately outperform MoonBit Wasm-GC UTF-16 StringBuilder allocations. |
+| wasm_boundary_arena | `tky-native` vs `rust-native` | size_raw | 0.11x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | wasm_boundary_arena | `tky-native` vs `rust-native` | size_stripped | 0.13x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 | wasm_boundary_arena | `tky-native` vs `go-native` | size_raw | 0.02x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.018x). |
 | wasm_boundary_arena | `tky-native` vs `go-native` | size_stripped | 0.03x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.028x). |
-| wasm_boundary_arena | `tky-native` vs `moonbit-native` | size_raw | 0.14x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.135x). |
-| wasm_boundary_arena | `tky-native` vs `moonbit-native` | size_stripped | 0.24x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.234x). |
-| wasm_boundary_arena | `tky-native` vs `blood-native` | size_raw | 0.35x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.19x). |
-| wasm_boundary_arena | `tky-native` vs `blood-native` | size_stripped | 0.35x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.19x). |
-| wasm_boundary_arena | `tky-native` vs `js-node` | speed | 0.08x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=8.86ms vs js-node=27.1ms, 0.327x). |
-| wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.81x | verified_fair | verified_clean (FixedArray[Byte] direct LE shifts in suites/suite-std/wasm_boundary/moonbit/lib/arena.mbt vs @bytes.Bytes + @check_plugin.arenaValidBytes/arenaDeclCount in suites/suite-std/wasm_boundary/tky/main.tky) | verified_clean (single stdout/invoke checksum line) | verified_equal (96-byte TKAR arena header validated 200,000 times with identical version/offset checks and decl count accumulation, checksum=663326417485) | verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs moon build --target wasm-gc --release, both on Wasmtime 50.0.1) | Post-6gaps tky-wasm-cm (4.27 ms) beats MoonBit Wasm-GC (5.25 ms, ratio=0.813x) on Wasmtime 50.0.1. |
+| wasm_boundary_arena | `tky-native` vs `moonbit-native` | size_raw | 0.15x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.135x). |
+| wasm_boundary_arena | `tky-native` vs `moonbit-native` | size_stripped | 0.25x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.234x). |
+| wasm_boundary_arena | `tky-native` vs `blood-native` | size_raw | 0.34x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.19x). |
+| wasm_boundary_arena | `tky-native` vs `blood-native` | size_stripped | 0.34x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev) | Blood 0.0.22 runtime/scheduler embeds ~220-515 KB release or 1.02-1.06 MB raw / 675-712 KB stripped dev vs slim tky_rt (ratio=0.19x). |
+| wasm_boundary_arena | `tky-native` vs `js-node` | speed | 0.07x | verified_fair | verified_clean (scalar loops and Float32Array/Float64Array/ring-buffer JS; no extraneous copies or allocations) | verified_clean (single stdout checksum line) | verified_equal (identical algorithm and bit-exact checksum) | verified_parity (Node.js v26.15.1 V8 standard execution vs tky --release --backend c) | Node v26.15.1 V8 cold CLI startup (~22-26ms) + JIT warmup dominates short workloads (tky=8.86ms vs js-node=27.1ms, 0.327x). |
+| wasm_boundary_arena | `tky-wasm-cm` vs `moonbit-wasm-gc` | speed | 0.84x | verified_fair | verified_clean (FixedArray[Byte] direct LE shifts in suites/suite-std/wasm_boundary/moonbit/lib/arena.mbt vs @bytes.Bytes + @check_plugin.arenaValidBytes/arenaDeclCount in suites/suite-std/wasm_boundary/tky/main.tky) | verified_clean (single stdout/invoke checksum line) | verified_equal (96-byte TKAR arena header validated 200,000 times with identical version/offset checks and decl count accumulation, checksum=663326417485) | verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs moon build --target wasm-gc --release, both on Wasmtime 50.0.1) | Post-6gaps tky-wasm-cm (4.27 ms) beats MoonBit Wasm-GC (5.25 ms, ratio=0.813x) on Wasmtime 50.0.1. |
 | collections_core__dev | `tky-native` vs `rust-native` | size_raw | 0.05x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap) | verified_clean (single stdout line) | verified_equal (dev/debug build profile comparison) | verified_parity (cargo build debug vs tky build --backend c without --release) | Rust unstripped debug ELF embeds DWARF debug info (~4.74-5.04 MB raw) vs tky C dev binary (~305 KB raw, ratio=0.06x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Rust mutable in-place VecDeque/BinaryHeap (with_capacity). |
 | collections_core__dev | `tky-native` vs `go-native` | size_raw | 0.11x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.132x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap. |
-| collections_core__dev | `tky-native` vs `go-native` | size_stripped | 0.16x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.17x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap. |
-| collections_core__dev | `tky-native` vs `moonbit-native` | size_raw | 0.33x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.377x). |
-| pokedex_ui | `tky-native` vs `nsh-native` | speed | 0.35x | verified_fair | verified_fixed (Arc<Vec<Pokemon>>, no redundant to_ascii_lowercase, no 151-item clone on detail_switch) | verified_clean (single stdout summary block) | verified_parity_with_engine_diff (same 151-item dataset, 20 init renders, 200 search/type/detail ops, checksum 6328830141; NSH runs full Taffy headless layout + button press dispatch vs tky std/ui + WebDomStateLayer) | verified_fixed ([profile.release] opt-level=3, lto=thin) | 361bed60 cut tky pokedex_ui 68.26->57.79ms (init 19->5ms); NSH remains 169.28ms after prior Arc+LTO fix (0.341x). |
-| pokedex_ui | `tky-native` vs `nsh-native` | size_raw | 0.08x | verified_fair | verified_fixed (Arc<Vec<Pokemon>>) | verified_clean | verified_parity_with_engine_diff (nsh-core+nsh-engine+nsh-testing Taffy/font/a11y stack vs tky std/ui+ui_web) | verified_fixed ([profile.release] opt-level=3, lto=thin; stripped comparison 2.30 MB vs 18.22 MB) | 361bed60 shrunk tky pokedex_ui 3.25->2.30 MB raw (-29.3%); NSH 0.6.0 carries full headless engine (18.22 MB stripped). |
+| collections_core__dev | `tky-native` vs `go-native` | size_stripped | 0.15x | verified_fair | structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Go mutable ring-buffer slice deque and container/heap) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections) | Go static runtime/GC/scheduler embeds ~1.52-1.82 MB stripped / 2.31-2.77 MB raw floor vs slim tky_rt (ratio=0.17x). Structural parity note: Tky uses persistent immutable @deque.Deque/@heap.Heap vs Go mutable in-place ring-buffer slice deque and container/heap min-heap. |
+| collections_core__dev | `tky-native` vs `moonbit-native` | size_raw | 0.30x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev) | MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.377x). |
+| pokedex_ui | `tky-native` vs `nsh-native` | speed | 0.32x | verified_fair | verified_fixed (Arc<Vec<Pokemon>>, no redundant to_ascii_lowercase, no 151-item clone on detail_switch) | verified_clean (single stdout summary block) | verified_parity_with_engine_diff (same 151-item dataset, 20 init renders, 200 search/type/detail ops, checksum 6328830141; NSH runs full Taffy headless layout + button press dispatch vs tky std/ui + WebDomStateLayer) | verified_fixed ([profile.release] opt-level=3, lto=thin) | 361bed60 cut tky pokedex_ui 68.26->57.79ms (init 19->5ms); NSH remains 169.28ms after prior Arc+LTO fix (0.341x). |
+| pokedex_ui | `tky-native` vs `nsh-native` | size_raw | 0.09x | verified_fair | verified_fixed (Arc<Vec<Pokemon>>) | verified_clean | verified_parity_with_engine_diff (nsh-core+nsh-engine+nsh-testing Taffy/font/a11y stack vs tky std/ui+ui_web) | verified_fixed ([profile.release] opt-level=3, lto=thin; stripped comparison 2.30 MB vs 18.22 MB) | 361bed60 shrunk tky pokedex_ui 3.25->2.30 MB raw (-29.3%); NSH 0.6.0 carries full headless engine (18.22 MB stripped). |
 | pokedex_ui | `tky-native` vs `nsh-native` | size_stripped | 0.11x | verified_fair | verified_fixed (Arc<Vec<Pokemon>>) | verified_clean | verified_parity_with_engine_diff (nsh-core+nsh-engine+nsh-testing Taffy/font/a11y stack vs tky std/ui+ui_web) | verified_fixed ([profile.release] opt-level=3, lto=thin; stripped comparison 2.30 MB vs 18.22 MB) | 361bed60 shrunk tky pokedex_ui 3.25->2.30 MB raw (-29.3%); NSH 0.6.0 carries full headless engine (18.22 MB stripped). |
-| heavy_ui_plot_editor_term | `tky-native` vs `rust-native` | size_raw | 0.28x | verified_fair | structural_diff_documented (same checksums; Tky full VT parser + diff segment arrays vs Rust minimal zero-allocation byte loops) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky runs full stateful VT parser (@ui_term.vtParserFeed) and inline diff segment array construction (@ui_editor.computeInlineDiff) vs Rust minimal zero-allocation byte loops. |
-| heavy_ui_plot_editor_term | `tky-native` vs `rust-native` | size_stripped | 0.36x | verified_fair | structural_diff_documented (same checksums; Tky full VT parser + diff segment arrays vs Rust minimal zero-allocation byte loops) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky runs full stateful VT parser (@ui_term.vtParserFeed) and inline diff segment array construction (@ui_editor.computeInlineDiff) vs Rust minimal zero-allocation byte loops. |
-| media_svg_canvas | `tky-native` vs `rust-native` | size_raw | 0.10x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
-| media_svg_canvas | `tky-native` vs `rust-native` | size_stripped | 0.13x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
+| heavy_ui_plot_editor_term | `tky-native` vs `rust-native` | size_raw | 0.29x | verified_fair | structural_diff_documented (same checksums; Tky full VT parser + diff segment arrays vs Rust minimal zero-allocation byte loops) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky runs full stateful VT parser (@ui_term.vtParserFeed) and inline diff segment array construction (@ui_editor.computeInlineDiff) vs Rust minimal zero-allocation byte loops. |
+| heavy_ui_plot_editor_term | `tky-native` vs `rust-native` | size_stripped | 0.37x | verified_fair | structural_diff_documented (same checksums; Tky full VT parser + diff segment arrays vs Rust minimal zero-allocation byte loops) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). Structural parity note: Tky runs full stateful VT parser (@ui_term.vtParserFeed) and inline diff segment array construction (@ui_editor.computeInlineDiff) vs Rust minimal zero-allocation byte loops. |
+| media_svg_canvas | `tky-native` vs `rust-native` | size_raw | 0.11x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
+| media_svg_canvas | `tky-native` vs `rust-native` | size_stripped | 0.14x | verified_fair | verified_clean (identical workload algorithms & checksums) | verified_clean (single stdout line) | verified_equal (same native workload) | verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor) | Genuine 361bed60 O1-B size win (minimal_hello 740K->33.9K, core 821K->77.6K, parallel 839K->181.4K, parsers 780K->45.9K). |
 
 ## Justified N/A Entries
 
@@ -943,7 +944,7 @@ None.
 | suite-compile | dag_65pkg | `js-node` | Script runtime has no AOT compilation or native binary size; tested via node --test |
 | suite-compile | selfhost_tky | `rust-native` | Self-hosted compiler target is Tsukuyomi-specific |
 | suite-compile | selfhost_tky | `blood-native` | Blood compiler DAG differs in scope |
-| suite-compile | cli_fmt | `blood-native` | Blood 0.0.22 has no formatter subcommand (prints "formatting is not implemented yet") |
+| suite-compile | cli_fmt | `blood-native` | Blood 0.0.28 has no formatter subcommand (prints "formatting is not implemented yet") |
 | suite-compile | cli_fmt | `js-node` | Thin external wrapper excluded per owner policy (msg_c2c6d2d0ffb8) |
 | suite-compile | cli_check | `js-node` | No standalone built-in JS compiler check command |
 | suite-compile | cli_prove | `moonbit-native` | moon prove requires external SMT solver (alt-ergo, cvc5, or z3) absent on host |
@@ -963,7 +964,7 @@ None.
 | suite-mono | mono_generic_container_sort | `nsh-native` | NSH is UI-only |
 | suite-parallel | fiber_spawn_join | `tky-wasm-jspi` | Single-threaded Wasm host without multi-threaded work-stealing pool |
 | suite-parallel | fiber_spawn_join | `tky-wasm-cm` | Single-threaded Wasm host without multi-threaded work-stealing pool |
-| suite-parallel | fiber_spawn_join | `blood-wasm` | Blood 0.0.22 wasm32-wasip1 runs inline with width()==1 |
+| suite-parallel | fiber_spawn_join | `blood-wasm` | Blood 0.0.28 wasm32-wasip1 runs inline with width()==1 |
 | suite-parallel | fiber_spawn_join | `moonbit-native` | No multi-threaded stdlib task/fiber scheduler in MoonBit |
 | suite-parallel | fiber_spawn_join | `moonbit-wasm-gc` | Single-threaded Wasm host without multi-threaded work-stealing pool |
 | suite-parallel | fiber_spawn_join | `js-node` | Single-threaded JS event loop without equivalent lightweight goroutine/fiber runtime |
@@ -978,15 +979,15 @@ None.
 | suite-std | collections_core__dev | `js-node` | Script runtime (Node V8) has no separate --dev vs --release AOT build profile |
 | suite-std | text_unicode_glob_regex | `moonbit-native` | No built-in stdlib regex engine without third-party packages |
 | suite-std | text_unicode_glob_regex | `moonbit-wasm-gc` | No built-in stdlib regex engine without third-party packages |
-| suite-std | text_unicode_glob_regex | `blood-native` | No built-in stdlib regex engine in Blood 0.0.22; regex CLI covered via bgrep |
-| suite-std | text_unicode_glob_regex | `blood-wasm` | No built-in stdlib regex engine in Blood 0.0.22 |
+| suite-std | text_unicode_glob_regex | `blood-native` | No built-in stdlib regex engine in Blood 0.0.28; regex CLI covered via bgrep |
+| suite-std | text_unicode_glob_regex | `blood-wasm` | No built-in stdlib regex engine in Blood 0.0.28 |
 | suite-std | serde_schema_formats | `go-native` | No complete built-in stdlib TOML and XML parser without third-party packages |
 | suite-std | serde_schema_formats | `moonbit-native` | No complete built-in stdlib TOML and XML parser without third-party packages |
 | suite-std | serde_schema_formats | `moonbit-wasm-gc` | No complete built-in stdlib TOML and XML parser without third-party packages |
-| suite-std | serde_schema_formats | `blood-native` | JSON CLI covered via bjq; no built-in XML/TOML parsers in Blood 0.0.22 std |
+| suite-std | serde_schema_formats | `blood-native` | JSON CLI covered via bjq; no built-in XML/TOML parsers in Blood 0.0.28 std |
 | suite-std | serde_schema_formats | `js-node` | No complete built-in stdlib TOML and XML parser without third-party packages |
-| suite-std | value_parsers | `blood-native` | No equivalent value parser suite in Blood 0.0.22 std |
-| suite-std | value_parsers | `blood-wasm` | No equivalent value parser suite in Blood 0.0.22 std |
+| suite-std | value_parsers | `blood-native` | No equivalent value parser suite in Blood 0.0.28 std |
+| suite-std | value_parsers | `blood-wasm` | No equivalent value parser suite in Blood 0.0.28 std |
 | suite-std | crypto_compress | `tky-wasm-cm` | aws-lc-rs bridge is native-only |
 | suite-std | crypto_compress | `go-native` | Workload hashes native flate2/aws-lc-rs compressed byte length; Node zlib.gzipSync yields gzLen=327 (219570833116 != 899434236512) |
 | suite-std | crypto_compress | `moonbit-native` | Workload hashes native flate2/aws-lc-rs compressed byte length; Node zlib.gzipSync yields gzLen=327 (219570833116 != 899434236512) |
@@ -999,13 +1000,13 @@ None.
 | suite-std | cli_tjq | `tky-wasm-cm` | Filesystem CLI benchmark is native-only |
 | suite-std | cli_tawk | `tky-wasm-cm` | Filesystem CLI benchmark is native-only |
 | suite-ui | pokedex_ui | `rust-native` | Rust reactive UI framework peer is nsh-native; pure filter is pokedex_filter |
-| suite-ui | pokedex_ui | `blood-native` | No equivalent 151-item reactive Pokédex app in Blood 0.0.22 |
+| suite-ui | pokedex_ui | `blood-native` | No equivalent 151-item reactive Pokédex app in Blood 0.0.28 |
 | suite-ui | pokedex_ui | `go-native` | App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938) |
 | suite-ui | pokedex_ui | `moonbit-native` | App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938) |
 | suite-ui | pokedex_ui | `moonbit-wasm-gc` | App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938) |
 | suite-ui | pokedex_ui | `js-node` | App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938) |
 | suite-ui | pokedex_filter | `nsh-native` | Pure filter peer; NSH covered by pokedex_ui |
-| suite-ui | pokedex_filter | `blood-native` | No equivalent JSON Pokédex filter benchmark in Blood 0.0.22 |
+| suite-ui | pokedex_filter | `blood-native` | No equivalent JSON Pokédex filter benchmark in Blood 0.0.28 |
 | suite-ui | pokedex_filter | `go-native` | App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938) |
 | suite-ui | pokedex_filter | `moonbit-native` | App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938) |
 | suite-ui | pokedex_filter | `js-node` | App/UI comparison restricted to Tsukuyomi, NSH, and Blood per owner policy (msg_59ef39edf938) |

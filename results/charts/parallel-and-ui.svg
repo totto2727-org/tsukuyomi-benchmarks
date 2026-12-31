@@ -19,7 +19,7 @@
 <rect x="1" y="1" width="918" height="1348" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
 <text x="28" y="34" class="title">Parallel Scaling (suite-parallel) &amp; UI Benchmarks (suite-ui)</text>
 <text x="28" y="54" class="subtitle">Multi-thread work-stealing speedup (1T–8T), parallel runtime medians, and Pokédex/UI vs NSH &amp; Rust</text>
-<text x="28" y="72" class="meta">Run 20261231T002934Z-85d8d339 · tky 0.3.0 (85d8d339) · 2026-12-31 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
+<text x="28" y="72" class="meta">Run 20261231T091820Z-f438fb49 · tky 0.3.0 (f438fb49) · 2026-12-31 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
 <line x1="28" y1="82" x2="892" y2="82" stroke="#e2e8f0" stroke-width="1"/>
 <rect x="28" y="92" width="12" height="12" rx="3" fill="#4f46e5"/>
 <text x="45" y="102" class="legend">Tsukuyomi</text>
@@ -55,42 +55,42 @@
 <text x="580" y="174" class="group">1T -> 8T Summary</text>
 <text x="876" y="174" text-anchor="end" class="meta">8T speedup</text>
 <line x1="576" y1="181" x2="880" y2="181" stroke="#e2e8f0" stroke-width="1"/>
-<polyline points="72.0,323.5 228.0,302.9 384.0,271.2 540.0,232.9" fill="none" stroke="#4f46e5" stroke-width="3.0" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="72.0,323.5 228.0,303.0 384.0,271.3 540.0,234.6" fill="none" stroke="#4f46e5" stroke-width="3.0" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="72.0" cy="323.5" r="4.5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="228.0" cy="302.9" r="4.5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="384.0" cy="271.2" r="4.5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="540.0" cy="232.9" r="4.5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="228.0" cy="303.0" r="4.5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="384.0" cy="271.3" r="4.5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="540.0" cy="234.6" r="4.5" fill="#4f46e5" stroke="#ffffff" stroke-width="1.5"/>
 <rect x="580" y="187" width="12" height="12" rx="3" fill="#4f46e5"/>
 <text x="598" y="197" class="label-hi">Tsukuyomi</text>
-<text x="598" y="211" class="meta num">14.98 -&gt; 3.19 ms</text>
-<text x="876" y="199" text-anchor="end" class="val-hi num">4.70x</text>
-<polyline points="72.0,323.5 228.0,303.4 384.0,271.1 540.0,233.6" fill="none" stroke="#ea580c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="598" y="211" class="meta num">14.99 -&gt; 3.24 ms</text>
+<text x="876" y="199" text-anchor="end" class="val-hi num">4.63x</text>
+<polyline points="72.0,323.5 228.0,302.3 384.0,269.8 540.0,231.6" fill="none" stroke="#ea580c" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="72.0" cy="323.5" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="228.0" cy="303.4" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="384.0" cy="271.1" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="540.0" cy="233.6" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="228.0" cy="302.3" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="384.0" cy="269.8" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="540.0" cy="231.6" r="4.5" fill="#ea580c" stroke="#ffffff" stroke-width="1.5"/>
 <rect x="580" y="223" width="12" height="12" rx="3" fill="#ea580c"/>
 <text x="598" y="233" class="label">Rust</text>
-<text x="598" y="247" class="meta num">14.76 -&gt; 3.16 ms</text>
-<text x="876" y="235" text-anchor="end" class="val-hi num">4.67x</text>
-<polyline points="72.0,323.5 228.0,303.0 384.0,270.8 540.0,230.4" fill="none" stroke="#0891b2" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="598" y="247" class="meta num">15.12 -&gt; 3.18 ms</text>
+<text x="876" y="235" text-anchor="end" class="val-hi num">4.75x</text>
+<polyline points="72.0,323.5 228.0,303.2 384.0,271.9 540.0,230.4" fill="none" stroke="#0891b2" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="72.0" cy="323.5" r="4.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="228.0" cy="303.0" r="4.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="384.0" cy="270.8" r="4.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="228.0" cy="303.2" r="4.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="384.0" cy="271.9" r="4.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="540.0" cy="230.4" r="4.5" fill="#0891b2" stroke="#ffffff" stroke-width="1.5"/>
 <rect x="580" y="259" width="12" height="12" rx="3" fill="#0891b2"/>
 <text x="598" y="269" class="label">Go</text>
-<text x="598" y="283" class="meta num">16.90 -&gt; 3.52 ms</text>
+<text x="598" y="283" class="meta num">16.89 -&gt; 3.52 ms</text>
 <text x="876" y="271" text-anchor="end" class="val-hi num">4.80x</text>
-<polyline points="72.0,323.5 228.0,303.2 384.0,271.6 540.0,233.3" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="72.0,323.5 228.0,303.1 384.0,271.5 540.0,232.1" fill="none" stroke="#dc2626" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="72.0" cy="323.5" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="228.0" cy="303.2" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="384.0" cy="271.6" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="540.0" cy="233.3" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="228.0" cy="303.1" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="384.0" cy="271.5" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="540.0" cy="232.1" r="4.5" fill="#dc2626" stroke="#ffffff" stroke-width="1.5"/>
 <rect x="580" y="295" width="12" height="12" rx="3" fill="#dc2626"/>
 <text x="598" y="305" class="label">Blood</text>
-<text x="598" y="319" class="meta num">14.79 -&gt; 3.16 ms</text>
-<text x="876" y="307" text-anchor="end" class="val-hi num">4.68x</text>
+<text x="598" y="319" class="meta num">14.80 -&gt; 3.13 ms</text>
+<text x="876" y="307" text-anchor="end" class="val-hi num">4.73x</text>
 <text x="28" y="394" class="section">B. suite-parallel Runtime (Median ms, lower is faster)</text>
 <rect x="192" y="428" width="528" height="486" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
 <line x1="192.0" y1="428" x2="192.0" y2="914" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
@@ -117,62 +117,62 @@
 <text x="720" y="407" text-anchor="end" class="meta">ms (log10 scale, lower is faster)</text>
 <text x="28" y="449" class="group">fiber_spawn_join</text>
 <text x="182" y="471" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="460" width="221.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="421.5" y="471" class="val-hi num">3.45 ms (0.93x Rust)</text>
+<rect x="192" y="460" width="212.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="412.8" y="471" class="val-hi num">3.20 ms (0.85x Rust)</text>
 <text x="182" y="491" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="480" width="230.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="430.1" y="491" class="val num">3.72 ms</text>
+<rect x="192" y="480" width="231.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="431.9" y="491" class="val num">3.78 ms</text>
 <text x="182" y="511" text-anchor="end" class="label">Go</text>
-<rect x="192" y="500" width="201.5" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="401.5" y="511" class="val num">2.90 ms</text>
+<rect x="192" y="500" width="203.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="403.9" y="511" class="val num">2.96 ms</text>
 <text x="182" y="531" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="520" width="200.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="400.0" y="531" class="val num">2.86 ms</text>
+<rect x="192" y="520" width="205.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="405.4" y="531" class="val num">3.00 ms</text>
 <line x1="28" y1="543" x2="892" y2="543" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="563" class="group">parallel_map_chunked</text>
 <text x="182" y="585" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="574" width="189.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="389.9" y="585" class="val-hi num">2.62 ms (1.03x Rust)</text>
+<rect x="192" y="574" width="194.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="394.6" y="585" class="val-hi num">2.73 ms (1.04x Rust)</text>
 <text x="182" y="605" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="594" width="186.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="386.8" y="605" class="val num">2.55 ms</text>
+<rect x="192" y="594" width="189.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="389.9" y="605" class="val num">2.62 ms</text>
 <text x="182" y="625" text-anchor="end" class="label">Go</text>
-<rect x="192" y="614" width="195.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="395.9" y="625" class="val num">2.76 ms</text>
+<rect x="192" y="614" width="197.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="397.9" y="625" class="val num">2.81 ms</text>
 <text x="182" y="645" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="634" width="191.2" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="391.2" y="645" class="val num">2.65 ms</text>
+<rect x="192" y="634" width="185.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="385.4" y="645" class="val num">2.52 ms</text>
 <line x1="28" y1="657" x2="892" y2="657" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="677" class="group">work_stealing_scale</text>
 <text x="182" y="699" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="688" width="213.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="413.2" y="699" class="val-hi num">3.21 ms (1.01x Rust)</text>
+<rect x="192" y="688" width="213.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="413.9" y="699" class="val-hi num">3.23 ms (0.99x Rust)</text>
 <text x="182" y="719" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="708" width="212.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="412.1" y="719" class="val num">3.18 ms</text>
+<rect x="192" y="708" width="214.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="414.6" y="719" class="val num">3.25 ms</text>
 <text x="182" y="739" text-anchor="end" class="label">Go</text>
-<rect x="192" y="728" width="225.1" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="425.1" y="739" class="val num">3.56 ms</text>
+<rect x="192" y="728" width="226.0" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="426.0" y="739" class="val num">3.59 ms</text>
 <text x="182" y="759" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="748" width="211.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="411.4" y="759" class="val num">3.16 ms</text>
+<rect x="192" y="748" width="211.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="411.8" y="759" class="val num">3.17 ms</text>
 <line x1="28" y1="771" x2="892" y2="771" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="791" class="group">rpc_pubsub</text>
 <text x="182" y="813" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="802" width="177.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="377.9" y="813" class="val-hi num">2.36 ms (1.52x Rust)</text>
+<rect x="192" y="802" width="181.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="381.3" y="813" class="val-hi num">2.43 ms (1.55x Rust)</text>
 <text x="182" y="833" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="822" width="129.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="329.7" y="833" class="val num">1.55 ms</text>
+<rect x="192" y="822" width="131.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="331.2" y="833" class="val num">1.57 ms</text>
 <text x="182" y="853" text-anchor="end" class="label">Go</text>
-<rect x="192" y="842" width="132.6" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="332.6" y="853" class="val num">1.59 ms</text>
+<rect x="192" y="842" width="131.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="331.9" y="853" class="val num">1.58 ms</text>
 <text x="182" y="873" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="862" width="122.1" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="322.1" y="873" class="val num">1.45 ms</text>
+<rect x="192" y="862" width="123.6" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="323.6" y="873" class="val num">1.47 ms</text>
 <text x="182" y="893" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="882" width="443.9" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="643.9" y="893" class="val num">24.02 ms</text>
+<rect x="192" y="882" width="443.6" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="643.6" y="893" class="val num">23.94 ms</text>
 <text x="28" y="958" class="section">C. suite-ui Runtime (Median ms, lower is faster)</text>
 <rect x="192" y="992" width="528" height="306" rx="6" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
 <line x1="192.0" y1="992" x2="192.0" y2="1298" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,3"/>
@@ -205,35 +205,35 @@
 <text x="720" y="971" text-anchor="end" class="meta">ms (log10 scale, lower is faster)</text>
 <text x="28" y="1013" class="group">pokedex_ui</text>
 <text x="182" y="1035" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="1024" width="421.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="621.2" y="1035" class="val-hi num">59.55 ms (0.35x NSH)</text>
+<rect x="192" y="1024" width="413.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="613.2" y="1035" class="val-hi num">54.35 ms (0.32x NSH)</text>
 <text x="182" y="1055" text-anchor="end" class="label">NSH (Rust UI)</text>
-<rect x="192" y="1044" width="514.1" height="15" rx="3" fill="#d97706" fill-opacity="0.90"/>
-<text x="714.1" y="1055" class="val num">170.78 ms</text>
+<rect x="192" y="1044" width="513.4" height="15" rx="3" fill="#d97706" fill-opacity="0.90"/>
+<text x="713.4" y="1055" class="val num">169.46 ms</text>
 <line x1="28" y1="1067" x2="892" y2="1067" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1087" class="group">pokedex_filter</text>
 <text x="182" y="1109" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="1098" width="171.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="371.5" y="1109" class="val-hi num">3.50 ms (1.57x Rust)</text>
+<rect x="192" y="1098" width="158.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="358.8" y="1109" class="val-hi num">3.03 ms (1.54x Rust)</text>
 <text x="182" y="1129" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="1118" width="131.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="331.8" y="1129" class="val num">2.23 ms</text>
+<rect x="192" y="1118" width="120.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="320.8" y="1129" class="val num">1.97 ms</text>
 <line x1="28" y1="1141" x2="892" y2="1141" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1161" class="group">heavy_ui_plot_editor_term</text>
 <text x="182" y="1183" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="1172" width="188.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="388.2" y="1183" class="val-hi num">4.23 ms (2.16x Rust)</text>
+<rect x="192" y="1172" width="183.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="383.0" y="1183" class="val-hi num">3.99 ms (2.32x Rust)</text>
 <text x="182" y="1203" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="1192" width="120.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="320.4" y="1203" class="val num">1.96 ms</text>
+<rect x="192" y="1192" width="108.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="308.9" y="1203" class="val num">1.72 ms</text>
 <line x1="28" y1="1215" x2="892" y2="1215" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1235" class="group">media_svg_canvas</text>
 <text x="182" y="1257" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="1246" width="211.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="411.0" y="1257" class="val-hi num">5.48 ms (1.13x Rust)</text>
+<rect x="192" y="1246" width="203.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="403.8" y="1257" class="val-hi num">5.05 ms (1.04x Rust)</text>
 <text x="182" y="1277" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="1266" width="200.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="400.6" y="1277" class="val num">4.87 ms</text>
+<rect x="192" y="1266" width="200.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="400.1" y="1277" class="val num">4.84 ms</text>
 <line x1="28" y1="1320" x2="892" y2="1320" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1337" class="footer">Source: results/latest.json · Panel A: higher speedup is better · Panels B/C: lower ms is faster · Checksums: verified · Tsukuyomi Perceus RC leaks: 0</text>
 </svg>
