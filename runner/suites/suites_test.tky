@@ -13,6 +13,15 @@ test "computeCliFallbackChecksum and computeScalingSpeedup match legacy semantic
   @test.assertTrue (@float.isApproxEq (@suites.computeScalingSpeedup 400.0 100.0) 4.0 0.01)
   @test.assertTrue (@float.isApproxEq (@suites.computeScalingSpeedup 400.0 0.0) 0.0 0.01)
 
+test "cliToolSourceDir resolves all five suite-std CLI tools with 0 RC leaks" =
+  let base = @rt.liveAllocations ()
+  @test.assertEq (@suites.cliToolSourceDir "/repo" "tawk") "/repo/suites/suite-std/cli/tawk"
+  @test.assertEq (@suites.cliToolSourceDir "/repo" "tdu") "/repo/suites/suite-std/cli/tdu"
+  @test.assertEq (@suites.cliToolSourceDir "/repo" "tfd") "/repo/suites/suite-std/cli/tfd"
+  @test.assertEq (@suites.cliToolSourceDir "/repo" "tgrep") "/repo/suites/suite-std/cli/tgrep"
+  @test.assertEq (@suites.cliToolSourceDir "/repo" "tjq") "/repo/suites/suite-std/cli/tjq"
+  @test.assertEq (@rt.liveAllocations () - base) 0
+
 test "buildCliCorpusText and pad4 are deterministic" =
   @test.assertEq (@suites.pad4 7) "0007"
   @test.assertEq (@suites.pad4 123) "0123"

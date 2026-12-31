@@ -13,6 +13,7 @@ All comparisons use `--release` builds only, strict serial ABBA ordering on a si
 ## Runtime Execution Notes
 
 - **`tky-wasm-jspi` direct-run execution**: When a generated JSPI wrapper (`.mjs`) omits `effect` imports (for example, direct-run binaries with `isDirectRun && ENTRY_CAPS == []`), the runner invokes Node.js without setting `TKY_EFFECT_ENTRY`. Legacy toolchains and capability-export wrappers that import `effect` retain the `TKY_EFFECT_ENTRY` fallback.
+- **`suite-std` CLI benchmarks**: The five Tsukuyomi CLI benchmarks (`tgrep`, `tfd`, `tdu`, `tjq`, `tawk`) live under `suites/suite-std/cli/` and are built in `--release` mode automatically when running CLI comparisons (`TKY_CLI_BIN_DIR` remains supported as an optional prebuilt binary override).
 
 ## Known Structural Parity Notes
 

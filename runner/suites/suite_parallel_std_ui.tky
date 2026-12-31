@@ -392,79 +392,104 @@ fn fillTsvLoop buf i rows sum =
     let _ = @mutableBuffer.pushStr buf ("row_" ++ @int.toString i ++ "\t" ++ @int.toString v ++ "\t" ++ tag ++ "\n")
     fillTsvLoop buf (i + 1) rows (sum + v)
 
+pub fn cliToolSourceDir : String -> String -> String
+pub fn cliToolSourceDir repoRoot toolName =
+  joinPaths [repoRoot, "suites", "suite-std", "cli", toolName]
+
+fn resolveTkyCliTool : SuiteExecOptions -> String -> String -> (Option String, Option F64) with { Async, Clock, Fs, Mut, Proc }
+fn resolveTkyCliTool opts outDir toolName =
+  let prebuiltOpt =
+    match opts.tools.tkyCliBinDir with
+      | Some cliDir ->
+        let prebuilt = @platform.pathJoin cliDir toolName
+        if fileExistsRegular prebuilt then Some prebuilt else None
+      | None -> None
+  match prebuiltOpt with
+    | Some bin -> (Some bin, None)
+    | None ->
+      let projDir = cliToolSourceDir opts.tools.repoRoot toolName
+      if @fs.exists (@platform.pathJoin projDir "tky.mod") then
+        let outBin = @platform.pathJoin outDir toolName
+        match buildTkyTarget opts projDir "native" outBin false false with
+          | Ok compileMs -> (Some outBin, Some compileMs)
+          | Err _ -> (None, None)
+      else (None, None)
+
 fn runCliComparisons : SuiteExecOptions -> Array @model.WorkloadResult with { Async, Clock, Env, Fs, Io, Mut, Proc }
 fn runCliComparisons opts =
   if opts.tsukuyomiOnly then @array.empty ()
   else
-    match opts.tools.tkyCliBinDir with
-      | None -> @array.empty ()
-      | Some cliDir ->
-        let envToolsDir = @str.trim (@env.getOr "BLOOD_CLI_BIN_DIR" "")
-        let toolsDir =
-          if @str.len envToolsDir > 0 then envToolsDir
-          else
-            match opts.tools.blood with
-              | Some b -> parentDir b
-              | None -> ""
-        if @str.len toolsDir == 0 then @array.empty ()
-        else
-          match writeCliCorpus opts.workDir with
-            | Err _ -> @array.empty ()
-            | Ok (textDir, jsonFile, tsvFile, grepCnt, fdCnt, jqCnt, awkSum) ->
-              let specs = [
-                ("cli_tgrep", "tgrep", "bgrep", ["status=ready", textDir], ["status=ready", textDir], @int.toString grepCnt),
-                ("cli_tfd", "tfd", "bfd", ["-e", "tky", ".", textDir], ["-e", "tky", ".", textDir], @int.toString fdCnt),
-                ("cli_tdu", "tdu", "bdu", ["-s", textDir], ["-d", "0", textDir], ""),
-                ("cli_tjq", "tjq", "bjq", [".items[] | select(.status == \"ok\") | .id", jsonFile], [".items[] | select(.status == \"ok\") | .id", jsonFile], @int.toString jqCnt),
-                ("cli_tawk", "tawk", "bawk", ["{ s += $2 } END { print s }", tsvFile], ["{ s += $2 } END { print s }", tsvFile], @int.toString awkSum)
-              ]
-              let outBuf = @mutableArray.new ()
-              let _ = runCliPairsLoop opts cliDir toolsDir specs 0 (@array.len specs) outBuf
-              let rows = @mutableArray.toArray outBuf
-              let _ = @mutableArray.clear outBuf
-              rows
+    let envToolsDir = @str.trim (@env.getOr "BLOOD_CLI_BIN_DIR" "")
+    let toolsDir =
+      if @str.len envToolsDir > 0 then envToolsDir
+      else
+        match opts.tools.blood with
+          | Some b -> parentDir b
+          | None -> ""
+    if @str.len toolsDir == 0 then @array.empty ()
+    else
+      match writeCliCorpus opts.workDir with
+        | Err _ -> @array.empty ()
+        | Ok (textDir, jsonFile, tsvFile, grepCnt, fdCnt, jqCnt, awkSum) ->
+          let cliOutDir = @platform.pathJoin opts.workDir "cli-bin"
+          let specs = [
+            ("cli_tgrep", "tgrep", "bgrep", ["status=ready", textDir], ["status=ready", textDir], @int.toString grepCnt),
+            ("cli_tfd", "tfd", "bfd", ["-e", "tky", ".", textDir], ["-e", "tky", ".", textDir], @int.toString fdCnt),
+            ("cli_tdu", "tdu", "bdu", ["-s", textDir], ["-d", "0", textDir], ""),
+            ("cli_tjq", "tjq", "bjq", [".items[] | select(.status == \"ok\") | .id", jsonFile], [".items[] | select(.status == \"ok\") | .id", jsonFile], @int.toString jqCnt),
+            ("cli_tawk", "tawk", "bawk", ["{ s += $2 } END { print s }", tsvFile], ["{ s += $2 } END { print s }", tsvFile], @int.toString awkSum)
+          ]
+          let outBuf = @mutableArray.new ()
+          let _ = runCliPairsLoop opts cliOutDir toolsDir specs 0 (@array.len specs) outBuf
+          let rows = @mutableArray.toArray outBuf
+          let _ = @mutableArray.clear outBuf
+          rows
 
 fn runCliPairsLoop : SuiteExecOptions -> String -> String -> Array (String, String, String, Array String, Array String, String) -> Int -> Int -> MutableArray @model.WorkloadResult -> Unit with { Async, Clock, Fs, Io, Mut, Proc }
-fn runCliPairsLoop opts cliDir toolsDir specs i n out =
+fn runCliPairsLoop opts cliOutDir toolsDir specs i n out =
   if i < 0 || i >= n || i >= @array.len specs then ()
   else
     let sp = @array.at specs i
     let wid = sp.0
-    let tkyBin = @platform.pathJoin cliDir sp.1
     let bloodBin = @platform.pathJoin toolsDir sp.2
     let _ =
-      if matchesFilter opts.filter wid && fileExistsRegular tkyBin && fileExistsRegular bloodBin then
-        let tSz =
-          match measureArtifact opts tkyBin false with
-            | Ok s -> Some s
-            | Err _ -> None
-        let bSz =
-          match measureArtifact opts bloodBin false with
-            | Ok s -> Some s
-            | Err _ -> None
-        let expOpt =
-          if @str.len sp.5 > 0 then Some sp.5
-          else
-            match @exec.runCmdWithTimeout tkyBin sp.3 (Some opts.workDir) (@array.empty ()) None false opts.timeoutMs with
-              | Ok r -> Some (computeCliFallbackChecksum wid r.stdout)
-              | Err _ -> None
-        let pSpecs = [
-          ParticipantSpec {
-            target = "tky-native", cmd = tkyBin, args = sp.3, cwd = opts.workDir, env = @array.empty (),
-            size = tSz, compileMs = None, checksumKey = None, moonNumericChecksum = false,
-            cliChecksumKind = Some wid, checkLeak = true, buildProfile = Some "release", runtime = Some "native"
-          },
-          ParticipantSpec {
-            target = "blood-native", cmd = bloodBin, args = sp.4, cwd = opts.workDir, env = @array.empty (),
-            size = bSz, compileMs = None, checksumKey = None, moonNumericChecksum = false,
-            cliChecksumKind = Some wid, checkLeak = false, buildProfile = Some "release", runtime = Some "native"
-          }
-        ]
-        match runWorkloadSpecs opts "suite-std" wid pSpecs expOpt with
-          | Ok rows -> pushAllWorkloadRows out rows 0 (@array.len rows)
-          | Err _ -> ()
+      if matchesFilter opts.filter wid && fileExistsRegular bloodBin then
+        match resolveTkyCliTool opts cliOutDir sp.1 with
+          | (Some tkyBin, tkyCompileMs) ->
+            if fileExistsRegular tkyBin then
+              let tSz =
+                match measureArtifact opts tkyBin false with
+                  | Ok s -> Some s
+                  | Err _ -> None
+              let bSz =
+                match measureArtifact opts bloodBin false with
+                  | Ok s -> Some s
+                  | Err _ -> None
+              let expOpt =
+                if @str.len sp.5 > 0 then Some sp.5
+                else
+                  match @exec.runCmdWithTimeout tkyBin sp.3 (Some opts.workDir) (@array.empty ()) None false opts.timeoutMs with
+                    | Ok r -> Some (computeCliFallbackChecksum wid r.stdout)
+                    | Err _ -> None
+              let pSpecs = [
+                ParticipantSpec {
+                  target = "tky-native", cmd = tkyBin, args = sp.3, cwd = opts.workDir, env = @array.empty (),
+                  size = tSz, compileMs = tkyCompileMs, checksumKey = None, moonNumericChecksum = false,
+                  cliChecksumKind = Some wid, checkLeak = true, buildProfile = Some "release", runtime = Some "native"
+                },
+                ParticipantSpec {
+                  target = "blood-native", cmd = bloodBin, args = sp.4, cwd = opts.workDir, env = @array.empty (),
+                  size = bSz, compileMs = None, checksumKey = None, moonNumericChecksum = false,
+                  cliChecksumKind = Some wid, checkLeak = false, buildProfile = Some "release", runtime = Some "native"
+                }
+              ]
+              match runWorkloadSpecs opts "suite-std" wid pSpecs expOpt with
+                | Ok rows -> pushAllWorkloadRows out rows 0 (@array.len rows)
+                | Err _ -> ()
+            else ()
+          | (None, _) -> ()
       else ()
-    runCliPairsLoop opts cliDir toolsDir specs (i + 1) n out
+    runCliPairsLoop opts cliOutDir toolsDir specs (i + 1) n out
 
 pub fn runSuiteStd : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn runSuiteStd opts =

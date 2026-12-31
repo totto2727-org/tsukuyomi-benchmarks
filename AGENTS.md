@@ -21,7 +21,7 @@
 | `runner/suites/` | Pure `.tky` runners for all 6 suites (`suite-compile`, `suite-core`, `suite-mono`, `suite-parallel`, `suite-std`, `suite-ui`) with `--tsukuyomi-only` and `--filter`. |
 | `runner/pipeline/` | Live atomic directory lock (`@fs.mkdir` + `@sys.isPidAlive`), OS signal traps (`@sys.trapSignals`), SSH streaming (`@proc.pipe`), gates, and auto-comparison. |
 | `runner/cli/` | Native `tky-bench` CLI binary (`run`, `charts`, `compare`, `triage`, `generate-dag`, `blood`). |
-| `suites/` | Benchmark suites and declarative `tky test --bench --adapter` manifests (`adapter-manifest.json`, `adapter-manifest.tky.json`). |
+| `suites/` | Benchmark suites, self-contained Tsukuyomi CLI benchmarks under `suites/suite-std/cli/{tawk,tdu,tfd,tgrep,tjq}`, and declarative `tky test --bench --adapter` manifests (`adapter-manifest.json`, `adapter-manifest.tky.json`). |
 | `blood/releases.json` | Blood release manifest metadata. |
 | `results/` | Submitted latest report (`results/reports/latest.md`), SVG charts (`results/charts/`), saved historical benchmark reports, comparisons, and fairness audit manifests. |
 | `.github/workflows/` | CI workflows and `actions.lock`. |

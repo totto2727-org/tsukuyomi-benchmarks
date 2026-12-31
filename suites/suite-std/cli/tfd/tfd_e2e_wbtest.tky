@@ -1,0 +1,30 @@
+layer TfdE2eTermConfig : @term.MockTerminalConfig = {
+  options = \() -> @term.MockTerminalOptions {
+    stdoutTty = false,
+    stderrTty = false,
+    noColor = "",
+    term = "xterm-256color",
+    clicolorForce = ""
+  }
+}
+
+test "tfd LiveFsMetadataLayer reads self package cleanly" =
+  let target =
+    if @fs.exists "suites/suite-std/cli/tfd/main.tky" then "suites/suite-std/cli/tfd"
+    else "."
+  let termLayer =
+    TfdE2eTermConfig
+      |> Layer.provideMerge @term.MockTerminalStoreLayer
+      |> Layer.provideMerge @term.MockTerminalLayer
+  let (rc, out) =
+    (
+      let c = runTfd (["-e", "tky", "", target])
+      (c, @term.readMockStdout ())
+    )
+      |> Effect.provide @fs_walk.LiveFsMetadataLayer
+      |> Effect.provide termLayer
+  let _ = @test.assertEq rc 0
+  let _ = @test.assertTrue (@str.contains out "cli.tky")
+  let _ = @test.assertTrue (@str.contains out "main.tky")
+  let _ = @test.assertTrue (@str.contains out "matcher.tky")
+  @test.assertTrue (@str.contains out "walker.tky")
