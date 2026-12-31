@@ -1,0 +1,839 @@
+-- Practical stdlib parity benchmark for pure Sans-IO std/http modules (parametric
+-- routing, middleware composition, RFC 6265 cookies & HMAC signed cookies, RFC 9110
+-- Accept negotiation, SSE framing & chunked decode, RFC 6455 WebSocket handshake,
+-- frame/masking codec & lifecycle, HTTP/2 DoS guard state machine) and deterministic
+-- zero-delay cooperative scheduling in std/event_loop.
+-- Note: non-zero Wait ms in @event_loop.run calls real OS wall-clock @clock.sleepMs
+-- with no exported virtual-clock API, so Phase 6 benchmarks Wait 0 (deterministic FIFO
+-- cooperative yielding), fail-fast cancellation, and invalid-input rejection.
+
+fn normMod : Int -> Int
+fn normMod x =
+  let m = x % 1000000000039
+  if m < 0 then m + 1000000000039 else m
+
+fn mix : Int -> Int -> Int
+fn mix acc v =
+  (acc * 131 + normMod v) % 1000000000039
+
+fn mixStrLoop : String -> Int -> Int -> Int -> Int
+fn mixStrLoop s i n acc =
+  if i >= n then mix acc n
+  else mixStrLoop s (i + 1) n (mix acc (@str.byteAtOr s i 0))
+
+fn mixStr : Int -> String -> Int
+fn mixStr acc s =
+  mixStrLoop s 0 (@str.len s) acc
+
+fn mixBytesLoop : Array Int -> Int -> Int -> Int -> Int
+fn mixBytesLoop bs i n acc =
+  if i < 0 || i >= n || i >= @array.len bs then mix acc n
+  else mixBytesLoop bs (i + 1) n (mix acc (@array.at bs i))
+
+fn mixBytes : Int -> Array Int -> Int
+fn mixBytes acc bs =
+  mixBytesLoop bs 0 (@array.len bs) acc
+
+fn optStrOr : Option String -> String
+fn optStrOr o =
+  match o with
+    | Some s -> s
+    | None -> ""
+
+fn optIntOr : Option Int -> Int -> Int
+fn optIntOr o d =
+  match o with
+    | Some v -> v
+    | None -> d
+
+fn repeatCharLoop : MutableBuffer -> Int -> Int -> Unit with { Mut }
+fn repeatCharLoop buf b rem =
+  if rem <= 0 then ()
+  else
+    let _ = @mutableBuffer.pushByte buf b
+    repeatCharLoop buf b (rem - 1)
+
+fn repeatByteStr : Int -> Int -> String
+fn repeatByteStr b n =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.withCapacity n
+    let _ = repeatCharLoop buf b n
+    @mutableBuffer.toString buf)
+
+fn strLtLoop : String -> String -> Int -> Int -> Int -> Bool
+fn strLtLoop a b i an bn =
+  if i >= an || i >= bn then an < bn
+  else
+    let ba = @str.byteAtOr a i 0
+    let bb = @str.byteAtOr b i 0
+    if ba != bb then ba < bb
+    else strLtLoop a b (i + 1) an bn
+
+fn strLt : String -> String -> Bool
+fn strLt a b =
+  strLtLoop a b 0 (@str.len a) (@str.len b)
+
+fn sortStringsInsert : Array String -> String -> Array String
+fn sortStringsInsert sorted item =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity (@array.len sorted + 1)
+    let placed = insertStrLoop sorted item 0 (@array.len sorted) false out
+    let _ = if not placed then @mutableArray.push out item else ()
+    @mutableArray.toArray out)
+
+fn insertStrLoop : Array String -> String -> Int -> Int -> Bool -> MutableArray String -> Bool with { Mut }
+fn insertStrLoop sorted item i n placed out =
+  if i < 0 || i >= n || i >= @array.len sorted then placed
+  else
+    let cur = @array.at sorted i
+    let nextPlaced =
+      if not placed && strLt item cur then
+        let _ = @mutableArray.push out item
+        true
+      else placed
+    let _ = @mutableArray.push out cur
+    insertStrLoop sorted item (i + 1) n nextPlaced out
+
+fn sortStringsLoop : Array String -> Int -> Int -> Array String -> Array String
+fn sortStringsLoop parts i n acc =
+  if i < 0 || i >= n || i >= @array.len parts then acc
+  else sortStringsLoop parts (i + 1) n (sortStringsInsert acc (@str.trim (@array.at parts i)))
+
+fn canonicalizeSetCookie : String -> String
+fn canonicalizeSetCookie line =
+  let parts = @str.split line "; "
+  let n = @array.len parts
+  if n <= 1 then line
+  else
+    let head = @array.at parts 0
+    let sorted = sortStringsLoop parts 1 n (@array.empty ())
+    @mut.withLocalMut (\() ->
+      let buf = @mutableBuffer.new ()
+      let _ = @mutableBuffer.pushStr buf head
+      let _ = joinCanonAttrs buf sorted 0 (@array.len sorted)
+      @mutableBuffer.toString buf)
+
+fn joinCanonAttrs : MutableBuffer -> Array String -> Int -> Int -> Unit with { Mut }
+fn joinCanonAttrs buf attrs i n =
+  if i < 0 || i >= n || i >= @array.len attrs then ()
+  else
+    let _ = @mutableBuffer.pushStr buf "; "
+    let _ = @mutableBuffer.pushStr buf (@array.at attrs i)
+    joinCanonAttrs buf attrs (i + 1) n
+
+-- ---- Phase 1: Parametric Path Routing & Middleware Dispatch ----
+
+fn handleItemGet : @http.Request -> @http.Response ! [@http.HttpServerError] with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn handleItemGet req =
+  let org = @map.getOr req.pathParams "org" ""
+  let proj = @map.getOr req.pathParams "project" ""
+  let id = @map.getOr req.pathParams "id" ""
+  let tab = @map.getOr req.query "tab" "main"
+  @http.responseText 200 ("org=" ++ org ++ ";proj=" ++ proj ++ ";id=" ++ id ++ ";q=" ++ tab)
+
+fn handleItemPost : @http.Request -> @http.Response ! [@http.HttpServerError] with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn handleItemPost req =
+  let org = @map.getOr req.pathParams "org" ""
+  let id = @map.getOr req.pathParams "id" ""
+  @http.responseText 201 ("created:" ++ org ++ ":" ++ id ++ ":" ++ @int.toString (@str.len req.body))
+
+fn handleItemDelete : @http.Request -> @http.Response ! [@http.HttpServerError] with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn handleItemDelete req =
+  let org = @map.getOr req.pathParams "org" ""
+  let proj = @map.getOr req.pathParams "project" ""
+  let id = @map.getOr req.pathParams "id" ""
+  @http.responseText 200 ("deleted:" ++ org ++ ":" ++ proj ++ ":" ++ id)
+
+fn handleUserProfile : @http.Request -> @http.Response ! [@http.HttpServerError] with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn handleUserProfile req =
+  let uid = @map.getOr req.pathParams "uid" ""
+  @http.responseText 200 ("user=" ++ uid)
+
+fn handleStatic : @http.Request -> @http.Response ! [@http.HttpServerError] with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn handleStatic req =
+  let path = @map.getOr req.pathParams "path" ""
+  @http.responseText 200 ("static:" ++ path)
+
+fn handleHealthz : @http.Request -> @http.Response ! [@http.HttpServerError] with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn handleHealthz _req =
+  @http.responseText 200 "ok"
+
+fn buildBenchRouter : Unit -> @http.Router
+fn buildBenchRouter () =
+  let sub =
+    @http.routerEmpty ()
+      |> (\r -> @http.routerUse r (@http.etagMiddleware (@http.defaultEtagConfig ())))
+      |> (\r -> @http.routerUse r (@http.secureHeadersMiddleware (@http.defaultSecureHeadersConfig ())))
+      |> (\r -> @http.routerUse r (@http.bodyLimitMiddleware 256))
+      |> (\r -> @http.routerGet r "/orgs/:org/projects/:project/items/:id" (@http.Handler handleItemGet))
+      |> (\r -> @http.routerPost r "/orgs/:org/projects/:project/items/:id" (@http.Handler handleItemPost))
+      |> (\r -> @http.routerDelete r "/orgs/:org/projects/:project/items/:id" (@http.Handler handleItemDelete))
+      |> (\r -> @http.routerGet r "/users/:uid/profile" (@http.Handler handleUserProfile))
+  let corsCfg = @http.CorsConfig {
+    origin = @http.AllowOriginList ["https://app.example.com", "https://admin.example.com"],
+    allowMethods = [@http.GET, @http.POST, @http.DELETE, @http.OPTIONS],
+    allowHeaders = ["authorization", "content-type"],
+    exposeHeaders = ["etag"],
+    allowCredentials = true,
+    maxAgeSeconds = Some 600
+  }
+  let tokens = @set.add (@set.add (@set.empty ()) "tok-alpha-001") "tok-beta-002"
+  @http.routerEmpty ()
+    |> (\r -> @http.routerUse r (@http.errorMappingMiddleware ()))
+    |> (\r -> @http.routerUse r (@http.metricsMiddleware "bench_http"))
+    |> (\r -> @http.routerUse r (@http.tracingMiddleware "bench"))
+    |> (\r -> @http.routerUse r (@http.corsConfigMiddleware corsCfg))
+    |> (\r -> @http.routerUse r (@http.trustedHostsMiddleware ["api.example.com", "*.internal.example.com"]))
+    |> (\r -> @http.routerUse r (@http.bearerTokenSetAuthMiddleware tokens))
+    |> (\r -> @http.routerMount r "/api/v1" sub)
+    |> (\r -> @http.routerGet r "/static/*path" (@http.Handler handleStatic))
+    |> (\r -> @http.routerGet r "/healthz" (@http.Handler handleHealthz))
+
+fn joinUrlPath : Array String -> String
+fn joinUrlPath segs =
+  let sep = @str.fromByte 47
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.new ()
+    let _ = joinUrlPathLoop segs sep 0 (@array.len segs) buf
+    let out = @mutableBuffer.toString buf
+    let _ = @mutableBuffer.clear buf
+    out)
+
+fn joinUrlPathLoop : Array String -> String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn joinUrlPathLoop segs sep i n buf =
+  if i < 0 || i >= n || i >= @array.len segs then ()
+  else
+    let _ = if i > 0 then @mutableBuffer.pushStr buf sep else ()
+    let _ = @mutableBuffer.pushStr buf (@array.at segs i)
+    joinUrlPathLoop segs sep (i + 1) n buf
+
+fn makeBenchRequest : Int -> String -> @http.Request
+fn makeBenchRequest i etag0 =
+  let kind = i % 12
+  let org = "org" ++ @int.toString (i % 7)
+  let proj = "p" ++ @int.toString (i % 5)
+  let id = @int.toString i
+  let validAuth = "Bearer tok-alpha-001"
+  let baseHdrs = @map.fromArray [
+    ("Host", "api.example.com"),
+    ("Authorization", validAuth),
+    ("Origin", "https://app.example.com")
+  ]
+  if kind == 0 then
+    @http.makeRequest @http.GET ("/api/v1/orgs/" ++ org ++ "/projects/" ++ proj ++ "/items/" ++ id ++ "?tab=details") baseHdrs ""
+  else if kind == 1 then
+    @http.makeRequest @http.GET "/api/v1/users/u0/profile" (@map.set baseHdrs "If-None-Match" etag0) ""
+  else if kind == 2 then
+    @http.makeRequest @http.POST (joinUrlPath ["/api/v1/orgs", org, "projects", proj, "items", id]) baseHdrs (repeatByteStr 120 40)
+  else if kind == 3 then
+    let hdrs = @map.set baseHdrs "Content-Length" "300"
+    @http.makeRequest @http.POST (joinUrlPath ["/api/v1/orgs", org, "projects", proj, "items", id]) hdrs (repeatByteStr 121 300)
+  else if kind == 4 then
+    @http.makeRequest @http.DELETE (joinUrlPath ["/api/v1/orgs", org, "projects", proj, "items", id]) baseHdrs ""
+  else if kind == 5 then
+    @http.makeRequest @http.GET ("/static/assets/v" ++ @int.toString (i % 3) ++ "/chunk_" ++ @int.toString (i % 19) ++ ".js") baseHdrs ""
+  else if kind == 6 then
+    let hdrs = @map.set baseHdrs "Host" "sub.internal.example.com"
+    @http.makeRequest @http.GET "/healthz" hdrs ""
+  else if kind == 7 then
+    @http.makeRequest @http.PUT ("/api/v1/users/u" ++ @int.toString (i % 11) ++ "/profile") baseHdrs ""
+  else if kind == 8 then
+    let hdrs = @map.fromArray [("Host", "api.example.com"), ("Origin", "https://app.example.com")]
+    @http.makeRequest @http.OPTIONS "/api/v1/orgs/org1/projects/p1/items/9" hdrs ""
+  else if kind == 9 then
+    @http.makeRequest @http.GET (joinUrlPath ["/api/v1/missing", id]) baseHdrs ""
+  else if kind == 10 then
+    let hdrs = @map.set baseHdrs "Authorization" "Bearer wrong-token"
+    @http.makeRequest @http.GET "/healthz" hdrs ""
+  else
+    let hdrs = @map.set baseHdrs "Host" "evil-example.com"
+    @http.makeRequest @http.GET "/healthz" hdrs ""
+
+fn foldResponse : Int -> @http.Response -> Int
+fn foldResponse acc resp =
+  let a1 = mix acc resp.status
+  let a2 =
+    if resp.status == 200 || resp.status == 201 || resp.status == 204 || resp.status == 304 then
+      mixStr a1 resp.body
+    else
+      mix a1 (if @str.len resp.body > 0 then 1 else 0)
+  let a3 = mixStr a2 (optStrOr (@http.headerGet resp.headers "etag"))
+  let a4 = mixStr a3 (optStrOr (@http.headerGet resp.headers "access-control-allow-origin"))
+  let a5 = mixStr a4 (optStrOr (@http.headerGet resp.headers "access-control-max-age"))
+  let a6 = mixStr a5 (optStrOr (@http.headerGet resp.headers "x-frame-options"))
+  let a7 = mixStr a6 (optStrOr (@http.headerGet resp.headers "allow"))
+  let tpOk =
+    match @http.headerGet resp.headers "traceparent" with
+      | Some tp -> if @str.startsWith tp "00-" && @str.len tp == 55 then 1 else 0
+      | None -> 0
+  mix a7 tpOk
+
+fn sumCounterLoop : Array String -> Int -> Int -> Int -> Int
+fn sumCounterLoop lines i n acc =
+  if i < 0 || i >= n || i >= @array.len lines then acc
+  else
+    let line = @array.at lines i
+    let next =
+      if @str.startsWith line "bench_http_requests_total{" then
+        let parts = @str.split line " "
+        if @array.len parts >= 2 then
+          match @str.parseInt (@str.trim (@array.at parts (@array.len parts - 1))) with
+            | Some v -> acc + v
+            | None -> acc
+        else acc
+      else acc
+    sumCounterLoop lines (i + 1) n next
+
+fn routerLoop :
+  @http.Handler -> String -> Int -> Int -> Int ->
+  Int ! Never with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn routerLoop handler etag0 i n acc =
+  if i >= n then acc
+  else
+    let req = makeBenchRequest i etag0
+    let resp =
+      @http.runHandler handler req
+        |> catch
+          | @http.HttpServerError { kind = _, status = s, message = m } ->
+            @http.responseText s m
+    routerLoop handler etag0 (i + 1) n (foldResponse acc resp)
+
+fn benchPhase1 : Unit -> Int with { Async, Mut }
+fn benchPhase1 () =
+  let appLayer =
+    @otel.DeterministicTimeSourceLayer
+      |> Layer.provideMerge @random.SeededLayer
+      |> Layer.provideMerge @otel.MemoryTracerLayer
+      |> Layer.provideMerge @metrics.MemoryMetricsLayer
+  let handler = @http.routerToHandler (buildBenchRouter ())
+  let etag0 = @http.computeEtag "user=u0" false
+  (
+    let acc0 = routerLoop handler etag0 0 600 0
+    let spanCount = @array.len (@otel.Tracer.exportedSpans ())
+    let prom = @metrics.Metrics.renderPrometheus ()
+    let lines = @str.split prom "\n"
+    let reqCount = sumCounterLoop lines 0 (@array.len lines) 0
+    mix (mix acc0 spanCount) reqCount
+  )
+    |> Effect.provide appLayer
+
+-- ---- Phase 2: RFC 6265 Cookies, IMF-fixdate, Signed Cookies & RFC 9110 Accepts ----
+
+fn cookieLoop : Int -> Int -> Int -> Int
+fn cookieLoop i n acc =
+  if i >= n then acc
+  else
+    let ts = 1767225600 + i * 37
+    let d1 = @http.formatHttpDate (@datetime.fromEpochMillis (ts * 1000))
+    let d2 = @http.formatHttpDate (@datetime.fromEpochMillis 0)
+    let a1 = mixStr (mixStr acc d1) d2
+    let opts = @http.CookieOptions {
+      sameSite = Some @http.SameSiteLax,
+      httpOnly = true,
+      secure = true,
+      maxAge = Some (3600 + i),
+      expires = Some (@datetime.fromEpochMillis (ts * 1000)),
+      path = Some "/app",
+      domain = Some "example.com",
+      partitioned = (i % 2 == 0)
+    }
+    let val = "v_" ++ @int.toString i
+    let ser =
+      match @http.serializeSetCookie "session" val opts with
+        | Ok s -> canonicalizeSetCookie s
+        | Err _ -> "ERR"
+    let a2 = mixStr a1 ser
+    let secret = "bench-hmac-secret-key-v2"
+    let rotated = ["old-secret-v1", secret]
+    let now = 1767225600 + i
+    let deadline = now + 7200
+    let signedRes = @http.setSignedCookie (@http.responseEmpty 200) "sid" val secret (@http.defaultCookieOptions ()) now deadline
+    let signedVal =
+      match signedRes with
+        | Ok resp ->
+          let reqTmp = @http.makeRequest @http.GET "/" (@map.fromArray [("cookie", "sid=" ++ extractSignedCookie resp)]) ""
+          optStrOr (@http.getCookie reqTmp "sid")
+        | Err _ -> ""
+    let vOk =
+      match @http.verifySignedCookieValue "sid" signedVal rotated (now + 100) (now - 10) with
+        | Some got -> if got == val then 1 else 0
+        | None -> 0
+    let vExp =
+      match @http.verifySignedCookieValue "sid" signedVal rotated (now + 9000) (now - 10) with
+        | None -> 1
+        | Some _ -> 0
+    let vTamper =
+      match @http.verifySignedCookieValue "sid" (signedVal ++ "x") rotated (now + 100) (now - 10) with
+        | None -> 1
+        | Some _ -> 0
+    let badName =
+      match @http.serializeSetCookie "bad;name" "x" (@http.defaultCookieOptions ()) with
+        | Err _ -> 1
+        | Ok _ -> 0
+    let delLine =
+      match @http.deleteCookie (@http.responseEmpty 200) "session" (@http.defaultCookieOptions ()) with
+        | Ok r ->
+          let arr = @http.getSetCookies r
+          if @array.len arr > 0 then canonicalizeSetCookie (@array.at arr 0) else ""
+        | Err _ -> ""
+    let rawCookie = "theme=dark; sid=" ++ signedVal ++ "; lang=ja-JP; dup=first; dup=second; empty=; prefs=compact"
+    let req = @http.makeRequest @http.GET "/" (@map.fromArray [("Cookie", rawCookie)]) ""
+    let parsed = @http.getCookies req
+    let a3 = mixStr a2 signedVal
+    let a4 = mix (mix (mix (mix a3 vOk) vExp) vTamper) badName
+    let a5 = mixStr a4 delLine
+    let a6 = mix a5 (@map.len parsed)
+    let a7 = mixStr a6 (@map.getOr parsed "theme" "")
+    let a8 = mixStr a7 (@map.getOr parsed "sid" "")
+    let a9 = mixStr a8 (@map.getOr parsed "dup" "")
+    let a10 = mixStr a9 (@map.getOr parsed "empty" "")
+    let a11 = mixStr a10 (@map.getOr parsed "prefs" "")
+    cookieLoop (i + 1) n a11
+
+fn extractSignedCookie : @http.Response -> String
+fn extractSignedCookie resp =
+  let lines = @http.getSetCookies resp
+  if @array.len lines == 0 then ""
+  else
+    let first = @array.at lines 0
+    let parts = @str.split first ";"
+    if @array.len parts == 0 then ""
+    else
+      let kv = @str.trim (@array.at parts 0)
+      if @str.startsWith kv "sid=" then @str.sliceClamped kv 4 (@str.len kv) else ""
+
+fn foldQualityItems : Int -> Array @http.QualityItem -> Int -> Int -> Int
+fn foldQualityItems acc items i n =
+  if i < 0 || i >= n || i >= @array.len items then mix acc n
+  else
+    let it = @array.at items i
+    let a1 = mix (mixStr acc it.value) it.qualityMilli
+    foldQualityItems (mix a1 (@array.len it.params)) items (i + 1) n
+
+fn acceptsLoop : Int -> Int -> Int -> Int
+fn acceptsLoop i n acc =
+  if i >= n then acc
+  else
+    let hdrAccept =
+      match i % 3 with
+        | 0 -> "text/html;q=0, text/*;q=0.9, application/json;profile=\"a,b;c\";q=0.95, */*;q=0.5"
+        | 1 -> "application/xml;q=0.8, text/plain;q=0.9, application/json;q=0.9, text/html;q=0.7"
+        | _ -> "image/webp;q=0.85, image/*;q=0.6, text/html;q=0.0, */*;q=0.4"
+    let offeredMime = ["text/html", "text/plain", "application/json", "application/json;profile=\"a,b;c\"", "image/png"]
+    let items = @http.parseAcceptHeader hdrAccept
+    let a1 = foldQualityItems acc items 0 (@array.len items)
+    let a2 = mixStr a1 (optStrOr (@http.negotiateAccept hdrAccept offeredMime))
+    let hdrEnc =
+      if i % 2 == 0 then "*;q=0.5, gzip;q=0, br;q=0.9"
+      else "zstd;q=0.95, gzip;q=0.8, deflate;q=0.5"
+    let offeredEnc = ["gzip", "br", "zstd", "deflate"]
+    let a3 = mixStr a2 (optStrOr (@http.negotiateEncoding hdrEnc offeredEnc))
+    let hdrLang =
+      if i % 2 == 0 then "en-US;q=0, en;q=0.8, ja-JP;q=0.9, fr;q=0.7"
+      else "zh-Hant-TW;q=0.9, zh;q=0.6, en-GB;q=0.8"
+    let offeredLang = ["en-US", "en", "ja-JP", "ja", "zh-Hant", "zh", "fr"]
+    let a4 = mixStr a3 (optStrOr (@http.negotiateLanguage hdrLang offeredLang))
+    let q0 = @http.parseQualityMilli "0.875"
+    let q1 = @http.parseQualityMilli "1.001"
+    let q2 = @http.parseQualityMilli "0.1234"
+    let a5 = mix (mix (mix a4 q0) q1) q2
+    acceptsLoop (i + 1) n a5
+
+fn benchPhase2 : Unit -> Int
+fn benchPhase2 () =
+  let c2a = cookieLoop 0 500 0
+  let c2b = acceptsLoop 0 1000 0
+  mix c2a c2b
+
+-- ---- Phase 3: SSE Framing & Incremental Chunk Decode ----
+
+fn makeBenchSseEvent : Int -> @http.SseEvent
+fn makeBenchSseEvent i =
+  let evName =
+    match i % 3 with
+      | 0 -> "metric"
+      | 1 -> "alert"
+      | _ -> "update"
+  let retryOpt = if i % 10 == 0 then Some (1500 + (i % 7) * 250) else None
+  let data =
+    if i % 2 == 0 then
+      "line1=v" ++ @int.toString i ++ "\nline2=m" ++ @int.toString (i % 13)
+    else
+      "row=" ++ @int.toString i ++ "\nstatus=ok\ntag=t" ++ @int.toString (i % 5)
+  @http.SseEvent {
+    id = Some ("ev-" ++ @int.toString i),
+    event = Some evName,
+    retryMs = retryOpt,
+    data = data
+  }
+
+fn toCrlfLoop : String -> Int -> Int -> MutableBuffer -> Unit with { Mut }
+fn toCrlfLoop s i n buf =
+  if i >= n then ()
+  else
+    let b = @str.byteAtOr s i 0
+    let _ =
+      if b == 10 then
+        let _ = @mutableBuffer.pushByte buf 13
+        @mutableBuffer.pushByte buf 10
+      else @mutableBuffer.pushByte buf b
+    toCrlfLoop s (i + 1) n buf
+
+fn toCrlf : String -> String
+fn toCrlf s =
+  @mut.withLocalMut (\() ->
+    let buf = @mutableBuffer.withCapacity (@str.len s + 16)
+    let _ = toCrlfLoop s 0 (@str.len s) buf
+    @mutableBuffer.toString buf)
+
+fn buildSseWireLoop : MutableBuffer -> Int -> Int -> Unit with { Mut }
+fn buildSseWireLoop buf i n =
+  if i >= n then ()
+  else
+    let _ = if i > 0 && i % 20 == 0 then @mutableBuffer.pushStr buf ": keepalive\n" else ()
+    let framed = @http.formatSseEvent (makeBenchSseEvent i)
+    let wire = if i % 2 == 1 then toCrlf framed else framed
+    let _ = @mutableBuffer.pushStr buf wire
+    buildSseWireLoop buf (i + 1) n
+
+fn buildSseEventsArray : Int -> Int -> MutableArray @http.SseEvent -> Unit with { Mut }
+fn buildSseEventsArray i n out =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push out (makeBenchSseEvent i)
+    buildSseEventsArray (i + 1) n out
+
+fn foldSseEvents : Int -> Array @http.SseEvent -> Int -> Int -> Int
+fn foldSseEvents acc evs i n =
+  if i < 0 || i >= n || i >= @array.len evs then acc
+  else
+    let ev = @array.at evs i
+    let a1 = mixStr acc (optStrOr ev.id)
+    let a2 = mixStr a1 (optStrOr ev.event)
+    let a3 = mix a2 (optIntOr ev.retryMs (-1))
+    let a4 = mixStr a3 ev.data
+    foldSseEvents a4 evs (i + 1) n
+
+fn feedSseChunks : @http.SseDecoder -> String -> Int -> Int -> Int -> Int -> (Int, Int)
+fn feedSseChunks dec wire pos n acc count =
+  if pos >= n then
+    match @http.finish dec with
+      | Ok (_, evs) -> (foldSseEvents acc evs 0 (@array.len evs), count + @array.len evs)
+      | Err _ -> (acc, count)
+  else
+    let endPos = if pos + 37 < n then pos + 37 else n
+    let chunk = @str.sliceClamped wire pos endPos
+    match @http.feed dec chunk with
+      | Ok (nextDec, evs) ->
+        feedSseChunks nextDec wire endPos n (foldSseEvents acc evs 0 (@array.len evs)) (count + @array.len evs)
+      | Err _ -> (acc, count)
+
+fn benchPhase3 : Unit -> Int
+fn benchPhase3 () =
+  let wire =
+    @mut.withLocalMut (\() ->
+      let buf = @mutableBuffer.withCapacity 32768
+      let _ = buildSseWireLoop buf 0 400
+      @mutableBuffer.toString buf)
+  let (streamAcc, streamCount) = feedSseChunks (@http.sseDecoderWithMaxBytes 4096) wire 0 (@str.len wire) 0 0
+  let batchEvs = @http.parseSseFrames wire
+  let batchCount = @array.len batchEvs
+  let batchAcc = foldSseEvents 0 batchEvs 0 batchCount
+  let first50 =
+    @mut.withLocalMut (\() ->
+      let ma = @mutableArray.withCapacity 50
+      let _ = buildSseEventsArray 0 50 ma
+      @mutableArray.toArray ma)
+  let rtCount =
+    (
+      let resp = @http.sseStreamToResponse (@stream.fromArray first50)
+      let decArr = @http.parseSseFrames resp.body
+      @array.len decArr
+    )
+      |> catch
+        | @http.HttpServerError { kind = _, status = _, message = _ } -> 0
+  let overWire = "data: " ++ repeatByteStr 122 600
+  let overRejected =
+    match @http.feed (@http.sseDecoderWithMaxBytes 256) overWire with
+      | Err _ -> 1
+      | Ok _ -> 0
+  mix (mix (mix (mix (mix streamAcc streamCount) batchAcc) batchCount) rtCount) overRejected
+
+-- ---- Phase 4: RFC 6455 WebSocket Handshake, Frame/Masking Codec & Lifecycle ----
+
+fn buildWsKeyBytes : Int -> Array Int
+fn buildWsKeyBytes i =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity 16
+    let _ = fillWsKeyBytes out i 0
+    @mutableArray.toArray out)
+
+fn fillWsKeyBytes : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn fillWsKeyBytes out i k =
+  if k >= 16 then ()
+  else
+    let _ = @mutableArray.push out ((i * 31 + k * 17 + 5) % 256)
+    fillWsKeyBytes out i (k + 1)
+
+fn wsHandshakeLoop : Int -> Int -> Int -> Int
+fn wsHandshakeLoop i n acc =
+  if i >= n then acc
+  else
+    let key = @encoding.base64EncodeBytes (buildWsKeyBytes i)
+    let origin = if i % 5 == 4 then "https://evil.example.com" else "https://app.example.com"
+    let hdrs = @map.fromArray [
+      ("Host", "api.example.com"),
+      ("Upgrade", "websocket"),
+      ("Connection", "keep-alive, Upgrade"),
+      ("Sec-WebSocket-Version", "13"),
+      ("Sec-WebSocket-Key", key),
+      ("Sec-WebSocket-Protocol", "chat.v2, json.v1"),
+      ("Origin", origin)
+    ]
+    let req = @http.makeRequest @http.GET "/ws" hdrs ""
+    let (status, accept, proto) =
+      match @http.wsValidateHandshakeWithOrigins req ["json.v1", "other.v1"] ["https://app.example.com"] with
+        | Ok res ->
+          let resp = @http.wsHandshakeResponse res
+          (resp.status, optStrOr (@http.headerGet resp.headers "sec-websocket-accept"), optStrOr (@http.headerGet resp.headers "sec-websocket-protocol"))
+        | Err err ->
+          let info = @http.toErrorInfo err
+          (info.status, "", "")
+    let a1 = mixStr (mixStr (mix acc status) accept) proto
+    wsHandshakeLoop (i + 1) n a1
+
+fn buildPayloadBytes : Int -> Int -> Int -> Array Int
+fn buildPayloadBytes i len seed =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity len
+    let _ = fillPayloadBytes out i seed 0 len
+    @mutableArray.toArray out)
+
+fn fillPayloadBytes : MutableArray Int -> Int -> Int -> Int -> Int -> Unit with { Mut }
+fn fillPayloadBytes out i seed k len =
+  if k >= len then ()
+  else
+    let b =
+      if seed == 0 then 65 + ((i + k) % 26)
+      else (i * 19 + k * 23 + seed) % 256
+    let _ = @mutableArray.push out b
+    fillPayloadBytes out i seed (k + 1) len
+
+fn wsMaskFor : Int -> Array Int
+fn wsMaskFor i =
+  [(i * 13 + 7) % 256, (i * 29 + 11) % 256, (i * 41 + 3) % 256, (i * 53 + 19) % 256]
+
+fn wsBoolInt : Bool -> Int
+fn wsBoolInt b = if b then 1 else 0
+
+fn wsFrameRoundTrip : Int -> @http.WsFrame -> Bool -> Int
+fn wsFrameRoundTrip acc frame reqMasked =
+  match @http.wsEncodeFrame frame with
+    | Err _ -> mix acc 0
+    | Ok wire ->
+      match @http.wsDecodeFrame wire reqMasked with
+        | Err _ -> mix acc 0
+        | Ok (dec, consumed) ->
+          let a1 = mix acc consumed
+          let a2 = mix a1 (@http.wsOpcodeToCode dec.opcode)
+          let a3 = mix a2 (wsBoolInt dec.fin)
+          let a4 = mix a3 (wsBoolInt dec.masked)
+          mixBytes a4 dec.payload
+
+fn wsFrameLoop : Int -> Int -> Int -> Int
+fn wsFrameLoop i n acc =
+  if i >= n then acc
+  else
+    let kind = i % 6
+    let aNext =
+      if kind == 0 then
+        let len = 32 + (i % 89)
+        let f = @http.WsFrame { fin = true, opcode = @http.WsText, masked = true, maskKey = wsMaskFor i, payload = buildPayloadBytes i len 0 }
+        wsFrameRoundTrip acc f true
+      else if kind == 1 then
+        let len = 256 + (i % 513)
+        let f = @http.WsFrame { fin = true, opcode = @http.WsBinary, masked = true, maskKey = wsMaskFor i, payload = buildPayloadBytes i len 9 }
+        wsFrameRoundTrip acc f true
+      else if kind == 2 then
+        let len = 48 + (i % 70)
+        let f = @http.WsFrame { fin = true, opcode = @http.WsText, masked = false, maskKey = @array.empty (), payload = buildPayloadBytes i len 0 }
+        wsFrameRoundTrip acc f false
+      else if kind == 3 then
+        let len = 300 + (i % 200)
+        let f = @http.WsFrame { fin = true, opcode = @http.WsBinary, masked = false, maskKey = @array.empty (), payload = buildPayloadBytes i len 5 }
+        wsFrameRoundTrip acc f false
+      else if kind == 4 then
+        let (st0, ok0) = @http.wsConnOnHandshake (@http.wsConnInit ()) true
+        let f1 = @http.WsFrame { fin = false, opcode = @http.WsText, masked = false, maskKey = @array.empty (), payload = buildPayloadBytes i 40 0 }
+        let f2 = @http.WsFrame { fin = false, opcode = @http.WsContinuation, masked = false, maskKey = @array.empty (), payload = buildPayloadBytes i 40 1 }
+        let f3 = @http.WsFrame { fin = true, opcode = @http.WsContinuation, masked = false, maskKey = @array.empty (), payload = buildPayloadBytes i 40 2 }
+        let fBig = @http.WsFrame { fin = false, opcode = @http.WsContinuation, masked = false, maskKey = @array.empty (), payload = buildPayloadBytes i 50 3 }
+        let (st1, ok1) = @http.wsConnOnDataFrameWithLimits st0 f1 4 100
+        let (st2, ok2) = @http.wsConnOnDataFrameWithLimits st1 f2 4 100
+        let (_stBad, okBad) = @http.wsConnOnDataFrameWithLimits st2 fBig 4 100
+        let (st3, ok3) = @http.wsConnOnDataFrameWithLimits st2 f3 4 100
+        let (st4, okPing) = @http.wsConnOnPing st3
+        let (st5, okPong) = @http.wsConnOnPong st4
+        let (st6, okClose1) = @http.wsConnBeginClose st5 1000
+        let (_st7, okClose2) = @http.wsConnFinishClose st6
+        let a1 = wsFrameRoundTrip acc f1 false
+        let a2 = wsFrameRoundTrip a1 f2 false
+        let a3 = wsFrameRoundTrip a2 f3 false
+        mix a3 (wsBoolInt ok0 * 256 + wsBoolInt ok1 * 128 + wsBoolInt ok2 * 64 + wsBoolInt (not okBad) * 32 + wsBoolInt ok3 * 16 + wsBoolInt okPing * 8 + wsBoolInt okPong * 4 + wsBoolInt okClose1 * 2 + wsBoolInt okClose2)
+      else
+        let pf = @http.wsPingFrame (buildPayloadBytes i 12 7)
+        let qf = @http.wsPongFrame (buildPayloadBytes i 12 7)
+        let cf = @http.wsCloseFrame 1000 "normal"
+        let a1 = wsFrameRoundTrip acc pf false
+        let a2 = wsFrameRoundTrip a1 qf false
+        let a3 = wsFrameRoundTrip a2 cf false
+        -- 4 malformed frame rejections
+        let unmasked = [129, 2, 65, 66]
+        let fragCtrl = [9, 0]
+        let badRsv = [145, 0]
+        let bigCtrl = [137, 126, 0, 126]
+        let r1 = match @http.wsDecodeFrame unmasked true with | Err _ -> 1 | Ok _ -> 0
+        let r2 = match @http.wsDecodeFrame fragCtrl false with | Err _ -> 1 | Ok _ -> 0
+        let r3 = match @http.wsDecodeFrame badRsv false with | Err _ -> 1 | Ok _ -> 0
+        let r4 = match @http.wsDecodeFrame bigCtrl false with | Err _ -> 1 | Ok _ -> 0
+        mix a3 (r1 * 8 + r2 * 4 + r3 * 2 + r4)
+    wsFrameLoop (i + 1) n aNext
+
+fn benchPhase4 : Unit -> Int
+fn benchPhase4 () =
+  let c4a = wsHandshakeLoop 0 200 0
+  let c4b = wsFrameLoop 0 600 0
+  mix c4a c4b
+
+-- ---- Phase 5: HTTP/2 Frame DoS Guard State Machine ----
+
+fn foldH2Step : Int -> (@http.Http2GuardState, Bool) -> Int
+fn foldH2Step acc pair =
+  let (st, ok) = pair
+  let a1 = mix acc (if ok then 1 else 0)
+  let a2 = mixStr a1 (@http.h2PhaseName st.phase)
+  let a3 = mixStr a2 (@http.h2ErrorCodeName st.errorCode)
+  let a4 = mix (mix (mix a3 st.activeStreams) st.resetsInWindow) st.continuationCount
+  mix (mix (mix a4 st.decodedHeaderBytes) st.headerCount) st.dynamicTableBytes
+
+fn h2Step : Int -> (@http.Http2GuardState, Bool) -> (@http.Http2GuardState, Int)
+fn h2Step acc pair =
+  (pair.0, foldH2Step acc pair)
+
+fn h2ResetLoop : @http.Http2GuardState -> Int -> Int -> Int -> (@http.Http2GuardState, Int)
+fn h2ResetLoop st k n acc =
+  if k >= n then (st, acc)
+  else
+    let (s1, a1) = h2Step acc (@http.h2GuardOnStreamOpen st)
+    let (s2, a2) = h2Step a1 (@http.h2GuardOnResetStream s1)
+    h2ResetLoop s2 (k + 1) n a2
+
+fn h2ContLoop : @http.Http2GuardState -> Int -> Int -> Int -> (@http.Http2GuardState, Int)
+fn h2ContLoop st k n acc =
+  if k >= n then (st, acc)
+  else
+    let (s1, a1) = h2Step acc (@http.h2GuardOnContinuation st 1 64 false)
+    h2ContLoop s1 (k + 1) n a1
+
+fn h2RoundLoop : @http.Http2HardeningConfig -> Int -> Int -> Int -> Int
+fn h2RoundLoop cfg i n acc =
+  if i >= n then acc
+  else
+    let st0 = @http.h2GuardInit cfg
+    let mode = i % 5
+    let (_, aNext) =
+      if mode == 0 then
+        let (s1, a1) = h2Step acc (@http.h2GuardOnStreamOpen st0)
+        let (s2, a2) = h2Step a1 (@http.h2GuardOnHeadersStart s1 6 512)
+        let (s3, a3) = h2Step a2 (@http.h2GuardOnContinuation s2 4 256 false)
+        let (s4, a4) = h2Step a3 (@http.h2GuardAccumulateHeaderBytes s3 2 128)
+        let (s5, a5) = h2Step a4 (@http.h2GuardOnContinuation s4 2 128 true)
+        let (s6, a6) = h2Step a5 (@http.h2GuardOnDynamicTableUpdate s5 1024)
+        let (s7, a7) = h2Step a6 (@http.h2GuardOnResetStream s6)
+        let (s8, a8) = h2Step a7 (@http.h2GuardAdvanceWindow s7)
+        let (s9, a9) = h2Step a8 (@http.h2GuardOnStreamOpen s8)
+        h2Step a9 (@http.h2GuardOnStreamClose s9)
+      else if mode == 1 then
+        let (s1, a1) = h2ResetLoop st0 0 7 acc
+        h2Step a1 (@http.h2GuardReset s1 cfg)
+      else if mode == 2 then
+        let (s1, a1) = h2Step acc (@http.h2GuardOnHeadersStart st0 4 256)
+        let (s2, a2) = h2ContLoop s1 0 5 a1
+        h2Step a2 (@http.h2GuardReset s2 cfg)
+      else if mode == 3 then
+        let (s1, a1) = h2Step acc (@http.h2GuardOnHeadersStart st0 10 2048)
+        let (s2, a2) = h2Step a1 (@http.h2GuardAccumulateHeaderBytes s1 8 2500)
+        h2Step a2 (@http.h2GuardReset s2 cfg)
+      else
+        let (s1, a1) = h2Step acc (@http.h2GuardOnDynamicTableUpdate st0 2048)
+        let (s2, a2) = h2Step a1 (@http.h2GuardOnDynamicTableUpdate s1 2049)
+        h2Step a2 (@http.h2GuardReset s2 cfg)
+    h2RoundLoop cfg (i + 1) n aNext
+
+fn benchPhase5 : Unit -> Int
+fn benchPhase5 () =
+  let defCfg = @http.defaultHttp2HardeningConfig ()
+  let defOk = match @http.validateHttp2HardeningConfig defCfg with | Ok _ -> 1 | Err _ -> 0
+  let tight = @http.Http2HardeningConfig {
+    maxConcurrentStreams = 16,
+    maxResetStreamsPerWindow = 6,
+    resetWindowMs = 10000,
+    maxContinuationFrames = 4,
+    maxHeaderListSize = 4096,
+    maxHeaderCount = 24,
+    maxDynamicTableSize = 2048,
+    maxDecodedHeaderBytes = 4096
+  }
+  let tightOk = match @http.validateHttp2HardeningConfig tight with | Ok _ -> 1 | Err _ -> 0
+  let a0 = mix (mix 0 defOk) tightOk
+  h2RoundLoop tight 0 200 a0
+
+-- ---- Phase 6: Deterministic Zero-Delay Cooperative Event Loop ----
+
+fn eventLoopYieldRounds : Int -> Int -> Int -> Int with { Clock, Io, Mut }
+fn eventLoopYieldRounds r n acc =
+  if r >= n then acc
+  else
+    let accRef = @ref.new acc
+    let res = @event_loop.run 32 (\id phase ->
+      let cur = @ref.get accRef
+      let _ = @ref.set accRef (mix (mix (mix cur r) id) phase)
+      let target = 4 + (id % 5)
+      if phase < target then @event_loop.Wait 0 else @event_loop.Done)
+    let okFlag = match res with | Ok _ -> 1 | Err _ -> 0
+    eventLoopYieldRounds (r + 1) n (mix (@ref.get accRef) okFlag)
+
+fn eventLoopCancelRounds : Int -> Int -> Int -> Int with { Clock, Io, Mut }
+fn eventLoopCancelRounds r n acc =
+  if r >= n then acc
+  else
+    let accRef = @ref.new acc
+    let stopId = (r % 19) + 3
+    let reason = "halt_" ++ @int.toString r
+    let res = @event_loop.run 24 (\id phase ->
+      let cur = @ref.get accRef
+      let _ = @ref.set accRef (mix (mix (mix cur r) id) phase)
+      if id == stopId && phase == 2 then @event_loop.Failed reason
+      else if phase < 4 then @event_loop.Wait 0
+      else @event_loop.Done)
+    let errStr = match res with | Err msg -> msg | Ok _ -> ""
+    eventLoopCancelRounds (r + 1) n (mixStr (@ref.get accRef) errStr)
+
+fn benchPhase6 : Unit -> Int with { Clock, Io, Mut }
+fn benchPhase6 () =
+  let a1 = eventLoopYieldRounds 0 40 0
+  let a2 = eventLoopCancelRounds 0 40 a1
+  let negErr = match @event_loop.run (-1) (\_ _ -> @event_loop.Done) with | Err m -> m | Ok _ -> ""
+  let durErr = match @event_loop.run 1 (\_ _ -> @event_loop.Wait (-5)) with | Err m -> m | Ok _ -> ""
+  mixStr (mixStr a2 negErr) durErr
+
+pub fn main : Unit -> Unit ! Never with { Async, Clock, Io, Mut }
+pub fn main () =
+  let c1 = benchPhase1 ()
+  let c2 = benchPhase2 ()
+  let c3 = benchPhase3 ()
+  let c4 = benchPhase4 ()
+  let c5 = benchPhase5 ()
+  let c6 = benchPhase6 ()
+  let total = mix (mix (mix (mix (mix (mix 0 c1) c2) c3) c4) c5) c6
+  @io.println ("http_router_event_loop=" ++ @int.toString total)

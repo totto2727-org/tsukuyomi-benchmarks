@@ -1,24 +1,329 @@
--- Suite E: Heavy UI (ui_editor diff, ui_term VT100/ANSI stream)
+-- Practical stdlib parity benchmark for std/ui_term (stateful VT100/ANSI parser),
+-- std/ui_editor (inline diff, multi-line DiffView, search/replace/wrap), and
+-- std/ui_plot (scales/ticks, treemap layout, display-list render, hit testing).
+
+-- ---- Phase 1: std/ui_term stateful VT100/ANSI parser ----
+
+fn sumInts : Array Int -> Int -> Int -> Int -> Int
+fn sumInts xs i n acc =
+  if i < 0 || i >= n || i >= @array.len xs then acc
+  else sumInts xs (i + 1) n (acc + @array.at xs i)
+
+fn hashVtActions : Array @ui_term.VtAction -> Int -> Int -> Int -> Int
+fn hashVtActions actions i n acc =
+  if i < 0 || i >= n || i >= @array.len actions then acc
+  else
+    let act = @array.at actions i
+    let code =
+      match act with
+        | @ui_term.VtPrint s -> 1 * 10007 + @str.byteAtOr s 0 0
+        | @ui_term.VtExecute b -> 2 * 10007 + b
+        | @ui_term.VtCsiDispatch _inter params fin ->
+          3 * 10007 + fin * 257 + sumInts params 0 (@array.len params) 0 + @array.len params * 13
+        | @ui_term.VtOscDispatch oscCode body ->
+          4 * 10007 + oscCode * 257 + @str.len body
+        | @ui_term.VtEscDispatch _inter b -> 5 * 10007 + b
+    hashVtActions actions (i + 1) n ((acc * 131 + code) % 1000000000039)
 
 fn termFeedLoop : @ui_term.VtParserState -> String -> Int -> Int -> Int
 fn termFeedLoop st chunk n acc =
   if n <= 0 then acc
   else
     let (st1, actions) = @ui_term.vtParserFeed st chunk
-    termFeedLoop st1 chunk (n - 1) ((acc * 131 + @array.len actions) % 1000000000039)
+    let d = hashVtActions actions 0 (@array.len actions) 0
+    termFeedLoop st1 chunk (n - 1) ((acc * 131 + d + @array.len actions) % 1000000000039)
 
-fn editorDiffLoop : String -> String -> Int -> Int -> Int
-fn editorDiffLoop a b n acc =
+fn benchPhase1 : Unit -> Int
+fn benchPhase1 () =
+  let esc = @str.fromByte 27
+  let bel = @str.fromByte 7
+  let ansi =
+    esc ++ "]0;build-ok" ++ bel
+      ++ esc ++ "[1;38;5;208mPASS"
+      ++ esc ++ "[0m"
+      ++ esc ++ "[4;12H benchmark line 0123456789\r\n"
+  termFeedLoop (@ui_term.vtParserNew ()) ansi 4000 0
+
+-- ---- Phase 2: std/ui_editor (inline diff, DiffView, search/replace/wrap) ----
+
+fn countChangedBytes : Array @ui_editor.InlineDiffSegment -> Int -> Int -> Int -> Int
+fn countChangedBytes segs i n acc =
+  if i < 0 || i >= n || i >= @array.len segs then acc
+  else
+    let seg = @array.at segs i
+    let add = if seg.changed then @str.len seg.text else 0
+    countChangedBytes segs (i + 1) n (acc + add)
+
+fn inlinePairDigest : String -> String -> Int
+fn inlinePairDigest a b =
+  let (ls, rs) = @ui_editor.computeInlineDiff a b
+  let lc = countChangedBytes ls 0 (@array.len ls) 0
+  let rc = countChangedBytes rs 0 (@array.len rs) 0
+  (@array.len ls * 1009 + @array.len rs * 131 + lc * 17 + rc) % 1000000000039
+
+fn inlineDiffLoop : Int -> Int -> Int
+fn inlineDiffLoop n acc =
   if n <= 0 then acc
   else
-    let (leftSegs, rightSegs) = @ui_editor.computeInlineDiff a b
-    editorDiffLoop a b (n - 1) ((acc * 131 + @array.len leftSegs + @array.len rightSegs) % 1000000000039)
+    let d0 = inlinePairDigest "let result = computeValue(alpha, 1024, mode_a)" "let result = computeValue(alpha, 5987, mode_a)"
+    let d1 = inlinePairDigest "fn renderPlot(width: 640, theme: dark) -> Unit" "fn renderPlot(width: 985, theme: dark) -> Unit"
+    let d2 = inlinePairDigest "export const MAX_RETRY = 120; // stable" "export const MAX_RETRY = 345; // stable"
+    let d3 = inlinePairDigest "status=ready worker=012 latency=45ms" "status=ready worker=789 latency=45ms"
+    let round = (((d0 * 131 + d1) % 1000000000039 * 131 + d2) % 1000000000039 * 131 + d3) % 1000000000039
+    inlineDiffLoop (n - 1) ((acc * 131 + round) % 1000000000039)
 
-pub fn main : Unit -> Unit ! Never with { Io }
+fn buildOldDocLines : MutableArray String -> Int -> Int -> Unit with { Mut }
+fn buildOldDocLines out i n =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push out ("line_" ++ @int.toString i ++ " value=" ++ @int.toString (i * 17 + 3) ++ " state=stable")
+    buildOldDocLines out (i + 1) n
+
+fn buildNewDocLines : MutableArray String -> Int -> Int -> Unit with { Mut }
+fn buildNewDocLines out i n =
+  if i >= n then ()
+  else
+    let _ =
+      if i == 15 || i == 44 then ()
+      else if i == 8 || i == 22 || i == 37 || i == 51 then
+        let _ = @mutableArray.push out ("line_" ++ @int.toString i ++ " value=" ++ @int.toString (i * 19 + 9001) ++ " state=updated")
+        ()
+      else
+        let _ = @mutableArray.push out ("line_" ++ @int.toString i ++ " value=" ++ @int.toString (i * 17 + 3) ++ " state=stable")
+        if i == 29 || i == 55 then
+          let _ = @mutableArray.push out ("inserted_after_" ++ @int.toString i ++ " payload=ok")
+          ()
+        else ()
+    buildNewDocLines out (i + 1) n
+
+fn countUnifiedRows : Array @ui_editor.UnifiedDiffRow -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int)
+fn countUnifiedRows rows i n adds dels ctxs =
+  if i < 0 || i >= n || i >= @array.len rows then (adds, dels, ctxs)
+  else
+    match @array.at rows i with
+      | @ui_editor.UdHunkHeader _ _ _ -> countUnifiedRows rows (i + 1) n adds dels ctxs
+      | @ui_editor.UdLine dl _ ->
+        match dl.kind with
+          | @ui_editor.DiffLineAdded -> countUnifiedRows rows (i + 1) n (adds + 1) dels ctxs
+          | @ui_editor.DiffLineDeleted -> countUnifiedRows rows (i + 1) n adds (dels + 1) ctxs
+          | @ui_editor.DiffLineContext -> countUnifiedRows rows (i + 1) n adds dels (ctxs + 1)
+
+fn diffViewLoop : String -> String -> Int -> Int -> Int
+fn diffViewLoop oldDoc newDoc n acc =
+  if n <= 0 then acc
+  else
+    let st = @ui_editor.createDiffView oldDoc newDoc 3
+    let rows = @ui_editor.diffBuildUnifiedRows st
+    let (adds, dels, ctxs) = countUnifiedRows rows 0 (@array.len rows) 0 0 0
+    let d = (@array.len st.hunks * 1009 + adds * 131 + dels * 37 + ctxs * 17 + @array.len rows) % 1000000000039
+    diffViewLoop oldDoc newDoc (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn buildSearchDocLines : MutableArray String -> Int -> Int -> Unit with { Mut }
+fn buildSearchDocLines out i n =
+  if i >= n then ()
+  else
+    let tok = if i % 3 == 0 then "alpha" else if i % 3 == 1 then "ALPHA" else "beta"
+    let line = "record item_" ++ @int.toString i ++ " token " ++ tok ++ " module tsukuyomi bench segment_" ++ @int.toString (i % 19) ++ " end_marker_xyz"
+    let _ = @mutableArray.push out line
+    buildSearchDocLines out (i + 1) n
+
+fn wrapLinesTotal : Array String -> Int -> Int -> Int -> Int -> (Int, Int)
+fn wrapLinesTotal lines i n vLines chars =
+  if i < 0 || i >= n || i >= @array.len lines then (vLines, chars)
+  else
+    let wrapped = @ui_editor.wrapDocLine i (@array.at lines i) 40
+    let c = sumWrapChars wrapped 0 (@array.len wrapped) 0
+    wrapLinesTotal lines (i + 1) n (vLines + @array.len wrapped) (chars + c)
+
+fn sumWrapChars : Array @ui_editor.VisualLine -> Int -> Int -> Int -> Int
+fn sumWrapChars vls i n acc =
+  if i < 0 || i >= n || i >= @array.len vls then acc
+  else sumWrapChars vls (i + 1) n (acc + @str.len (@array.at vls i).text)
+
+fn searchWrapLoop : String -> Int -> Int -> Int
+fn searchWrapLoop doc n acc =
+  if n <= 0 then acc
+  else
+    let ed = @ui_editor.new doc
+    let opts = @ui_editor.searchOptions false true
+    let matches = @ui_editor.findAll ed "alpha" opts
+    let (ed2, replaced) = @ui_editor.replaceAll ed "alpha" "omega" opts
+    let lines = ed2.buffer.lines
+    let (vLines, chars) = wrapLinesTotal lines 0 (@array.len lines) 0 0
+    let d = (@array.len matches * 1009 + replaced * 131 + vLines * 17 + chars) % 1000000000039
+    searchWrapLoop doc (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn benchPhase2 : Unit -> Int with { Mut }
+fn benchPhase2 () =
+  let c2a = inlineDiffLoop 1000 0
+  let oldMa = @mutableArray.withCapacity 60
+  let _ = buildOldDocLines oldMa 0 60
+  let oldDoc = @ui_editor.joinNormalizedLines (@mutableArray.toArray oldMa)
+  let newMa = @mutableArray.withCapacity 64
+  let _ = buildNewDocLines newMa 0 60
+  let newDoc = @ui_editor.joinNormalizedLines (@mutableArray.toArray newMa)
+  let c2b = diffViewLoop oldDoc newDoc 200 0
+  let sMa = @mutableArray.withCapacity 120
+  let _ = buildSearchDocLines sMa 0 120
+  let sDoc = @ui_editor.joinNormalizedLines (@mutableArray.toArray sMa)
+  let c2c = searchWrapLoop sDoc 50 0
+  ((c2a * 131 + c2b) % 1000000000039 * 131 + c2c) % 1000000000039
+
+-- ---- Phase 3: std/ui_plot (scales/ticks, treemap, render, hit test) ----
+
+fn roundToInt : F64 -> Int
+fn roundToInt x = @float.toInt (@float.round x)
+
+fn sumScaledTicks : Array F64 -> Int -> Int -> Int -> Int
+fn sumScaledTicks ticks i n acc =
+  if i < 0 || i >= n || i >= @array.len ticks then acc
+  else sumScaledTicks ticks (i + 1) n (acc + roundToInt (@array.at ticks i * 10.0))
+
+fn sumMappedPoints : @ui_plot.LinearScale -> Int -> Int -> Int -> Int
+fn sumMappedPoints sc i n acc =
+  if i >= n then acc
+  else
+    let y = @ui_plot.scaleLinearMap sc (@float.fromInt i * 8.25)
+    sumMappedPoints sc (i + 1) n (acc + roundToInt y)
+
+fn buildTreemapItems : MutableArray @ui_plot.TreemapItem -> Int -> Int -> @ui.PaintStyle -> Unit with { Mut }
+fn buildTreemapItems out i n fill =
+  if i >= n then ()
+  else
+    let v = @float.fromInt ((i * 37 + 19) % 100 + 10)
+    let _ = @mutableArray.push out (@ui_plot.TreemapItem { id = "tm_" ++ @int.toString i, label = "item", value = v, fill = fill })
+    buildTreemapItems out (i + 1) n fill
+
+fn sumTreemapRects : Array @ui_plot.TreemapRect -> Int -> Int -> Int -> Int
+fn sumTreemapRects rects i n acc =
+  if i < 0 || i >= n || i >= @array.len rects then acc
+  else
+    let r = @array.at rects i
+    let part = roundToInt r.x + roundToInt r.y + roundToInt r.w + roundToInt r.h
+    sumTreemapRects rects (i + 1) n (acc + part)
+
+fn buildPlotPoints : MutableArray @ui_plot.PlotPoint -> Int -> Int -> Unit with { Mut }
+fn buildPlotPoints out i n =
+  if i >= n then ()
+  else
+    let x = 48.0 + @float.fromInt i * 6.0
+    let y = 40.0 + @float.fromInt ((i * 29 + 17) % 380)
+    let _ = @mutableArray.push out (@ui_plot.PlotPoint { x = x, y = y, label = "p" })
+    buildPlotPoints out (i + 1) n
+
+fn buildPlotBars : MutableArray @ui_plot.BarDatum -> Int -> Int -> @ui.PaintStyle -> Unit with { Mut }
+fn buildPlotBars out i n fill =
+  if i >= n then ()
+  else
+    let x = 60.0 + @float.fromInt i * 34.0
+    let h = @float.fromInt ((i * 41 + 23) % 280 + 40)
+    let y1 = 440.0
+    let y0 = y1 - h
+    let _ = @mutableArray.push out (@ui_plot.BarDatum {
+      id = "bar_" ++ @int.toString i,
+      x = x,
+      y0 = y0,
+      y1 = y1,
+      width = 24.0,
+      radius = 0.0,
+      fill = fill,
+      stroke = None,
+      label = "b",
+      value = h
+    })
+    buildPlotBars out (i + 1) n fill
+
+fn runHitQueries : Array @ui_plot.HitRegion -> Int -> Int -> Int -> Int -> (Int, Int)
+fn runHitQueries regions i n hitCount idxSum =
+  if i >= n then (hitCount, idxSum)
+  else
+    let px = 50.0 + @float.fromInt ((i * 53 + 11) % 700)
+    let py = 120.0 + @float.fromInt ((i * 31 + 19) % 320)
+    match @ui_plot.hitTestRegions regions px py with
+      | Some hr ->
+        let idx =
+          match hr.region with
+            | @ui_plot.HitCircle _ _ di _ _ _ _ _ -> di
+            | @ui_plot.HitRect _ _ di _ _ _ _ _ _ -> di
+            | @ui_plot.HitWedge _ _ di _ _ _ _ _ _ _ _ -> di
+            | @ui_plot.HitSegment _ _ di _ _ _ _ _ _ _ -> di
+        runHitQueries regions (i + 1) n (hitCount + 1) (idxSum + idx)
+      | None ->
+        runHitQueries regions (i + 1) n hitCount idxSum
+
+fn buildAxisTicks : Array F64 -> Int -> Int -> MutableArray @ui_plot.AxisTick -> Unit with { Mut }
+fn buildAxisTicks ticks i n out =
+  if i < 0 || i >= n || i >= @array.len ticks then ()
+  else
+    let t = @array.at ticks i
+    let _ = @mutableArray.push out (@ui_plot.AxisTick { pos = t, label = "t" })
+    buildAxisTicks ticks (i + 1) n out
+
+fn plotRound : Array @ui_plot.TreemapItem -> Array @ui_plot.PlotPoint -> Array @ui_plot.BarDatum -> Int
+fn plotRound tmItems linePts bars =
+  let sc = @ui_plot.linearScale 0.0 1000.0 48.0 780.0 true
+  let ticks = @ui_plot.linearTicks sc 10
+  let tickSum = sumScaledTicks ticks 0 (@array.len ticks) 0
+  let mapSum = sumMappedPoints sc 0 120 0
+  let tmSpec = @ui_plot.TreemapSpec {
+    x = 0.0, y = 0.0, width = 800.0, height = 500.0, padding = 2.0, radius = 0.0, items = tmItems, seriesIdx = 0
+  }
+  let tmRects = @ui_plot.computeTreemapLayout tmSpec
+  let tmSum = sumTreemapRects tmRects 0 (@array.len tmRects) 0
+  let axisTicks =
+    @mut.withLocalMut (\() ->
+      let ma = @mutableArray.withCapacity (@array.len ticks)
+      let _ = buildAxisTicks ticks 0 (@array.len ticks) ma
+      @mutableArray.toArray ma)
+  let marks = [
+    @ui_plot.grid (@ui_plot.GridSpec {
+      x = 48.0, y = 20.0, width = 732.0, height = 440.0,
+      xTicks = ticks, yTicks = [100.0, 200.0, 300.0, 400.0],
+      stroke = "#cbd5e1", strokeWidth = 1.0, dash = @array.empty ()
+    }),
+    @ui_plot.axis (@ui_plot.AxisSpec {
+      orientation = @ui_plot.AxisBottom, originX = 48.0, originY = 460.0, length = 732.0,
+      ticks = axisTicks, color = "#334155", font = "11px sans-serif", title = "x"
+    }),
+    @ui_plot.line (@ui_plot.LineSpec {
+      id = "ln", points = linePts, stroke = @ui_plot.paintColor "#2563eb",
+      strokeWidth = 2.0, curve = @ui_plot.CurveLinear, dash = @array.empty (), seriesIdx = 1
+    }),
+    @ui_plot.bar (@ui_plot.BarSpec {
+      bars = bars, strokeWidth = 0.0, appear = None, seriesIdx = 2
+    })
+  ]
+  let rendered = @ui_plot.render (@ui_plot.new 800.0 500.0 marks)
+  let (hitCount, hitIdxSum) = runHitQueries rendered.hitRegions 0 50 0 0
+  let part1 = (@array.len ticks * 1009 + tickSum + mapSum) % 1000000000039
+  let part2 = (@array.len tmRects * 131 + tmSum + @array.len rendered.hitRegions * 17) % 1000000000039
+  ((part1 * 131 + part2) % 1000000000039 + hitCount * 37 + hitIdxSum) % 1000000000039
+
+fn plotLoop : Array @ui_plot.TreemapItem -> Array @ui_plot.PlotPoint -> Array @ui_plot.BarDatum -> Int -> Int -> Int
+fn plotLoop tmItems linePts bars n acc =
+  if n <= 0 then acc
+  else
+    let d = plotRound tmItems linePts bars
+    plotLoop tmItems linePts bars (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn benchPhase3 : Unit -> Int with { Mut }
+fn benchPhase3 () =
+  let fill = @ui_plot.paintColor "#0ea5e9"
+  let tmMa = @mutableArray.withCapacity 24
+  let _ = buildTreemapItems tmMa 0 24 fill
+  let tmItems = @mutableArray.toArray tmMa
+  let ptMa = @mutableArray.withCapacity 120
+  let _ = buildPlotPoints ptMa 0 120
+  let linePts = @mutableArray.toArray ptMa
+  let barMa = @mutableArray.withCapacity 20
+  let _ = buildPlotBars barMa 0 20 fill
+  let bars = @mutableArray.toArray barMa
+  plotLoop tmItems linePts bars 200 0
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
 pub fn main () =
-  let esc = @str.fromByte 27
-  let ansi = esc ++ "[32mPASS" ++ esc ++ "[0m benchmark line output 0123456789\r\n"
-  let c1 = termFeedLoop (@ui_term.vtParserNew ()) ansi 10000 0
-  let c2 = editorDiffLoop "let result = computeValue alpha beta gamma" "let result = computeValue alpha delta gamma" 5000 0
-  let total = (c1 + c2) % 1000000000039
+  let c1 = benchPhase1 ()
+  let c2 = benchPhase2 ()
+  let c3 = benchPhase3 ()
+  let total = ((c1 * 131 + c2) % 1000000000039 * 131 + c3) % 1000000000039
   @io.println ("heavy_ui_plot_editor_term=" ++ @int.toString total)

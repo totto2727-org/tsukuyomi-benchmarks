@@ -1,0 +1,16 @@
+[package]
+name = "suite-ui-markup-base-core-rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+palette = "0.7"
+pulldown-cmark = "0.13"
+quick-xml = "0.37"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

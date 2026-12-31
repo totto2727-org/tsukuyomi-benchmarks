@@ -2,4 +2,6 @@ is_main true
 import {
   "std/parallelism"
   "std/pubsub"
+  "std/stream"
+  "std/stream_pubsub"
 }

@@ -1,0 +1,321 @@
+-- Practical stdlib parity benchmark for std/jsonrpc (Content-Length framing, incremental
+-- chunk decode, JSON-RPC 2.0 codec, router, PendingTracker) and std/rpc (typed endpoints,
+-- middleware chain, unary & batch encode/decode/dispatch with otel & metrics layers).
+
+fn jsonIntField : @json.JsonValue -> String -> Int
+fn jsonIntField obj key =
+  match @json.getField obj key with
+    | Some v ->
+      match v with
+        | @json.JInt n -> n
+        | _ -> 0
+    | None -> 0
+
+fn jsonStrField : @json.JsonValue -> String -> String
+fn jsonStrField obj key =
+  match @json.getField obj key with
+    | Some v ->
+      match v with
+        | @json.JString s -> s
+        | _ -> ""
+    | None -> ""
+
+fn normMod : Int -> Int
+fn normMod x =
+  let m = x % 1000000000039
+  if m < 0 then m + 1000000000039 else m
+
+-- Phase 1: std/jsonrpc framing, incremental 53-byte chunk decode, routing, PendingTracker.
+fn mathScoreHandler : @jsonrpc.Request -> @json.JsonValue ! [@jsonrpc.JsonRpcError]
+fn mathScoreHandler req =
+  match req.params with
+    | Some p ->
+      let a = jsonIntField p "a"
+      let b = jsonIntField p "b"
+      @json.JInt ((a * 131 + b * 17 + 7) % 1000003)
+    | None ->
+      raise (@jsonrpc.JsonRpcError { kind = @jsonrpc.InvalidParams, code = @jsonrpc.codeInvalidParams (), message = "missing params", detail = "" })
+
+fn textDigestHandler : @jsonrpc.Request -> @json.JsonValue ! [@jsonrpc.JsonRpcError]
+fn textDigestHandler req =
+  match req.params with
+    | Some p ->
+      let tag = jsonStrField p "tag"
+      let seed = jsonIntField p "seed"
+      @json.JInt ((@str.len tag * 97 + seed * 31 + 13) % 1000003)
+    | None ->
+      raise (@jsonrpc.JsonRpcError { kind = @jsonrpc.InvalidParams, code = @jsonrpc.codeInvalidParams (), message = "missing params", detail = "" })
+
+fn buildJsonRpcRouter : Unit -> @jsonrpc.Router
+fn buildJsonRpcRouter () =
+  @jsonrpc.emptyRouter ()
+    |> (\r -> @jsonrpc.onRequest r "math.score" mathScoreHandler)
+    |> (\r -> @jsonrpc.onRequest r "text.digest" textDigestHandler)
+    |> (\r -> @jsonrpc.onNotification r "metrics.tick" (\_notif -> ()))
+
+fn pushRequestsLoop : MutableBuffer -> Int -> Int -> Unit with { Mut }
+fn pushRequestsLoop buf i n =
+  if i >= n then ()
+  else
+    let id = @jsonrpc.IdInt (i + 1)
+    let msg =
+      if i % 25 == 24 then
+        @jsonrpc.MsgRequest (@jsonrpc.makeRequest id "unknown.op" None)
+      else if i % 2 == 0 then
+        let a = (i * 37 + 13) % 10007
+        let b = (i * 19 + 5) % 10007
+        let p = @json.JObject (@map.fromArray [("a", @json.JInt a), ("b", @json.JInt b)])
+        @jsonrpc.MsgRequest (@jsonrpc.makeRequest id "math.score" (Some p))
+      else
+        let tag = "item_" ++ @int.toString (i % 97)
+        let seed = (i * 23 + 11) % 10007
+        let p = @json.JObject (@map.fromArray [("tag", @json.JString tag), ("seed", @json.JInt seed)])
+        @jsonrpc.MsgRequest (@jsonrpc.makeRequest id "text.digest" (Some p))
+    let _ = @mutableBuffer.pushStr buf (@jsonrpc.encodeFrame msg)
+    pushRequestsLoop buf (i + 1) n
+
+fn pushNotifsLoop : MutableBuffer -> Int -> Int -> Unit with { Mut }
+fn pushNotifsLoop buf j n =
+  if j >= n then ()
+  else
+    let delta = (j * 7 + 3) % 100
+    let p = @json.JObject (@map.fromArray [("delta", @json.JInt delta)])
+    let msg = @jsonrpc.MsgNotification (@jsonrpc.makeNotification "metrics.tick" (Some p))
+    let _ = @mutableBuffer.pushStr buf (@jsonrpc.encodeFrame msg)
+    pushNotifsLoop buf (j + 1) n
+
+fn buildJsonRpcWire : Unit -> String with { Mut }
+fn buildJsonRpcWire () =
+  let buf = @mutableBuffer.withCapacity 131072
+  let _ = pushRequestsLoop buf 0 1000
+  let _ = pushNotifsLoop buf 0 200
+  @mutableBuffer.toString buf
+
+fn idToInt : @jsonrpc.RequestId -> Int
+fn idToInt id =
+  match id with
+    | @jsonrpc.IdInt n -> n
+    | _ -> 0
+
+fn extractJsonRpcRespVal : @jsonrpc.Response -> Int
+fn extractJsonRpcRespVal resp =
+  match resp.resultVal with
+    | Some jv ->
+      match jv with
+        | @json.JInt n -> n
+        | _ -> 0
+    | None ->
+      match resp.errObj with
+        | Some eo -> eo.code
+        | None -> 0
+
+fn processDecodedMessages :
+  @jsonrpc.Router -> @jsonrpc.PendingTracker -> Array @jsonrpc.Message -> Int -> Int -> Int -> Int ->
+  (@jsonrpc.PendingTracker, Int, Int) ! [@jsonrpc.JsonRpcError]
+fn processDecodedMessages router tracker msgs i n acc count =
+  if i < 0 || i >= n || i >= @array.len msgs then (tracker, acc, count)
+  else
+    let msg = @array.at msgs i
+    match msg with
+      | @jsonrpc.MsgRequest req ->
+        let tr1 = @jsonrpc.registerOutgoing tracker req
+        match @jsonrpc.dispatchMessage router msg with
+          | Some resp ->
+            let (tr2, methodName) = @jsonrpc.resolveIncoming tr1 resp
+            let wire = @jsonrpc.stringifyMessage (@jsonrpc.MsgResponse resp)
+            let roundMsg = @jsonrpc.parseMessage wire
+            let valOrCode =
+              match roundMsg with
+                | @jsonrpc.MsgResponse rr -> extractJsonRpcRespVal rr
+                | _ -> 0
+            let step1 = (acc * 131 + idToInt req.id) % 1000000000039
+            let step2 = (step1 * 131 + normMod valOrCode + @str.len methodName) % 1000000000039
+            processDecodedMessages router tr2 msgs (i + 1) n step2 (count + 1)
+          | None ->
+            processDecodedMessages router tr1 msgs (i + 1) n acc (count + 1)
+      | @jsonrpc.MsgNotification notif ->
+        let _ = @jsonrpc.dispatchMessage router msg
+        let nextAcc = (acc * 131 + @str.len notif.method + 1) % 1000000000039
+        processDecodedMessages router tracker msgs (i + 1) n nextAcc (count + 1)
+      | @jsonrpc.MsgResponse _ ->
+        processDecodedMessages router tracker msgs (i + 1) n acc (count + 1)
+
+fn feedChunksLoop :
+  @jsonrpc.Router -> @jsonrpc.FrameDecoder -> @jsonrpc.PendingTracker -> String -> Int -> Int -> Int -> Int ->
+  Int ! [@jsonrpc.JsonRpcError]
+fn feedChunksLoop router dec tracker wire pos total acc count =
+  if pos >= total then
+    let _ = @jsonrpc.finishDecoder dec
+    let okFlag = if @jsonrpc.pendingCount tracker == 0 && count == 1200 then 1 else 0
+    (acc * 131 + okFlag) % 1000000000039
+  else
+    let endPos = if pos + 53 < total then pos + 53 else total
+    let chunk = @str.sliceClamped wire pos endPos
+    let (nextDec, msgs) = @jsonrpc.feedMessages dec chunk
+    let (nextTr, nextAcc, nextCount) = processDecodedMessages router tracker msgs 0 (@array.len msgs) acc count
+    feedChunksLoop router nextDec nextTr wire endPos total nextAcc nextCount
+
+fn benchPhase1 : Unit -> Int with { Mut }
+fn benchPhase1 () =
+  let router = buildJsonRpcRouter ()
+  let wire = buildJsonRpcWire ()
+  (feedChunksLoop router (@jsonrpc.newDecoder ()) (@jsonrpc.emptyTracker ()) wire 0 (@str.len wire) 0 0)
+    |> catch
+      | @jsonrpc.JsonRpcError { kind = _, code = _, message = _, detail = _ } -> 0
+
+-- Phase 2: std/rpc typed codec, middleware chain, unary & batch dispatch.
+fn buildRpcRouter : Unit -> @rpc.Router
+fn buildRpcRouter () =
+  let priceEp = @rpc.makeEndpoint "order.price" (@schema.array (@schema.int ())) (@schema.int ())
+  let checkEp = @rpc.makeEndpoint "order.check" (@schema.string ()) (@schema.int ())
+  @rpc.routerEmpty ()
+    |> (\r -> @rpc.routerUse r (@rpc.metricsMiddleware "rpc"))
+    |> (\r -> @rpc.routerUse r (@rpc.tracingMiddleware "svc"))
+    |> (\r -> @rpc.routerUse r (@rpc.authMiddleware (\tok -> tok == "bench-tok-42")))
+    |> (\r ->
+      @rpc.register r priceEp (\_ctx nums ->
+        if @array.len nums != 3 then
+          raise (@rpc.makeError @rpc.PayloadDecodeFailed "expected 3 ints")
+        else
+          (@array.at nums 0 * @array.at nums 1 + @array.at nums 2) % 1000003))
+    |> (\r ->
+      @rpc.register r checkEp (\_ctx s ->
+        (@str.len s * 131 + 17) % 1000003))
+
+fn extractRpcRespVal : @rpc.Response -> Int
+fn extractRpcRespVal resp =
+  match @rpc.responseOutcome resp with
+    | @rpc.RpcSuccess jv ->
+      match jv with
+        | @json.JInt n -> n
+        | _ -> 0
+    | @rpc.RpcFailure info -> @rpc.errorInfoCode info
+
+fn makeRpcReq : Int -> Map String String -> @rpc.Request
+fn makeRpcReq idx authHdr =
+  let headers = if idx % 10 == 9 then @map.empty () else authHdr
+  if idx % 2 == 0 then
+    let n0 = (idx * 13 + 7) % 997
+    let n1 = (idx * 17 + 3) % 997
+    let n2 = idx % 97
+    @rpc.Request {
+      id = "u-" ++ @int.toString idx,
+      tag = "order.price",
+      payload = @json.JArray [@json.JInt n0, @json.JInt n1, @json.JInt n2],
+      headers = headers
+    }
+  else
+    @rpc.Request {
+      id = "u-" ++ @int.toString idx,
+      tag = "order.check",
+      payload = @json.JString ("ord_" ++ @int.toString (idx % 199)),
+      headers = headers
+    }
+
+fn unaryLoop :
+  @rpc.Router -> Map String String -> Int -> Int -> Int ->
+  Int ! Never with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn unaryLoop router authHdr i n acc =
+  if i >= n then acc
+  else
+    let req = makeRpcReq i authHdr
+    let wireReq = @rpc.encodeRequest req
+    let nextAcc =
+      match @rpc.decodeRequest wireReq with
+        | Ok decReq ->
+          let resp = @rpc.dispatchOne router decReq
+          let wireResp = @rpc.encodeResponse resp
+          match @rpc.decodeResponse wireResp with
+            | Ok decResp ->
+              let v = extractRpcRespVal decResp
+              (acc * 131 + normMod v + (i + 1)) % 1000000000039
+            | Err _ -> acc
+        | Err _ -> acc
+    unaryLoop router authHdr (i + 1) n nextAcc
+
+fn buildBatchReqsLoop : Map String String -> Int -> Int -> Int -> MutableArray @rpc.Request -> Unit with { Mut }
+fn buildBatchReqsLoop authHdr base k count out =
+  if k >= count then ()
+  else
+    let idx = base + k
+    let req =
+      if k == 9 then
+        @rpc.Request { id = "b-" ++ @int.toString idx, tag = "missing.op", payload = @json.JNull, headers = authHdr }
+      else if idx % 2 == 0 then
+        let n0 = (idx * 13 + 7) % 997
+        let n1 = (idx * 17 + 3) % 997
+        let n2 = idx % 97
+        @rpc.Request {
+          id = "b-" ++ @int.toString idx,
+          tag = "order.price",
+          payload = @json.JArray [@json.JInt n0, @json.JInt n1, @json.JInt n2],
+          headers = authHdr
+        }
+      else
+        @rpc.Request {
+          id = "b-" ++ @int.toString idx,
+          tag = "order.check",
+          payload = @json.JString ("ord_" ++ @int.toString (idx % 199)),
+          headers = authHdr
+        }
+    let _ = @mutableArray.push out req
+    buildBatchReqsLoop authHdr base (k + 1) count out
+
+fn foldBatchResponses : Array @rpc.Response -> Int -> Int -> Int -> Int
+fn foldBatchResponses resps i n acc =
+  if i < 0 || i >= n || i >= @array.len resps then acc
+  else
+    let v = extractRpcRespVal (@array.at resps i)
+    foldBatchResponses resps (i + 1) n ((acc * 131 + normMod v) % 1000000000039)
+
+fn batchLoop :
+  @rpc.Router -> Map String String -> Int -> Int -> Int ->
+  Int ! Never with { Async, Mut, @otel.Tracer, @metrics.Metrics, @otel.TimeSource }
+fn batchLoop router authHdr b n acc =
+  if b >= n then acc
+  else
+    let ma = @mutableArray.withCapacity 10
+    let _ = buildBatchReqsLoop authHdr (b * 10) 0 10 ma
+    let batchReq = @rpc.BatchRequest { requests = @mutableArray.toArray ma }
+    let wireReq = @rpc.encodeBatchRequest batchReq
+    let nextAcc =
+      match @rpc.decodeBatchRequest wireReq with
+        | Ok decReq ->
+          (
+            let batchResp = @rpc.dispatchBatch router decReq
+            let wireResp = @rpc.encodeBatchResponse batchResp
+            match @rpc.decodeBatchResponse wireResp with
+              | Ok decResp ->
+                let resps = @rpc.batchResponses decResp
+                foldBatchResponses resps 0 (@array.len resps) acc
+              | Err _ -> acc
+          )
+            |> catch
+              | @rpc.RpcError { kind = _, code = _, message = _ } -> acc
+        | Err _ -> acc
+    batchLoop router authHdr (b + 1) n nextAcc
+
+fn benchPhase2 : Unit -> (Int, Int) with { Async, Mut }
+fn benchPhase2 () =
+  let appLayer =
+    @otel.DeterministicTimeSourceLayer
+      |> Layer.provideMerge @random.SeededLayer
+      |> Layer.provideMerge @otel.MemoryTracerLayer
+      |> Layer.provideMerge @metrics.MemoryMetricsLayer
+  let router = buildRpcRouter ()
+  let authHdr = @map.fromArray [("Authorization", "Bearer bench-tok-42")]
+  (
+    let c2a = unaryLoop router authHdr 0 500 0
+    let c2bRaw = batchLoop router authHdr 0 50 0
+    let spanCount = @array.len (@otel.Tracer.exportedSpans ())
+    let c2b = (c2bRaw * 131 + spanCount) % 1000000000039
+    (c2a, c2b)
+  )
+    |> Effect.provide appLayer
+
+pub fn main : Unit -> Unit ! Never with { Io, Async, Mut }
+pub fn main () =
+  let c1 = benchPhase1 ()
+  let (c2a, c2b) = benchPhase2 ()
+  let total = ((c1 * 131 + c2a) % 1000000000039 * 131 + c2b) % 1000000000039
+  @io.println ("jsonrpc_rpc_dispatch=" ++ @int.toString total)

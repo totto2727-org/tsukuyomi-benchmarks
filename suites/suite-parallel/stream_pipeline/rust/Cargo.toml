@@ -1,0 +1,16 @@
+[package]
+name = "suite-parallel-stream-pipeline-rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+futures = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros"] }
+tokio-stream = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

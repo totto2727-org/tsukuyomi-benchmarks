@@ -1,0 +1,10 @@
+is_main true
+import {
+  "std/json"
+  "std/jsonrpc"
+  "std/metrics"
+  "std/otel"
+  "std/random"
+  "std/rpc"
+  "std/schema"
+}

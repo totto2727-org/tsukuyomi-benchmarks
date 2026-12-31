@@ -1,0 +1,11 @@
+is_main true
+import {
+  "std/datetime"
+  "std/encoding"
+  "std/event_loop"
+  "std/http"
+  "std/metrics"
+  "std/otel"
+  "std/random"
+  "std/stream"
+}

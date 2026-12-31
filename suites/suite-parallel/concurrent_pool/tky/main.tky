@@ -1,0 +1,163 @@
+-- Practical stdlib parity benchmark for std/concurrent (AtomicIntArray, ConcurrentMap,
+-- forkJoinAll, mapBounded, @queue) and std/pool (bounded concurrent resource pool).
+
+fn fibWork : Int -> Int -> Int -> Int
+fn fibWork i n acc =
+  if i >= n then acc
+  else fibWork (i + 1) n ((acc * 131 + i * 7 + 17) % 1000000000039)
+
+fn sumArr : Array Int -> Int -> Int -> Int -> Int
+fn sumArr arr i n acc =
+  if i < 0 || i >= n || i >= @array.len arr then acc
+  else sumArr arr (i + 1) n ((acc * 131 + @array.at arr i + 17) % 1000000000039)
+
+-- Phase 1: 8 concurrent workers updating a 64-stripe ConcurrentMap and 256-slot AtomicIntArray.
+fn p1WorkerLoop : @concurrent.ConcurrentMap Int Int -> @concurrent.AtomicIntArray -> Int -> Int -> Int -> Int -> Int with { Async, Mut }
+fn p1WorkerLoop cmap counters w iter iters probeAcc =
+  if iter >= iters then probeAcc
+  else
+    let k = (w * 97 + iter * 37) % 1024
+    let delta = (w * 13 + iter * 7 + 1) % 997
+    let _ =
+      @concurrent.mapUpdate cmap k (\cur ->
+        match cur with
+          | Some v -> Some (v + delta)
+          | None -> Some delta)
+    let probe = @concurrent.mapGetOr cmap ((k + 17) % 1024) 0
+    let _ = @concurrent.atomicArrayFetchAdd counters (k % 256) delta @concurrent.AcqRel
+    p1WorkerLoop cmap counters w (iter + 1) iters ((probeAcc + probe) % 1000000000039)
+
+fn hashCountersLoop : @concurrent.AtomicIntArray -> Int -> Int -> Int -> Int with { Mut }
+fn hashCountersLoop counters i n acc =
+  if i >= n then acc
+  else
+    let v = @concurrent.atomicArrayLoadOr counters i @concurrent.Acquire 0
+    hashCountersLoop counters (i + 1) n ((acc * 131 + v + 17) % 1000000000039)
+
+fn hashCmapLoop : @concurrent.ConcurrentMap Int Int -> Int -> Int -> Int -> Int with { Async, Mut }
+fn hashCmapLoop cmap k n acc =
+  if k >= n then acc
+  else
+    let v = @concurrent.mapGetOr cmap k 0
+    hashCmapLoop cmap (k + 1) n ((acc * 131 + v + 17) % 1000000000039)
+
+fn benchPhase1 : Unit -> Int with { Async, Mut }
+fn benchPhase1 () =
+  let counters = @concurrent.atomicArrayZeroed 256
+  let cmap : @concurrent.ConcurrentMap Int Int = @concurrent.mapWithStripes 64
+  let _ =
+    @fiber.all [
+      (\() -> p1WorkerLoop cmap counters 0 0 2500 0),
+      (\() -> p1WorkerLoop cmap counters 1 0 2500 0),
+      (\() -> p1WorkerLoop cmap counters 2 0 2500 0),
+      (\() -> p1WorkerLoop cmap counters 3 0 2500 0),
+      (\() -> p1WorkerLoop cmap counters 4 0 2500 0),
+      (\() -> p1WorkerLoop cmap counters 5 0 2500 0),
+      (\() -> p1WorkerLoop cmap counters 6 0 2500 0),
+      (\() -> p1WorkerLoop cmap counters 7 0 2500 0)
+    ]
+  let h1a = hashCountersLoop counters 0 256 0
+  let h1b = hashCmapLoop cmap 0 1024 0
+  let _ = @concurrent.mapClear cmap
+  (h1a * 131 + h1b) % 1000000000039
+
+-- Phase 2: Bounded semaphore map (limit 8) + bounded MPSC channel (cap 64).
+fn fillRange : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn fillRange ma i n =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push ma i
+    fillRange ma (i + 1) n
+
+fn buildRange : Int -> Array Int with { Mut }
+fn buildRange n =
+  let ma = @mutableArray.withCapacity n
+  let _ = fillRange ma 0 n
+  @mutableArray.toArray ma
+
+fn produceChanLoop : Queue Int -> Int -> Int -> Int -> Int with { Async, Mut }
+fn produceChanLoop q p i n =
+  if i >= n then 0
+  else
+    let v = (p * 1009 + i * 37 + 13) % 1000003
+    let _ = @queue.offer q v
+    produceChanLoop q p (i + 1) n
+
+fn consumeChanLoop : Queue Int -> Int -> Int -> Int -> Int with { Async, Mut }
+fn consumeChanLoop q remaining s1 s2 =
+  if remaining <= 0 then (s1 * 131 + s2) % 1000000000039
+  else
+    let v = @queue.take q
+    let ns1 = (s1 + v) % 1000000000039
+    let ns2 = (s2 + (v * 131 + 17) % 1000000000039) % 1000000000039
+    consumeChanLoop q (remaining - 1) ns1 ns2
+
+fn benchPhase2 : Unit -> Int with { Async, Mut }
+fn benchPhase2 () =
+  let indices = buildRange 2000
+  let mapped = @concurrent.mapBounded 8 (\idx -> fibWork 0 40 (idx + 1)) indices
+  let h2a = sumArr mapped 0 2000 0
+  let q : Queue Int = @queue.bounded 64
+  let out =
+    @fiber.all [
+      (\() -> produceChanLoop q 0 0 1000),
+      (\() -> produceChanLoop q 1 0 1000),
+      (\() -> produceChanLoop q 2 0 1000),
+      (\() -> produceChanLoop q 3 0 1000),
+      (\() -> consumeChanLoop q 4000 0 0)
+    ]
+  let h2b = @array.getOr out 4 0
+  (h2a * 131 + h2b) % 1000000000039
+
+-- Phase 3: Bounded resource pool (max size 8) shared by 16 concurrent workers.
+fn poolWorkerLoop : @pool.Pool Int -> Int -> Int -> Int -> Int -> Int with { Async, Clock, Mut }
+fn poolWorkerLoop pool w iter iters acc =
+  if iter >= iters then acc
+  else
+    let taskId = w * iters + iter
+    let nextAcc =
+      @pool.withResource pool (\_slot ->
+        let r = fibWork 0 30 (taskId + 1)
+        (acc * 131 + r + 17) % 1000000000039)
+    poolWorkerLoop pool w (iter + 1) iters nextAcc
+
+fn buildPoolWorkers : @pool.Pool Int -> MutableArray (Unit -> Int with { Async, Clock, Mut }) -> Int -> Int -> Unit with { Mut }
+fn buildPoolWorkers pool ma w total =
+  if w >= total then ()
+  else
+    let workerIdx = w
+    let _ = @mutableArray.push ma (\() -> poolWorkerLoop pool workerIdx 0 250 0)
+    buildPoolWorkers pool ma (w + 1) total
+
+fn buildPoolWorkerArray : @pool.Pool Int -> Int -> Array (Unit -> Int with { Async, Clock, Mut }) with { Mut }
+fn buildPoolWorkerArray pool total =
+  let ma = @mutableArray.withCapacity total
+  let _ = buildPoolWorkers pool ma 0 total
+  @mutableArray.toArray ma
+
+fn benchPhase3 : Unit -> Int with { Async, Clock, Mut }
+fn benchPhase3 () =
+  let nextSlot = @ref.new 0
+  @pool.scoped
+    8
+    (\() ->
+      let id = @ref.get nextSlot
+      let _ = @ref.set nextSlot (id + 1)
+      id)
+    (\_slot -> ())
+    (\pool ->
+      let tasks = buildPoolWorkerArray pool 16
+      let workerHashes = @fiber.all tasks
+      let combined = sumArr workerHashes 0 16 0
+      let created = @pool.createdCount pool
+      let idle = @pool.idleCount pool
+      let okFlag = if created <= 8 && idle == created then 1 else 0
+      (combined * 131 + okFlag) % 1000000000039)
+
+pub fn main : Unit -> Unit ! Never with { Io, Async, Clock, Mut }
+pub fn main () =
+  let c1 = benchPhase1 ()
+  let c2 = benchPhase2 ()
+  let c3 = benchPhase3 ()
+  let total = ((c1 * 131 + c2) % 1000000000039 * 131 + c3) % 1000000000039
+  @io.println ("concurrent_sync_pool=" ++ @int.toString total)

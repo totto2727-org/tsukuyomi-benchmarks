@@ -10,8 +10,12 @@ import (
 )
 
 const (
-	modVal    int64 = 1_000_000_000_039
-	chunkSize       = 256
+	modVal       int64 = 1_000_000_000_039
+	chunkSize          = 256
+	pubsubTopics       = 4
+	pubsubSubs         = 4
+	pubsubMsgs         = 2500
+	pubsubCap          = 64
 )
 
 func fibWork(n int64, seed int64) int64 {
@@ -104,20 +108,96 @@ func benchWorkStealing(threads, n int) int64 {
 	return sumSlice(out)
 }
 
-func benchPubSub(count int) int64 {
-	ch := make(chan int, max(count, 1))
-	for i := 0; i < count; i++ {
-		ch <- i
+func combineHashes(xs []int64) int64 {
+	var acc int64
+	for _, x := range xs {
+		acc = (acc*131 + x + 17) % modVal
 	}
-	var received int64
-	for {
-		select {
-		case <-ch:
-			received++
-		default:
-			return received
+	return acc
+}
+
+type topicHub struct {
+	mu   sync.RWMutex
+	subs []chan int64
+}
+
+func (h *topicHub) subscribe(cap int) chan int64 {
+	ch := make(chan int64, cap)
+	h.mu.Lock()
+	h.subs = append(h.subs, ch)
+	h.mu.Unlock()
+	return ch
+}
+
+func (h *topicHub) publish(msg int64) {
+	h.mu.RLock()
+	snapshot := make([]chan int64, len(h.subs))
+	copy(snapshot, h.subs)
+	h.mu.RUnlock()
+	for _, ch := range snapshot {
+		ch <- msg
+	}
+}
+
+func (h *topicHub) shutdown() {
+	h.mu.Lock()
+	subs := h.subs
+	h.subs = nil
+	h.mu.Unlock()
+	for _, ch := range subs {
+		close(ch)
+	}
+}
+
+func runTopicPubSub(topicIdx, msgCount int) int64 {
+	hub := &topicHub{}
+	subChans := make([]chan int64, pubsubSubs)
+	for s := 0; s < pubsubSubs; s++ {
+		subChans[s] = hub.subscribe(pubsubCap)
+	}
+
+	subHashes := make([]int64, pubsubSubs)
+	var wg sync.WaitGroup
+	wg.Add(pubsubSubs + 1)
+
+	for s := 0; s < pubsubSubs; s++ {
+		go func(subIdx int, ch chan int64) {
+			defer wg.Done()
+			acc := int64(topicIdx + 1)
+			offset := int64(subIdx+1) * 17
+			for v := range ch {
+				acc = (acc*131 + v + offset) % modVal
+			}
+			subHashes[subIdx] = acc
+		}(s, subChans[s])
+	}
+
+	go func() {
+		defer wg.Done()
+		topicBase := int64(topicIdx) * 10_007
+		for i := 0; i < msgCount; i++ {
+			v := (topicBase + int64(i)*37 + 13) % 1_000_003
+			hub.publish(v)
 		}
+		hub.shutdown()
+	}()
+
+	wg.Wait()
+	return combineHashes(subHashes)
+}
+
+func benchPubSub(msgCount int) int64 {
+	topicHashes := make([]int64, pubsubTopics)
+	var wg sync.WaitGroup
+	wg.Add(pubsubTopics)
+	for t := 0; t < pubsubTopics; t++ {
+		go func(topicIdx int) {
+			defer wg.Done()
+			topicHashes[topicIdx] = runTopicPubSub(topicIdx, msgCount)
+		}(t)
 	}
+	wg.Wait()
+	return combineHashes(topicHashes)
 }
 
 func main() {
@@ -139,11 +219,11 @@ func main() {
 	case "scale":
 		fmt.Printf("work_stealing_scale=%d\n", benchWorkStealing(threads, 40_000))
 	case "pubsub":
-		fmt.Printf("rpc_pubsub=%d\n", benchPubSub(10_000))
+		fmt.Printf("rpc_pubsub=%d\n", benchPubSub(pubsubMsgs))
 	default:
 		fmt.Printf("fiber_spawn_join=%d\n", benchFiberSpawnJoin(threads, 10_000))
 		fmt.Printf("parallel_map_chunked=%d\n", benchParallelMap(50_000))
 		fmt.Printf("work_stealing_scale=%d\n", benchWorkStealing(threads, 40_000))
-		fmt.Printf("rpc_pubsub=%d\n", benchPubSub(10_000))
+		fmt.Printf("rpc_pubsub=%d\n", benchPubSub(pubsubMsgs))
 	}
 }

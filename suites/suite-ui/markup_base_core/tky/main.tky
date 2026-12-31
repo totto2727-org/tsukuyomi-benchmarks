@@ -1,0 +1,326 @@
+-- Practical stdlib parity benchmark for std/ui_markup (HTML/Markdown sanitize & render),
+-- std/ui_base_core (calendar_math, color_math, collection_nav, data_grid_math), and
+-- std/ui (pure tree layout, reactive template reconcile, headless focus/selection/positioning).
+
+-- ---- Phase 1: std/ui_markup + std/ui HTML & Markdown sanitize/render ----
+
+fn sumSlugLens : Array @ui.MarkdownTocEntry -> Int -> Int -> Int -> Int
+fn sumSlugLens toc i n acc =
+  if i < 0 || i >= n || i >= @array.len toc then acc
+  else
+    let e = @array.at toc i
+    sumSlugLens toc (i + 1) n (acc + @str.len e.id + e.level * 13)
+
+fn countSubstr : String -> String -> Int -> Int -> Int
+fn countSubstr hay needle pos acc =
+  let n = @str.len hay
+  let m = @str.len needle
+  if m == 0 || pos + m > n then acc
+  else
+    if @str.sliceClamped hay pos (pos + m) == needle then
+      countSubstr hay needle (pos + m) (acc + 1)
+    else
+      countSubstr hay needle (pos + 1) acc
+
+fn markupLoop : String -> String -> Int -> Int -> Int
+fn markupLoop htmlSrc mdSrc n acc =
+  if n <= 0 then acc
+  else
+    let _ = @ui.parseHtmlDoc htmlSrc
+    let safeHtml = @ui.htmlDocToSafeHtml htmlSrc
+    let plain = @ui.htmlDocPlainText htmlSrc
+    let dec = @ui_markup.decodeHtmlEntities "alpha &amp; beta &lt;gamma&gt; &quot;ok&quot;"
+    let okUrl = if @str.len (@ui_markup.sanitizeHtmlUrl "https://tsukuyomi.dev/docs") > 0 then 1 else 0
+    let badUrl = if @str.len (@ui_markup.sanitizeHtmlUrl "javascript:alert(1)") == 0 then 1 else 0
+    let noScript = if @str.contains safeHtml "<script" then 0 else 1
+    let hasSafeHref = if @str.contains safeHtml "https://tsukuyomi.dev/docs" then 1 else 0
+
+    let (_blocks, toc, _firstSlug) = @ui.parseMarkdownWithToc mdSrc
+    let mdHtml = @ui.markdownHtml mdSrc
+    let slugSum = sumSlugLens toc 0 (@array.len toc) 0
+    let cells = @ui_markup.splitMdTableCellStrings "| foo | bar | baz |"
+    let mdSlug = @ui_markup.slugifyMdText "Hello World Benchmark 2026"
+    let hasTable = if @str.contains mdHtml "<table" then 1 else 0
+    let hasCode = if @str.contains mdHtml "<code" then 1 else 0
+    let trCnt = countSubstr mdHtml "<tr>" 0 0
+
+    let p1 = (@str.len plain * 131 + @str.len dec * 17 + okUrl * 7 + badUrl * 5 + noScript * 3 + hasSafeHref) % 1000000000039
+    let p2 = (@array.len toc * 1009 + slugSum * 37 + @array.len cells * 17 + @str.len mdSlug * 13 + hasTable * 5 + hasCode * 3 + trCnt) % 1000000000039
+    markupLoop htmlSrc mdSrc (n - 1) ((acc * 131 + (p1 * 131 + p2) % 1000000000039) % 1000000000039)
+
+fn benchPhase1 : Unit -> Int
+fn benchPhase1 () =
+  let htmlSrc = "<article><h1>Guide &amp; Notes</h1><p>Read <a href=\"https://tsukuyomi.dev/docs\">docs</a> or <a href=\"javascript:alert(1)\">blocked</a> &lt;ok&gt;.</p><script>evil()</script><table><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></table></article>"
+  let mdSrc = "# Intro Guide\n\nParagraph with **bold** and *italic* text.\n\n## Data Table\n\n| Name | Score | Status |\n| --- | --- | --- |\n| Alpha | 95 | ok |\n| Beta | 88 | ok |\n| Gamma | 72 | warn |\n\n### Code Sample\n\n```text\nlet x = 42\n```\n\n> Quoted note.\n\n#### Closing\n\n- one\n- two\n"
+  markupLoop htmlSrc mdSrc 400 0
+
+-- ---- Phase 2: std/ui_base_core ----
+
+fn sumGridDates : Array (Int, Int, Int, Bool) -> Int -> Int -> Int -> Int
+fn sumGridDates grid i n acc =
+  if i < 0 || i >= n || i >= @array.len grid then acc
+  else
+    let (_y, m, d, inMonth) = @array.at grid i
+    let flag = if inMonth then 1 else 0
+    sumGridDates grid (i + 1) n (acc + m * 100 + d + flag)
+
+fn calendarMonthsLoop : Int -> Int -> Int -> Int
+fn calendarMonthsLoop idx total acc =
+  if idx >= total then acc
+  else
+    let y = 2024 + idx / 12
+    let m = (idx % 12) + 1
+    let grid = @ui_base_core.monthGridDates y m
+    let gSum = sumGridDates grid 0 (@array.len grid) 0
+    let (ny, nm, nd) = @ui_base_core.dateAddDaysTuple y m 15 45
+    let (my, mm, md) = @ui_base_core.dateAddMonthsTuple y m 15 5
+    let fmt = @ui_base_core.dateFormatTuple ny nm nd
+    let parsedOk =
+      match @ui_base_core.dateParseTuple fmt with
+        | Some (py, pm, pd) -> if py == ny && pm == nm && pd == nd then 1 else 0
+        | None -> 0
+    let step = (@array.len grid * 1009 + gSum + my + mm * 31 + md + parsedOk) % 1000000000039
+    calendarMonthsLoop (idx + 1) total ((acc * 131 + step) % 1000000000039)
+
+fn calendarLoop : Int -> Int -> Int
+fn calendarLoop n acc =
+  if n <= 0 then acc
+  else calendarLoop (n - 1) ((acc * 131 + calendarMonthsLoop 0 24 0) % 1000000000039)
+
+fn colorLoop : Int -> Int -> Int -> Int
+fn colorLoop i n acc =
+  if i >= n then acc
+  else
+    let r = 24 + (i * 37) % 208
+    let g = 24 + (i * 53) % 208
+    let b = 24 + (i * 71) % 208
+    let (rf, gf, bf, af) = @ui_base_core.rgbBytesToFloat r g b 255
+    let (h1, s1, l1, a1) = @ui_base_core.rgbToHslTuple rf gf bf af
+    let (r1, g1, b1, a1b) = @ui_base_core.hslToRgbTuple h1 s1 l1 a1
+    let (br1, bg1, bb1, _) = @ui_base_core.rgbFloatToBytes r1 g1 b1 a1b
+
+    let (h2, s2, v2, a2) = @ui_base_core.rgbToHsvTuple rf gf bf af
+    let (r2, g2, b2, a2b) = @ui_base_core.hsvToRgbTuple h2 s2 v2 a2
+    let (br2, bg2, bb2, _) = @ui_base_core.rgbFloatToBytes r2 g2 b2 a2b
+
+    let (l3, c3, h3, a3) = @ui_base_core.rgbToOklchTuple rf gf bf af
+    let (r3, g3, b3, a3b) = @ui_base_core.oklchToRgbTuple l3 c3 h3 a3
+    let (br3, bg3, bb3, _) = @ui_base_core.rgbFloatToBytes r3 g3 b3 a3b
+
+    let step = (br1 + bg1 + bb1 + br2 + bg2 + bb2 + br3 + bg3 + bb3) % 1000000000039
+    colorLoop (i + 1) n ((acc * 131 + step) % 1000000000039)
+
+fn buildLabelsLoop : MutableArray String -> Int -> Int -> Unit with { Mut }
+fn buildLabelsLoop out i n =
+  if i >= n then ()
+  else
+    let pfx = if i % 4 == 0 then "alpha" else if i % 4 == 1 then "beta" else if i % 4 == 2 then "gamma" else "delta"
+    let _ = @mutableArray.push out (pfx ++ "_item_" ++ @int.toString i)
+    buildLabelsLoop out (i + 1) n
+
+fn scoreLabelsLoop : Array String -> String -> Int -> Int -> Int -> Int
+fn scoreLabelsLoop labels q i n acc =
+  if i < 0 || i >= n || i >= @array.len labels then acc
+  else
+    let lbl = @array.at labels i
+    let sc = @ui_base_core.fuzzyScoreFields q lbl "ui widget bench" "core"
+    scoreLabelsLoop labels q (i + 1) n (acc + sc)
+
+fn navLoop : Array String -> Set Int -> Array (String, String, String, String, String) -> Int -> Int -> Int
+fn navLoop labels disabled emojis n acc =
+  if n <= 0 then acc
+  else
+    let s1 = scoreLabelsLoop labels "alp" 0 (@array.len labels) 0
+    let s2 = scoreLabelsLoop labels "gam" 0 (@array.len labels) 0
+    let ta = @ui_base_core.findTypeahead labels disabled 0 "beta"
+    let nextIdx = @ui_base_core.stepHighlightKey "ArrowDown" "ArrowDown" "ArrowUp" (@array.len labels) 5 8 disabled
+    let em = @ui_base_core.emojiFilterTuples "all" "smile" emojis
+    let d = (s1 * 131 + s2 * 37 + ta * 17 + nextIdx * 7 + @array.len em) % 1000000000039
+    navLoop labels disabled emojis (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn buildGridRowsLoop : MutableArray (Map String String) -> Int -> Int -> Unit with { Mut }
+fn buildGridRowsLoop out i n =
+  if i >= n then ()
+  else
+    let grp = if i % 3 == 0 then "core" else if i % 3 == 1 then "ui" else "net"
+    let score = @int.toString ((i * 37 + 13) % 1000)
+    let row = @map.fromArray [
+      ("id", @int.toString i),
+      ("name", "row_" ++ @int.toString ((i * 19) % 100)),
+      ("group", grp),
+      ("score", score),
+      ("tag", if i % 5 == 0 then "ready" else "idle"),
+      ("notes", "item_" ++ @int.toString (i % 17))
+    ]
+    let _ = @mutableArray.push out row
+    buildGridRowsLoop out (i + 1) n
+
+fn gridFilterCount : Array String -> String -> Array (Map String String) -> Int -> Int -> Int -> Int
+fn gridFilterCount colIds q rows i n acc =
+  if i < 0 || i >= n || i >= @array.len rows then acc
+  else
+    let ok = if @ui_base_core.matchesGlobalFilterCols colIds q (@array.at rows i) then 1 else 0
+    gridFilterCount colIds q rows (i + 1) n (acc + ok)
+
+fn gridLoop : Array (String, Int, Int) -> Array (Map String String) -> Array (String, Bool, Bool) -> Array String -> Int -> Int -> Int
+fn gridLoop cols rows sorts colIds n acc =
+  if n <= 0 then acc
+  else
+    let offsets = @ui_base_core.pinOffsetsFromTuples cols
+    let offSum = @map.getOr offsets "id" 0 + @map.getOr offsets "name" 0 + @map.getOr offsets "notes" 0
+    let sorted = @ui_base_core.sortBy (\a b -> @ui_base_core.compareRowBySorts sorts a b) rows
+    let firstScore =
+      match @array.get sorted 0 with
+        | Some r ->
+          match @str.parseInt (@map.getOr r "score" "0") with
+            | Some v -> v
+            | None -> 0
+        | None -> 0
+    let fltCnt = gridFilterCount colIds "ready" sorted 0 (@array.len sorted) 0
+    let d = (offSum * 1009 + firstScore * 131 + fltCnt * 17) % 1000000000039
+    gridLoop cols rows sorts colIds (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn benchPhase2 : Unit -> Int with { Mut }
+fn benchPhase2 () =
+  let c2a = calendarLoop 200 0
+  let c2b = colorLoop 0 2000 0
+  let lblMa = @mutableArray.withCapacity 64
+  let _ = buildLabelsLoop lblMa 0 64
+  let labels = @mutableArray.toArray lblMa
+  let disabled = @set.fromArray [3, 7, 15]
+  let emojis = @ui_base_core.emojiDatasetTuples ()
+  let c2c = navLoop labels disabled emojis 400 0
+  let cols = [
+    ("id", 60, 1), ("name", 140, 1), ("group", 100, 0),
+    ("score", 80, 0), ("tag", 90, 0), ("notes", 120, 2)
+  ]
+  let rowMa = @mutableArray.withCapacity 100
+  let _ = buildGridRowsLoop rowMa 0 100
+  let rows = @mutableArray.toArray rowMa
+  let sorts = [("group", true, false), ("score", false, true)]
+  let colIds = ["id", "name", "group", "score", "tag", "notes"]
+  let c2d = gridLoop cols rows sorts colIds 200 0
+  (((c2a * 131 + c2b) % 1000000000039 * 131 + c2c) % 1000000000039 * 131 + c2d) % 1000000000039
+
+-- ---- Phase 3: std/ui pure tree layout, reactive reconcile, headless widgets ----
+
+fn buildLayoutRow : Int -> @ui.UiNode
+fn buildLayoutRow idx =
+  let boxSt =
+    @ui.defaultStyle ()
+      |> @ui.withPadding (@ui.insetsAll 4)
+  let _ = idx
+  @ui.row [
+    @ui.nodeWithStyle boxSt (@ui.box [@ui.text "a"]),
+    @ui.nodeWithStyle boxSt (@ui.box [@ui.text "b"]),
+    @ui.nodeWithStyle boxSt (@ui.box [@ui.text "c"])
+  ]
+
+fn buildLayoutTree : Unit -> @ui.UiNode
+fn buildLayoutTree () =
+  let rootSt =
+    @ui.defaultStyle ()
+      |> @ui.withPadding (@ui.insetsAll 10)
+      |> @ui.withGap 6 6
+  @ui.nodeWithStyle
+    rootSt
+    (@ui.column [buildLayoutRow 0, buildLayoutRow 1, buildLayoutRow 2, buildLayoutRow 3])
+
+fn sumLayoutRects : Map String @ui.LayoutRect -> Array String -> Int -> Int -> Int -> Int
+fn sumLayoutRects rects ks i n acc =
+  if i < 0 || i >= n || i >= @array.len ks then acc
+  else
+    let r = @map.getOr rects (@array.at ks i) (@ui.rectZero ())
+    sumLayoutRects rects ks (i + 1) n (acc + r.x + r.y + r.w + r.h)
+
+fn reactiveBatchLoop :
+  @ui.ReactiveScope -> @ui.Signal Int -> @ui.Computed Int -> Int -> Int -> Int -> Int
+  with { Mut, @ui.RendererHost }
+fn reactiveBatchLoop scope sig comp i n acc =
+  if i >= n then acc
+  else
+    let _ = @ui.batch scope (\() -> @ui.set sig (i * 3 + 1))
+    let v = @ui.computedGet comp
+    reactiveBatchLoop scope sig comp (i + 1) n ((acc + v) % 1000000000039)
+
+fn runReactiveOnce : Unit -> Int ! Never with { Mut, @ui.RendererHost }
+fn runReactiveOnce () =
+  let scope = @ui.createScope ()
+  let sig = @ui.createSignal scope 1
+  let comp = @ui.createComputed scope (\() -> @ui.get sig * 2 + 5)
+  let root = @ui.column [@ui.text "0"]
+  let plan = @ui.templateWithBindings root [@ui.BindText [0] (\() -> @int.toString (@ui.computedGet comp))]
+  let mh = @ui.mountTemplate scope plan
+  let sum = reactiveBatchLoop scope sig comp 0 50 0
+  let stats = @ui.mountStats mh
+  let _ = @ui.unmountHandle mh
+  let _ = @ui.disposeScope scope
+  (sum * 131 + stats.slotUpdates) % 1000000000039
+
+fn buildRovingItems : MutableArray @ui.RovingItem -> Int -> Int -> Unit with { Mut }
+fn buildRovingItems out i n =
+  if i >= n then ()
+  else
+    let id = "item_" ++ @int.toString i
+    let _ = @mutableArray.push out (@ui.RovingItem { id = id, label = id, disabled = i % 7 == 0 })
+    buildRovingItems out (i + 1) n
+
+fn buildOrderIds : MutableArray String -> Int -> Int -> Unit with { Mut }
+fn buildOrderIds out i n =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push out ("item_" ++ @int.toString i)
+    buildOrderIds out (i + 1) n
+
+fn headlessStepLoop :
+  @ui.RovingFocusState -> @ui.SelectionState -> Array String -> @ui.LayoutRect -> @ui.LayoutRect ->
+  @ui.AnchorPositionConfig -> @ui.KeyEvent -> Int -> Int -> Int
+fn headlessStepLoop rov sel order anchor vp cfg ev i acc =
+  if i >= 50 then
+    (acc * 131 + @ui.rovingActiveIndex rov * 17 + @ui.selectionCount sel) % 1000000000039
+  else
+    let rov1 = @ui.rovingHandleKeyEvent rov ev @ui.DirLtr (i * 100)
+    let orderLen = @array.len order
+    let targetId = if orderLen > 0 then @array.getOr order (i % orderLen) "item_0" else "item_0"
+    let sel1 = @ui.selectionRangeTo sel order targetId
+    let pos = @ui.computeAnchorPosition anchor 160 80 vp cfg
+    let step = (pos.x + pos.y + (if pos.flipped then 1 else 0) + @ui.rovingActiveIndex rov1) % 1000000000039
+    headlessStepLoop rov1 sel1 order anchor vp cfg ev (i + 1) ((acc * 131 + step) % 1000000000039)
+
+fn uiRoundLoop :
+  @ui.UiNode -> Array @ui.RovingItem -> Array String -> Int -> Int -> Int with { Mut }
+fn uiRoundLoop tree rovItems order n acc =
+  if n <= 0 then acc
+  else
+    let rects = @ui.computePureTreeLayout tree 1200 800
+    let ks = @map.keys rects
+    let rectSum = sumLayoutRects rects ks 0 (@array.len ks) 0
+    let reactVal = (runReactiveOnce ()) |> Effect.provide @ui.NoopRendererLayer
+    let rov0 = @ui.rovingFocusInit rovItems @ui.AxisVertical 0 true
+    let sel0 = @ui.selectionInit @ui.SelectMultiple ["item_2"]
+    let anchor = @ui.LayoutRect { x = 100, y = 740, w = 80, h = 28 }
+    let vp = @ui.LayoutRect { x = 0, y = 0, w = 1200, h = 800 }
+    let cfg = @ui.defaultAnchorConfig @ui.SideBottom @ui.AnchorStart
+    let ev = @ui.KeyEvent { key = "ArrowDown", ctrl = false, alt = false, shift = false, meta = false }
+    let hVal = headlessStepLoop rov0 sel0 order anchor vp cfg ev 0 0
+    let d = ((rectSum * 131 + reactVal) % 1000000000039 * 131 + hVal) % 1000000000039
+    uiRoundLoop tree rovItems order (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn benchPhase3 : Unit -> Int with { Mut }
+fn benchPhase3 () =
+  let tree = buildLayoutTree ()
+  let rMa = @mutableArray.withCapacity 16
+  let _ = buildRovingItems rMa 0 16
+  let rovItems = @mutableArray.toArray rMa
+  let oMa = @mutableArray.withCapacity 16
+  let _ = buildOrderIds oMa 0 16
+  let order = @mutableArray.toArray oMa
+  uiRoundLoop tree rovItems order 150 0
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
+pub fn main () =
+  let c1 = benchPhase1 ()
+  let c2 = benchPhase2 ()
+  let c3 = benchPhase3 ()
+  let total = ((c1 * 131 + c2) % 1000000000039 * 131 + c3) % 1000000000039
+  @io.println ("ui_markup_base_core=" ++ @int.toString total)

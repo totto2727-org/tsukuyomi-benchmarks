@@ -54,39 +54,69 @@ fn benchWorkStealing threads n =
   let out = @parallelism.map (\x -> fibWork 0 120 x) src
   sumArr out 0 n 0
 
-fn drainSubscription : @pubsub.Subscription Int -> Int -> Int -> Int with { Async, Mut }
-fn drainSubscription sub remaining acc =
-  if remaining <= 0 then acc
+fn pubSubFoldStep : Int -> Int -> Int -> Int
+fn pubSubFoldStep subIdx acc v =
+  (acc * 131 + v + (subIdx + 1) * 17) % 1000000000039
+
+fn drainTopicSub : @pubsub.Subscription Int -> Int -> Int -> Int -> Int with { Async, Clock, Mut }
+fn drainTopicSub sub topicIdx subIdx msgCount =
+  let stream = @stream.takePull msgCount (@stream_pubsub.fromSubscription sub)
+  match @stream.runFoldPull (\acc v -> pubSubFoldStep subIdx acc v) (topicIdx + 1) stream with
+    | Ok h -> h
+    | Err _ -> 0
+
+fn publishTopicLoop : @pubsub.PubSub Int -> Int -> Int -> Int -> Int with { Async, Mut }
+fn publishTopicLoop ps topicIdx i msgCount =
+  if i >= msgCount then 0
   else
-    let v = @pubsub.take sub
-    let nextAcc = if v >= 0 then acc + 1 else acc
-    drainSubscription sub (remaining - 1) nextAcc
+    let v = (topicIdx * 10007 + i * 37 + 13) % 1000003
+    let _ = @pubsub.publish ps v
+    publishTopicLoop ps topicIdx (i + 1) msgCount
 
-fn benchPubSub : Int -> Int with { Async, Mut }
-fn benchPubSub count =
-  let ps = @pubsub.bounded count
-  @pubsub.subscribe ps (\sub ->
-    let items = @parallelism.indices count
-    if count <= 65536 then
-      let _ = @pubsub.publishAll ps items
-      drainSubscription sub count 0
-    else
-      let (_, received) =
-        @fiber.zip
-          (\() -> @pubsub.publishAll ps items)
-          (\() -> drainSubscription sub count 0)
-      received)
+fn combineHashes : Array Int -> Int -> Int -> Int -> Int
+fn combineHashes arr i n acc =
+  if i < 0 || i >= n || i >= @array.len arr then acc
+  else combineHashes arr (i + 1) n ((acc * 131 + @array.at arr i + 17) % 1000000000039)
 
-pub fn main : Unit -> Unit ! Never with { Io, Env, Async, Mut }
+fn runTopicPubSub : Int -> Int -> Int with { Async, Clock, Mut }
+fn runTopicPubSub topicIdx msgCount =
+  let ps = @pubsub.bounded 64
+  let res =
+    @pubsub.subscribeClock ps (\sub0 ->
+      @pubsub.subscribeClock ps (\sub1 ->
+        @pubsub.subscribeClock ps (\sub2 ->
+          @pubsub.subscribeClock ps (\sub3 ->
+            let out = @fiber.all [
+              (\() -> publishTopicLoop ps topicIdx 0 msgCount),
+              (\() -> drainTopicSub sub0 topicIdx 0 msgCount),
+              (\() -> drainTopicSub sub1 topicIdx 1 msgCount),
+              (\() -> drainTopicSub sub2 topicIdx 2 msgCount),
+              (\() -> drainTopicSub sub3 topicIdx 3 msgCount)
+            ]
+            combineHashes out 1 5 0))))
+  let _ = @pubsub.shutdown ps
+  res
+
+fn benchPubSub : Int -> Int with { Async, Clock, Mut }
+fn benchPubSub msgCount =
+  let topics = @fiber.all [
+    (\() -> runTopicPubSub 0 msgCount),
+    (\() -> runTopicPubSub 1 msgCount),
+    (\() -> runTopicPubSub 2 msgCount),
+    (\() -> runTopicPubSub 3 msgCount)
+  ]
+  combineHashes topics 0 4 0
+
+pub fn main : Unit -> Unit ! Never with { Io, Env, Async, Clock, Mut }
 pub fn main () =
   let args = @env.args ()
   let mode = @array.getOr args 0 "all"
   if mode == "fiber" then @io.println ("fiber_spawn_join=" ++ @int.toString (benchFiberSpawnJoin 10000))
   else if mode == "parmap" then @io.println ("parallel_map_chunked=" ++ @int.toString (benchParallelMap 50000))
   else if mode == "scale" then @io.println ("work_stealing_scale=" ++ @int.toString (benchWorkStealing 8 40000))
-  else if mode == "pubsub" then @io.println ("rpc_pubsub=" ++ @int.toString (benchPubSub 10000))
+  else if mode == "pubsub" then @io.println ("rpc_pubsub=" ++ @int.toString (benchPubSub 2500))
   else
     let _ = @io.println ("fiber_spawn_join=" ++ @int.toString (benchFiberSpawnJoin 10000))
     let _ = @io.println ("parallel_map_chunked=" ++ @int.toString (benchParallelMap 50000))
     let _ = @io.println ("work_stealing_scale=" ++ @int.toString (benchWorkStealing 8 40000))
-    @io.println ("rpc_pubsub=" ++ @int.toString (benchPubSub 10000))
+    @io.println ("rpc_pubsub=" ++ @int.toString (benchPubSub 2500))

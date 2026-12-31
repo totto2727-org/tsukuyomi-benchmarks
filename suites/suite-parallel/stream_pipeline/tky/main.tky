@@ -1,0 +1,93 @@
+-- Practical stdlib parity benchmark for std/stream (chunked transforms, mapAccum,
+-- flatMap, concat, merge, mapPar, bounded queue backpressure PullStream).
+
+fn fibWork : Int -> Int -> Int -> Int
+fn fibWork i n acc =
+  if i >= n then acc
+  else fibWork (i + 1) n ((acc * 131 + i * 7 + 17) % 1000000000039)
+
+fn fillPattern : MutableArray Int -> Int -> Int -> Int -> Int -> Unit with { Mut }
+fn fillPattern ma i n mul add =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push ma ((i * mul + add) % 1000003)
+    fillPattern ma (i + 1) n mul add
+
+fn buildPattern : Int -> Int -> Int -> Array Int with { Mut }
+fn buildPattern n mul add =
+  let ma = @mutableArray.withCapacity n
+  let _ = fillPattern ma 0 n mul add
+  @mutableArray.toArray ma
+
+fn benchStage1a : Unit -> Int with { Mut }
+fn benchStage1a () =
+  let a = buildPattern 40000 37 13
+  let b = buildPattern 10000 53 29
+  let sa =
+    @stream.fromArrayChunked 64 a
+      |> @stream.map (\x -> (x * 7 + 11) % 1000003)
+      |> @stream.filter (\x -> x % 3 != 0)
+      |> @stream.mapAccum 0 (\st x ->
+        let ns = (st + x) % 1000003
+        (ns, (x + ns) % 1000003))
+      |> @stream.flatMap (\x -> @stream.fromArray [x, (x * 3 + 5) % 1000003])
+  let sb =
+    @stream.fromArrayChunked 64 b
+      |> @stream.map (\x -> (x * 5 + 19) % 1000003)
+      |> @stream.filter (\x -> x % 2 == 1)
+  let combined = @stream.concat sa sb |> @stream.take 50000
+  match @stream.runFold (\acc x -> (acc * 131 + x + 17) % 1000000000039) 0 combined with
+    | Ok h -> h
+    | Err _ -> 0
+
+fn benchStage1b : Unit -> Int with { Mut }
+fn benchStage1b () =
+  let l = buildPattern 8000 19 3
+  let r = buildPattern 8000 23 7
+  let merged = @stream.merge (@stream.fromArrayChunked 64 l) (@stream.fromArrayChunked 64 r)
+  match @stream.runFold (\acc x -> (acc + (x * 131 + 17) % 1000000000039) % 1000000000039) 0 merged with
+    | Ok h -> h
+    | Err _ -> 0
+
+fn benchStage2 : Unit -> Int with { Async, Clock, Mut }
+fn benchStage2 () =
+  let src = buildPattern 10000 41 17
+  let pull =
+    @stream.fromArrayChunked 64 src
+      |> @stream.mapPar 8 (\x -> fibWork 0 40 x)
+      |> @stream.filterPull (\y -> y % 2 == 0)
+  match @stream.runFoldPull (\acc y -> (acc * 131 + y + 17) % 1000000000039) 0 pull with
+    | Ok h -> h
+    | Err _ -> 0
+
+fn produceQueueLoop : Queue Int -> Int -> Int -> Int with { Async, Mut }
+fn produceQueueLoop q i n =
+  if i >= n then 0
+  else
+    let _ = @queue.offer q ((i * 29 + 11) % 1000003)
+    produceQueueLoop q (i + 1) n
+
+fn benchStage3 : Unit -> Int with { Async, Clock, Mut }
+fn benchStage3 () =
+  let q : Queue Int = @queue.bounded 64
+  let (_, consRes) =
+    @fiber.zip
+      (\() -> produceQueueLoop q 0 10000)
+      (\() ->
+        let pull =
+          @stream.fromBuiltinQueue q
+            |> @stream.takePull 10000
+            |> @stream.mapPull (\x -> (x * 13 + 7) % 1000003)
+        match @stream.runFoldPull (\acc x -> (acc * 131 + x + 17) % 1000000000039) 0 pull with
+          | Ok h -> h
+          | Err _ -> 0)
+  consRes
+
+pub fn main : Unit -> Unit ! Never with { Io, Async, Clock, Mut }
+pub fn main () =
+  let c1a = benchStage1a ()
+  let c1b = benchStage1b ()
+  let c2 = benchStage2 ()
+  let c3 = benchStage3 ()
+  let total = (((c1a * 131 + c1b) % 1000000000039 * 131 + c2) % 1000000000039 * 131 + c3) % 1000000000039
+  @io.println ("stream_pipeline=" ++ @int.toString total)

@@ -1,15 +1,291 @@
--- Suite E: SVG escaping/safety check and CanvasOp wire encode/decode
+-- Practical stdlib parity benchmark for std/ui (SVG escape/sanitize, CanvasOp TCNV v1
+-- wire codec, damage), std/ui_canvas (geometry flattening/hit-testing, pure PNG codec/resize),
+-- and std/ui_media (pure tree layout SVG render, dirty-rect Porter-Duff VideoScene).
 
-fn escapeLoop : String -> Int -> Int -> Int
-fn escapeLoop raw n acc =
+fn roundToInt : F64 -> Int
+fn roundToInt x = @float.toInt (@float.round x)
+
+fn countSubstr : String -> String -> Int -> Int -> Int
+fn countSubstr hay needle pos acc =
+  let n = @str.len hay
+  let m = @str.len needle
+  if m == 0 || pos + m > n then acc
+  else
+    let sub = @str.sliceClamped hay pos (pos + m)
+    if sub == needle then countSubstr hay needle (pos + m) (acc + 1)
+    else countSubstr hay needle (pos + 1) acc
+
+-- ---- Phase 1: std/ui SVG escape/sanitize + std/ui_media.renderNodeToSvg ----
+
+fn buildUiTree : Unit -> @ui.UiNode
+fn buildUiTree () =
+  let cardBg = @ui.rgba 241 245 249 255
+  let accentBg = @ui.rgba 37 99 235 255
+  let borderC = @ui.rgba 148 163 184 255
+  let fgDark = @ui.rgba 15 23 42 255
+  let cardSt =
+    @ui.defaultStyle ()
+      |> @ui.withPadding (@ui.insetsAll 8)
+      |> @ui.withBg cardBg
+      |> @ui.withBorder borderC 1
+      |> @ui.withRadius 4
+      |> @ui.withFg fgDark
+  let badgeSt =
+    @ui.defaultStyle ()
+      |> @ui.withWidthPx 80
+      |> @ui.withHeightPx 24
+      |> @ui.withBg accentBg
+      |> @ui.withFg fgDark
+  let row1 =
+    @ui.row [
+      @ui.nodeWithStyle cardSt (@ui.box [@ui.text "Alpha & Beta"]),
+      @ui.nodeWithStyle cardSt (@ui.box [@ui.text "Gamma <Delta>"]),
+      @ui.nodeWithStyle badgeSt (@ui.text "OK")
+    ]
+  let row2 =
+    @ui.row [
+      @ui.nodeWithStyle cardSt (@ui.box [@ui.text "Metric 01"]),
+      @ui.nodeWithStyle cardSt (@ui.box [@ui.text "Metric 02"]),
+      @ui.nodeWithStyle cardSt (@ui.box [@ui.text "Metric 03"])
+    ]
+  let row3 =
+    @ui.row [
+      @ui.nodeWithStyle cardSt (@ui.box [@ui.text "Slot A"]),
+      @ui.nodeWithStyle cardSt (@ui.box [@ui.text "Slot B"]),
+      @ui.nodeWithStyle badgeSt (@ui.text "RUN")
+    ]
+  let rootSt =
+    @ui.defaultStyle ()
+      |> @ui.withPadding (@ui.insetsAll 12)
+      |> @ui.withGap 8 8
+      |> @ui.withBg (@ui.rgba 255 255 255 255)
+  @ui.nodeWithStyle rootSt (@ui.column [row1, row2, row3])
+
+fn sanitizeLoop : String -> String -> String -> Int -> Int -> Int
+fn sanitizeLoop escInput safeSvg badSvg n acc =
   if n <= 0 then acc
   else
-    let esc = @ui.escapeSvgXml raw
-    let ok = if @ui.isSafeSvgLocalRef "#grad1" then 1 else 0
-    escapeLoop raw (n - 1) ((acc * 131 + @str.len esc + ok) % 1000000000039)
+    let esc = @ui.escapeSvgXml escInput
+    let safeRef = if @ui.isSafeSvgLocalRef "#grad_1" then 1 else 0
+    let badRef = if @ui.isSafeSvgLocalRef "javascript:alert(1)" then 1 else 0
+    let rejectedBad =
+      match @ui.sanitizeSvg badSvg with
+        | Err _ -> 1
+        | Ok _ -> 0
+    let sanDigest =
+      match @ui.sanitizeSvg safeSvg with
+        | Ok out ->
+          let noScript = if @str.contains out "<script" then 0 else 1
+          let noClick = if @str.contains out "onclick" then 0 else 1
+          let rectCnt = countSubstr out "<rect" 0 0
+          let stopCnt = countSubstr out "<stop" 0 0
+          let textOk = if @str.contains out "alpha &amp; beta" then 1 else 0
+          rejectedBad * 10007 + noScript * 1009 + noClick * 131 + rectCnt * 37 + stopCnt * 17 + textOk
+        | Err _ -> 0
+    sanitizeLoop escInput safeSvg badSvg (n - 1) ((acc * 131 + @str.len esc + safeRef * 3 + badRef + sanDigest) % 1000000000039)
 
-pub fn main : Unit -> Unit ! Never with { Io }
+fn renderSvgLoop : @ui.UiNode -> Int -> Int -> Int with { Mut }
+fn renderSvgLoop tree n acc =
+  if n <= 0 then acc
+  else
+    let svg = @ui_media.renderNodeToSvg tree 640 480
+    let rects = countSubstr svg "<rect" 0 0
+    let texts = countSubstr svg "<text" 0 0
+    let hasAmp = if @str.contains svg "Alpha &amp; Beta" then 1 else 0
+    let hasLt = if @str.contains svg "Gamma &lt;Delta&gt;" then 1 else 0
+    let d = rects * 1009 + texts * 131 + hasAmp * 17 + hasLt
+    renderSvgLoop tree (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn benchPhase1 : Unit -> Int with { Mut }
+fn benchPhase1 () =
+  let escInput = "<svg viewBox=\"0 0 100 100\"><text>alpha & beta <gamma></text></svg>"
+  let safeSvg = "<svg viewBox=\"0 0 200 120\"><defs><linearGradient id=\"grad_1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#2563eb\"/><stop offset=\"1\" stop-color=\"#0ea5e9\"/></linearGradient></defs><g><rect x=\"10\" y=\"10\" width=\"80\" height=\"40\" fill=\"url(#grad_1)\"/><circle cx=\"140\" cy=\"40\" r=\"20\" fill=\"#22c55e\"/><path d=\"M10 80 L190 80\" stroke=\"#0f172a\"/><text x=\"20\" y=\"35\">alpha &amp; beta</text></g></svg>"
+  let badSvg = "<svg viewBox=\"0 0 200 120\" onclick=\"bad()\"><g><rect x=\"10\" y=\"10\" width=\"80\" height=\"40\"/></g><script>bad()</script></svg>"
+  let c1a = sanitizeLoop escInput safeSvg badSvg 2000 0
+  let tree = buildUiTree ()
+  let c1b = renderSvgLoop tree 200 0
+  (c1a * 131 + c1b) % 1000000000039
+
+-- ---- Phase 2: CanvasOp TCNV v1 wire codec + damage + ui_canvas geometry ----
+
+fn buildOps : F64 -> Array @ui.CanvasOp
+fn buildOps shiftX =
+  let gStops = [
+    @ui.GradientStop { offset = @ui.numInt 0, color = @ui.rgba 37 99 235 255 },
+    @ui.GradientStop { offset = @ui.numInt 1, color = @ui.rgba 14 165 233 255 }
+  ]
+  [
+    @ui.canvasSave,
+    @ui.canvasTranslate (@ui.numLit shiftX) (@ui.numLit 4.0),
+    @ui.canvasFillColor (@ui.rgba 241 245 249 255),
+    @ui.canvasStrokeColor (@ui.rgba 15 23 42 255),
+    @ui.canvasLineWidth (@ui.numLit 2.0),
+    @ui.canvasBeginPath,
+    @ui.canvasMoveTo (@ui.numLit 10.0) (@ui.numLit 10.0),
+    @ui.canvasLineTo (@ui.numLit 110.0) (@ui.numLit 10.0),
+    @ui.canvasQuadraticCurveTo (@ui.numLit 150.0) (@ui.numLit 50.0) (@ui.numLit 110.0) (@ui.numLit 90.0),
+    @ui.canvasBezierCurveTo (@ui.numLit 80.0) (@ui.numLit 120.0) (@ui.numLit 40.0) (@ui.numLit 120.0) (@ui.numLit 10.0) (@ui.numLit 90.0),
+    @ui.canvasClosePath,
+    @ui.canvasFill,
+    @ui.canvasStroke,
+    @ui.canvasFillLinearGradient (@ui.numLit 0.0) (@ui.numLit 0.0) (@ui.numLit 120.0) (@ui.numLit 120.0) gStops,
+    @ui.canvasBeginPath,
+    @ui.canvasArc (@ui.numLit 200.0) (@ui.numLit 80.0) (@ui.numLit 35.0) (@ui.numLit 0.0) (@ui.numLit 6.28) false,
+    @ui.canvasFill,
+    @ui.canvasBeginPath,
+    @ui.canvasRoundRect (@ui.numLit 20.0) (@ui.numLit 140.0) (@ui.numLit 180.0) (@ui.numLit 60.0) (@ui.numLit 8.0),
+    @ui.canvasFill,
+    @ui.canvasStroke,
+    @ui.canvasFillRect (@ui.numLit 240.0) (@ui.numLit 40.0) (@ui.numLit 80.0) (@ui.numLit 50.0),
+    @ui.canvasStrokeRect (@ui.numLit 240.0) (@ui.numLit 110.0) (@ui.numLit 80.0) (@ui.numLit 50.0),
+    @ui.canvasFont "sans-serif" (@ui.numLit 14.0) 600,
+    @ui.canvasFillText "tsukuyomi canvas" (@ui.numLit 24.0) (@ui.numLit 175.0),
+    @ui.canvasFillRect (@ui.numLit 340.0) (@ui.numLit 20.0) (@ui.numLit 40.0) (@ui.numLit 40.0),
+    @ui.canvasStrokeRect (@ui.numLit 340.0) (@ui.numLit 70.0) (@ui.numLit 40.0) (@ui.numLit 40.0),
+    @ui.canvasFillColor (@ui.rgba 34 197 94 255),
+    @ui.canvasFillRect (@ui.numLit 340.0) (@ui.numLit 120.0) (@ui.numLit 40.0) (@ui.numLit 40.0),
+    @ui.canvasFillColor (@ui.rgba 239 68 68 255),
+    @ui.canvasFillRect (@ui.numLit 340.0) (@ui.numLit 170.0) (@ui.numLit 40.0) (@ui.numLit 40.0),
+    @ui.canvasLineWidth (@ui.numLit 1.5),
+    @ui.canvasStrokeRect (@ui.numLit 10.0) (@ui.numLit 10.0) (@ui.numLit 380.0) (@ui.numLit 220.0),
+    @ui.canvasFillText "ok" (@ui.numLit 350.0) (@ui.numLit 195.0),
+    @ui.canvasClearShadow,
+    @ui.canvasRestore
+  ]
+
+fn wireLoop : Array @ui.CanvasOp -> Array @ui.CanvasOp -> Int -> Int -> Int
+fn wireLoop opsA opsB n acc =
+  if n <= 0 then acc
+  else
+    let bytes = @ui.encodeCanvasOps opsA
+    let decLen =
+      match @ui.decodeCanvasOps bytes with
+        | Ok ops -> @array.len ops
+        | Err _ -> -1
+    let dmg = @ui.computeCanvasDamage opsA (@array.empty ()) opsB (@array.empty ())
+    let dmgFlag =
+      match dmg.union with
+        | Some _ -> 1
+        | None -> if dmg.fullRedraw then 1 else 0
+    let d = (@array.len bytes * 1009 + decLen * 131 + dmgFlag * 17) % 1000000000039
+    wireLoop opsA opsB (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn buildGeometrySubpaths : Unit -> Array @ui_canvas.Subpath with { Mut }
+fn buildGeometrySubpaths () =
+  let out = @mutableArray.new ()
+  let p1 = @mutableArray.new ()
+  let _ = @ui_canvas.flattenCubicLoop 10.0 10.0 80.0 5.0 120.0 95.0 180.0 90.0 0 16 p1
+  let _ = @ui_canvas.flattenQuadLoop 180.0 90.0 120.0 150.0 10.0 100.0 1 12 p1
+  let _ = @ui_canvas.flushSubpath p1 true out
+  let p2 = @mutableArray.new ()
+  let _ = @ui_canvas.flattenArcLoop 90.0 80.0 30.0 0.0 @ui_canvas.twoPi 0 16 p2
+  let _ = @ui_canvas.flushSubpath p2 true out
+  let p3 = @mutableArray.new ()
+  let _ = @ui_canvas.appendRoundRectPts p3 40.0 40.0 100.0 80.0 12.0
+  let _ = @ui_canvas.flushSubpath p3 true out
+  @mutableArray.toArray out
+
+fn queryGridLoop : Array @ui_canvas.Subpath -> Int -> Int -> Int -> Int -> (Int, Int, Int)
+fn queryGridLoop sps idx nz eo st =
+  if idx >= 100 then (nz, eo, st)
+  else
+    let gx = @float.fromInt (idx % 10) * 20.0 + 5.0
+    let gy = @float.fromInt (idx / 10) * 16.0 + 5.0
+    let a = if @ui_canvas.subpathsContainPoint sps false gx gy then 1 else 0
+    let b = if @ui_canvas.subpathsContainPoint sps true gx gy then 1 else 0
+    let c = if @ui_canvas.subpathsStrokePoint sps 8.0 gx gy then 1 else 0
+    queryGridLoop sps (idx + 1) (nz + a) (eo + b) (st + c)
+
+fn geomLoop : Int -> Int -> Int with { Mut }
+fn geomLoop n acc =
+  if n <= 0 then acc
+  else
+    let sps = buildGeometrySubpaths ()
+    let (nz, eo, st) = queryGridLoop sps 0 0 0 0
+    let bSum =
+      match @ui_canvas.boundsOfSubpaths sps 1.0 0.0 0.0 1.0 0.0 0.0 with
+        | Some t ->
+          let (bx, by, bw, bh) = t
+          roundToInt bx + roundToInt by + roundToInt bw + roundToInt bh
+        | None -> 0
+    let d = (nz * 1009 + eo * 131 + st * 17 + bSum) % 1000000000039
+    geomLoop (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn benchPhase2 : Unit -> Int with { Mut }
+fn benchPhase2 () =
+  let opsA = buildOps 0.0
+  let opsB = buildOps 12.0
+  let c2a = wireLoop opsA opsB 1000 0
+  let c2b = geomLoop 200 0
+  (c2a * 131 + c2b) % 1000000000039
+
+-- ---- Phase 3: Pure PNG codec/resize + dirty-rect VideoScene ----
+
+fn sumArrayMod : Array Int -> Int -> Int -> Int -> Int
+fn sumArrayMod xs i n acc =
+  if i < 0 || i >= n || i >= @array.len xs then acc
+  else sumArrayMod xs (i + 1) n ((acc + @array.at xs i) % 1000000000039)
+
+fn pngLoop : Int -> Int -> Int
+fn pngLoop n acc =
+  if n <= 0 then acc
+  else
+    let rgba = @ui_canvas.makeSolidRgbaBuffer 32 32 64 128 192 255
+    let resized = @ui_canvas.resizeRgbaNearest rgba 32 32 48 48
+    let pngBytes = @ui_canvas.encodeRgbaToPngPure 48 48 resized
+    let valid = if @ui_canvas.isValidPngBytes pngBytes then 1 else 0
+    let (dw, dh) =
+      match @ui_canvas.decodePngDimensionsPure pngBytes with
+        | Some dims -> dims
+        | None -> (0, 0)
+    let pxSum = sumArrayMod resized 0 (@array.len resized) 0
+    let d = (valid * 1009 + dw * 131 + dh * 17 + pxSum) % 1000000000039
+    pngLoop (n - 1) ((acc * 131 + d) % 1000000000039)
+
+fn buildVideoSlotsLoop : Int -> Int -> Int -> MutableArray @ui_media.VideoRectSlot -> Unit with { Mut }
+fn buildVideoSlotsLoop frame i count out =
+  if i >= count then ()
+  else
+    let sx = (i * 7 + frame * (i % 3 + 1)) % 52
+    let sy = (i * 5 + frame * (i % 2 + 1)) % 36
+    let sw = 10 + (i % 5) * 2
+    let sh = 8 + (i % 4) * 2
+    let r = (i * 37 + 40) % 256
+    let g = (i * 53 + 80) % 256
+    let b = (i * 71 + 120) % 256
+    let a = if i % 2 == 0 then 255 else 160
+    let packed = @ui.packRgba (@ui.rgba r g b a)
+    let _ = @mutableArray.push out (@ui_media.VideoRectSlot { id = i, x = sx, y = sy, w = sw, h = sh, rgba = packed })
+    buildVideoSlotsLoop frame (i + 1) count out
+
+fn slotsForFrame : Int -> Array @ui_media.VideoRectSlot
+fn slotsForFrame frame =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity 12
+    let _ = buildVideoSlotsLoop frame 0 12 out
+    @mutableArray.toArray out)
+
+fn stepVideoLoop : @ui_media.VideoScene -> Int -> Int -> Int -> Int with { Mut }
+fn stepVideoLoop scene frame total acc =
+  if frame >= total then acc
+  else
+    let res = @ui_media.stepVideoFrame scene frame
+    let step = (res.dirtySlots * 1009 + res.dirtyPixels * 17 + res.checksum % 1000000000039) % 1000000000039
+    stepVideoLoop scene (frame + 1) total ((acc * 131 + step) % 1000000000039)
+
+fn benchPhase3 : Unit -> Int with { Mut }
+fn benchPhase3 () =
+  let c3a = pngLoop 40 0
+  let bg = @ui.packRgba (@ui.rgba 15 23 42 255)
+  let c3b =
+    @ui_media.withVideoScene 64 48 bg slotsForFrame (\scene ->
+      stepVideoLoop scene 0 30 0)
+  (c3a * 131 + c3b) % 1000000000039
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
 pub fn main () =
-  let raw = "<svg viewBox=\"0 0 100 100\"><text>alpha & beta <gamma></text></svg>"
-  let total = escapeLoop raw 50000 0
+  let c1 = benchPhase1 ()
+  let c2 = benchPhase2 ()
+  let c3 = benchPhase3 ()
+  let total = ((c1 * 131 + c2) % 1000000000039 * 131 + c3) % 1000000000039
   @io.println ("media_svg_canvas=" ++ @int.toString total)

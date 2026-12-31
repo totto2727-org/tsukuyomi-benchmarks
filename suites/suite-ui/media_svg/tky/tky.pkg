@@ -1,4 +1,7 @@
 is_main true
 import {
+  "std/float"
   "std/ui"
+  "std/ui_canvas"
+  "std/ui_media"
 }
