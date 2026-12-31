@@ -138,6 +138,7 @@ fn mkSampleReport () =
     mkChartWk "suite-std" "collections_core" "rust-native" 3.24 (mkNatSize 458896 359328),
     mkChartWk "suite-parallel" "work_stealing_scale" "tky-native" 3.58 None,
     mkChartWk "suite-parallel" "work_stealing_scale" "rust-native" 2.68 None,
+    mkChartWk "suite-parallel" "jsonrpc_rpc_dispatch" "tky-wasm-cm" 4.20 (mkWasmSize 92000 32000 28000),
     mkChartWk "suite-ui" "pokedex_ui" "tky-native" 55.49 (mkNatSize 1975072 1975056),
     mkChartWk "suite-ui" "pokedex_ui" "nsh-native" 169.02 (mkNatSize 23302816 18216672)
   ]
@@ -269,6 +270,14 @@ test "buildChartsFromReport emits all 7 valid SVG charts with 0 RC leaks" =
     | Some c ->
       @test.assertTrue (@str.contains c.svg "4.10x")
       @test.assertTrue (@str.contains c.svg "55.49 ms (0.33x NSH)")
+    | None -> @test.assertTrue false
+  match findChartByName charts "wasm-runtime.svg" with
+    | Some c ->
+      @test.assertTrue (@str.contains c.svg "suite-parallel · jsonrpc_rpc_dispatch")
+    | None -> @test.assertTrue false
+  match findChartByName charts "wasm-size.svg" with
+    | Some c ->
+      @test.assertTrue (@str.contains c.svg "suite-parallel · jsonrpc_rpc_dispatch")
     | None -> @test.assertTrue false
   let md = @report.renderSingleRunReport rep (@array.empty ())
   @test.assertTrue (@str.contains md "## Charts")

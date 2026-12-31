@@ -105,12 +105,19 @@ pub fn parseLiveAllocations stdout stderr =
   let combined = stdout ++ "\n" ++ stderr
   let key = "live_allocations"
   let idx = findSubstr combined key 0
-  if idx < 0 then
-    None
-  else
+  if idx >= 0 then
     let after = skipSpacesAndEq combined (idx + @str.len key) (@str.len combined)
     let digits = readDigitsAt combined after (@str.len combined)
     if @str.len digits == 0 then None else @str.parseInt digits
+  else
+    let llvmKey = "PERCEUS RC LEAK DETECTED:"
+    let lIdx = findSubstr combined llvmKey 0
+    if lIdx < 0 then
+      None
+    else
+      let after = skipSpacesAndEq combined (lIdx + @str.len llvmKey) (@str.len combined)
+      let digits = readDigitsAt combined after (@str.len combined)
+      if @str.len digits == 0 then None else @str.parseInt digits
 
 pub fn countRcLeakStderrHits : String -> Int
 pub fn countRcLeakStderrHits stderr =

@@ -7,6 +7,13 @@ pub(all) record TriageInput {
   audits : Array (String, @model.FairnessAudit)
 }
 
+pub fn fairnessParityPolicyForSuite : String -> String
+pub fn fairnessParityPolicyForSuite suite =
+  if suite == "suite-core" || suite == "suite-mono" then
+    "algorithm_equivalence"
+  else
+    "idiomatic_stdlib_parity"
+
 pub fn defaultPendingAudit : Unit -> @model.FairnessAudit
 pub fn defaultPendingAudit () =
   @model.FairnessAudit {
@@ -16,6 +23,23 @@ pub fn defaultPendingAudit () =
     buildOptStripFlags = "pending",
     auditStatus = "pending",
     auditNote = "Awaiting 4-axis competitor fairness reverse-audit."
+  }
+
+pub fn defaultPendingAuditForSuite : String -> @model.FairnessAudit
+pub fn defaultPendingAuditForSuite suite =
+  let policy = fairnessParityPolicyForSuite suite
+  let note =
+    if policy == "algorithm_equivalence" then
+      "Awaiting 4-axis competitor fairness reverse-audit (strict algorithm_equivalence)."
+    else
+      "Awaiting 4-axis competitor fairness reverse-audit (practical idiomatic_stdlib_parity / semantic_equivalence)."
+  @model.FairnessAudit {
+    implAllocCopy = "pending",
+    apiBuffering = "pending",
+    algorithmEquivalence = "pending",
+    buildOptStripFlags = "pending",
+    auditStatus = "pending",
+    auditNote = note
   }
 
 pub fn lookupAudit : Array (String, @model.FairnessAudit) -> String -> Option @model.FairnessAudit
@@ -46,7 +70,7 @@ fn makeWinItem tky comp category ratio audits =
   let audit =
     match lookupAudit audits key with
       | Some a -> a
-      | None -> defaultPendingAudit ()
+      | None -> defaultPendingAuditForSuite tky.suite
   let rStr = formatJsNum ratio
   let reason =
     if ratio <= 0.5 then

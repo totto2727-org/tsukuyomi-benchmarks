@@ -45,18 +45,88 @@ fn isInvalidNa e =
   not (@model.isValidTargetKind e.target) ||
   @str.len (@str.trim e.reason) == 0
 
-test "manifest covers all 6 suites with 39 workloads and zero stubs" =
+fn findCatalogEntry : Array @model.WorkloadCatalogEntry -> String -> String -> Option @model.WorkloadCatalogEntry
+fn findCatalogEntry xs suite workload =
+  findCatalogLoop xs suite workload 0 (@array.len xs)
+
+fn findCatalogLoop : Array @model.WorkloadCatalogEntry -> String -> String -> Int -> Int -> Option @model.WorkloadCatalogEntry
+fn findCatalogLoop xs suite workload i n =
+  if i < 0 || i >= n || i >= @array.len xs then None
+  else
+    let e = @array.at xs i
+    if e.suite == suite && e.workload == workload then Some e
+    else findCatalogLoop xs suite workload (i + 1) n
+
+fn hasNaTarget : Array @model.NaEntry -> String -> Bool
+fn hasNaTarget xs target = hasNaTargetLoop xs target 0 (@array.len xs)
+
+fn hasNaTargetLoop : Array @model.NaEntry -> String -> Int -> Int -> Bool
+fn hasNaTargetLoop xs target i n =
+  if i < 0 || i >= n || i >= @array.len xs then false
+  else if (@array.at xs i).target == target then true
+  else hasNaTargetLoop xs target (i + 1) n
+
+test "manifest covers all 6 suites with 50 workloads and zero stubs" =
   let manifest = @model.buildSuiteManifest ()
   let _ = @test.assertEq manifest.schemaVersion "2.0.0"
   let _ = @test.assertEq manifest.cliLayout "hierarchical-24"
   let _ = @test.assertEq manifest.remainingStubs 0
-  let _ = @test.assertEq (@array.len manifest.workloads) 39
+  let _ = @test.assertEq (@array.len manifest.workloads) 50
   let suites = @model.dedupeSortedStrings (@array.map entrySuite manifest.workloads)
   let _ = @test.assertEq suites (@model.allSuites ())
   let _ = @test.assertTrue (@model.isTightComputeWorkload "suite-core" "w1_pure_cpu")
   let _ = @test.assertEq (@model.isTightComputeWorkload "suite-core" "w4_effect_handlers") false
   let _ = @test.assertTrue (@model.isTightComputeWorkload "suite-mono" "mono_aos_struct_scan")
-  @test.assertTrue (@model.isTightComputeWorkload "suite-ui" "pokedex_filter")
+  let _ = @test.assertTrue (@model.isTightComputeWorkload "suite-ui" "pokedex_filter")
+  let _ =
+    match findCatalogEntry manifest.workloads "suite-mono" "mono_generic_container_sort" with
+      | None -> @test.assertTrue true
+      | Some _ -> @test.fail "mono_generic_container_sort must be removed"
+  let newPairs = [
+    ("suite-std", "std_sort"),
+    ("suite-std", "graph_algo"),
+    ("suite-std", "math_stats_spatial"),
+    ("suite-std", "cred_i18n_obs"),
+    ("suite-std", "parser_highlight"),
+    ("suite-std", "binary_codecs"),
+    ("suite-std", "sql_sqlite"),
+    ("suite-parallel", "concurrent_sync_pool"),
+    ("suite-parallel", "stream_pipeline"),
+    ("suite-parallel", "jsonrpc_rpc_dispatch"),
+    ("suite-parallel", "http_router_event_loop"),
+    ("suite-ui", "ui_markup_base_core")
+  ]
+  let _ = assertCatalogPairsPresent manifest.workloads newPairs 0 (@array.len newPairs)
+  match findCatalogEntry manifest.workloads "suite-parallel" "rpc_pubsub" with
+    | None -> @test.fail "missing rpc_pubsub"
+    | Some e ->
+      let _ = @test.assertEq (@model.strArrayContains e.targets "blood-native") false
+      @test.assertTrue (hasNaTarget e.na "blood-native")
+
+fn assertCatalogPairsPresent : Array @model.WorkloadCatalogEntry -> Array (String, String) -> Int -> Int -> Unit with { Test }
+fn assertCatalogPairsPresent ws pairs i n =
+  if i < 0 || i >= n || i >= @array.len pairs then ()
+  else
+    let (s, w) = @array.at pairs i
+    let _ =
+      match findCatalogEntry ws s w with
+        | Some _ -> ()
+        | None -> @test.fail ("missing catalog entry " ++ s ++ "/" ++ w)
+    assertCatalogPairsPresent ws pairs (i + 1) n
+
+test "decodeFairnessAuditValue accepts algorithm_equivalence, idiomatic_stdlib_parity, and semantic_equivalence" =
+  let a1 = "{\"impl_alloc_copy\":\"ok\",\"api_buffering\":\"ok\",\"algorithm_equivalence\":\"eq\",\"build_opt_strip_flags\":\"ok\",\"audit_status\":\"verified_fair\",\"audit_note\":\"n1\"}"
+  let a2 = "{\"impl_alloc_copy\":\"ok\",\"api_buffering\":\"ok\",\"idiomatic_stdlib_parity\":\"stdlib\",\"build_opt_strip_flags\":\"ok\",\"audit_status\":\"verified_fair\",\"audit_note\":\"n2\"}"
+  let a3 = "{\"impl_alloc_copy\":\"ok\",\"api_buffering\":\"ok\",\"semantic_equivalence\":\"sem\",\"build_opt_strip_flags\":\"ok\",\"audit_status\":\"verified_fair\",\"audit_note\":\"n3\"}"
+  match (@json.parse a1, @json.parse a2, @json.parse a3) with
+    | (Ok v1, Ok v2, Ok v3) ->
+      match (@model.decodeFairnessAuditValue v1, @model.decodeFairnessAuditValue v2, @model.decodeFairnessAuditValue v3) with
+        | (Ok d1, Ok d2, Ok d3) ->
+          let _ = @test.assertEq d1.algorithmEquivalence "eq"
+          let _ = @test.assertEq d2.algorithmEquivalence "stdlib"
+          @test.assertEq d3.algorithmEquivalence "sem"
+        | _ -> @test.fail "failed to decode fairness audit"
+    | _ -> @test.fail "failed to parse test JSON"
 
 test "manifest N/A entries all carry non-empty reasons and valid ids" =
   let nas = @model.allManifestNaEntries ()

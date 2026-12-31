@@ -339,7 +339,6 @@ pub fn runSuiteMono opts =
   let items = [
     CoreMonoItem { wid = "mono_aos_struct_scan", arg = "aos", moonExport = "run_aos", bloodEntry = "suite_mono_blood.aos.main" },
     CoreMonoItem { wid = "mono_narrow_array_i8_f32", arg = "narrow", moonExport = "run_narrow", bloodEntry = "suite_mono_blood.narrow.main" },
-    CoreMonoItem { wid = "mono_generic_hof_pipeline", arg = "hof", moonExport = "run_hof", bloodEntry = "suite_mono_blood.hof.main" },
-    CoreMonoItem { wid = "mono_generic_container_sort", arg = "sort", moonExport = "run_sort", bloodEntry = "suite_mono_blood.sort.main" }
+    CoreMonoItem { wid = "mono_generic_hof_pipeline", arg = "hof", moonExport = "run_hof", bloodEntry = "suite_mono_blood.hof.main" }
   ]
   runMultiArgSuite opts "suite-mono" "suite-mono" "suite-mono-rust" "suite_mono_blood.main" items (@array.empty ())

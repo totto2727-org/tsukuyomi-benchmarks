@@ -325,10 +325,17 @@ fn decodeNaEntry v =
 
 pub fn decodeFairnessAuditValue : @json.JsonValue -> Result FairnessAudit String
 pub fn decodeFairnessAuditValue v =
+  let algRes =
+    match getStr v "algorithm_equivalence" "fairness_audit" with
+      | Ok s -> Ok s
+      | Err _ ->
+        match getStr v "idiomatic_stdlib_parity" "fairness_audit" with
+          | Ok s -> Ok s
+          | Err _ -> getStr v "semantic_equivalence" "fairness_audit"
   match (
     getStr v "impl_alloc_copy" "fairness_audit",
     getStr v "api_buffering" "fairness_audit",
-    getStr v "algorithm_equivalence" "fairness_audit",
+    algRes,
     getStr v "build_opt_strip_flags" "fairness_audit",
     getStr v "audit_status" "fairness_audit",
     getStr v "audit_note" "fairness_audit"

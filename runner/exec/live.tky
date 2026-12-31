@@ -136,11 +136,11 @@ fn recordRssAt rssBuf idx val =
       ()
     else ()
 
-fn optIntToSomeZero : Option Int -> Option Int
-fn optIntToSomeZero opt =
+fn optIntToLeakCount : Option Int -> Int -> Option Int
+fn optIntToLeakCount opt hits =
   match opt with
     | Some v -> Some v
-    | None -> Some 0
+    | None -> if hits > 0 then Some hits else Some 0
 
 fn participantId : AbbaParticipant -> String
 fn participantId p = p.id
@@ -152,7 +152,7 @@ fn recordLeakAt liveBuf hitsBuf idx stdout stderr =
   let _ =
     if idx >= 0 && idx < @mutableArray.len liveBuf then
       let prev = @mutableArray.at liveBuf idx
-      let next = maxOptInt prev (optIntToSomeZero liveOpt)
+      let next = maxOptInt prev (optIntToLeakCount liveOpt hits)
       if idx >= 0 && idx < @mutableArray.len liveBuf then
         let _ = @mutableArray.setAt liveBuf idx next
         ()

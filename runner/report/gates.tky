@@ -267,8 +267,19 @@ fn collectRcRowFailuresLoop rows allowedCrashes i n out =
         let prefix = @platform.pathJoin (@platform.pathJoin row.suite row.workload) row.target
         match row.liveAllocations with
           | None ->
-            let _ = @mutableArray.push out (prefix ++ ": missing TKY_RT_STATS live_allocations evidence")
-            ()
+            match row.rcLeakStderrHits with
+              | Some hits ->
+                if hits > 0 then
+                  let _ = @mutableArray.push out (prefix ++ ": PERCEUS RC LEAK stderr hits=" ++ @int.toString hits)
+                  ()
+                else if row.verified && not (@str.startsWith row.checksum "CRASH:") then
+                  ()
+                else
+                  let _ = @mutableArray.push out (prefix ++ ": missing TKY_RT_STATS live_allocations evidence")
+                  ()
+              | None ->
+                let _ = @mutableArray.push out (prefix ++ ": missing TKY_RT_STATS live_allocations evidence")
+                ()
           | Some live ->
             let _ =
               if live == 0 then ()

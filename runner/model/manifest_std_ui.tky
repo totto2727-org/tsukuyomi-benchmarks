@@ -18,11 +18,11 @@ fn noStdlibRegexReason () =
 
 fn noStdlibSerdeReason : Unit -> String
 fn noStdlibSerdeReason () =
-  "No complete built-in stdlib TOML and XML parser without third-party packages"
+  "No complete built-in stdlib YAML, TOML, XML, CSV, and schema validation without third-party packages"
 
 fn cryptoCompressReason : Unit -> String
 fn cryptoCompressReason () =
-  "Workload hashes native flate2/aws-lc-rs compressed byte length; Node zlib.gzipSync yields gzLen=327 (219570833116 != 899434236512)"
+  "No built-in crypto, compression, and TAR/ZIP archive stdlib without third-party packages"
 
 fn coreAllTargets : Unit -> Array String
 fn coreAllTargets () =
@@ -49,6 +49,13 @@ pub fn stdAndUiWorkloads () =
   [
     WorkloadCatalogEntry {
       suite = "suite-std",
+      workload = "std_sort",
+      tightCompute = true,
+      targets = coreAllTargets (),
+      na = @array.empty ()
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
       workload = "collections_core",
       tightCompute = true,
       targets = coreAllTargets (),
@@ -60,6 +67,66 @@ pub fn stdAndUiWorkloads () =
       tightCompute = true,
       targets = devNativeTargets (),
       na = [mkNa "suite-std" "collections_core__dev" "js-node" (devJsReason ())]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "graph_algo",
+      tightCompute = true,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native",
+        "moonbit-native",
+        "moonbit-wasm-gc",
+        "js-node"
+      ],
+      na = [
+        mkNa "suite-std" "graph_algo" "blood-native" "Blood 0.0.28 stdlib lacks graph, ordered tree map, and trie data structures",
+        mkNa "suite-std" "graph_algo" "blood-wasm" "Blood 0.0.28 stdlib lacks graph, ordered tree map, and trie data structures"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "math_stats_spatial",
+      tightCompute = true,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native",
+        "moonbit-native",
+        "moonbit-wasm-gc",
+        "js-node"
+      ],
+      na = [
+        mkNa "suite-std" "math_stats_spatial" "blood-native" "Blood 0.0.28 stdlib lacks spatial vector types, erfc, and non-parametric inference functions",
+        mkNa "suite-std" "math_stats_spatial" "blood-wasm" "Blood 0.0.28 stdlib lacks spatial vector types, erfc, and non-parametric inference functions"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "cred_i18n_obs",
+      tightCompute = false,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native",
+        "js-node"
+      ],
+      na = [
+        mkNa "suite-std" "cred_i18n_obs" "tky-wasm-cm" "std/crypto_backend/backend_wasm_cm.tky intentionally traps fail-closed on Ed25519 (op=6..8) and HMAC-SHA512 (op=4) to preserve the 17-import WASI 0.2 invariant",
+        mkNa "suite-std" "cred_i18n_obs" "moonbit-native" "MoonBit core lacks Ed25519/HMAC-SHA512/X.509 crypto, BCP 47/CLDR plural rules, Prometheus exposition, and W3C Trace Context stdlib",
+        mkNa "suite-std" "cred_i18n_obs" "moonbit-wasm-gc" "MoonBit core lacks Ed25519/HMAC-SHA512/X.509 crypto, BCP 47/CLDR plural rules, Prometheus exposition, and W3C Trace Context stdlib",
+        mkNa "suite-std" "cred_i18n_obs" "blood-native" "Blood 0.0.28 lacks equivalent crypto/JWT/X.509, i18n, metrics, and tracing stdlib packages",
+        mkNa "suite-std" "cred_i18n_obs" "blood-wasm" "Blood 0.0.28 lacks equivalent crypto/JWT/X.509, i18n, metrics, and tracing stdlib packages"
+      ]
     },
     WorkloadCatalogEntry {
       suite = "suite-std",
@@ -83,15 +150,58 @@ pub fn stdAndUiWorkloads () =
     },
     WorkloadCatalogEntry {
       suite = "suite-std",
+      workload = "parser_highlight",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native"],
+      na = [
+        mkNa "suite-std" "parser_highlight" "tky-wasm-jspi" "std/highlight Tree-sitter bridge is native-only without external web-tree-sitter or WIT host plug",
+        mkNa "suite-std" "parser_highlight" "tky-wasm-cm" "std/highlight Tree-sitter bridge is native-only without external web-tree-sitter or WIT host plug",
+        mkNa "suite-std" "parser_highlight" "rust-wasm32-wasip2" "Native-only parity with tky-native Tree-sitter bridge",
+        mkNa "suite-std" "parser_highlight" "go-native" "No combined parser combinator, GFM Markdown, and syntax-highlighting stdlib peer",
+        mkNa "suite-std" "parser_highlight" "js-node" "No combined parser combinator, GFM Markdown, and syntax-highlighting stdlib peer",
+        mkNa "suite-std" "parser_highlight" "moonbit-native" "No combined parser combinator, GFM Markdown, and syntax-highlighting stdlib peer",
+        mkNa "suite-std" "parser_highlight" "moonbit-wasm-gc" "No combined parser combinator, GFM Markdown, and syntax-highlighting stdlib peer",
+        mkNa "suite-std" "parser_highlight" "blood-native" "No combined parser combinator, GFM Markdown, and syntax-highlighting stdlib peer",
+        mkNa "suite-std" "parser_highlight" "blood-wasm" "No combined parser combinator, GFM Markdown, and syntax-highlighting stdlib peer"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
       workload = "serde_schema_formats",
       tightCompute = false,
-      targets = ["tky-native", "tky-wasm-jspi", "tky-wasm-cm", "rust-native", "rust-wasm32-wasip2"],
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native"
+      ],
       na = [
-        mkNa "suite-std" "serde_schema_formats" "go-native" (noStdlibSerdeReason ()),
         mkNa "suite-std" "serde_schema_formats" "moonbit-native" (noStdlibSerdeReason ()),
         mkNa "suite-std" "serde_schema_formats" "moonbit-wasm-gc" (noStdlibSerdeReason ()),
-        mkNa "suite-std" "serde_schema_formats" "blood-native" "JSON CLI covered via bjq; no built-in XML/TOML parsers in Blood 0.0.28 std",
+        mkNa "suite-std" "serde_schema_formats" "blood-native" "JSON CLI covered via bjq; no built-in YAML/TOML/XML/CSV parsers in Blood 0.0.28 std",
         mkNa "suite-std" "serde_schema_formats" "js-node" (noStdlibSerdeReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "binary_codecs",
+      tightCompute = false,
+      targets = [
+        "tky-native",
+        "tky-wasm-jspi",
+        "tky-wasm-cm",
+        "rust-native",
+        "rust-wasm32-wasip2",
+        "go-native"
+      ],
+      na = [
+        mkNa "suite-std" "binary_codecs" "js-node" "No built-in Protobuf v3 wire, varint, and XML/binary plist codecs without third-party packages",
+        mkNa "suite-std" "binary_codecs" "moonbit-native" "No built-in Protobuf v3 wire, varint, and XML/binary plist codecs without third-party packages",
+        mkNa "suite-std" "binary_codecs" "moonbit-wasm-gc" "No built-in Protobuf v3 wire, varint, and XML/binary plist codecs without third-party packages",
+        mkNa "suite-std" "binary_codecs" "blood-native" "No built-in Protobuf v3 wire, varint, and XML/binary plist codecs without third-party packages",
+        mkNa "suite-std" "binary_codecs" "blood-wasm" "No built-in Protobuf v3 wire, varint, and XML/binary plist codecs without third-party packages"
       ]
     },
     WorkloadCatalogEntry {
@@ -104,28 +214,45 @@ pub fn stdAndUiWorkloads () =
         "tky-wasm-cm",
         "rust-native",
         "rust-wasm32-wasip2",
-        "go-native",
-        "moonbit-native",
-        "moonbit-wasm-gc",
-        "js-node"
+        "go-native"
       ],
       na = [
-        mkNa "suite-std" "value_parsers" "blood-native" "No equivalent value parser suite in Blood 0.0.28 std",
-        mkNa "suite-std" "value_parsers" "blood-wasm" "No equivalent value parser suite in Blood 0.0.28 std"
+        mkNa "suite-std" "value_parsers" "js-node" "No built-in stdlib covering SemVer ranges, IPv4/IPv6 CIDR, MIME multipart, Vixie cron, prefixed UUIDv4, and BigDecimal arithmetic without third-party packages",
+        mkNa "suite-std" "value_parsers" "moonbit-native" "No built-in stdlib covering SemVer ranges, IPv4/IPv6 CIDR, MIME multipart, Vixie cron, prefixed UUIDv4, and BigDecimal arithmetic without third-party packages",
+        mkNa "suite-std" "value_parsers" "moonbit-wasm-gc" "No built-in stdlib covering SemVer ranges, IPv4/IPv6 CIDR, MIME multipart, Vixie cron, prefixed UUIDv4, and BigDecimal arithmetic without third-party packages",
+        mkNa "suite-std" "value_parsers" "blood-native" "No built-in stdlib covering SemVer ranges, IPv4/IPv6 CIDR, MIME multipart, Vixie cron, prefixed UUIDv4, and BigDecimal arithmetic without third-party packages",
+        mkNa "suite-std" "value_parsers" "blood-wasm" "No built-in stdlib covering SemVer ranges, IPv4/IPv6 CIDR, MIME multipart, Vixie cron, prefixed UUIDv4, and BigDecimal arithmetic without third-party packages"
       ]
     },
     WorkloadCatalogEntry {
       suite = "suite-std",
       workload = "crypto_compress",
       tightCompute = false,
-      targets = ["tky-native", "rust-native"],
+      targets = ["tky-native", "rust-native", "go-native"],
       na = [
-        mkNa "suite-std" "crypto_compress" "tky-wasm-cm" "aws-lc-rs bridge is native-only",
-        mkNa "suite-std" "crypto_compress" "go-native" (cryptoCompressReason ()),
+        mkNa "suite-std" "crypto_compress" "tky-wasm-cm" "std/crypto wasm-cm traps on SHA-512/HMAC-SHA512/Ed25519 and std/compress requires a WIT component plug",
+        mkNa "suite-std" "crypto_compress" "tky-wasm-jspi" "std/crypto wasm-jspi HKDF-Expand requires external @noble/hashes npm dependency",
+        mkNa "suite-std" "crypto_compress" "rust-wasm32-wasip2" "aws-lc-rs and native C zstd are native-only",
+        mkNa "suite-std" "crypto_compress" "js-node" "Node.js built-ins cover node:crypto and node:zlib but lack built-in TAR and ZIP archive codecs (std/archive) without third-party packages",
         mkNa "suite-std" "crypto_compress" "moonbit-native" (cryptoCompressReason ()),
         mkNa "suite-std" "crypto_compress" "moonbit-wasm-gc" (cryptoCompressReason ()),
         mkNa "suite-std" "crypto_compress" "blood-native" (cryptoCompressReason ()),
-        mkNa "suite-std" "crypto_compress" "js-node" (cryptoCompressReason ())
+        mkNa "suite-std" "crypto_compress" "blood-wasm" (cryptoCompressReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-std",
+      workload = "sql_sqlite",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native", "js-node"],
+      na = [
+        mkNa "suite-std" "sql_sqlite" "tky-wasm-jspi" "SQLite benchmark is native-only",
+        mkNa "suite-std" "sql_sqlite" "tky-wasm-cm" "SQLite benchmark is native-only",
+        mkNa "suite-std" "sql_sqlite" "rust-wasm32-wasip2" "SQLite benchmark is native-only",
+        mkNa "suite-std" "sql_sqlite" "moonbit-wasm-gc" "SQLite benchmark is native-only",
+        mkNa "suite-std" "sql_sqlite" "blood-wasm" "SQLite benchmark is native-only",
+        mkNa "suite-std" "sql_sqlite" "moonbit-native" "No built-in SQLite stdlib",
+        mkNa "suite-std" "sql_sqlite" "blood-native" "No built-in SQLite stdlib"
       ]
     },
     WorkloadCatalogEntry {
@@ -212,7 +339,7 @@ pub fn stdAndUiWorkloads () =
       suite = "suite-ui",
       workload = "heavy_ui_plot_editor_term",
       tightCompute = false,
-      targets = ["tky-native", "rust-native"],
+      targets = ["tky-native", "tky-wasm-cm", "rust-native"],
       na = [
         mkNa "suite-ui" "heavy_ui_plot_editor_term" "nsh-native" "NSH 0.6.0 lacks CanvasOp/diff/VT100 modules",
         mkNa "suite-ui" "heavy_ui_plot_editor_term" "go-native" (uiRestrictReason ()),
@@ -230,6 +357,18 @@ pub fn stdAndUiWorkloads () =
         mkNa "suite-ui" "media_svg_canvas" "go-native" (uiRestrictReason ()),
         mkNa "suite-ui" "media_svg_canvas" "moonbit-native" (uiRestrictReason ()),
         mkNa "suite-ui" "media_svg_canvas" "js-node" (uiRestrictReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-ui",
+      workload = "ui_markup_base_core",
+      tightCompute = false,
+      targets = ["tky-native", "tky-wasm-cm", "rust-native"],
+      na = [
+        mkNa "suite-ui" "ui_markup_base_core" "nsh-native" "NSH 0.6.0 lacks HTML/Markdown sanitizer and ui_base_core calendar/OKLCH/datagrid math",
+        mkNa "suite-ui" "ui_markup_base_core" "go-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "ui_markup_base_core" "moonbit-native" (uiRestrictReason ()),
+        mkNa "suite-ui" "ui_markup_base_core" "js-node" (uiRestrictReason ())
       ]
     }
   ]

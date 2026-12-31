@@ -418,3 +418,15 @@ test "single-run tsukuyomi-only report omits unknown-baseline when inheritedFrom
   let mdOff = @report.renderSingleRunReport repOff ev.checksum.rows
   @test.assertTrue (@str.contains mdOff "- **CPU Pin**: `off`")
   @test.assertEq (@str.contains mdOff "single-threaded suites only") false
+
+test "evaluateRcLeakGate stays fail-closed while accepting silent clean exits" =
+  let missingBoth = @report.evaluateRcLeakGate [mkGateWk "suite-std" "std_sort" "tky-native" 10.0 "123" true None None] (@array.empty ()) (@array.empty ())
+  @test.assertEq missingBoth.passed false
+  let unverifiedSilent = @report.evaluateRcLeakGate [mkGateWk "suite-std" "std_sort" "tky-native" 10.0 "123" false None (Some 0)] (@array.empty ()) (@array.empty ())
+  @test.assertEq unverifiedSilent.passed false
+  let stderrHitOnly = @report.evaluateRcLeakGate [mkGateWk "suite-std" "std_sort" "tky-native" 10.0 "123" true None (Some 1)] (@array.empty ()) (@array.empty ())
+  @test.assertEq stderrHitOnly.passed false
+  let silentClean = @report.evaluateRcLeakGate [mkGateWk "suite-std" "std_sort" "tky-native" 10.0 "123" true None (Some 0)] (@array.empty ()) (@array.empty ())
+  @test.assertEq silentClean.passed true
+  let explicitClean = @report.evaluateRcLeakGate [mkGateWk "suite-std" "std_sort" "tky-native" 10.0 "123" true (Some 0) (Some 0)] (@array.empty ()) (@array.empty ())
+  @test.assertEq explicitClean.passed true

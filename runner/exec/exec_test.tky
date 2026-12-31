@@ -15,8 +15,13 @@ test "abbaRoundOrder alternates forward and reverse order" =
 test "parses Perceus live_allocations, stderr leak hits, RSS, checksum, and wasm imports" =
   @test.assertEq (@exec.parseLiveAllocations "out" "live_allocations=0\n") (Some 0)
   @test.assertEq (@exec.parseLiveAllocations "out" "live_allocations = 7\n") (Some 7)
+  @test.assertEq (@exec.parseLiveAllocations "out" "PERCEUS RC LEAK live_allocations=4\n") (Some 4)
+  @test.assertEq (@exec.parseLiveAllocations "out" "PERCEUS RC LEAK DETECTED: 7 live allocations remaining\n") (Some 7)
   @test.assertEq (@exec.countRcLeakStderrHits "PERCEUS RC LEAK a\nPERCEUS RC LEAK b") 2
   match @exec.checkPerceusLeak "ok" "live_allocations=3" with
+    | Some msg -> @test.assertTrue (@str.contains msg "PERCEUS RC LEAK")
+    | None -> @test.assertTrue false
+  match @exec.checkPerceusLeak "ok" "PERCEUS RC LEAK DETECTED: 7 live allocations remaining\n" with
     | Some msg -> @test.assertTrue (@str.contains msg "PERCEUS RC LEAK")
     | None -> @test.assertTrue false
   @test.assertEq (@exec.parsePeakRssBytes "Maximum resident set size (kbytes): 4096\n" false) (Some (4096 * 1024))

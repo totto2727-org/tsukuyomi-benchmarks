@@ -2,6 +2,8 @@
 
 Recorded on `2026-12-21`.
 
+> **Wave 1–2 stdlib coverage update (`2026-12-31`)**: The 50-workload catalog and exhaustive `toolchain/std/*` coverage matrix in [COMPARISONS.md](./COMPARISONS.md) are pinned against `tsukuyomi-lang` `origin/main` (`4275e579`, `tky 0.3.0`). Per-workload Rust crate and Go module versions are locked directly inside each suite's `Cargo.lock` and `go.sum` files and summarized in [COMPARISONS.md](./COMPARISONS.md).
+
 Every external repository, package version, checksum, internal Tsukuyomi bootstrap anchor, Nixpkgs revision, and local toolchain observed for this benchmark suite is pinned here.
 For the canonical 514-entry ecosystem matrix and full upstream SHA list, see [COMPATIBILITY.md](./COMPATIBILITY.md) and `docs/REFERENCES.md` in `totto2727-org/tsukuyomi-lang`.
 

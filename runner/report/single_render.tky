@@ -280,9 +280,11 @@ fn renderFairnessSectionSingle items =
       let _ = pushStrs out [
         "## 4-Axis Fairness Reverse-Audit Details",
         "",
-        "| Workload | Pair | Category | Ratio | Status | impl_alloc_copy | api_buffering | algorithm_equivalence | build_opt_strip_flags | Note |",
+        "_Parity policy: strict `algorithm_equivalence` for `suite-core` / `suite-mono`; practical `idiomatic_stdlib_parity` (`semantic_equivalence`) for `suite-std` / `suite-parallel` / `suite-ui`._",
+        "",
+        "| Workload | Pair | Category | Ratio | Status | impl_alloc_copy | api_buffering | algorithm_equivalence / idiomatic_stdlib_parity | build_opt_strip_flags | Note |",
         "| --- | --- | --- | ---: | --- | --- | --- | --- | --- | --- |"
-      ] 0 4
+      ] 0 6
       let _ = renderFairnessRowsLoop items 0 (@array.len items) out
       let _ = @mutableArray.push out ""
       let res = @mutableArray.toArray out

@@ -89,75 +89,112 @@ fn buildParSpecsLoop opts peers arg useThr wid i n out =
   if i < 0 || i >= n || i >= @array.len peers then ()
   else
     let p = @array.at peers i
-    let args = if useThr && not p.usesEnv then [arg, "8"] else [arg]
-    let env = if useThr && p.usesEnv then [(p.envKey, "8")] else @array.empty ()
-    let _ = @mutableArray.push out (ParticipantSpec {
-      target = p.target, cmd = p.binPath, args = args, cwd = opts.tools.repoRoot, env = env,
-      size = p.size, compileMs = Some p.compileMs, checksumKey = Some wid,
-      moonNumericChecksum = false, cliChecksumKind = None, checkLeak = p.target == "tky-native",
-      buildProfile = Some "release", runtime = Some "native"
-    })
+    let _ =
+      if p.target == "blood-native" && wid == "rpc_pubsub" then
+        ()
+      else
+        let args = if useThr && not p.usesEnv then [arg, "8"] else [arg]
+        let env = if useThr && p.usesEnv then [(p.envKey, "8")] else @array.empty ()
+        let _ = @mutableArray.push out (ParticipantSpec {
+          target = p.target, cmd = p.binPath, args = args, cwd = opts.tools.repoRoot, env = env,
+          size = p.size, compileMs = Some p.compileMs, checksumKey = Some wid,
+          moonNumericChecksum = false, cliChecksumKind = None, checkLeak = p.target == "tky-native",
+          buildProfile = Some "release", runtime = Some "native"
+        })
+        ()
     buildParSpecsLoop opts peers arg useThr wid (i + 1) n out
 
 pub fn runSuiteParallel : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn runSuiteParallel opts =
-  let baseDir = joinPaths [opts.tools.repoRoot, "suites", "suite-parallel", "fibers"]
-  let outDir = @platform.pathJoin opts.workDir "parallel"
-  let _ = resetDir outDir
-  let tkyBin = @platform.pathJoin outDir "fibers_tky"
-  match buildTkyTarget opts (@platform.pathJoin baseDir "tky") "native" tkyBin false false with
+  let empty = @array.empty ()
+  let parSpecs = [
+    StdPairSpec { suite = "suite-parallel", workload = "concurrent_sync_pool", subdir = "suite-parallel/concurrent_pool", rustBinName = "suite-parallel-concurrent-pool-rust", checksumKey = "concurrent_sync_pool", withJspi = false, withCm = false, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
+    StdPairSpec { suite = "suite-parallel", workload = "stream_pipeline", subdir = "suite-parallel/stream_pipeline", rustBinName = "suite-parallel-stream-pipeline-rust", checksumKey = "stream_pipeline", withJspi = false, withCm = false, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = true },
+    StdPairSpec { suite = "suite-parallel", workload = "jsonrpc_rpc_dispatch", subdir = "suite-parallel/jsonrpc_rpc", rustBinName = "suite-parallel-jsonrpc-rpc-rust", checksumKey = "jsonrpc_rpc_dispatch", withJspi = false, withCm = true, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = true },
+    StdPairSpec { suite = "suite-parallel", workload = "http_router_event_loop", subdir = "suite-parallel/http_router_event_loop", rustBinName = "suite-parallel-http-router-event-loop-rust", checksumKey = "http_router_event_loop", withJspi = false, withCm = false, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false }
+  ]
+  let needFibers =
+    matchesFilter opts.filter "fiber_spawn_join" ||
+    matchesFilter opts.filter "parallel_map_chunked" ||
+    matchesFilter opts.filter "work_stealing_scale" ||
+    matchesFilter opts.filter "rpc_pubsub"
+  let fibersRes =
+    if not needFibers then
+      Ok (@array.empty (), @array.empty ())
+    else
+      let baseDir = joinPaths [opts.tools.repoRoot, "suites", "suite-parallel", "fibers"]
+      let outDir = @platform.pathJoin opts.workDir "parallel"
+      let _ = resetDir outDir
+      let tkyBin = @platform.pathJoin outDir "fibers_tky"
+      match buildTkyTarget opts (@platform.pathJoin baseDir "tky") "native" tkyBin false false with
+        | Err e -> Err e
+        | Ok tkyMs ->
+          let tkySize =
+            match measureArtifact opts tkyBin false with
+              | Ok s -> Some s
+              | Err _ -> None
+          let tkyPeer = [ParallelPeer { target = "tky-native", binPath = tkyBin, size = tkySize, compileMs = tkyMs, usesEnv = true, envKey = "TKY_WORKERS" }]
+          let rustPeer =
+            if opts.tsukuyomiOnly then @array.empty ()
+            else
+              let rustDir = @platform.pathJoin baseDir "rust"
+              match buildRustTarget opts rustDir None true false with
+                | Err _ -> @array.empty ()
+                | Ok ms ->
+                  let bin = joinPaths [rustDir, "target", "release", "suite-parallel-rust"]
+                  let sz =
+                    match measureArtifact opts bin false with
+                      | Ok s -> Some s
+                      | Err _ -> None
+                  [ParallelPeer { target = "rust-native", binPath = bin, size = sz, compileMs = ms, usesEnv = false, envKey = "" }]
+          let goPeer =
+            match buildOptionalGo opts (@platform.pathJoin baseDir "go") (@platform.pathJoin outDir "fibers_go") "." false None with
+              | Some art -> [ParallelPeer { target = "go-native", binPath = art.path, size = art.size, compileMs = art.compileMs, usesEnv = false, envKey = "" }]
+              | None -> @array.empty ()
+          let bloodPeer =
+            match buildOptionalBloodNative opts (@platform.pathJoin baseDir "blood") None (@platform.pathJoin outDir "fibers_blood") false None with
+              | Some art -> [ParallelPeer { target = "blood-native", binPath = art.path, size = art.size, compileMs = art.compileMs, usesEnv = true, envKey = "BLOOD_THREADS" }]
+              | None -> @array.empty ()
+          let peers = @array.concat tkyPeer (@array.concat rustPeer (@array.concat goPeer bloodPeer))
+          let modes = [
+            ("fiber_spawn_join", "fiber", true),
+            ("parallel_map_chunked", "parmap", false),
+            ("work_stealing_scale", "scale", true),
+            ("rpc_pubsub", "pubsub", false)
+          ]
+          let outBuf = @mutableArray.new ()
+          let mRes = runParallelModesLoop opts modes peers 0 (@array.len modes) outBuf
+          let rows = @mutableArray.toArray outBuf
+          let _ = @mutableArray.clear outBuf
+          match mRes with
+            | Err e -> Err e
+            | Ok _ ->
+              let sclBuf = @mutableArray.new ()
+              let sclRes =
+                if matchesFilter opts.filter "work_stealing_scale" then
+                  collectScalingLoop opts peers 0 (@array.len peers) sclBuf
+                else Ok ()
+              let scaling = @mutableArray.toArray sclBuf
+              let _ = @mutableArray.clear sclBuf
+              match sclRes with
+                | Err e -> Err e
+                | Ok _ -> Ok (rows, scaling)
+  match fibersRes with
     | Err e -> Err e
-    | Ok tkyMs ->
-      let tkySize =
-        match measureArtifact opts tkyBin false with
-          | Ok s -> Some s
-          | Err _ -> None
-      let tkyPeer = [ParallelPeer { target = "tky-native", binPath = tkyBin, size = tkySize, compileMs = tkyMs, usesEnv = true, envKey = "TKY_WORKERS" }]
-      let rustPeer =
-        if opts.tsukuyomiOnly then @array.empty ()
-        else
-          let rustDir = @platform.pathJoin baseDir "rust"
-          match buildRustTarget opts rustDir None true false with
-            | Err _ -> @array.empty ()
-            | Ok ms ->
-              let bin = joinPaths [rustDir, "target", "release", "suite-parallel-rust"]
-              let sz =
-                match measureArtifact opts bin false with
-                  | Ok s -> Some s
-                  | Err _ -> None
-              [ParallelPeer { target = "rust-native", binPath = bin, size = sz, compileMs = ms, usesEnv = false, envKey = "" }]
-      let goPeer =
-        match buildOptionalGo opts (@platform.pathJoin baseDir "go") (@platform.pathJoin outDir "fibers_go") "." false None with
-          | Some art -> [ParallelPeer { target = "go-native", binPath = art.path, size = art.size, compileMs = art.compileMs, usesEnv = false, envKey = "" }]
-          | None -> @array.empty ()
-      let bloodPeer =
-        match buildOptionalBloodNative opts (@platform.pathJoin baseDir "blood") None (@platform.pathJoin outDir "fibers_blood") false None with
-          | Some art -> [ParallelPeer { target = "blood-native", binPath = art.path, size = art.size, compileMs = art.compileMs, usesEnv = true, envKey = "BLOOD_THREADS" }]
-          | None -> @array.empty ()
-      let peers = @array.concat tkyPeer (@array.concat rustPeer (@array.concat goPeer bloodPeer))
-      let modes = [
-        ("fiber_spawn_join", "fiber", true),
-        ("parallel_map_chunked", "parmap", false),
-        ("work_stealing_scale", "scale", true),
-        ("rpc_pubsub", "pubsub", false)
-      ]
-      let outBuf = @mutableArray.new ()
-      let mRes = runParallelModesLoop opts modes peers 0 (@array.len modes) outBuf
-      let rows = @mutableArray.toArray outBuf
-      let _ = @mutableArray.clear outBuf
-      match mRes with
+    | Ok (fiberRows, scaling) ->
+      let extraBuf = @mutableArray.new ()
+      let extraRes = runStdSpecsLoop opts parSpecs 0 (@array.len parSpecs) extraBuf
+      let extraRows = @mutableArray.toArray extraBuf
+      let _ = @mutableArray.clear extraBuf
+      match extraRes with
         | Err e -> Err e
         | Ok _ ->
-          let sclBuf = @mutableArray.new ()
-          let sclRes =
-            if matchesFilter opts.filter "work_stealing_scale" then
-              collectScalingLoop opts peers 0 (@array.len peers) sclBuf
-            else Ok ()
-          let scaling = @mutableArray.toArray sclBuf
-          let _ = @mutableArray.clear sclBuf
-          match sclRes with
-            | Err e -> Err e
-            | Ok _ -> Ok (SuiteBatch { compile = @array.empty (), cliCommands = @array.empty (), workloads = rows, scaling = scaling })
+          Ok (SuiteBatch {
+            compile = @array.empty (),
+            cliCommands = @array.empty (),
+            workloads = @array.concat fiberRows extraRows,
+            scaling = scaling
+          })
 
 fn collectScalingLoop : SuiteExecOptions -> Array ParallelPeer -> Int -> Int -> MutableArray @model.ScalingResult -> Result Unit String with { Async, Clock, Fs, Io, Mut, Proc }
 fn collectScalingLoop opts peers i n out =
@@ -226,6 +263,7 @@ record StdPairSpec {
   checksumKey : String,
   withJspi : Bool,
   withCm : Bool,
+  withRustWasi : Bool,
   rustArgs : Array String,
   tkyArgs : Array String,
   withGo : Bool,
@@ -261,7 +299,7 @@ fn runStdPair opts spec =
           else @array.empty ()
         let rustSpecs = makeOptionalRustNativeSpec opts rustDir spec.rustBinName spec.rustArgs spec.checksumKey false
         let rustWasiSpecs =
-          if not opts.tsukuyomiOnly && (spec.withJspi || spec.withCm) then
+          if not opts.tsukuyomiOnly && spec.withRustWasi then
             makeOptionalRustWasiSpec opts (buildOptionalRustWasi opts rustDir spec.rustBinName outDir) spec.rustArgs spec.checksumKey
           else @array.empty ()
         let goSpecs =
@@ -495,12 +533,19 @@ pub fn runSuiteStd : SuiteExecOptions -> Result SuiteBatch String with { Async, 
 pub fn runSuiteStd opts =
   let empty = @array.empty ()
   let specs = [
-    StdPairSpec { suite = "suite-std", workload = "collections_core", subdir = "suite-std/collections", rustBinName = "suite-std-collections", checksumKey = "collections_core", withJspi = true, withCm = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_collections", withBlood = true, bloodWasmEntry = "suite_std_collections_blood.wasm.main", withJs = true },
-    StdPairSpec { suite = "suite-std", workload = "text_unicode_glob_regex", subdir = "suite-std/text_regex", rustBinName = "suite-std-text-regex", checksumKey = "text_unicode_glob_regex", withJspi = true, withCm = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = true },
-    StdPairSpec { suite = "suite-std", workload = "serde_schema_formats", subdir = "suite-std/serde_schema", rustBinName = "suite-std-serde-schema", checksumKey = "serde_schema_formats", withJspi = true, withCm = true, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
-    StdPairSpec { suite = "suite-std", workload = "value_parsers", subdir = "suite-std/parsers", rustBinName = "suite-std-parsers", checksumKey = "value_parsers", withJspi = true, withCm = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_parsers", withBlood = false, bloodWasmEntry = "", withJs = true },
-    StdPairSpec { suite = "suite-std", workload = "crypto_compress", subdir = "suite-std/bridges_cli", rustBinName = "suite-std-bridges", checksumKey = "crypto_compress", withJspi = false, withCm = false, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
-    StdPairSpec { suite = "suite-std", workload = "wasm_boundary_arena", subdir = "suite-std/wasm_boundary", rustBinName = "suite-std-wasm-boundary", checksumKey = "wasm_boundary_arena", withJspi = false, withCm = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_wasm_boundary", withBlood = true, bloodWasmEntry = "suite_std_wasm_boundary_blood.wasm.main", withJs = true }
+    StdPairSpec { suite = "suite-std", workload = "std_sort", subdir = "suite-std/std_sort", rustBinName = "suite-std-sort", checksumKey = "std_sort", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_std_sort", withBlood = true, bloodWasmEntry = "suite_std_sort_blood.wasm.main", withJs = true },
+    StdPairSpec { suite = "suite-std", workload = "collections_core", subdir = "suite-std/collections", rustBinName = "suite-std-collections", checksumKey = "collections_core", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_collections", withBlood = true, bloodWasmEntry = "suite_std_collections_blood.wasm.main", withJs = true },
+    StdPairSpec { suite = "suite-std", workload = "graph_algo", subdir = "suite-std/graph_algo", rustBinName = "suite-std-graph-algo", checksumKey = "graph_algo", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_graph_algo", withBlood = false, bloodWasmEntry = "", withJs = true },
+    StdPairSpec { suite = "suite-std", workload = "math_stats_spatial", subdir = "suite-std/math_stats_spatial", rustBinName = "suite-std-math-stats-spatial", checksumKey = "math_stats_spatial", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_math_stats_spatial", withBlood = false, bloodWasmEntry = "", withJs = true },
+    StdPairSpec { suite = "suite-std", workload = "cred_i18n_obs", subdir = "suite-std/cred_i18n_obs", rustBinName = "suite-std-cred-i18n-obs", checksumKey = "cred_i18n_obs", withJspi = true, withCm = false, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = true },
+    StdPairSpec { suite = "suite-std", workload = "text_unicode_glob_regex", subdir = "suite-std/text_regex", rustBinName = "suite-std-text-regex", checksumKey = "text_unicode_glob_regex", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = true },
+    StdPairSpec { suite = "suite-std", workload = "parser_highlight", subdir = "suite-std/parser_highlight", rustBinName = "suite-std-parser-highlight", checksumKey = "parser_highlight", withJspi = false, withCm = false, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
+    StdPairSpec { suite = "suite-std", workload = "serde_schema_formats", subdir = "suite-std/serde_schema", rustBinName = "suite-std-serde-schema", checksumKey = "serde_schema_formats", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
+    StdPairSpec { suite = "suite-std", workload = "binary_codecs", subdir = "suite-std/binary_codecs", rustBinName = "suite-std-binary-codecs", checksumKey = "binary_codecs", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
+    StdPairSpec { suite = "suite-std", workload = "value_parsers", subdir = "suite-std/parsers", rustBinName = "suite-std-parsers", checksumKey = "value_parsers", withJspi = true, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
+    StdPairSpec { suite = "suite-std", workload = "crypto_compress", subdir = "suite-std/bridges_cli", rustBinName = "suite-std-bridges", checksumKey = "crypto_compress", withJspi = false, withCm = false, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false },
+    StdPairSpec { suite = "suite-std", workload = "sql_sqlite", subdir = "suite-std/sql_sqlite", rustBinName = "suite-std-sql-sqlite", checksumKey = "sql_sqlite", withJspi = false, withCm = false, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = true },
+    StdPairSpec { suite = "suite-std", workload = "wasm_boundary_arena", subdir = "suite-std/wasm_boundary", rustBinName = "suite-std-wasm-boundary", checksumKey = "wasm_boundary_arena", withJspi = false, withCm = true, withRustWasi = true, rustArgs = empty, tkyArgs = empty, withGo = true, moonExport = "run_wasm_boundary", withBlood = true, bloodWasmEntry = "suite_std_wasm_boundary_blood.wasm.main", withJs = true }
   ]
   let outBuf = @mutableArray.new ()
   let r = runStdSpecsLoop opts specs 0 (@array.len specs) outBuf
@@ -568,21 +613,23 @@ pub fn runSuiteUi opts =
                     buildProfile = Some "release", runtime = Some "native"
                   }]
           runWorkloadSpecs opts "suite-ui" "pokedex_ui" (@array.concat [tkySpec] nshSpec) None
-  let r1 = runStdPair opts (StdPairSpec { suite = "suite-ui", workload = "pokedex_filter", subdir = "suite-ui/pokedex", rustBinName = "suite-ui-pokedex-rust", checksumKey = "pokedex_checksum", withJspi = false, withCm = false, rustArgs = [dataPath], tkyArgs = [dataPath, "--filter-only"], withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false })
-  let r2 = runStdPair opts (StdPairSpec { suite = "suite-ui", workload = "heavy_ui_plot_editor_term", subdir = "suite-ui/heavy_ui", rustBinName = "suite-ui-heavy-rust", checksumKey = "heavy_ui_plot_editor_term", withJspi = false, withCm = false, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false })
-  let r3 = runStdPair opts (StdPairSpec { suite = "suite-ui", workload = "media_svg_canvas", subdir = "suite-ui/media_svg", rustBinName = "suite-ui-media-svg-rust", checksumKey = "media_svg_canvas", withJspi = false, withCm = true, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false })
-  match (r0, r1, r2, r3) with
-    | (Ok a, Ok b, Ok c, Ok d) ->
+  let r1 = runStdPair opts (StdPairSpec { suite = "suite-ui", workload = "pokedex_filter", subdir = "suite-ui/pokedex", rustBinName = "suite-ui-pokedex-rust", checksumKey = "pokedex_checksum", withJspi = false, withCm = false, withRustWasi = false, rustArgs = [dataPath], tkyArgs = [dataPath, "--filter-only"], withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false })
+  let r2 = runStdPair opts (StdPairSpec { suite = "suite-ui", workload = "heavy_ui_plot_editor_term", subdir = "suite-ui/heavy_ui", rustBinName = "suite-ui-heavy-rust", checksumKey = "heavy_ui_plot_editor_term", withJspi = false, withCm = true, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false })
+  let r3 = runStdPair opts (StdPairSpec { suite = "suite-ui", workload = "media_svg_canvas", subdir = "suite-ui/media_svg", rustBinName = "suite-ui-media-svg-rust", checksumKey = "media_svg_canvas", withJspi = false, withCm = true, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false })
+  let r4 = runStdPair opts (StdPairSpec { suite = "suite-ui", workload = "ui_markup_base_core", subdir = "suite-ui/markup_base_core", rustBinName = "suite-ui-markup-base-core-rust", checksumKey = "ui_markup_base_core", withJspi = false, withCm = true, withRustWasi = false, rustArgs = empty, tkyArgs = empty, withGo = false, moonExport = "", withBlood = false, bloodWasmEntry = "", withJs = false })
+  match (r0, r1, r2, r3, r4) with
+    | (Ok a, Ok b, Ok c, Ok d, Ok e) ->
       Ok (SuiteBatch {
         compile = @array.empty (),
         cliCommands = @array.empty (),
-        workloads = @array.concat a (@array.concat b (@array.concat c d)),
+        workloads = @array.concat a (@array.concat b (@array.concat c (@array.concat d e))),
         scaling = @array.empty ()
       })
-    | (Err e, _, _, _) -> Err e
-    | (_, Err e, _, _) -> Err e
-    | (_, _, Err e, _) -> Err e
-    | (_, _, _, Err e) -> Err e
+    | (Err e, _, _, _, _) -> Err e
+    | (_, Err e, _, _, _) -> Err e
+    | (_, _, Err e, _, _) -> Err e
+    | (_, _, _, Err e, _) -> Err e
+    | (_, _, _, _, Err e) -> Err e
 
 pub fn runSuites : SuiteExecOptions -> Array String -> Result SuiteBatch String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn runSuites opts suiteIds =

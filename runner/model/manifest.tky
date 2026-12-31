@@ -1,4 +1,4 @@
--- Full 6-suite, 39-workload catalog manifest matching scripts/manifest.ts
+-- Full 6-suite, 50-workload catalog manifest
 
 fn singleThreadWasmReason : Unit -> String
 fn singleThreadWasmReason () =
@@ -181,13 +181,6 @@ fn coreAndMonoWorkloads () =
       tightCompute = true,
       targets = coreAllTargets (),
       na = [mkNa "suite-mono" "mono_generic_hof_pipeline" "nsh-native" "NSH is UI-only"]
-    },
-    WorkloadCatalogEntry {
-      suite = "suite-mono",
-      workload = "mono_generic_container_sort",
-      tightCompute = true,
-      targets = coreAllTargets (),
-      na = [mkNa "suite-mono" "mono_generic_container_sort" "nsh-native" "NSH is UI-only"]
     }
   ]
 
@@ -234,10 +227,67 @@ fn parallelWorkloads () =
       suite = "suite-parallel",
       workload = "rpc_pubsub",
       tightCompute = false,
-      targets = ["tky-native", "rust-native", "go-native", "blood-native", "js-node"],
+      targets = ["tky-native", "rust-native", "go-native", "js-node"],
       na = [
+        mkNa "suite-parallel" "rpc_pubsub" "blood-native" "Blood 0.0.28 lacks multi-subscriber topic PubSub with bounded backpressure streams",
         mkNa "suite-parallel" "rpc_pubsub" "moonbit-native" "No stdlib channel/pubsub primitive in MoonBit",
         mkNa "suite-parallel" "rpc_pubsub" "moonbit-wasm-gc" (singleThreadWasmReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "concurrent_sync_pool",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native"],
+      na = [
+        mkNa "suite-parallel" "concurrent_sync_pool" "tky-wasm-jspi" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "concurrent_sync_pool" "tky-wasm-cm" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "concurrent_sync_pool" "blood-native" "Blood 0.0.28 lacks striped concurrent map and bounded resource pool stdlib",
+        mkNa "suite-parallel" "concurrent_sync_pool" "blood-wasm" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "concurrent_sync_pool" "moonbit-native" "No multi-threaded stdlib concurrent map or resource pool in MoonBit",
+        mkNa "suite-parallel" "concurrent_sync_pool" "moonbit-wasm-gc" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "concurrent_sync_pool" "js-node" "Single-threaded JS event loop without shared-memory striped concurrent map"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "stream_pipeline",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native", "js-node"],
+      na = [
+        mkNa "suite-parallel" "stream_pipeline" "tky-wasm-jspi" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "stream_pipeline" "tky-wasm-cm" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "stream_pipeline" "blood-native" "Blood 0.0.28 lacks lazy chunked async stream pipelines with parallel mapPar",
+        mkNa "suite-parallel" "stream_pipeline" "blood-wasm" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "stream_pipeline" "moonbit-native" "No multi-threaded async stream pipeline stdlib in MoonBit",
+        mkNa "suite-parallel" "stream_pipeline" "moonbit-wasm-gc" (singleThreadWasmReason ())
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "jsonrpc_rpc_dispatch",
+      tightCompute = false,
+      targets = ["tky-native", "tky-wasm-cm", "rust-native", "go-native", "js-node"],
+      na = [
+        mkNa "suite-parallel" "jsonrpc_rpc_dispatch" "blood-native" "Blood 0.0.28 lacks stdlib JSON-RPC 2.0 framing and typed RPC middleware router",
+        mkNa "suite-parallel" "jsonrpc_rpc_dispatch" "blood-wasm" "Blood 0.0.28 lacks stdlib JSON-RPC 2.0 framing and typed RPC middleware router",
+        mkNa "suite-parallel" "jsonrpc_rpc_dispatch" "moonbit-native" "No stdlib JSON-RPC 2.0 framing or typed RPC middleware router in MoonBit",
+        mkNa "suite-parallel" "jsonrpc_rpc_dispatch" "moonbit-wasm-gc" "No stdlib JSON-RPC 2.0 framing or typed RPC middleware router in MoonBit"
+      ]
+    },
+    WorkloadCatalogEntry {
+      suite = "suite-parallel",
+      workload = "http_router_event_loop",
+      tightCompute = false,
+      targets = ["tky-native", "rust-native", "go-native"],
+      na = [
+        mkNa "suite-parallel" "http_router_event_loop" "tky-wasm-cm" "std/crypto_backend/backend_wasm_cm.tky lacks SHA-1 (op=11) required by @http.wsComputeAcceptKey",
+        mkNa "suite-parallel" "http_router_event_loop" "tky-wasm-jspi" "Wasm JSPI crypto backend omits SHA-1 (op=11) required by @http.wsComputeAcceptKey",
+        mkNa "suite-parallel" "http_router_event_loop" "js-node" "Node.js built-ins lack Sans-IO parametric HTTP router/middleware, RFC 6265 cookie codec, RFC 9110 Accept negotiation, SSE/WebSocket frame codecs, and HTTP/2 DoS guard without third-party packages",
+        mkNa "suite-parallel" "http_router_event_loop" "blood-native" "Blood 0.0.28 lacks stdlib HTTP router, cookie, SSE, WebSocket, and HTTP/2 guard equivalents",
+        mkNa "suite-parallel" "http_router_event_loop" "blood-wasm" (singleThreadWasmReason ()),
+        mkNa "suite-parallel" "http_router_event_loop" "moonbit-native" "No stdlib Sans-IO HTTP router, cookie, SSE, WebSocket, or HTTP/2 guard equivalents in MoonBit",
+        mkNa "suite-parallel" "http_router_event_loop" "moonbit-wasm-gc" (singleThreadWasmReason ())
       ]
     }
   ]

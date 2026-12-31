@@ -132,14 +132,16 @@ Notable Wasm binary sizes (raw / Brotli-11): `minimal_hello` `tky-wasm-jspi` **1
 
 ## Six Suites
 
+The catalog covers **50 workloads** across six suites. `suite-core` and `suite-mono` enforce strict `algorithm_equivalence`; `suite-std`, `suite-parallel`, and `suite-ui` follow practical `idiomatic_stdlib_parity` (`semantic_equivalence`) as documented in [COMPARISONS.md](COMPARISONS.md).
+
 | Suite | Path | Scope |
 | --- | --- | --- |
 | `suite-compile` | `suites/suite-compile/` | Minimal hello size/compile baselines, 12-pkg & 65-pkg DAG generators (pure `.tky` via `runner/dag`), CLI command timings (`fmt`/`check`/`test`/`prove`), self-host `cmd/tky` & `tky.wasm` |
 | `suite-core` | `suites/suite-core/` | `w1_pure_cpu`, `w2_adt_memory`, `w3_buffer_scan`, `w4_effect_handlers`, `w5_simd_math` (plus `__dev` baselines) |
-| `suite-mono` | `suites/suite-mono/` | `mono_aos_struct_scan`, `mono_narrow_array_i8_f32`, `mono_generic_hof_pipeline`, `mono_generic_container_sort` |
-| `suite-parallel` | `suites/suite-parallel/` | Fibers, `parallelism.map`, work-stealing `1/2/4/8T` scaling, PubSub |
-| `suite-std` | `suites/suite-std/` | Collections, text/glob/regex, serde/schema/xml/toml, value parsers, crypto/compress, CLI comparisons, Wasm boundary arena |
-| `suite-ui` | `suites/suite-ui/` | Pokédex (`nsh_app` vs `tky_app` vs `rust_app`), heavy UI (`ui_editor`/`ui_term`/`ui_plot`), SVG/media |
+| `suite-mono` | `suites/suite-mono/` | `mono_aos_struct_scan`, `mono_narrow_array_i8_f32`, `mono_generic_hof_pipeline` |
+| `suite-parallel` | `suites/suite-parallel/` | Fibers, `parallelism.map`, work-stealing `1/2/4/8T` scaling, bounded multi-topic `rpc_pubsub`, `concurrent_sync_pool`, `stream_pipeline`, `jsonrpc_rpc_dispatch`, `http_router_event_loop` |
+| `suite-std` | `suites/suite-std/` | `std_sort`, `collections_core`, `graph_algo` (incl. RBTree/Trie), `math_stats_spatial`, `cred_i18n_obs`, `text_unicode_glob_regex`, `parser_highlight`, `serde_schema_formats`, `binary_codecs`, `value_parsers` (incl. cron/multipart), `crypto_compress` (round-trip), `sql_sqlite`, CLI comparisons, `wasm_boundary_arena` |
+| `suite-ui` | `suites/suite-ui/` | Pokédex (`nsh_app` vs `tky_app` vs `rust_app`), `heavy_ui_plot_editor_term`, `media_svg_canvas`, `ui_markup_base_core` |
 
 ## Pure-Tsukuyomi Runner (`tky-bench`)
 

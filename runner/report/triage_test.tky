@@ -249,3 +249,12 @@ fn hasNaLoop xs i n =
   if i < 0 || i >= n || i >= @array.len xs then false
   else if (@array.at xs i).workload == "na_task" then true
   else hasNaLoop xs (i + 1) n
+
+test "fairnessParityPolicyForSuite uses strict algorithm_equivalence for core/mono and idiomatic_stdlib_parity elsewhere" =
+  @test.assertEq (@report.fairnessParityPolicyForSuite "suite-core") "algorithm_equivalence"
+  @test.assertEq (@report.fairnessParityPolicyForSuite "suite-mono") "algorithm_equivalence"
+  @test.assertEq (@report.fairnessParityPolicyForSuite "suite-std") "idiomatic_stdlib_parity"
+  @test.assertEq (@report.fairnessParityPolicyForSuite "suite-parallel") "idiomatic_stdlib_parity"
+  @test.assertEq (@report.fairnessParityPolicyForSuite "suite-ui") "idiomatic_stdlib_parity"
+  @test.assertTrue (@str.contains (@report.defaultPendingAuditForSuite "suite-core").auditNote "algorithm_equivalence")
+  @test.assertTrue (@str.contains (@report.defaultPendingAuditForSuite "suite-std").auditNote "idiomatic_stdlib_parity")
