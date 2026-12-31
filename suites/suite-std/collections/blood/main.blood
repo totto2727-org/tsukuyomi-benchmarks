@@ -1,112 +1,404 @@
 namespace suite_std_collections_blood
 
-struct Edge {
-    to: str,
-    weight: i64,
+fn next_lcg(s: i64) -> i64 {
+    (s * 48271) % 2147483647
 }
 
-fn bench_maps(n: u64) -> i64 {
+fn bench_map(n: u64) -> i64 {
     let modv: i64 = 1000000000039
     let m: std.Map<str, i64> = std.Map.with_capacity(n)
     let i: u64 = 0
     while i < n {
         let ii = i.to_i64()
-        let key = "k${ii}"
+        let key = "m${ii}"
         m.insert(move key, (ii * 37 + 13) % 1000003)
         i = i + 1
     }
-    let acc: i64 = 0
     let j: u64 = 0
     while j < n {
-        let jj = j.to_i64()
-        let key = "k${jj}"
-        let v = m.lookup_str(key) ?? 0
-        acc = (acc * 131 + v + 17) % modv
+        if j % 3 == 0 {
+            let jj = j.to_i64()
+            let key = "m${jj}"
+            m.insert(move key, (jj * 73 + 29) % 1000003)
+        }
         j = j + 1
     }
-    acc
+    let r: u64 = 0
+    while r < n {
+        if r % 5 == 0 {
+            let key = "m${r.to_i64()}"
+            let _ = m.remove(key)
+        }
+        r = r + 1
+    }
+    let acc: i64 = 0
+    let p: u64 = 0
+    while p < n {
+        let key = "m${p.to_i64()}"
+        let v: i64 = match m.get_view_str(key) {
+            .Some(vp) => vp.clone(),
+            .None => -1,
+        }
+        acc = (acc * 131 + (v + 2)) % modv
+        p = p + 1
+    }
+    (acc * 131 + m.len().to_i64()) % modv
 }
 
-fn bench_deque(n: u64) -> i64 {
+fn build_set_a(n: u64) -> std.Set<i64> {
+    let a: std.Set<i64> = std.Set.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        let _ = a.insert(i.to_i64())
+        i = i + 1
+    }
+    let r: u64 = 0
+    while r < n {
+        if r % 7 == 0 {
+            let _ = a.remove(r.to_i64())
+        }
+        r = r + 1
+    }
+    a
+}
+
+fn build_set_b(n: u64) -> std.Set<i64> {
+    let half = n / 2
+    let limit = n + half
+    let b: std.Set<i64> = std.Set.with_capacity(n)
+    let i = half
+    while i < limit {
+        let _ = b.insert(i.to_i64())
+        i = i + 1
+    }
+    let r = half
+    while r < limit {
+        if r % 11 == 0 {
+            let _ = b.remove(r.to_i64())
+        }
+        r = r + 1
+    }
+    b
+}
+
+fn bench_persistent_set(n: u64) -> i64 {
     let modv: i64 = 1000000000039
-    let d: std.VecDeque<i64> = std.VecDeque.with_capacity(n + n / 3 + 1)
+    let limit = n + n / 2
+    let u = std.Set.union(build_set_a(n), build_set_b(n))
+    let d = std.Set.difference(build_set_a(n), build_set_b(n))
+    let inter = std.Set.intersection(build_set_a(n), build_set_b(n))
+    let acc: i64 = 0
+    let i: u64 = 0
+    while i < limit {
+        let x = i.to_i64()
+        let b1: i64 = if u.contains(x) { 1 } else { 0 }
+        let b2: i64 = if inter.contains(x) { 2 } else { 0 }
+        let b3: i64 = if d.contains(x) { 4 } else { 0 }
+        acc = (acc * 131 + b1 + b2 + b3 + 1) % modv
+        i = i + 1
+    }
+    (acc * 131 + u.len().to_i64() * 7 + inter.len().to_i64() * 13 + d.len().to_i64() * 19) % modv
+}
+
+fn bench_mutable_set(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let s: std.Set<str> = std.Set.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        let key = "s${i.to_i64()}"
+        let _ = s.insert(move key)
+        i = i + 1
+    }
+    let r: u64 = 0
+    while r < n {
+        if r % 4 == 0 {
+            let key = "s${r.to_i64()}"
+            let _ = s.remove(key)
+        }
+        r = r + 1
+    }
+    let re: u64 = 0
+    while re < n {
+        if re % 12 == 0 {
+            let key = "s${re.to_i64()}"
+            let _ = s.insert(move key)
+        }
+        re = re + 1
+    }
+    let acc: i64 = 0
+    let p: u64 = 0
+    while p < n {
+        let key = "s${p.to_i64()}"
+        let bit: i64 = if s.contains_str(key) { 3 } else { 1 }
+        acc = (acc * 131 + bit) % modv
+        p = p + 1
+    }
+    (acc * 131 + s.len().to_i64()) % modv
+}
+
+fn run_deque_phase(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let d: std.VecDeque<i64> = std.VecDeque.with_capacity(n)
+    let acc: i64 = 0
     let i: u64 = 0
     while i < n {
         let ii = i.to_i64()
         d.push_back((ii * 31 + 7) % 1000003)
-        if ii % 3 == 0 {
+        if i % 3 == 0 {
             d.push_front(ii)
         }
-        i = i + 1
-    }
-    let f: i64 = match d.pop_front() {
-        .Some(v) => v,
-        .None => 0,
-    }
-    let b: i64 = match d.pop_back() {
-        .Some(v) => v,
-        .None => 0,
-    }
-    ((d.len() + 2).to_i64() * 1000003 + f * 31 + b) % modv
-}
-
-fn heap_push(mut h: Vec<i64>, value: i64) {
-    h.push(value)
-    let idx = h.len() - 1
-    while idx > 0 {
-        let parent = (idx - 1) / 2
-        if h[parent] <= h[idx] {
-            break
+        if i % 4 == 1 {
+            match d.pop_front() {
+                .Some(v) => { acc = (acc * 131 + v + 1) % modv },
+                .None => {},
+            }
         }
-        let tmp = h[parent]
-        h[parent] = h[idx]
-        h[idx] = tmp
-        idx = parent
+        if i % 5 == 2 {
+            match d.pop_back() {
+                .Some(v) => { acc = (acc * 131 + v + 3) % modv },
+                .None => {},
+            }
+        }
+        i = i + 1
     }
+    let step: u64 = 0
+    while !d.is_empty() {
+        let popped: Option<i64> = if step % 2 == 0 { d.pop_front() } else { d.pop_back() }
+        match popped {
+            .Some(v) => { acc = (acc * 131 + v + 5) % modv },
+            .None => {},
+        }
+        step = step + 1
+    }
+    acc
 }
 
-fn bench_heap(n: u64) -> i64 {
+fn bench_deque() -> i64 {
     let modv: i64 = 1000000000039
-    let h: Vec<i64> = Vec.with_capacity(n)
+    (run_deque_phase(15000) * 131 + run_deque_phase(20000)) % modv
+}
+
+fn run_heap_phase(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let h: std.BinaryHeap<std.Reverse<i64>> = std.BinaryHeap.with_capacity(n)
+    let acc: i64 = 0
     let i: u64 = 0
     while i < n {
         let ii = i.to_i64()
-        heap_push(mut h, (ii * 2654435761 + 17) % 1000003)
+        h.push(std.Reverse.new((ii * 2654435761 + 17) % 1000003))
+        if i % 3 == 2 {
+            match h.pop() {
+                .Some(rv) => {
+                    let v = rv.into_inner()
+                    acc = (acc * 131 + v + 1) % modv
+                },
+                .None => {},
+            }
+        }
         i = i + 1
     }
-    let top = if h.len() > 0 { h[0] } else { 0 }
-    (h.len().to_i64() * 1000003 + top) % modv
+    while !h.is_empty() {
+        match h.pop() {
+            .Some(rv) => {
+                let v = rv.into_inner()
+                acc = (acc * 131 + v + 3) % modv
+            },
+            .None => {},
+        }
+    }
+    acc
 }
 
-fn bench_graph(n: u64) -> i64 {
+fn bench_heap() -> i64 {
     let modv: i64 = 1000000000039
-    let ni = n.to_i64()
-    let adj: std.Map<str, Vec<Edge>> = std.Map.with_capacity(n)
-    let edges: i64 = 0
+    (run_heap_phase(10000) * 131 + run_heap_phase(20000)) % modv
+}
+
+fn bench_slab(n: u64) -> i64 {
+    let modv: i64 = 1000000000039
+    let s: std.SlotMap<i64> = std.SlotMap.with_capacity(n)
+    let handles: Vec<std.SlotMap.Key<i64>> = Vec.with_capacity(n)
     let i: u64 = 0
     while i < n {
         let ii = i.to_i64()
-        let u = "n${ii}"
-        let v = "n${(ii + 1) % ni}"
-        let w = "n${(ii + 7) % ni}"
-        let e1 = Edge { to: move v, weight: (ii % 17) + 1 }
-        let e2 = Edge { to: move w, weight: (ii % 13) + 1 }
-        let idx = adj.ensure(move u, Vec.with_capacity(2))
-        adj.push_at(idx, move e1)
-        adj.push_at(idx, move e2)
-        edges = edges + 2
+        handles.push(s.insert((ii * 41 + 19) % 1000003))
         i = i + 1
     }
-    (adj.len().to_i64() * 1000003 + edges * 131) % modv
+    let rem_acc: i64 = 0
+    let r: u64 = 0
+    while r < n {
+        if r % 3 == 0 {
+            let h = handles[r]
+            let v: i64 = match s.remove(h) {
+                .Some(x) => x,
+                .None => -1,
+            }
+            rem_acc = (rem_acc * 131 + (v + 2)) % modv
+        }
+        r = r + 1
+    }
+    let reused: i64 = 0
+    let k: u64 = 0
+    while k < n / 3 {
+        let h = s.insert((k.to_i64() * 97 + 11) % 1000003)
+        handles[k * 3] = h
+        match s.index_of(h) {
+            .Some(idx) => {
+                if idx < n {
+                    reused = reused + 1
+                }
+            },
+            .None => {},
+        }
+        k = k + 1
+    }
+    let u: u64 = 0
+    while u < n {
+        if u % 2 == 0 {
+            let h = handles[u]
+            let nv = (u.to_i64() * 53 + 7) % 1000003
+            let _ = try {
+                s.update(h, { slot => slot = nv })?
+            } catch {
+                std.NotFound => {},
+            }
+        }
+        u = u + 1
+    }
+    let f: u64 = 0
+    while f < n {
+        if f % 5 == 0 {
+            let h = handles[f]
+            let _ = s.remove(h)
+        }
+        f = f + 1
+    }
+    let probe_acc: i64 = 0
+    let p: u64 = 0
+    while p < n {
+        let h = handles[p]
+        let v: i64 = if s.contains(h) {
+            match s.get_view(h) {
+                .Some(vp) => vp.clone(),
+                .None => -1,
+            }
+        } else {
+            -1
+        }
+        probe_acc = (probe_acc * 131 + (v + 2)) % modv
+        p = p + 1
+    }
+    (rem_acc * 131 + probe_acc + s.len().to_i64() * 7 + reused * 13) % modv
+}
+
+fn bench_cache() -> i64 {
+    let modv: i64 = 1000000000039
+    let cap: u64 = 512
+    let c: std.OrderedMap<i64, i64> = std.OrderedMap.with_capacity(cap)
+    let s: i64 = 9876543
+    let acc: i64 = 0
+    let hits: i64 = 0
+    let misses: i64 = 0
+    let evictions_cap: i64 = 0
+    let t: i64 = 0
+    while t < 20000 {
+        s = next_lcg(s)
+        let hot = (s % 10) < 7
+        s = next_lcg(s)
+        let key = if hot { s % 384 } else { 384 + (s % 1664) }
+        match c.get_view(key) {
+            .Some(vp) => {
+                let v = vp.clone()
+                hits = hits + 1
+                let _ = c.remove(key)
+                c.insert(key, v)
+                acc = (acc * 131 + v * 2 + 1) % modv
+            },
+            .None => {
+                misses = misses + 1
+                let v = (key * 37 + t) % 1000003
+                if c.len() >= cap {
+                    match c.key_view_at(0) {
+                        .Some(kp) => {
+                            let victim = kp.clone()
+                            let _ = c.remove(victim)
+                            evictions_cap = evictions_cap + 1
+                        },
+                        .None => {},
+                    }
+                }
+                c.insert(key, v)
+                acc = (acc * 131 + v * 3 + 2) % modv
+            },
+        }
+        if t % 500 == 250 {
+            let inv_key = (t / 500) % 512
+            let _ = c.remove(inv_key)
+        }
+        t = t + 1
+    }
+    (acc * 131 + hits * 7 + misses * 13 + evictions_cap * 19 + c.len().to_i64() * 29) % modv
+}
+
+fn bench_random() -> i64 {
+    let modv: i64 = 1000000000039
+    let rng = std.rand.seeded(42u64)
+    let valid: i64 = 0
+    let min_v: i64 = 1000000
+    let max_v: i64 = -1
+    let k: u64 = 0
+    while k < 20000 {
+        let r = rng.below(1000000u64).to_i64()
+        if r >= 0 && r < 1000000 {
+            valid = valid + 1
+        }
+        if r < min_v {
+            min_v = r
+        }
+        if r > max_v {
+            max_v = r
+        }
+        k = k + 1
+    }
+    let arr: Vec<i64> = Vec.with_capacity(20000)
+    let i: u64 = 0
+    while i < 20000 {
+        arr.push(i.to_i64())
+        i = i + 1
+    }
+    rng.shuffle(mut arr)
+    rng.shuffle(mut arr)
+    let perm_sum: i64 = 0
+    let perm_xor: i64 = 0
+    let perm_sq: i64 = 0
+    let moved: i64 = 0
+    let p: u64 = 0
+    while p < 20000 {
+        let v = arr[p]
+        perm_sum = perm_sum + v
+        perm_xor = perm_xor ^ v
+        perm_sq = (perm_sq + ((v * v) % 1000000007)) % modv
+        if v != p.to_i64() {
+            moved = 1
+        }
+        p = p + 1
+    }
+    let non_deg: i64 = if min_v < max_v { 1 } else { 0 }
+    (perm_sum % modv + perm_xor * 131 + perm_sq * 17 + valid * 7 + non_deg * 3 + moved) % modv
 }
 
 pub fn run_all() -> i64 {
     let modv: i64 = 1000000000039
-    let c1 = bench_maps(20000)
-    let c2 = bench_deque(20000)
-    let c3 = bench_heap(20000)
-    let c4 = bench_graph(1000)
-    (c1 + c2 + c3 + c4) % modv
+    let c1 = bench_map(10000)
+    let c2 = bench_map(20000)
+    let c3 = bench_persistent_set(8000)
+    let c4 = bench_mutable_set(15000)
+    let c5 = bench_deque()
+    let c6 = bench_heap()
+    let c7 = bench_slab(12000)
+    let c8 = bench_cache()
+    let c9 = bench_random()
+    (c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9) % modv
 }
 
 pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {

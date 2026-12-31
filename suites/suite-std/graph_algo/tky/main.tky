@@ -1,0 +1,605 @@
+-- Suite D: Graph Algorithms (MOD = 1000000000039)
+-- Directly benchmarks Graph, RedBlackTree, and Trie exported by toolchain/std/graph/:
+-- graph.tky: directed, undirected, addNode, addEdge, removeNode, hasNode, nodes, nodeCount,
+--   neighbors, edgeCount, bfs, dfs, topoSort, hasCycle, dijkstraAll, dijkstra, scc.
+-- rbtree.tky: rbtEmptyInt, rbtInsert, rbtGet, rbtHas, rbtMin, rbtMax, rbtRange, rbtRemove,
+--   rbtSize, rbtEntries, rbtKeys, rbtValues, rbtBlackHeight, rbtValidateInvariants
+--   (bridges until Workstream B #599 std/sorted_map).
+-- trie.tky: trieEmpty, trieInsert, trieGet, trieHas, trieHasPrefix, trieAutocomplete,
+--   trieAutocompleteLimit, trieKeysWithPrefix, trieRemove, trieSize.
+
+fn nextLcg : Int -> Int
+fn nextLcg s = (s * 48271) % 2147483647
+
+fn parseDigits : String -> Int -> Int -> Int -> Int
+fn parseDigits s i n acc =
+  if i >= n then acc
+  else
+    let b = @str.byteAtOr s i 48
+    let d = if b >= 48 && b <= 57 then b - 48 else 0
+    parseDigits s (i + 1) n (acc * 10 + d)
+
+fn parseNodeId : String -> Int
+fn parseNodeId name = parseDigits name 1 (@str.len name) 0
+
+fn setFingerprintLoop : Array String -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int)
+fn setFingerprintLoop arr i n sumId xorId sqId =
+  if i >= n then (sumId, xorId, sqId)
+  else
+    let id1 = parseNodeId (@array.getOr arr i "") + 1
+    let nSum = sumId + id1
+    let nXor = @int.bitXor xorId id1
+    let nSq = (sqId + ((id1 * id1) % 1000000007)) % 1000000000039
+    setFingerprintLoop arr (i + 1) n nSum nXor nSq
+
+fn setFingerprint : Array String -> Int
+fn setFingerprint arr =
+  let n = @array.len arr
+  let (sumId, xorId, sqId) = setFingerprintLoop arr 0 n 0 0 0
+  (n * 1000003 + sumId * 131 + xorId * 17 + sqId) % 1000000000039
+
+fn hasTargetEdge : Array @graph.Edge -> String -> Int -> Int -> Bool
+fn hasTargetEdge edges target i n =
+  if i < 0 || i >= n || i >= @array.len edges then false
+  else if (@array.at edges i).to == target then true
+  else hasTargetEdge edges target (i + 1) n
+
+fn findEdgeWeight : Array @graph.Edge -> String -> Int -> Int -> Int
+fn findEdgeWeight edges target i n =
+  if i < 0 || i >= n || i >= @array.len edges then -1
+  else
+    let e = @array.at edges i
+    if e.to == target then e.weight
+    else findEdgeWeight edges target (i + 1) n
+
+fn verifyPathLoop : @graph.Graph -> Array String -> Int -> Int -> Int -> (Bool, Int)
+fn verifyPathLoop g path i n total =
+  if i + 1 >= n then (true, total)
+  else
+    let u = @array.getOr path i ""
+    let v = @array.getOr path (i + 1) ""
+    let edges = @graph.neighbors g u
+    let w = findEdgeWeight edges v 0 (@array.len edges)
+    if w < 0 then (false, total)
+    else verifyPathLoop g path (i + 1) n (total + w)
+
+fn hashDists : Map String Int -> String -> Int -> Int -> Int -> Int
+fn hashDists distMap prefix i n acc =
+  if i >= n then acc
+  else
+    let d = @map.getOr distMap (prefix ++ @int.toString i) (-1)
+    hashDists distMap prefix (i + 1) n ((acc * 131 + (d + 2)) % 1000000000039)
+
+fn addNodesLoop : @graph.Graph -> String -> Int -> Int -> @graph.Graph
+fn addNodesLoop g prefix i n =
+  if i >= n then g
+  else addNodesLoop (@graph.addNode g (prefix ++ @int.toString i)) prefix (i + 1) n
+
+fn recordTopoPos : MutableMap String Int -> Array String -> Int -> Int -> Unit with { Mut }
+fn recordTopoPos pos order i n =
+  if i >= n then ()
+  else
+    let _ = @mutableMap.set pos (@array.getOr order i "") i
+    recordTopoPos pos order (i + 1) n
+
+fn checkOutEdgesTopo : MutableMap String Int -> Int -> Array @graph.Edge -> Int -> Int -> Bool with { Mut }
+fn checkOutEdgesTopo pos pu edges i n =
+  if i < 0 || i >= n || i >= @array.len edges then true
+  else
+    let pv = @mutableMap.getOr pos (@array.at edges i).to (-1)
+    if pv <= pu then false
+    else checkOutEdgesTopo pos pu edges (i + 1) n
+
+fn verifyTopoEdges : @graph.Graph -> Array String -> MutableMap String Int -> Int -> Int -> Bool with { Mut }
+fn verifyTopoEdges g allNodes pos i n =
+  if i >= n then true
+  else
+    let u = @array.getOr allNodes i ""
+    let pu = @mutableMap.getOr pos u (-1)
+    let edges = @graph.neighbors g u
+    if checkOutEdgesTopo pos pu edges 0 (@array.len edges) then
+      verifyTopoEdges g allNodes pos (i + 1) n
+    else false
+
+fn verifyTopoOrder : @graph.Graph -> Array String -> Int
+fn verifyTopoOrder g order =
+  let allNodes = @graph.nodes g
+  if @array.len order != @array.len allNodes then 0
+  else
+    @mut.withLocalMut (\() ->
+      let pos = @mutableMap.withCapacity (@array.len order)
+      let _ = recordTopoPos pos order 0 (@array.len order)
+      if verifyTopoEdges g allNodes pos 0 (@array.len allNodes) then 1 else 0)
+
+-- Graph 1: Weighted DAG (V = 800, remove 5 nodes -> 795)
+fn addDagEdgesForU : @graph.Graph -> Int -> Int -> Int -> Int -> Int -> (@graph.Graph, Int)
+  requires maxOff > 0
+fn addDagEdgesForU g u maxOff added target s =
+  if added >= target then (g, s)
+  else
+    let s1 = nextLcg s
+    let v = u + 1 + (s1 % maxOff)
+    let uName = "n" ++ @int.toString u
+    let vName = "n" ++ @int.toString v
+    let cur = @graph.neighbors g uName
+    if hasTargetEdge cur vName 0 (@array.len cur) then
+      addDagEdgesForU g u maxOff added target s1
+    else
+      let s2 = nextLcg s1
+      let w = 1 + (s2 % 31)
+      addDagEdgesForU (@graph.addEdge g uName vName w) u maxOff (added + 1) target s2
+
+fn buildDagEdges : @graph.Graph -> Int -> Int -> Int -> @graph.Graph
+fn buildDagEdges g u n s =
+  if u >= n - 1 then g
+  else
+    let rem = n - 1 - u
+    let maxOff = if rem < 40 then rem else 40
+    let target = if rem < 3 then rem else 3
+    if maxOff <= 0 then g
+    else
+      let (g1, s1) = addDagEdgesForU g u maxOff 0 target s
+      buildDagEdges g1 (u + 1) n s1
+
+fn removeTailNodes : @graph.Graph -> Int -> Int -> @graph.Graph
+fn removeTailNodes g i hi =
+  if i >= hi then g
+  else removeTailNodes (@graph.removeNode g ("n" ++ @int.toString i)) (i + 1) hi
+
+fn benchDag : Unit -> Int with { Mut }
+fn benchDag () =
+  let g0 = addNodesLoop (@graph.directed ()) "n" 0 800
+  let g1 = buildDagEdges g0 0 800 1357913
+  let g = removeTailNodes g1 795 800
+  let hasRem = if @graph.hasNode g "n795" then 1 else 0
+  let hasRoot = if @graph.hasNode g "n0" then 1 else 0
+  let nc = @graph.nodeCount g
+  let ec = @graph.edgeCount g
+  let n0Deg = @array.len (@graph.neighbors g "n0")
+  let bfsFp =
+    match @graph.bfs g "n0" with
+      | Ok ord -> setFingerprint ord
+      | Err _ -> -1
+  let dfsFp =
+    match @graph.dfs g "n0" with
+      | Ok ord -> setFingerprint ord
+      | Err _ -> -1
+  let (topoValid, topoFp) =
+    match @graph.topoSort g with
+      | Ok ord -> (verifyTopoOrder g ord, setFingerprint ord)
+      | Err _ -> (0, -1)
+  let cyc = if @graph.hasCycle g then 1 else 0
+  let dAcc =
+    match @graph.dijkstraAll g "n0" with
+      | Ok dm -> hashDists dm "n" 0 795 0
+      | Err _ -> -1
+  (nc * 1000003 + ec * 131 + n0Deg * 17 + hasRem * 7 + hasRoot * 3 + bfsFp + dfsFp + topoValid * 19 + topoFp + cyc * 29 + dAcc) % 1000000000039
+
+-- Graph 2: Weighted directed cyclic graph with 25 clusters + 2 back-edges merging super-SCCs
+fn addClusterCycle : @graph.Graph -> Int -> Int -> Int -> Int -> (@graph.Graph, Int)
+  requires sz > 0
+fn addClusterCycle g lo sz j s =
+  if j >= sz then (g, s)
+  else
+    let u = "n" ++ @int.toString (lo + j)
+    let v = "n" ++ @int.toString (lo + ((j + 1) % sz))
+    let s1 = nextLcg s
+    let w = 1 + (s1 % 50)
+    addClusterCycle (@graph.addEdge g u v w) lo sz (j + 1) s1
+
+fn addClusterChords : @graph.Graph -> Int -> Int -> Int -> Int -> (@graph.Graph, Int)
+  requires sz > 2
+fn addClusterChords g lo sz j s =
+  if j >= sz then (g, s)
+  else
+    let u = "n" ++ @int.toString (lo + j)
+    let span = sz - 2
+    let s1 = nextLcg s
+    let off1 = 2 + (s1 % span)
+    let v1 = "n" ++ @int.toString (lo + ((j + off1) % sz))
+    let s2 = nextLcg s1
+    let g1 = @graph.addEdge g u v1 (1 + (s2 % 50))
+    let s3 = nextLcg s2
+    let off2 = 2 + (s3 % span)
+    let (g2, sOut) =
+      if off2 != off1 then
+        let v2 = "n" ++ @int.toString (lo + ((j + off2) % sz))
+        let s4 = nextLcg s3
+        (@graph.addEdge g1 u v2 (1 + (s4 % 50)), s4)
+      else (g1, s3)
+    addClusterChords g2 lo sz (j + 1) sOut
+
+fn buildClusters : @graph.Graph -> Int -> Int -> Int -> (@graph.Graph, Int)
+fn buildClusters g c lo s =
+  if c < 0 || c >= 25 then (g, s)
+  else
+    let sz = 20 + c
+    let (g1, s1) = addClusterCycle g lo sz 0 s
+    let (g2, s2) = addClusterChords g1 lo sz 0 s1
+    buildClusters g2 (c + 1) (lo + sz) s2
+
+fn clusterStart : Int -> Int
+fn clusterStart c = c * 20 + (c * (c - 1)) / 2
+
+fn addBridgesForCluster : @graph.Graph -> Int -> Int -> Int -> Int -> (@graph.Graph, Int)
+  requires c >= 0 && c < 24
+fn addBridgesForCluster g c lo b s =
+  if b >= 6 then (g, s)
+  else
+    let sz1 = 20 + c
+    let s1 = nextLcg s
+    let u = "n" ++ @int.toString (lo + (s1 % sz1))
+    let s2 = nextLcg s1
+    let c2 = c + 1 + (s2 % (24 - c))
+    let sz2 = 20 + c2
+    let s3 = nextLcg s2
+    let off2 = if sz2 > 0 then s3 % sz2 else 0
+    let v = "n" ++ @int.toString (clusterStart c2 + off2)
+    let cur = @graph.neighbors g u
+    if hasTargetEdge cur v 0 (@array.len cur) then
+      addBridgesForCluster g c lo (b + 1) s3
+    else
+      let s4 = nextLcg s3
+      addBridgesForCluster (@graph.addEdge g u v (1 + (s4 % 50))) c lo (b + 1) s4
+
+fn buildBridges : @graph.Graph -> Int -> Int -> Int -> @graph.Graph
+fn buildBridges g c lo s =
+  if c < 0 || c >= 24 then g
+  else
+    let (g1, s1) = addBridgesForCluster g c lo 0 s
+    buildBridges g1 (c + 1) (lo + 20 + c) s1
+
+fn queryDijkstraPairs : @graph.Graph -> Int -> Int -> Int
+fn queryDijkstraPairs g p acc =
+  if p >= 24 then acc
+  else
+    let src = "n" ++ @int.toString (clusterStart p)
+    let dst = "n" ++ @int.toString (clusterStart ((p + 5) % 25))
+    let stepVal =
+      match @graph.dijkstra g src dst with
+        | Ok (Some sp) ->
+          let plen = @array.len sp.path
+          let endsOk =
+            plen >= 1 &&
+            @array.getOr sp.path 0 "" == src &&
+            @array.getOr sp.path (plen - 1) "" == dst
+          let (edgesOk, wSum) = verifyPathLoop g sp.path 0 plen 0
+          let valid = if endsOk && edgesOk && wSum == sp.distance then 1 else 0
+          sp.distance * 7 + valid
+        | Ok None -> 1
+        | Err _ -> -1
+    queryDijkstraPairs g (p + 1) ((acc * 131 + stepVal) % 1000000000039)
+
+fn hashSccFps : Array Int -> Int -> Int -> Int -> Int
+fn hashSccFps fps i n acc =
+  if i >= n then acc
+  else hashSccFps fps (i + 1) n ((acc * 131 + @array.getOr fps i 0 + 17) % 1000000000039)
+
+fn benchCyclic : Unit -> Int
+fn benchCyclic () =
+  let g0 = addNodesLoop (@graph.directed ()) "n" 0 800
+  let (g1, s1) = buildClusters g0 0 0 2468135
+  let g2 = buildBridges g1 0 0 s1
+  let g3 = @graph.addEdge g2 ("n" ++ @int.toString (clusterStart 6)) ("n" ++ @int.toString (clusterStart 3)) 17
+  let g = @graph.addEdge g3 ("n" ++ @int.toString (clusterStart 18)) ("n" ++ @int.toString (clusterStart 14)) 23
+  let nc = @graph.nodeCount g
+  let ec = @graph.edgeCount g
+  let cyc = if @graph.hasCycle g then 1 else 0
+  let topoErr =
+    match @graph.topoSort g with
+      | Err _ -> 1
+      | Ok _ -> 0
+  let bfsFp =
+    match @graph.bfs g "n0" with
+      | Ok ord -> setFingerprint ord
+      | Err _ -> -1
+  let dfsFp =
+    match @graph.dfs g "n0" with
+      | Ok ord -> setFingerprint ord
+      | Err _ -> -1
+  let dAll =
+    match @graph.dijkstraAll g "n0" with
+      | Ok dm -> hashDists dm "n" 0 800 0
+      | Err _ -> -1
+  let dPairs = queryDijkstraPairs g 0 0
+  let comps = @graph.scc g
+  let fps = @array.map setFingerprint comps
+  let sortedFps = @array.sort fps
+  let sccHash = (@array.len comps * 1000003 + hashSccFps sortedFps 0 (@array.len sortedFps) 0) % 1000000000039
+  (nc * 1000003 + ec * 131 + cyc * 7 + topoErr * 13 + bfsFp + dfsFp + dAll + dPairs + sccHash) % 1000000000039
+
+-- Graph 3: Weighted Undirected Graph (V = 400, E = 1,000)
+fn addUndirRing : @graph.Graph -> Int -> Int -> Int -> (@graph.Graph, Int)
+  requires n > 0
+fn addUndirRing g i n s =
+  if i >= n then (g, s)
+  else
+    let u = "u" ++ @int.toString i
+    let v = "u" ++ @int.toString ((i + 1) % n)
+    let s1 = nextLcg s
+    addUndirRing (@graph.addEdge g u v (1 + (s1 % 40))) (i + 1) n s1
+
+fn addUndirChords : @graph.Graph -> Int -> Int -> Int -> @graph.Graph
+fn addUndirChords g added target s =
+  if added >= target then g
+  else
+    let s1 = nextLcg s
+    let a = s1 % 400
+    let s2 = nextLcg s1
+    let b = s2 % 400
+    if a == b then addUndirChords g added target s2
+    else
+      let u = "u" ++ @int.toString a
+      let v = "u" ++ @int.toString b
+      let cur = @graph.neighbors g u
+      if hasTargetEdge cur v 0 (@array.len cur) then
+        addUndirChords g added target s2
+      else
+        let s3 = nextLcg s2
+        addUndirChords (@graph.addEdge g u v (1 + (s3 % 40))) (added + 1) target s3
+
+fn benchUndir : Unit -> Int
+fn benchUndir () =
+  let g0 = addNodesLoop (@graph.undirected ()) "u" 0 400
+  let (g1, s1) = addUndirRing g0 0 400 9753123
+  let g = addUndirChords g1 0 600 s1
+  let nc = @graph.nodeCount g
+  let ec = @graph.edgeCount g
+  let bfsFp =
+    match @graph.bfs g "u0" with
+      | Ok ord -> setFingerprint ord
+      | Err _ -> -1
+  let dfsFp =
+    match @graph.dfs g "u0" with
+      | Ok ord -> setFingerprint ord
+      | Err _ -> -1
+  let dAll =
+    match @graph.dijkstraAll g "u0" with
+      | Ok dm -> hashDists dm "u" 0 400 0
+      | Err _ -> -1
+  (nc * 1000003 + ec * 131 + bfsFp + dfsFp + dAll) % 1000000000039
+
+fn strHashLoop : String -> Int -> Int -> Int -> Int
+fn strHashLoop s i n acc =
+  if i >= n then acc
+  else
+    let b = @str.byteAtOr s i 0
+    strHashLoop s (i + 1) n ((acc * 131 + b) % 1000000000039)
+
+fn strHash : String -> Int
+fn strHash s = strHashLoop s 0 (@str.len s) 0
+
+-- Graph 4: RedBlackTree (insert/update, lookup, min/max, range, remove, in-order scan, invariants)
+fn rbtInsertLoop : @graph.RedBlackTree Int Int -> Int -> Int -> Int -> (@graph.RedBlackTree Int Int, Int)
+fn rbtInsertLoop t i n s =
+  if i >= n then (t, s)
+  else
+    let s1 = nextLcg s
+    let k = s1 % 3000
+    let v = (i * 17 + k) % 1000003
+    rbtInsertLoop (@graph.rbtInsert t k v) (i + 1) n s1
+
+fn rbtLookupLoop : @graph.RedBlackTree Int Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int)
+fn rbtLookupLoop t q n s hits acc =
+  if q >= n then (s, hits, acc)
+  else
+    let s1 = nextLcg s
+    let k = s1 % 3500
+    let has = @graph.rbtHas t k
+    match @graph.rbtGet t k with
+      | Some v ->
+        let nh = if has then hits + 1 else hits
+        rbtLookupLoop t (q + 1) n s1 nh ((acc * 131 + v + 2) % 1000000000039)
+      | None ->
+        rbtLookupLoop t (q + 1) n s1 hits ((acc * 131 + 1) % 1000000000039)
+
+fn rbtRemoveLoop : @graph.RedBlackTree Int Int -> Int -> Int -> Int -> @graph.RedBlackTree Int Int
+fn rbtRemoveLoop t d n s =
+  if d >= n then t
+  else
+    let s1 = nextLcg s
+    let k = s1 % 3000
+    rbtRemoveLoop (@graph.rbtRemove t k) (d + 1) n s1
+
+fn hashRbtRangeLoop : Array (Int, Int) -> Int -> Int -> Int -> Int
+fn hashRbtRangeLoop arr i n acc =
+  if i < 0 || i >= n || i >= @array.len arr then acc
+  else
+    let (k, v) = @array.at arr i
+    hashRbtRangeLoop arr (i + 1) n ((acc * 131 + k * 7 + v + 1) % 1000000000039)
+
+fn hashRbtRange : Array (Int, Int) -> Int
+fn hashRbtRange arr =
+  let n = @array.len arr
+  let acc = hashRbtRangeLoop arr 0 n 0
+  (n * 1000003 + acc) % 1000000000039
+
+fn hashRbtEntriesLoop : Array (Int, Int) -> Int -> Int -> Int -> Int
+fn hashRbtEntriesLoop arr i n acc =
+  if i < 0 || i >= n || i >= @array.len arr then acc
+  else
+    let (k, v) = @array.at arr i
+    hashRbtEntriesLoop arr (i + 1) n ((acc * 131 + k * 13 + v + 3) % 1000000000039)
+
+fn sumIntsMod : Array Int -> Int -> Int -> Int -> Int
+fn sumIntsMod arr i n acc =
+  if i < 0 || i >= n || i >= @array.len arr then acc
+  else sumIntsMod arr (i + 1) n ((acc + @array.at arr i) % 1000000000039)
+
+fn rbtPairScore : Option (Int, Int) -> Int
+fn rbtPairScore opt =
+  match opt with
+    | Some (k, v) -> k * 17 + v
+    | None -> 0
+
+fn benchRbtree : Unit -> Int
+fn benchRbtree () =
+  let (t1, s1) = rbtInsertLoop (@graph.rbtEmptyInt ()) 0 2000 3141592
+  let (s2, hits, hitAcc) = rbtLookupLoop t1 0 1000 s1 0 0
+  let min1 = rbtPairScore (@graph.rbtMin t1)
+  let max1 = rbtPairScore (@graph.rbtMax t1)
+  let range1 = hashRbtRange (@graph.rbtRange t1 500 1500)
+  let t2 = rbtRemoveLoop t1 0 800 s2
+  let sz = @graph.rbtSize t2
+  let min2 = rbtPairScore (@graph.rbtMin t2)
+  let max2 = rbtPairScore (@graph.rbtMax t2)
+  let range2 = hashRbtRange (@graph.rbtRange t2 1000 2200)
+  let entries = @graph.rbtEntries t2
+  let eAcc = hashRbtEntriesLoop entries 0 (@array.len entries) 0
+  let kLen = @array.len (@graph.rbtKeys t2)
+  let vals = @graph.rbtValues t2
+  let vSum = sumIntsMod vals 0 (@array.len vals) 0
+  let valid = if @graph.rbtValidateInvariants t2 && @graph.rbtBlackHeight t2 > 0 then 1 else 0
+  (sz * 1000003 + hits * 131 + hitAcc + min1 * 3 + max1 * 5 + range1 + min2 * 7 + max2 * 11 + range2 + eAcc + kLen * 19 + vSum + valid * 29) % 1000000000039
+
+-- Graph 5: Byte-keyed Trie (insert, lookup, prefix, autocomplete, autocompleteLimit, keysWithPrefix, remove)
+fn trieNamespaces : Unit -> Array String
+fn trieNamespaces () = ["api", "app", "auth", "cfg", "db", "net", "svc", "sys"]
+
+fn trieMids : Unit -> Array String
+fn trieMids () = ["alpha", "beta", "cache", "core", "data", "edge", "http", "index", "node", "query", "route", "store"]
+
+fn trieInsertInterior : @graph.Trie Int -> Array String -> Array String -> Int -> Int -> @graph.Trie Int
+fn trieInsertInterior t ns mids j n =
+  if j >= n then t
+  else
+    let k = @array.getOr ns j "" ++ ":" ++ @array.getOr mids j ""
+    trieInsertInterior (@graph.trieInsert t k (j * 101 + 5)) ns mids (j + 1) n
+
+fn trieInsertGen : @graph.Trie Int -> Array String -> Array String -> Int -> Int -> Int -> MutableArray String -> @graph.Trie Int with { Mut }
+fn trieInsertGen t ns mids i n s keysOut =
+  if i >= n then t
+  else
+    let s1 = nextLcg s
+    let nsIdx = s1 % 8
+    let s2 = nextLcg s1
+    let midIdx = s2 % 12
+    let s3 = nextLcg s2
+    let c1 = 97 + (s3 % 8)
+    let s4 = nextLcg s3
+    let c2 = 97 + (s4 % 8)
+    let s5 = nextLcg s4
+    let num = s5 % 50
+    let k = @array.getOr ns nsIdx "" ++ ":" ++ @array.getOr mids midIdx "" ++ ":" ++ @str.fromByte c1 ++ @str.fromByte c2 ++ @int.toString num
+    let v = (i * 31 + 7) % 1000003
+    let _ = @mutableArray.push keysOut k
+    trieInsertGen (@graph.trieInsert t k v) ns mids (i + 1) n s5 keysOut
+
+fn trieLookupLoop : @graph.Trie Int -> Array String -> Int -> Int -> Int -> Int -> (Int, Int)
+fn trieLookupLoop t keys i n hits acc =
+  if i >= n then (hits, acc)
+  else
+    let k = if i % 2 == 0 then @array.getOr keys (i * 3) "" else "zzz:none:" ++ @int.toString i
+    let has = @graph.trieHas t k
+    match @graph.trieGet t k with
+      | Some v ->
+        let nh = if has then hits + 1 else hits
+        trieLookupLoop t keys (i + 1) n nh ((acc * 131 + v + 2) % 1000000000039)
+      | None ->
+        trieLookupLoop t keys (i + 1) n hits ((acc * 131 + 1) % 1000000000039)
+
+fn triePrefLoop : @graph.Trie Int -> Array String -> Array String -> Int -> Int -> Int -> Int
+fn triePrefLoop t ns mids i n hits =
+  if i >= n then hits
+  else
+    let rem = i % 3
+    let p =
+      if rem == 0 then @array.getOr ns (i % 8) "" ++ ":" ++ @array.getOr mids (i % 12) ""
+      else if rem == 1 then @array.getOr ns (i % 8) "" ++ ":"
+      else "nope:" ++ @int.toString i
+    let nh = if @graph.trieHasPrefix t p then hits + 1 else hits
+    triePrefLoop t ns mids (i + 1) n nh
+
+fn hashTriePairs : Array (String, Int) -> Int -> Int -> Int -> Int -> (Int, Int)
+fn hashTriePairs pairs i n cnt acc =
+  if i < 0 || i >= n || i >= @array.len pairs then (cnt, acc)
+  else
+    let (k, v) = @array.at pairs i
+    hashTriePairs pairs (i + 1) n (cnt + 1) ((acc * 131 + strHash k + v + 1) % 1000000000039)
+
+fn hashTrieKeys : Array String -> Int -> Int -> Int -> Int -> (Int, Int)
+fn hashTrieKeys ks i n cnt acc =
+  if i < 0 || i >= n || i >= @array.len ks then (cnt, acc)
+  else
+    let k = @array.at ks i
+    hashTrieKeys ks (i + 1) n (cnt + 1) ((acc * 131 + strHash k + 1) % 1000000000039)
+
+fn trieAcLoop : @graph.Trie Int -> Array String -> Array String -> Int -> Int -> Int -> Int -> (Int, Int)
+fn trieAcLoop t ns mids p n cnt acc =
+  if p >= n then (cnt, acc)
+  else
+    let prefix = @array.getOr ns (p % 8) "" ++ ":" ++ @array.getOr mids (p % 12) ""
+    let pairs = @graph.trieAutocomplete t prefix
+    let (nc, na) = hashTriePairs pairs 0 (@array.len pairs) cnt acc
+    trieAcLoop t ns mids (p + 1) n nc na
+
+fn trieAcLimLoop : @graph.Trie Int -> Array String -> Array String -> Int -> Int -> Int -> Bool -> Int -> Int -> (Int, Int)
+fn trieAcLimLoop t ns mids p n limit broad cnt acc =
+  if p >= n then (cnt, acc)
+  else
+    let prefix =
+      if broad && p % 2 == 0 then @array.getOr ns (p % 8) "" ++ ":"
+      else if broad then @array.getOr ns (p % 8) "" ++ ":" ++ @array.getOr mids ((p * 5) % 12) ""
+      else @array.getOr ns (p % 8) "" ++ ":" ++ @array.getOr mids (p % 12) ""
+    let pairs = @graph.trieAutocompleteLimit t prefix limit
+    let (nc, na) = hashTriePairs pairs 0 (@array.len pairs) cnt acc
+    trieAcLimLoop t ns mids (p + 1) n limit broad nc na
+
+fn trieKeysPrefLoop : @graph.Trie Int -> Array String -> Array String -> Int -> Int -> Int -> Int -> (Int, Int)
+fn trieKeysPrefLoop t ns mids p n cnt acc =
+  if p >= n then (cnt, acc)
+  else
+    let prefix = @array.getOr ns (p % 8) "" ++ ":" ++ @array.getOr mids (p % 12) ""
+    let ks = @graph.trieKeysWithPrefix t prefix
+    let (nc, na) = hashTrieKeys ks 0 (@array.len ks) cnt acc
+    trieKeysPrefLoop t ns mids (p + 1) n nc na
+
+fn trieRemoveGen : @graph.Trie Int -> Array String -> Int -> Int -> @graph.Trie Int
+fn trieRemoveGen t keys r n =
+  if r >= n then t
+  else trieRemoveGen (@graph.trieRemove t (@array.getOr keys (r * 4) "")) keys (r + 1) n
+
+fn triePostPrefLoop : @graph.Trie Int -> Array String -> Array String -> Int -> Int -> Int -> Int
+fn triePostPrefLoop t ns mids p n hits =
+  if p >= n then hits
+  else
+    let prefix = @array.getOr ns (p % 8) "" ++ ":" ++ @array.getOr mids (p % 12) ""
+    let nh = if @graph.trieHasPrefix t prefix then hits + 1 else hits
+    triePostPrefLoop t ns mids (p + 1) n nh
+
+fn benchTrie : Unit -> Int
+fn benchTrie () =
+  let ns = trieNamespaces ()
+  let mids = trieMids ()
+  let t0 = trieInsertInterior (@graph.trieEmpty ()) ns mids 0 8
+  let (t1, keys) =
+    @mut.withLocalMut (\() ->
+      let out = @mutableArray.withCapacity 1200
+      let tt = trieInsertGen t0 ns mids 0 1200 7654321 out
+      (tt, @mutableArray.toArray out))
+  let (lookupHits, lookupAcc) = trieLookupLoop t1 keys 0 400 0 0
+  let prefHits = triePrefLoop t1 ns mids 0 200 0
+  let (acCnt, acAcc) = trieAcLoop t1 ns mids 0 24 0 0
+  let (limCnt, limAcc) = trieAcLimLoop t1 ns mids 0 24 10 true 0 0
+  let (kpCnt, kpAcc) = trieKeysPrefLoop t1 ns mids 0 24 0 0
+  let sz1 = @graph.trieSize t1
+  let t2 = trieRemoveGen t1 keys 0 300
+  let t3 = @graph.trieRemove t2 (@array.getOr ns 0 "" ++ ":" ++ @array.getOr mids 0 "")
+  let t4 = @graph.trieRemove t3 (@array.getOr ns 2 "" ++ ":" ++ @array.getOr mids 2 "")
+  let t5 = @graph.trieRemove t4 (@array.getOr ns 4 "" ++ ":" ++ @array.getOr mids 4 "")
+  let t6 = @graph.trieRemove t5 (@array.getOr ns 6 "" ++ ":" ++ @array.getOr mids 6 "")
+  let sz2 = @graph.trieSize t6
+  let (postAcCnt, postAcAcc) = trieAcLimLoop t6 ns mids 0 12 8 false 0 0
+  let (_, postKpAcc) = trieKeysPrefLoop t6 ns mids 0 12 0 0
+  let postPrefHits = triePostPrefLoop t6 ns mids 0 12 0
+  (sz1 * 1000003 + sz2 * 997 + lookupHits * 131 + lookupAcc + prefHits * 17 + acCnt * 23 + acAcc + limCnt * 29 + limAcc + kpCnt * 31 + kpAcc + postAcCnt * 37 + postAcAcc + postKpAcc + postPrefHits * 41) % 1000000000039
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
+pub fn main () =
+  let c1 = benchDag ()
+  let c2 = benchCyclic ()
+  let c3 = benchUndir ()
+  let c4 = benchRbtree ()
+  let c5 = benchTrie ()
+  let total = (c1 + c2 + c3 + c4 + c5) % 1000000000039
+  @io.println ("graph_algo=" ++ @int.toString total)

@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/deque",
+  "moonbitlang/core/priority_queue",
+  "moonbitlang/core/sorted_map",
+}
+
+options(
+  link: { "wasm-gc": { "exports": [ "run_graph_algo" ] } },
+)

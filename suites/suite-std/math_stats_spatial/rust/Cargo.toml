@@ -1,0 +1,15 @@
+[package]
+name = "suite-std-math-stats-spatial"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+glam = "0.30"
+libm = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

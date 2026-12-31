@@ -1,0 +1,329 @@
+namespace suite_std_sort_blood
+
+@derive(Copy)
+struct Item {
+    key: i64
+    weight: f64
+    tag: i64
+}
+
+fn next_lcg(s: i64) -> i64 {
+    (s * 48271) % 2147483647
+}
+
+fn cmp_i64(a: i64, b: i64) -> std.Ordering {
+    if a < b {
+        std.Ordering.Less
+    } else if a > b {
+        std.Ordering.Greater
+    } else {
+        std.Ordering.Equal
+    }
+}
+
+fn cmp_item_key(a: Item, b: Item) -> std.Ordering {
+    cmp_i64(a.key, b.key)
+}
+
+fn cmp_item_total(a: Item, b: Item) -> std.Ordering {
+    if a.key < b.key {
+        std.Ordering.Less
+    } else if a.key > b.key {
+        std.Ordering.Greater
+    } else {
+        cmp_i64(a.tag, b.tag)
+    }
+}
+
+fn hash_int_vec(xs: [i64]) -> i64 {
+    let modv: i64 = 1000000000039
+    let acc: i64 = 0
+    let i: u64 = 0
+    while i < xs.len() {
+        acc = (acc * 131 + xs[i] + 17) % modv
+        i = i + 1
+    }
+    acc
+}
+
+fn hash_item_vec(xs: [Item]) -> i64 {
+    let modv: i64 = 1000000000039
+    let acc: i64 = 0
+    let i: u64 = 0
+    while i < xs.len() {
+        let it = xs[i]
+        let wi = (it.weight * 4.0).to_i64()
+        acc = (acc * 131 + it.key * 7 + wi * 13 + it.tag * 19 + 17) % modv
+        i = i + 1
+    }
+    acc
+}
+
+fn hash_str_bytes(s: view str) -> i64 {
+    let modv: i64 = 1000000000039
+    let acc: i64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        acc = (acc * 131 + s.byte(i).to_i64() + 1) % modv
+        i = i + 1
+    }
+    acc
+}
+
+fn hash_str_vec(xs: [str]) -> i64 {
+    let modv: i64 = 1000000000039
+    let acc: i64 = 0
+    let i: u64 = 0
+    while i < xs.len() {
+        acc = (acc * 131 + hash_str_bytes(xs[i]) + 17) % modv
+        i = i + 1
+    }
+    acc
+}
+
+fn pad_zeros(n: i64, width: u64) -> str {
+    let raw = "${n}"
+    let b = std.bytes.Bytes.with_capacity(width)
+    let pad = if raw.len() < width { width - raw.len() } else { 0u64 }
+    let i: u64 = 0
+    while i < pad {
+        b.push_byte(48u8)
+        i = i + 1
+    }
+    b.push_str(raw)
+    try {
+        b.to_str()?
+    } catch {
+        std.Malformed => raw,
+    }
+}
+
+fn bench_uniform() -> i64 {
+    let modv: i64 = 1000000000039
+    let n: u64 = 50000
+    let orig: Vec<i64> = Vec.with_capacity(n)
+    let sorted: Vec<i64> = Vec.with_capacity(n)
+    let s: i64 = 1234567
+    let i: u64 = 0
+    while i < n {
+        s = next_lcg(s)
+        orig.push(s)
+        sorted.push(s)
+        i = i + 1
+    }
+    sorted.sort_unstable()
+    let h = hash_int_vec(sorted)
+    let q_acc: i64 = 0
+    let qs: i64 = 7654321
+    let q: u64 = 0
+    while q < 10000 {
+        let target = if q % 2 == 0 {
+            orig[(q * 7919) % n]
+        } else {
+            qs = next_lcg(qs)
+            qs
+        }
+        let tag: i64 = try {
+            let idx = sorted.binary_search(target)?
+            if sorted[idx] == target { 3 } else { 9 }
+        } catch {
+            std.NotFound => 1,
+        }
+        q_acc = (q_acc * 131 + tag) % modv
+        q = q + 1
+    }
+    (h * 131 + q_acc) % modv
+}
+
+fn bench_nearly_sorted() -> i64 {
+    let modv: i64 = 1000000000039
+    let n: u64 = 50000
+    let arr: Vec<i64> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        arr.push(i.to_i64())
+        i = i + 1
+    }
+    let s: i64 = 2345671
+    let k: u64 = 0
+    while k < n / 50 {
+        s = next_lcg(s)
+        let u = (s % n.to_i64()).to_u64()
+        s = next_lcg(s)
+        let v = (s % n.to_i64()).to_u64()
+        let tmp = arr[u]
+        arr[u] = arr[v]
+        arr[v] = tmp
+        k = k + 1
+    }
+    arr.sort()
+    let h = hash_int_vec(arr)
+    let q_acc: i64 = 0
+    let q: u64 = 0
+    while q < 10000 {
+        let target = if q % 2 == 0 {
+            ((q * 7919) % n).to_i64()
+        } else {
+            (n + q).to_i64()
+        }
+        let pos: i64 = try {
+            arr.binary_search(target)?.to_i64()
+        } catch {
+            std.NotFound => -1,
+        }
+        q_acc = (q_acc * 131 + (pos + 2)) % modv
+        q = q + 1
+    }
+    (h * 131 + q_acc) % modv
+}
+
+fn bench_rev_pipe() -> i64 {
+    let n: u64 = 50000
+    let arr: Vec<i64> = Vec.with_capacity(n)
+    let i: u64 = 0
+    while i < n {
+        let ii = i.to_i64()
+        let v = if i < 25000 {
+            50000 - ii
+        } else if i < 37500 {
+            (ii - 25000) * 2
+        } else {
+            (50000 - ii) * 2 + 1
+        }
+        arr.push(v)
+        i = i + 1
+    }
+    arr.sort()
+    hash_int_vec(arr)
+}
+
+fn bench_few_unique() -> i64 {
+    let n: u64 = 50000
+    let arr: Vec<i64> = Vec.with_capacity(n)
+    let s: i64 = 3456781
+    let i: u64 = 0
+    while i < n {
+        s = next_lcg(s)
+        arr.push(s % 16)
+        i = i + 1
+    }
+    arr.sort_unstable()
+    hash_int_vec(arr)
+}
+
+fn bench_items_stable() -> i64 {
+    let n: u64 = 20000
+    let items: Vec<Item> = Vec.with_capacity(n)
+    let s: i64 = 4567891
+    let i: u64 = 0
+    while i < n {
+        s = next_lcg(s)
+        let key = s % 256
+        let weight = ((s / 256) % 1024).to_f64() * 0.25
+        items.push(Item { key: key, weight: weight, tag: i.to_i64() })
+        i = i + 1
+    }
+    items.sort_by(cmp_item_key)
+    hash_item_vec(items)
+}
+
+fn bench_items_total() -> i64 {
+    let modv: i64 = 1000000000039
+    let n: u64 = 20000
+    let items: Vec<Item> = Vec.with_capacity(n)
+    let orig_keys: Vec<i64> = Vec.with_capacity(n)
+    let s: i64 = 5678911
+    let i: u64 = 0
+    while i < n {
+        s = next_lcg(s)
+        let key = s % 100000
+        let weight = ((s / 100000) % 1024).to_f64() * 0.25
+        orig_keys.push(key)
+        items.push(Item { key: key, weight: weight, tag: i.to_i64() })
+        i = i + 1
+    }
+    items.sort_unstable_by(cmp_item_total)
+    let h = hash_item_vec(items)
+    let q_acc: i64 = 0
+    let q: u64 = 0
+    while q < 10000 {
+        let tk: i64 = if q % 2 == 0 {
+            orig_keys[(q * 7919) % n]
+        } else {
+            ((q * 104729) % 100000).to_i64()
+        }
+        let tt: i64 = if q % 2 == 0 {
+            ((q * 7919) % n).to_i64()
+        } else {
+            999999
+        }
+        let pos: i64 = try {
+            std.slice.binary_search_by(items, { it =>
+                if it.key < tk {
+                    std.Ordering.Less
+                } else if it.key > tk {
+                    std.Ordering.Greater
+                } else {
+                    cmp_i64(it.tag, tt)
+                }
+            })?.to_i64()
+        } catch {
+            std.NotFound => -1,
+        }
+        q_acc = (q_acc * 131 + (pos + 2)) % modv
+        q = q + 1
+    }
+    (h * 131 + q_acc) % modv
+}
+
+fn bench_strings() -> i64 {
+    let modv: i64 = 1000000000039
+    let n: u64 = 15000
+    let orig: Vec<str> = Vec.with_capacity(n)
+    let sorted: Vec<str> = Vec.with_capacity(n)
+    let s: i64 = 6789121
+    let i: u64 = 0
+    while i < n {
+        s = next_lcg(s)
+        let key = "k${pad_zeros(s % 500000, 6)}_${pad_zeros(i.to_i64(), 5)}"
+        let key2 = key.clone()
+        orig.push(move key)
+        sorted.push(move key2)
+        i = i + 1
+    }
+    sorted.sort()
+    let h = hash_str_vec(sorted)
+    let q_acc: i64 = 0
+    let q: u64 = 0
+    while q < 5000 {
+        let target = if q % 2 == 0 {
+            orig[(q * 7919) % n].clone()
+        } else {
+            "z${pad_zeros(q.to_i64(), 6)}"
+        }
+        let pos: i64 = try {
+            sorted.binary_search(target)?.to_i64()
+        } catch {
+            std.NotFound => -1,
+        }
+        q_acc = (q_acc * 131 + (pos + 2)) % modv
+        q = q + 1
+    }
+    (h * 131 + q_acc) % modv
+}
+
+pub fn run_all() -> i64 {
+    let modv: i64 = 1000000000039
+    let c1 = bench_uniform()
+    let c2 = bench_nearly_sorted()
+    let c3 = bench_rev_pipe()
+    let c4 = bench_few_unique()
+    let c5a_stable = bench_items_stable()
+    let c5a_total = bench_items_total()
+    let c5b_str = bench_strings()
+    (c1 + c2 + c3 + c4 + c5a_stable + c5a_total + c5b_str) % modv
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("std_sort=${run_all()}\n")?
+}

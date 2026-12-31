@@ -25,12 +25,6 @@ type Sample struct {
 	weight int64
 }
 
-type Item struct {
-	key    int64
-	weight float64
-	tag    int64
-}
-
 func monoAosStructScan() int64 {
 	n := bbInt(250_000)
 	passes := bbInt(12)
@@ -197,97 +191,6 @@ func monoGenericHofPipeline() int64 {
 	return (c1*1_000_003 + c2) % modVal
 }
 
-func cmpItem(a, b Item) int64 {
-	if a.key < b.key {
-		return -1
-	}
-	if a.key > b.key {
-		return 1
-	}
-	if a.tag < b.tag {
-		return -1
-	}
-	if a.tag > b.tag {
-		return 1
-	}
-	return 0
-}
-
-func genericMergeSort[T any](arr, buf []T, lo, hi int, cmp func(T, T) int64) {
-	if hi-lo <= 1 {
-		return
-	}
-	mid := lo + (hi-lo)/2
-	genericMergeSort(arr, buf, lo, mid, cmp)
-	genericMergeSort(arr, buf, mid, hi, cmp)
-	i, j, k := lo, mid, lo
-	for k < hi {
-		if i >= mid {
-			buf[k] = arr[j]
-			j++
-		} else if j >= hi || cmp(arr[i], arr[j]) <= 0 {
-			buf[k] = arr[i]
-			i++
-		} else {
-			buf[k] = arr[j]
-			j++
-		}
-		k++
-	}
-	copy(arr[lo:hi], buf[lo:hi])
-}
-
-func genericBSearch[T any](arr []T, target T, cmp func(T, T) int64) int64 {
-	lo, hi := 0, len(arr)
-	for lo < hi {
-		mid := lo + (hi-lo)/2
-		c := cmp(arr[mid], target)
-		if c == 0 {
-			return int64(mid)
-		}
-		if c < 0 {
-			lo = mid + 1
-		} else {
-			hi = mid
-		}
-	}
-	return -1
-}
-
-func monoGenericContainerSort() int64 {
-	n := bbInt(100_000)
-	arr := make([]Item, n)
-	for i := 0; i < n; i++ {
-		ii := int64(i)
-		s := (ii*2_654_435_761 + 1_013_904_223) % 1_000_000_007
-		key := s % 500_000
-		weight := float64((s/500_000)%1024) * 0.25
-		arr[i] = Item{key: key, weight: weight, tag: ii}
-	}
-	buf := make([]Item, n)
-	genericMergeSort(arr, buf, 0, n, cmpItem)
-	var sAcc int64
-	for _, it := range arr {
-		wi := int64(it.weight * 4.0)
-		sAcc = (sAcc*131 + it.key*7 + wi*13 + it.tag*19 + 17) % modVal
-	}
-	var qAcc int64
-	for q := 0; q < n; q++ {
-		qi := int64(q)
-		var target Item
-		if qi%2 == 0 {
-			idx := (qi * 7919) % int64(n)
-			s := (idx*2_654_435_761 + 1_013_904_223) % 1_000_000_007
-			target = Item{key: s % 500_000, weight: 0.0, tag: idx}
-		} else {
-			target = Item{key: (qi * 104_729) % 500_000, weight: 0.0, tag: 999_999}
-		}
-		pos := genericBSearch(arr, target, cmpItem)
-		qAcc = (qAcc*131 + (pos + 2) + 17) % modVal
-	}
-	return (sAcc*1_000_003 + qAcc) % modVal
-}
-
 func main() {
 	mode := "all"
 	if len(os.Args) > 1 {
@@ -300,12 +203,9 @@ func main() {
 		fmt.Printf("mono_narrow_array_i8_f32=%d\n", monoNarrowArrayI8F32())
 	case "hof":
 		fmt.Printf("mono_generic_hof_pipeline=%d\n", monoGenericHofPipeline())
-	case "sort":
-		fmt.Printf("mono_generic_container_sort=%d\n", monoGenericContainerSort())
 	default:
 		fmt.Printf("mono_aos_struct_scan=%d\n", monoAosStructScan())
 		fmt.Printf("mono_narrow_array_i8_f32=%d\n", monoNarrowArrayI8F32())
 		fmt.Printf("mono_generic_hof_pipeline=%d\n", monoGenericHofPipeline())
-		fmt.Printf("mono_generic_container_sort=%d\n", monoGenericContainerSort())
 	}
 }

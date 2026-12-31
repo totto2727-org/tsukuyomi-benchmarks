@@ -1,5 +1,0 @@
-namespace suite_mono_blood.sort
-
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out("mono_generic_container_sort=${suite_mono_blood.mono_generic_container_sort()}\n")?
-}

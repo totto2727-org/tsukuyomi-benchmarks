@@ -15,13 +15,6 @@ struct Sample {
     weight: i64
 }
 
-@derive(Copy)
-struct Item {
-    key: i64
-    weight: f64
-    tag: i64
-}
-
 pub fn mono_aos_struct_scan() -> i64 {
     let modv: i64 = 1000000000039
     let n: u64 = 250000
@@ -227,128 +220,6 @@ pub fn mono_generic_hof_pipeline() -> i64 {
     (c1 * 1000003 + c2) % modv
 }
 
-fn cmp_item(a: Item, b: Item) -> i64 {
-    if a.key < b.key {
-        -1
-    } else if a.key > b.key {
-        1
-    } else if a.tag < b.tag {
-        -1
-    } else if a.tag > b.tag {
-        1
-    } else {
-        0
-    }
-}
-
-struct SortState<T> {
-    arr: Vec<T>
-    buf: Vec<T>
-}
-
-fn generic_merge_sort<T: std.Clone>(move st: SortState<T>, lo: u64, hi: u64, cmp: (T, T) -> i64) -> SortState<T> {
-    if hi - lo <= 1 {
-        return st
-    }
-    let mid = lo + (hi - lo) / 2
-    st = generic_merge_sort(move st, lo, mid, cmp)
-    st = generic_merge_sort(move st, mid, hi, cmp)
-    let arr = move st.arr
-    let buf = move st.buf
-    let i = lo
-    let j = mid
-    let k = lo
-    while k < hi {
-        if i >= mid {
-            let v = arr[j].clone()
-            buf[k] = move v
-            j = j + 1
-        } else if j >= hi {
-            let v = arr[i].clone()
-            buf[k] = move v
-            i = i + 1
-        } else {
-            let lv = arr[i].clone()
-            let rv = arr[j].clone()
-            if cmp(lv, rv) <= 0 {
-                buf[k] = move lv
-                i = i + 1
-            } else {
-                buf[k] = move rv
-                j = j + 1
-            }
-        }
-        k = k + 1
-    }
-    let c = lo
-    while c < hi {
-        let v = buf[c].clone()
-        arr[c] = move v
-        c = c + 1
-    }
-    SortState { arr: move arr, buf: move buf }
-}
-
-fn generic_bsearch<T>(arr: [T], target: T, cmp: (T, T) -> i64) -> i64 {
-    let lo: u64 = 0
-    let hi: u64 = arr.len()
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2
-        let c = cmp(arr[mid], target)
-        if c == 0 {
-            return mid.to_i64()
-        } else if c < 0 {
-            lo = mid + 1
-        } else {
-            hi = mid
-        }
-    }
-    -1
-}
-
-pub fn mono_generic_container_sort() -> i64 {
-    let modv: i64 = 1000000000039
-    let n: u64 = 100000
-    let arr: Vec<Item> = Vec.with_capacity(n)
-    let buf: Vec<Item> = Vec.with_capacity(n)
-    let i: u64 = 0
-    while i < n {
-        let ii = i.to_i64()
-        let s = (ii * 2654435761 + 1013904223) % 1000000007
-        let key = s % 500000
-        let weight = ((s / 500000) % 1024).to_f64() * 0.25
-        arr.push(Item { key: key, weight: weight, tag: ii })
-        buf.push(Item { key: 0, weight: 0.0, tag: 0 })
-        i = i + 1
-    }
-    let st = SortState { arr: move arr, buf: move buf }
-    st = generic_merge_sort(move st, 0, n, cmp_item)
-    let s_acc: i64 = 0
-    let s_i: u64 = 0
-    while s_i < n {
-        let it = st.arr[s_i]
-        let wi = (it.weight * 4.0).to_i64()
-        s_acc = (s_acc * 131 + it.key * 7 + wi * 13 + it.tag * 19 + 17) % modv
-        s_i = s_i + 1
-    }
-    let q_acc: i64 = 0
-    let q: u64 = 0
-    while q < n {
-        let qi = q.to_i64()
-        let target = if qi % 2 == 0 {
-            let idx = (qi * 7919) % n.to_i64()
-            let s = (idx * 2654435761 + 1013904223) % 1000000007
-            Item { key: s % 500000, weight: 0.0, tag: idx }
-        } else {
-            Item { key: (qi * 104729) % 500000, weight: 0.0, tag: 999999 }
-        }
-        let pos = generic_bsearch(st.arr, target, cmp_item)
-        q_acc = (q_acc * 131 + (pos + 2) + 17) % modv
-        q = q + 1
-    }
-    (s_acc * 1000003 + q_acc) % modv
-}
-
 pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
     let mode = std.sys.Env.arg(0) ?? "all"
     if mode == "aos" {
@@ -357,12 +228,9 @@ pub fn main() needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
         std.sys.Stdio.write_out("mono_narrow_array_i8_f32=${mono_narrow_array_i8_f32()}\n")?
     } else if mode == "hof" {
         std.sys.Stdio.write_out("mono_generic_hof_pipeline=${mono_generic_hof_pipeline()}\n")?
-    } else if mode == "sort" {
-        std.sys.Stdio.write_out("mono_generic_container_sort=${mono_generic_container_sort()}\n")?
     } else {
         std.sys.Stdio.write_out("mono_aos_struct_scan=${mono_aos_struct_scan()}\n")?
         std.sys.Stdio.write_out("mono_narrow_array_i8_f32=${mono_narrow_array_i8_f32()}\n")?
         std.sys.Stdio.write_out("mono_generic_hof_pipeline=${mono_generic_hof_pipeline()}\n")?
-        std.sys.Stdio.write_out("mono_generic_container_sort=${mono_generic_container_sort()}\n")?
     }
 }

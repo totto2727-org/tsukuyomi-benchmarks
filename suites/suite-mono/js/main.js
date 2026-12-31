@@ -54,22 +54,11 @@ const HOF_ID_MOD = 997
 const HOF_W_MOD = 17
 const HOF_W_ID_MOD = 5
 
-const SORT_N = 100_000
-const SORT_KEY_MOD = 500_000
-const SORT_W_MOD = 1024
-const SORT_Q_PRIME_1 = 7919
-const SORT_Q_PRIME_2 = 104_729
-const SORT_MISS_TAG = 999_999
-
-const CMP_LESS = -1
-const NOT_FOUND = -1
 const MODE_ARG_INDEX = 2
 
 /**
  * @typedef {{ px: number; py: number; vx: number; vy: number }} Particle
  * @typedef {{ id: number; score: number; weight: number }} Sample
- * @typedef {{ key: number; tag: number; weight: number }} SortItem
- * @typedef {{ arr: SortItem[]; buf: SortItem[]; cmp: (left: SortItem, right: SortItem) => number }} SortState
  */
 
 /**
@@ -341,165 +330,10 @@ const monoGenericHofPipeline = () => {
   return combineMod(c1, c2)
 }
 
-/**
- * Compares two SortItem values by key then tag.
- *
- * @param {SortItem} left - First item.
- * @param {SortItem} right - Second item.
- * @returns {number} Ordering (-1, 0, or 1).
- */
-const cmpItem = (left, right) => {
-  if (left.key < right.key) {
-    return CMP_LESS
-  }
-  if (left.key > right.key) {
-    return 1
-  }
-  if (left.tag < right.tag) {
-    return CMP_LESS
-  }
-  if (left.tag > right.tag) {
-    return 1
-  }
-  return 0
-}
-
-/**
- * Merges two sorted subranges into buf and copies back.
- *
- * @param {SortState} state - Sort buffers and comparator.
- * @param {number} lo - Inclusive start.
- * @param {number} hi - Exclusive end.
- * @returns {void}
- */
-const mergeRange = (state, lo, hi) => {
-  const mid = lo + Math.trunc((hi - lo) / TWO)
-  const { arr, buf, cmp } = state
-  // oxlint-disable-next-line rules/no-let -- Merge-sort left cursor.
-  let li = lo
-  // oxlint-disable-next-line rules/no-let -- Merge-sort right cursor.
-  let ri = mid
-  // oxlint-disable-next-line rules/no-for-loops, rules/no-let -- Hot merge-sort merge loop.
-  for (let ki = lo; ki < hi; ki += 1) {
-    if (li >= mid) {
-      buf[ki] = arr[ri]
-      ri += 1
-    } else if (ri >= hi || cmp(arr[li], arr[ri]) <= 0) {
-      buf[ki] = arr[li]
-      li += 1
-    } else {
-      buf[ki] = arr[ri]
-      ri += 1
-    }
-  }
-  // oxlint-disable-next-line rules/no-for-loops, rules/no-let -- Hot merge-sort copy-back loop.
-  for (let ci = lo; ci < hi; ci += 1) {
-    arr[ci] = buf[ci]
-  }
-}
-
-/**
- * Recursively merge-sorts arr[lo..hi).
- *
- * @param {SortState} state - Sort buffers and comparator.
- * @param {number} lo - Inclusive start.
- * @param {number} hi - Exclusive end.
- * @returns {void}
- */
-const genericMergeSort = (state, lo, hi) => {
-  if (hi - lo <= 1) {
-    return
-  }
-  const mid = lo + Math.trunc((hi - lo) / TWO)
-  genericMergeSort(state, lo, mid)
-  genericMergeSort(state, mid, hi)
-  mergeRange(state, lo, hi)
-}
-
-/**
- * Binary-searches a sorted SortItem array.
- *
- * @param {SortItem[]} arr - Sorted array.
- * @param {SortItem} target - Target item.
- * @param {(left: SortItem, right: SortItem) => number} cmp - Comparator.
- * @returns {number} Matching index or -1.
- */
-const genericBSearch = (arr, target, cmp) => {
-  // oxlint-disable-next-line rules/no-let -- Binary search lower bound.
-  let lo = 0
-  // oxlint-disable-next-line rules/no-let -- Binary search upper bound.
-  let hi = arr.length
-  while (lo < hi) {
-    const mid = lo + Math.trunc((hi - lo) / TWO)
-    const ord = cmp(arr[mid], target)
-    if (ord === 0) {
-      return mid
-    }
-    if (ord < 0) {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
-  }
-  return NOT_FOUND
-}
-
-/**
- * Builds deterministic search target for query index.
- *
- * @param {number} qry - Query index.
- * @returns {SortItem} Query target.
- */
-const makeQueryTarget = (qry) => {
-  if (qry % TWO === 0) {
-    const idx = (qry * SORT_Q_PRIME_1) % SORT_N
-    const seed = (idx * LCG_A + LCG_C) % MOD_SMALL
-    return { key: seed % SORT_KEY_MOD, tag: idx, weight: 0 }
-  }
-  return { key: (qry * SORT_Q_PRIME_2) % SORT_KEY_MOD, tag: SORT_MISS_TAG, weight: 0 }
-}
-
-/**
- * Runs generic container sort and binary-search benchmark.
- *
- * @returns {number} Checksum.
- */
-const monoGenericContainerSort = () => {
-  /** @type {SortItem[]} */
-  const arr = Array.from({ length: SORT_N }, (_unused, idx) => {
-    const seed = (idx * LCG_A + LCG_C) % MOD_SMALL
-    return {
-      key: seed % SORT_KEY_MOD,
-      tag: idx,
-      weight: (Math.trunc(seed / SORT_KEY_MOD) % SORT_W_MOD) * AOS_QUARTER,
-    }
-  })
-  /** @type {SortItem[]} */
-  const buf = Array.from({ length: SORT_N }, () => ({ key: 0, tag: 0, weight: 0 }))
-  genericMergeSort({ arr, buf, cmp: cmpItem }, 0, SORT_N)
-  // oxlint-disable-next-line rules/no-let -- Hot sorted checksum accumulator.
-  let sAcc = 0
-  // oxlint-disable-next-line rules/no-for-loops, rules/no-let -- Hot sorted array fold loop.
-  for (let idx = 0; idx < SORT_N; idx += 1) {
-    const it = arr[idx]
-    const wi = Math.trunc(it.weight * MUL_4)
-    sAcc = (sAcc * MUL_131 + it.key * MUL_7 + wi * MUL_13 + it.tag * MUL_19 + MUL_17) % MOD
-  }
-  // oxlint-disable-next-line rules/no-let -- Hot query checksum accumulator.
-  let qAcc = 0
-  // oxlint-disable-next-line rules/no-for-loops, rules/no-let -- Hot binary-search benchmark loop.
-  for (let qry = 0; qry < SORT_N; qry += 1) {
-    const pos = genericBSearch(arr, makeQueryTarget(qry), cmpItem)
-    qAcc = (qAcc * MUL_131 + (pos + TWO) + MUL_17) % MOD
-  }
-  return combineMod(sAcc, qAcc)
-}
-
 export const runMono = {
   aos: monoAosStructScan,
   hof: monoGenericHofPipeline,
   narrow: monoNarrowArrayI8F32,
-  sort: monoGenericContainerSort,
 }
 
 // oxlint-disable-next-line typescript/no-unsafe-assignment, typescript/no-unsafe-member-access -- Standalone JS CLI reads argv outside tsconfig.
@@ -536,12 +370,6 @@ const runners = new Map([
     'hof',
     () => {
       writeLine(`mono_generic_hof_pipeline=${monoGenericHofPipeline()}`)
-    },
-  ],
-  [
-    'sort',
-    () => {
-      writeLine(`mono_generic_container_sort=${monoGenericContainerSort()}`)
     },
   ],
 ])

@@ -1,0 +1,6 @@
+is_main true
+import {
+  "std/math"
+  "std/math/spatial"
+  "std/math/stats"
+}

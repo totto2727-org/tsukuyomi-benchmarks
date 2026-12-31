@@ -1,0 +1,5 @@
+namespace suite_std_sort_blood.wasm
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("std_sort=${suite_std_sort_blood.run_all()}\n")?
+}

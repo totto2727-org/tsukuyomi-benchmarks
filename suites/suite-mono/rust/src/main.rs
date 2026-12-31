@@ -18,13 +18,6 @@ struct Sample {
     weight: i64,
 }
 
-#[derive(Clone, Copy)]
-struct Item {
-    key: i64,
-    weight: f64,
-    tag: i64,
-}
-
 fn mono_aos_struct_scan() -> i64 {
     let n = black_box(250_000_usize);
     let passes = black_box(12_usize);
@@ -195,139 +188,16 @@ fn mono_generic_hof_pipeline() -> i64 {
     (c1 * 1_000_003 + c2) % MOD
 }
 
-fn cmp_item(a: &Item, b: &Item) -> i64 {
-    if a.key < b.key {
-        -1
-    } else if a.key > b.key {
-        1
-    } else if a.tag < b.tag {
-        -1
-    } else if a.tag > b.tag {
-        1
-    } else {
-        0
-    }
-}
-
-fn generic_merge_sort<T: Copy, F: Fn(&T, &T) -> i64>(
-    arr: &mut [T],
-    buf: &mut [T],
-    lo: usize,
-    hi: usize,
-    cmp: &F,
-) {
-    if hi - lo <= 1 {
-        return;
-    }
-    let mid = lo + (hi - lo) / 2;
-    generic_merge_sort(arr, buf, lo, mid, cmp);
-    generic_merge_sort(arr, buf, mid, hi, cmp);
-    let mut i = lo;
-    let mut j = mid;
-    let mut k = lo;
-    while k < hi {
-        if i >= mid {
-            buf[k] = arr[j];
-            j += 1;
-        } else if j >= hi || cmp(&arr[i], &arr[j]) <= 0 {
-            buf[k] = arr[i];
-            i += 1;
-        } else {
-            buf[k] = arr[j];
-            j += 1;
-        }
-        k += 1;
-    }
-    arr[lo..hi].copy_from_slice(&buf[lo..hi]);
-}
-
-fn generic_bsearch<T, F: Fn(&T, &T) -> i64>(arr: &[T], target: &T, cmp: &F) -> i64 {
-    let mut lo = 0_usize;
-    let mut hi = arr.len();
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        let c = cmp(&arr[mid], target);
-        if c == 0 {
-            return mid as i64;
-        } else if c < 0 {
-            lo = mid + 1;
-        } else {
-            hi = mid;
-        }
-    }
-    -1
-}
-
-fn mono_generic_container_sort() -> i64 {
-    let n = black_box(100_000_usize);
-    let mut arr = Vec::<Item>::with_capacity(n);
-    for i in 0..n {
-        let ii = i as i64;
-        let s = (ii * 2_654_435_761 + 1_013_904_223) % 1_000_000_007;
-        let key = s % 500_000;
-        let weight = (((s / 500_000) % 1024) as f64) * 0.25;
-        arr.push(Item {
-            key,
-            weight,
-            tag: ii,
-        });
-    }
-    let mut buf = vec![
-        Item {
-            key: 0,
-            weight: 0.0,
-            tag: 0,
-        };
-        n
-    ];
-    generic_merge_sort(&mut arr, &mut buf, 0, n, &cmp_item);
-    let mut s_acc = 0_i64;
-    for it in &arr {
-        let wi = (it.weight * 4.0) as i64;
-        s_acc = (s_acc * 131 + it.key * 7 + wi * 13 + it.tag * 19 + 17) % MOD;
-    }
-    let mut q_acc = 0_i64;
-    for q in 0..n {
-        let qi = q as i64;
-        let target = if qi % 2 == 0 {
-            let idx = (qi * 7919) % (n as i64);
-            let s = (idx * 2_654_435_761 + 1_013_904_223) % 1_000_000_007;
-            Item {
-                key: s % 500_000,
-                weight: 0.0,
-                tag: idx,
-            }
-        } else {
-            Item {
-                key: (qi * 104_729) % 500_000,
-                weight: 0.0,
-                tag: 999_999,
-            }
-        };
-        let pos = generic_bsearch(&arr, &target, &cmp_item);
-        q_acc = (q_acc * 131 + (pos + 2) + 17) % MOD;
-    }
-    (s_acc * 1_000_003 + q_acc) % MOD
-}
-
 fn main() {
     let mode = env::args().nth(1).unwrap_or_else(|| "all".to_owned());
     match mode.as_str() {
         "aos" => println!("mono_aos_struct_scan={}", mono_aos_struct_scan()),
         "narrow" => println!("mono_narrow_array_i8_f32={}", mono_narrow_array_i8_f32()),
         "hof" => println!("mono_generic_hof_pipeline={}", mono_generic_hof_pipeline()),
-        "sort" => println!(
-            "mono_generic_container_sort={}",
-            mono_generic_container_sort()
-        ),
         _ => {
             println!("mono_aos_struct_scan={}", mono_aos_struct_scan());
             println!("mono_narrow_array_i8_f32={}", mono_narrow_array_i8_f32());
             println!("mono_generic_hof_pipeline={}", mono_generic_hof_pipeline());
-            println!(
-                "mono_generic_container_sort={}",
-                mono_generic_container_sort()
-            );
         }
     }
 }

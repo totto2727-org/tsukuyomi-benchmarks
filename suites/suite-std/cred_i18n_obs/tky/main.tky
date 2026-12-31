@@ -1,0 +1,687 @@
+-- Suite D: Credentials, i18n, Metrics & OpenTelemetry (MOD = 1000000000039)
+-- Directly benchmarks:
+--   std/cred: JWT HS256/HS512/EdDSA sign/verify (FixedCredClockLayer), JWK/JWKS parse +
+--     RFC 7638 thumbprint + kid/thumbprint lookup + verifyJwtWithJwksWithClock,
+--     X.509 PEM/DER decode + parse + validity + subject/issuer + SHA-256 fingerprint
+--   std/i18n: BCP 47 parseLocale/formatLocale/fallbackChain/negotiateLocale/parseAcceptLanguage,
+--     CLDR selectPlural/selectOrdinal, Catalog translate/plural/interpolate
+--   std/metrics: MemoryMetricsLayer counters/gauges/histograms/summaries + Prometheus Text 0.0.4
+--   std/otel: W3C Trace Context traceparent/tracestate/extract/inject + MemoryTracerLayer spans
+
+fn nextLcg : Int -> Int
+fn nextLcg s = (s * 48271) % 2147483647
+
+fn mixMod : Int -> Int -> Int
+fn mixMod acc v =
+  let vm = v % 1000000000039
+  let vp = if vm < 0 then vm + 1000000000039 else vm
+  (acc * 131 + vp) % 1000000000039
+
+fn strHashLoop : String -> Int -> Int -> Int -> Int
+fn strHashLoop s i n acc =
+  if i >= n then acc
+  else
+    let b = @str.byteAtOr s i 0
+    strHashLoop s (i + 1) n ((acc * 131 + b) % 1000000000039)
+
+fn strHash : String -> Int
+fn strHash s = strHashLoop s 0 (@str.len s) 0
+
+fn bytesHashLoop : Array Int -> Int -> Int -> Int -> Int
+fn bytesHashLoop bs i n acc =
+  if i < 0 || i >= n || i >= @array.len bs then acc
+  else bytesHashLoop bs (i + 1) n ((acc * 131 + (@array.at bs i % 256)) % 1000000000039)
+
+fn bytesHash : Array Int -> Int
+fn bytesHash bs = bytesHashLoop bs 0 (@array.len bs) 0
+
+fn countLinePrefixesLoop : Array String -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int)
+fn countLinePrefixesLoop lines i n helps types nonEmpty =
+  if i < 0 || i >= n || i >= @array.len lines then (helps, types, nonEmpty)
+  else
+    let ln = @array.at lines i
+    let nh = if @str.startsWith ln "# HELP " then helps + 1 else helps
+    let nt = if @str.startsWith ln "# TYPE " then types + 1 else types
+    let nn = if @str.len ln > 0 then nonEmpty + 1 else nonEmpty
+    countLinePrefixesLoop lines (i + 1) n nh nt nn
+
+layer BenchClock : @cred.FixedClockConfig = { epochSecs = \_ -> 1700000000 }
+
+fn benchEdSeed : Unit -> Array Int
+fn benchEdSeed () =
+  [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+    17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+  ]
+
+fn cert1Pem : Unit -> String
+fn cert1Pem () =
+  "-----BEGIN CERTIFICATE-----\n"
+    ++ "MIH4MIGroAMCAQICAwEjRTAFBgMrZXAwJTEjMCEGA1UEAwwaYmVuY2gtbGVhZi50\n"
+    ++ "c3VrdXlvbWkubG9jYWwwHhcNMjMwMTAxMDAwMDAwWhcNMjYwMTAxMDAwMDAwWjAl\n"
+    ++ "MSMwIQYDVQQDDBpiZW5jaC1sZWFmLnRzdWt1eW9taS5sb2NhbDAqMAUGAytlcAMh\n"
+    ++ "AHm1Vi6P5lT5QHixEuipi6eQH4U65pW+1+DjkQutBJZkMAUGAytlcANBACJDbMgv\n"
+    ++ "FISII82OzBsqyB+D1ijEOXxGMmZKolByTbmRolTjeSIedVueOj3510xvj2j60iu9\n"
+    ++ "VkTNbtdFIqBIRw0=\n"
+    ++ "-----END CERTIFICATE-----\n"
+
+fn cert2Pem : Unit -> String
+fn cert2Pem () =
+  "-----BEGIN CERTIFICATE-----\n"
+    ++ "MIH+MIGxoAMCAQICAwEjRTAFBgMrZXAwKDEmMCQGA1UEAwwdYmVuY2gtZXhwaXJl\n"
+    ++ "ZC50c3VrdXlvbWkubG9jYWwwHhcNMjAwMTAxMDAwMDAwWhcNMjIwMTAxMDAwMDAw\n"
+    ++ "WjAoMSYwJAYDVQQDDB1iZW5jaC1leHBpcmVkLnRzdWt1eW9taS5sb2NhbDAqMAUG\n"
+    ++ "AytlcAMhAHm1Vi6P5lT5QHixEuipi6eQH4U65pW+1+DjkQutBJZkMAUGAytlcANB\n"
+    ++ "ALr+qSv3Qeaxn+q2ho4zCrBEumuOUgX1euD7iRbzHb17h8pec0Jwrl+dXA7mAhZj\n"
+    ++ "gc3cFpfa+8W38dsZrqOc+w0=\n"
+    ++ "-----END CERTIFICATE-----\n"
+
+fn hashVerifiedToken : Int -> @cred.JwtToken -> Int
+fn hashVerifiedToken acc tok =
+  let iss =
+    match tok.claims.iss with
+      | Some s -> strHash s
+      | None -> 0
+  let sub =
+    match tok.claims.sub with
+      | Some s -> strHash s
+      | None -> 0
+  let aud0 = strHash (@array.getOr tok.claims.aud 0 "")
+  let exp =
+    match tok.claims.exp with
+      | Some v -> v
+      | None -> 0
+  let iat =
+    match tok.claims.iat with
+      | Some v -> v
+      | None -> 0
+  let jti =
+    match tok.claims.jti with
+      | Some s -> strHash s
+      | None -> 0
+  let kid =
+    match tok.header.kid with
+      | Some s -> strHash s
+      | None -> 0
+  let a0 = mixMod acc iss
+  let a1 = mixMod a0 sub
+  let a2 = mixMod a1 aud0
+  let a3 = mixMod a2 exp
+  let a4 = mixMod a3 iat
+  let a5 = mixMod a4 jti
+  mixMod a5 kid
+
+fn jwtLoop :
+  Int -> Int -> @cred.JwtKey -> @cred.JwtKey -> @cred.JwtKey -> @cred.JwtKey ->
+  @cred.JwtVerifyOptions -> @cred.JwtVerifyOptions -> @cred.JwtVerifyOptions -> Int -> Int ! Never
+fn jwtLoop i n k256 k512 kEdPriv kEdPub o256 o512 oEd acc =
+  if i >= n then acc
+  else
+    let clockL = BenchClock |> Layer.provideMerge @cred.FixedCredClockLayer
+    let claims = @cred.JwtClaims {
+      iss = Some "https://auth.tsukuyomi.bench",
+      sub = Some ("user-" ++ @int.toString i),
+      aud = ["api.bench"],
+      exp = Some (1700000300 + i),
+      nbf = Some 1699999940,
+      iat = Some 1699999990,
+      jti = Some ("jti-" ++ @int.toString i),
+      extra = @map.empty ()
+    }
+    let expClaims = @cred.JwtClaims {
+      iss = Some "https://auth.tsukuyomi.bench",
+      sub = Some ("user-" ++ @int.toString i),
+      aud = ["api.bench"],
+      exp = Some 1699999995,
+      nbf = Some 1699999900,
+      iat = Some 1699999910,
+      jti = Some ("exp-" ++ @int.toString i),
+      extra = @map.empty ()
+    }
+    let stepAcc =
+      (
+        let t256 = @cred.signJwtWithKidOrRaise @cred.HS256 k256 claims (Some "hs256-k1")
+        let t512 = @cred.signJwtWithKidOrRaise @cred.HS512 k512 claims (Some "hs512-k1")
+        let tEd = @cred.signJwtWithKidOrRaise @cred.EdDSA kEdPriv claims (Some "ed-k1")
+        let v256 = @cred.verifyJwtWithClock t256 k256 o256
+        let v512 = @cred.verifyJwtWithClock t512 k512 o512
+        let vEd = @cred.verifyJwtWithClock tEd kEdPub oEd
+        let a0 = hashVerifiedToken acc v256
+        let a1 = hashVerifiedToken a0 v512
+        let a2 = hashVerifiedToken a1 vEd
+        let unv =
+          match @cred.parseJwtUnverified tEd with
+            | Ok u -> hashVerifiedToken a2 u
+            | Err _ -> mixMod a2 0
+        let tampRej =
+          (
+            let _ = @cred.verifyJwtWithClock (t256 ++ "A") k256 o256
+            0
+          )
+            |> catch | @cred.CredError { kind = _, message = _ } -> 1
+        let tExp = @cred.signJwtWithKidOrRaise @cred.HS256 k256 expClaims (Some "hs256-k1")
+        let expRej =
+          (
+            let _ = @cred.verifyJwtWithClock tExp k256 o256
+            0
+          )
+            |> catch | @cred.CredError { kind = _, message = _ } -> 1
+        mixMod (mixMod unv tampRej) expRej
+      )
+        |> Effect.provide clockL
+        |> catch | @cred.CredError { kind = _, message = _ } -> mixMod acc (-1)
+    jwtLoop (i + 1) n k256 k512 kEdPriv kEdPub o256 o512 oEd stepAcc
+
+fn jwksLoop :
+  Int -> Int -> String -> String -> String -> @cred.JwtVerifyOptions -> @cred.JwtVerifyOptions -> Int -> Int ! Never
+fn jwksLoop i n jwksJson tok256 tokEd o256 oEd acc =
+  if i >= n then acc
+  else
+    let clockL = BenchClock |> Layer.provideMerge @cred.FixedCredClockLayer
+    let stepAcc =
+      (
+        let jwks = @cred.parseJwksOrRaise jwksJson
+        let j1 = @cred.jwksFindByKidOrRaise jwks "hs256-k1"
+        let j2 = @cred.jwksFindByKidOrRaise jwks "hs512-k1"
+        let j3 = @cred.jwksFindByKidOrRaise jwks "ed-k1"
+        let tp1 = @cred.jwkThumbprintOrRaise j1
+        let tp2 = @cred.jwkThumbprintOrRaise j2
+        let tp3 = @cred.jwkThumbprintOrRaise j3
+        let found1 =
+          match @cred.jwksFindByThumbprint jwks tp1 with
+            | Some _ -> 1
+            | None -> 0
+        let found3 =
+          match @cred.jwksFindByThumbprint jwks tp3 with
+            | Some _ -> 1
+            | None -> 0
+        let v1 = @cred.verifyJwtWithJwksWithClock tok256 jwks o256
+        let v3 = @cred.verifyJwtWithJwksWithClock tokEd jwks oEd
+        let a0 = mixMod acc (strHash tp1)
+        let a1 = mixMod a0 (strHash tp2)
+        let a2 = mixMod a1 (strHash tp3)
+        let a3 = mixMod a2 found1
+        let a4 = mixMod a3 found3
+        hashVerifiedToken (hashVerifiedToken a4 v1) v3
+      )
+        |> Effect.provide clockL
+        |> catch | @cred.CredError { kind = _, message = _ } -> mixMod acc (-1)
+    jwksLoop (i + 1) n jwksJson tok256 tokEd o256 oEd stepAcc
+
+fn hashCert : Int -> @cred.X509Cert -> String -> Int ! Never
+fn hashCert acc cert expectedCn =
+  let clockL = BenchClock |> Layer.provideMerge @cred.FixedCredClockLayer
+  let valid =
+    (
+      let _ = @cred.checkCertValidityWithClock cert
+      1
+    )
+      |> Effect.provide clockL
+      |> catch | @cred.CredError { kind = _, message = _ } -> 0
+  let siOk =
+    match @cred.checkCertSubjectIssuer cert (Some expectedCn) (Some expectedCn) with
+      | Ok _ -> 1
+      | Err _ -> 0
+  let sCn =
+    match cert.subject.commonName with
+      | Some s -> strHash s
+      | None -> 0
+  let iCn =
+    match cert.issuer.commonName with
+      | Some s -> strHash s
+      | None -> 0
+  let a0 = mixMod acc cert.version
+  let a1 = mixMod a0 sCn
+  let a2 = mixMod a1 iCn
+  let a3 = mixMod a2 cert.notBeforeEpochSecs
+  let a4 = mixMod a3 cert.notAfterEpochSecs
+  let a5 = mixMod a4 (bytesHash cert.publicKeyBytes)
+  let a6 = mixMod a5 (strHash cert.fingerprintSha256)
+  let a7 = mixMod a6 valid
+  mixMod a7 siOk
+
+fn x509Loop : Int -> Int -> String -> String -> Int -> Int ! Never
+fn x509Loop i n pem1 pem2 acc =
+  if i >= n then acc
+  else
+    let stepAcc =
+      (
+        let d1 = @cred.orRaise (@cred.decodePemCertificate pem1)
+        let d2 = @cred.orRaise (@cred.decodePemCertificate pem2)
+        let c1p = @cred.parseX509PemOrRaise pem1
+        let c1d = @cred.parseX509DerOrRaise d1
+        let c2p = @cred.parseX509PemOrRaise pem2
+        let c2d = @cred.parseX509DerOrRaise d2
+        let a0 = hashCert acc c1p "bench-leaf.tsukuyomi.local"
+        let a1 = hashCert a0 c1d "bench-leaf.tsukuyomi.local"
+        let a2 = hashCert a1 c2p "bench-expired.tsukuyomi.local"
+        hashCert a2 c2d "bench-expired.tsukuyomi.local"
+      )
+        |> catch | @cred.CredError { kind = _, message = _ } -> mixMod acc (-1)
+    x509Loop (i + 1) n pem1 pem2 stepAcc
+
+fn benchCred : Unit -> Int ! Never
+fn benchCred () =
+  let sec256 = @binary.bytesFromString "tsukuyomi-bench-hs256-secret-032"
+  let sec512 = @binary.bytesFromString "tsukuyomi-bench-hs512-secret-key-064-bytes-deterministic-padding"
+  let k256 = @cred.KeyHmac256 sec256
+  let k512 = @cred.KeyHmac512 sec512
+  match @crypto.ed25519KeypairFromSeed (benchEdSeed ()) with
+    | Err _ -> -1
+    | Ok kp ->
+      let kEdPriv = @cred.KeyEd25519Private kp
+      let kEdPub = @cred.KeyEd25519Public kp.publicKey
+      let o256 = @cred.defaultVerifyOptions @cred.HS256 "https://auth.tsukuyomi.bench" "api.bench"
+      let o512 = @cred.defaultVerifyOptions @cred.HS512 "https://auth.tsukuyomi.bench" "api.bench"
+      let oEd = @cred.defaultVerifyOptions @cred.EdDSA "https://auth.tsukuyomi.bench" "api.bench"
+      let a0 = mixMod 0 (bytesHash kp.publicKey)
+      let a1 = jwtLoop 0 60 k256 k512 kEdPriv kEdPub o256 o512 oEd a0
+      let k256B64 = @encoding.base64UrlEncodeRawBytes sec256
+      let k512B64 = @encoding.base64UrlEncodeRawBytes sec512
+      let edXB64 = @encoding.base64UrlEncodeRawBytes kp.publicKey
+      let jwksJson =
+        "{\"keys\":["
+          ++ "{\"kty\":\"oct\",\"kid\":\"hs256-k1\",\"alg\":\"HS256\",\"k\":\"" ++ k256B64 ++ "\"},"
+          ++ "{\"kty\":\"oct\",\"kid\":\"hs512-k1\",\"alg\":\"HS512\",\"k\":\"" ++ k512B64 ++ "\"},"
+          ++ "{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"ed-k1\",\"alg\":\"EdDSA\",\"x\":\"" ++ edXB64 ++ "\"}"
+          ++ "]}"
+      let sampleClaims = @cred.JwtClaims {
+        iss = Some "https://auth.tsukuyomi.bench",
+        sub = Some "jwks-user",
+        aud = ["api.bench"],
+        exp = Some 1700000600,
+        nbf = Some 1699999940,
+        iat = Some 1699999990,
+        jti = Some "jwks-jti",
+        extra = @map.empty ()
+      }
+      let tok256 =
+        match @cred.signJwtWithKid @cred.HS256 k256 sampleClaims (Some "hs256-k1") with
+          | Ok t -> t
+          | Err _ -> ""
+      let tokEd =
+        match @cred.signJwtWithKid @cred.EdDSA kEdPriv sampleClaims (Some "ed-k1") with
+          | Ok t -> t
+          | Err _ -> ""
+      let a2 = jwksLoop 0 40 jwksJson tok256 tokEd o256 oEd a1
+      x509Loop 0 80 (cert1Pem ()) (cert2Pem ()) a2
+
+fn hashStrArray : Int -> Array String -> Int -> Int -> Int
+fn hashStrArray acc arr i n =
+  if i < 0 || i >= n || i >= @array.len arr then acc
+  else hashStrArray (mixMod acc (strHash (@array.at arr i))) arr (i + 1) n
+
+fn i18nTagsLoop : Array String -> Array String -> Int -> Int -> Int -> Int
+fn i18nTagsLoop tags avail i n acc =
+  if i < 0 || i >= n || i >= @array.len tags then acc
+  else
+    let raw = @array.at tags i
+    let nextAcc =
+      match @i18n.parseLocale raw with
+        | Err _ -> mixMod acc 0
+        | Ok tag ->
+          let canon = @i18n.formatLocale tag
+          let chain = @i18n.fallbackChain tag
+          let a0 = mixMod acc (strHash canon)
+          let a1 = hashStrArray a0 chain 0 (@array.len chain)
+          match @i18n.negotiateLocale [raw] avail "en" with
+            | Ok m -> mixMod a1 (strHash m)
+            | Err _ -> mixMod a1 0
+    i18nTagsLoop tags avail (i + 1) n nextAcc
+
+fn i18nAcceptLoop : Array String -> Array String -> Int -> Int -> Int -> Int
+fn i18nAcceptLoop headers avail i n acc =
+  if i < 0 || i >= n || i >= @array.len headers then acc
+  else
+    let h = @array.at headers i
+    let parsed = @i18n.parseAcceptLanguage h
+    let a0 = hashStrArray acc parsed 0 (@array.len parsed)
+    let a1 =
+      match @i18n.negotiateLocale parsed avail "en" with
+        | Ok m -> mixMod a0 (strHash m)
+        | Err _ -> mixMod a0 0
+    i18nAcceptLoop headers avail (i + 1) n a1
+
+fn i18nRoundsLoop : Array String -> Array String -> Array String -> Int -> Int -> Int -> Int
+fn i18nRoundsLoop tags headers avail r n acc =
+  if r >= n then acc
+  else
+    let a0 = i18nTagsLoop tags avail 0 (@array.len tags) acc
+    let a1 = i18nAcceptLoop headers avail 0 (@array.len headers) a0
+    i18nRoundsLoop tags headers avail (r + 1) n a1
+
+fn pluralRangeLoop : @i18n.LocaleTag -> Int -> Int -> Int -> Int
+fn pluralRangeLoop tag i n acc =
+  if i >= n then acc
+  else
+    let name = @i18n.pluralCategoryName (@i18n.selectPlural tag i)
+    pluralRangeLoop tag (i + 1) n (mixMod acc (strHash name))
+
+fn ordinalRangeLoop : @i18n.LocaleTag -> Int -> Int -> Int -> Int
+fn ordinalRangeLoop tag i n acc =
+  if i >= n then acc
+  else
+    let name = @i18n.pluralCategoryName (@i18n.selectOrdinal tag i)
+    ordinalRangeLoop tag (i + 1) n (mixMod acc (strHash name))
+
+fn pluralLocalesLoop : Array String -> Int -> Int -> Int -> Int
+fn pluralLocalesLoop locs i n acc =
+  if i < 0 || i >= n || i >= @array.len locs then acc
+  else
+    let nextAcc =
+      match @i18n.parseLocale (@array.at locs i) with
+        | Ok tag -> pluralRangeLoop tag 0 200 acc
+        | Err _ -> mixMod acc 0
+    pluralLocalesLoop locs (i + 1) n nextAcc
+
+fn buildCatalog : Unit -> @i18n.Catalog
+fn buildCatalog () =
+  let c0 = @i18n.catalogEmpty "en"
+  let c1 = @i18n.catalogAddText c0 "en" "welcome" "Hello {name} from {region} {{v1}}"
+  let c2 = @i18n.catalogAddPlural c1 "en" "items" (@map.fromArray [("one", "{count} item for {name}"), ("other", "{count} items for {name}")])
+  let c3 = @i18n.catalogAddText c2 "fr" "welcome" "Bonjour {name} de {region} {{v1}}"
+  let c4 = @i18n.catalogAddPlural c3 "fr" "items" (@map.fromArray [("one", "{count} element pour {name}"), ("other", "{count} elements pour {name}")])
+  let c5 = @i18n.catalogAddText c4 "ru" "welcome" "Privet {name} iz {region} {{v1}}"
+  let c6 = @i18n.catalogAddPlural c5 "ru" "items" (@map.fromArray [("one", "{count} shtuka"), ("few", "{count} shtuki"), ("many", "{count} shtuk"), ("other", "{count} sht")])
+  let c7 = @i18n.catalogAddText c6 "pl" "welcome" "Czesc {name} z {region} {{v1}}"
+  let c8 = @i18n.catalogAddPlural c7 "pl" "items" (@map.fromArray [("one", "{count} plik"), ("few", "{count} pliki"), ("many", "{count} plikow"), ("other", "{count} plk")])
+  let c9 = @i18n.catalogAddText c8 "ar" "welcome" "Marhaba {name} min {region} {{v1}}"
+  let c10 = @i18n.catalogAddPlural c9 "ar" "items" (@map.fromArray [("zero", "0"), ("one", "1"), ("two", "2"), ("few", "{count} few"), ("many", "{count} many"), ("other", "{count} other")])
+  let c11 = @i18n.catalogAddText c10 "zh-Hant" "welcome" "NiHao {name} {region} {{v1}}"
+  let c12 = @i18n.catalogAddPlural c11 "zh-Hant" "items" (@map.fromArray [("other", "{count} xiang")])
+  let c13 = @i18n.catalogAddText c12 "ja" "welcome" "Konnichiwa {name} {region} {{v1}}"
+  @i18n.catalogAddPlural c13 "ja" "items" (@map.fromArray [("other", "{count} ko")])
+
+fn catalogLoop : @i18n.Catalog -> Array String -> Int -> Int -> Int -> Int
+fn catalogLoop cat reqs i n acc =
+  if i >= n then acc
+  else
+    let locStr = @array.getOr reqs (i % 8) "en-US"
+    let cnt = i % 25
+    let params = @map.fromArray [
+      ("name", @i18n.ParamStr ("u" ++ @int.toString i)),
+      ("region", @i18n.ParamStr ("r" ++ @int.toString (i % 5))),
+      ("count", @i18n.ParamInt cnt)
+    ]
+    let nextAcc =
+      match @i18n.parseLocale locStr with
+        | Err _ -> mixMod acc 0
+        | Ok tag ->
+          let s1 =
+            match @i18n.catalogTranslate cat tag "welcome" params with
+              | Ok s -> strHash s
+              | Err _ -> 0
+          let s2 =
+            match @i18n.catalogTranslatePlural cat tag "items" cnt params with
+              | Ok s -> strHash s
+              | Err _ -> 0
+          let s3 =
+            match @i18n.interpolate "req={{id}} user={name} n={count}" params with
+              | Ok s -> strHash s
+              | Err _ -> 0
+          mixMod (mixMod (mixMod acc s1) s2) s3
+    catalogLoop cat reqs (i + 1) n nextAcc
+
+fn benchI18n : Unit -> Int
+fn benchI18n () =
+  let tags = ["en_us", "zh_hant_tw", "sr-latn-rs", "fr-CA", "ar-EG", "pl-PL", "ru-RU", "ja-JP", "de-DE", "cs-CZ", "pt-BR", "es-419"]
+  let avail = ["en", "fr", "zh-Hant", "ru", "pl", "ar", "ja"]
+  let headers = [
+    "fr-CA,fr;q=0.9,en-US;q=0.8,en;q=0.7",
+    "zh-Hant-TW;q=0.9,zh;q=0.5,*;q=0.1",
+    "de-DE,de;q=0.8,ar-EG;q=0.95",
+    "pl-PL;q=0.6,ru-RU;q=0.85,ja-JP;q=0.4",
+    "zz-ZZ;q=0,en-GB;q=0.7",
+    "es-419,pt-BR;q=0.8,fr;q=0.3"
+  ]
+  let a0 = i18nRoundsLoop tags headers avail 0 120 0
+  let pLocs = ["en", "fr", "ru", "pl", "ar", "ja"]
+  let a1 = pluralLocalesLoop pLocs 0 (@array.len pLocs) a0
+  let a2 =
+    match @i18n.parseLocale "en" with
+      | Ok enTag -> ordinalRangeLoop enTag 0 100 a1
+      | Err _ -> a1
+  let cat = buildCatalog ()
+  let reqs = ["en-US", "fr-CA", "ru-RU", "pl-PL", "ar-EG", "zh-Hant-TW", "ja-JP", "de-DE"]
+  catalogLoop cat reqs 0 200 a2
+
+fn observeMetricsLoop : Int -> Int -> Int -> Array String -> Array String -> Array String -> Unit ! [@metrics.MetricError] with { @metrics.Metrics }
+fn observeMetricsLoop i n s methods routes statuses =
+  if i >= n then ()
+  else
+    let s1 = nextLcg s
+    let m = @array.getOr methods (s1 % 2) "GET"
+    let s2 = nextLcg s1
+    let r = @array.getOr routes (s2 % 3) "/health"
+    let s3 = nextLcg s2
+    let st = @array.getOr statuses (s3 % 3) "200"
+    let s4 = nextLcg s3
+    let lat = 1 + (s4 % 1500)
+    let s5 = nextLcg s4
+    let q = (s5 % 50) - 10
+    let _ = @metrics.counterInc "http_requests_total" (@map.fromArray [("method", m), ("route", r), ("status", st)])
+    let _ = if i % 3 == 0 then @metrics.counterAdd "jobs_processed_total" (@map.fromArray [("route", r)]) 2 else ()
+    let _ = @metrics.gaugeSet "queue_depth" (@map.fromArray [("route", r)]) q
+    let _ = @metrics.gaugeSet "active_workers" (@map.empty ()) ((i % 16) + 1)
+    let _ = @metrics.histogramObserve "req_duration_seconds" (@map.fromArray [("route", r)]) lat
+    let _ = @metrics.histogramObserve "db_query_seconds" (@map.fromArray [("route", r)]) ((lat % 300) + 1)
+    let _ = @metrics.summaryObserve "rpc_latency_seconds" (@map.fromArray [("route", r)]) lat
+    observeMetricsLoop (i + 1) n s5 methods routes statuses
+
+fn renderLoop : Int -> Int -> Int -> Int ! Never with { @metrics.Metrics }
+fn renderLoop i n acc =
+  if i >= n then acc
+  else
+    let txt = @metrics.renderText ()
+    renderLoop (i + 1) n (mixMod acc (strHash txt))
+
+fn benchMetrics : Unit -> Int ! Never with { Async, Mut }
+fn benchMetrics () =
+  (
+    let _ =
+      (
+        let _ = @metrics.Metrics.registerCounter "http_requests_total" "Total HTTP requests"
+        let _ = @metrics.Metrics.registerCounter "jobs_processed_total" "Total jobs processed"
+        let _ = @metrics.Metrics.registerGauge "queue_depth" "Current queue depth"
+        let _ = @metrics.Metrics.registerGauge "active_workers" "Active worker count"
+        let _ = @metrics.Metrics.registerHistogram "req_duration_seconds" "Request duration" [10, 25, 50, 100, 250, 500, 1000]
+        let _ = @metrics.Metrics.registerHistogram "db_query_seconds" "DB query duration" [5, 20, 50, 200]
+        let _ = @metrics.Metrics.registerSummary "rpc_latency_seconds" "RPC latency" [500, 900, 950, 990]
+        observeMetricsLoop 0 1200 4455667 ["GET", "POST"] ["/api/items", "/api/search", "/health"] ["200", "404", "500"]
+      )
+        |> catch | @metrics.MetricError { kind = _, message = _ } -> ()
+    let a0 = renderLoop 0 20 0
+    let snap = @metrics.Metrics.snapshot ()
+    let snapText = @metrics.renderEntries snap
+    let lines = @str.split snapText "\n"
+    let (helps, types, nonEmpty) = countLinePrefixesLoop lines 0 (@array.len lines) 0 0 0
+    let a1 = mixMod a0 (strHash snapText)
+    let a2 = mixMod a1 helps
+    let a3 = mixMod a2 types
+    mixMod a3 nonEmpty
+  )
+    |> Effect.provide @metrics.MemoryMetricsLayer
+
+fn hexOfNibble : Int -> String
+fn hexOfNibble d =
+  let dp = d % 16
+  @str.fromByte (if dp < 10 then 48 + dp else 87 + dp)
+
+fn makeHexId : Int -> Int -> Int -> MutableBuffer -> (String, Int) with { Mut }
+fn makeHexId rem s nonZero buf =
+  if rem <= 0 then
+    let raw = @mutableBuffer.toString buf
+    if nonZero == 0 then (@str.sliceClamped raw 0 (@str.len raw - 1) ++ "1", s)
+    else (raw, s)
+  else
+    let s1 = nextLcg s
+    let d = s1 % 16
+    let _ = @mutableBuffer.pushStr buf (hexOfNibble d)
+    makeHexId (rem - 1) s1 (if d != 0 then 1 else nonZero) buf
+
+fn genHex : Int -> Int -> (String, Int)
+fn genHex len s =
+  @mut.withLocalMut (\() -> makeHexId len s 0 (@mutableBuffer.withCapacity len))
+
+fn otelCtxLoop : Int -> Int -> Int -> Int -> Int -> (Int, Int)
+fn otelCtxLoop i n s acc rej =
+  if i >= n then (acc, rej)
+  else
+    let (tid, s1) = genHex 32 s
+    let (sid, s2) = genHex 16 s1
+    let flags = if i % 2 == 0 then "01" else "00"
+    let tp = "00-" ++ tid ++ "-" ++ sid ++ "-" ++ flags
+    let tsRaw = "rojo=00f067aa0ba902b7,congo=t61rcWkgMzE,bench=v" ++ @int.toString (i % 17)
+    let a0 =
+      match @otel.parseTraceParent tp with
+        | Err _ -> mixMod acc 0
+        | Ok ctx ->
+          let vOk = if @otel.isValidTraceId ctx.traceId && @otel.isValidSpanId ctx.spanId then 1 else 0
+          let samp = if @otel.isSampled ctx then 1 else 0
+          let flipped = @otel.withSampled ctx (not (@otel.isSampled ctx))
+          let fmt1 = @otel.formatTraceParent ctx
+          let fmt2 = @otel.formatTraceParent flipped
+          mixMod (mixMod (mixMod (mixMod acc vOk) samp) (strHash fmt1)) (strHash fmt2)
+    let a1 =
+      match @otel.parseTraceState tsRaw with
+        | Err _ -> mixMod a0 0
+        | Ok ts ->
+          let gv =
+            match @otel.traceStateGet ts "congo" with
+              | Some v -> strHash v
+              | None -> 0
+          let ts1 = @otel.traceStateSet ts "rojo" ("updated-" ++ @int.toString (i % 7))
+          let ts2 = @otel.traceStateSet ts1 "newk" "ok"
+          let ts3 = @otel.traceStateDelete ts2 "congo"
+          mixMod (mixMod a0 gv) (strHash (@otel.formatTraceState ts3))
+    let headers = @map.fromArray [("TraceParent", tp), ("TraceState", tsRaw)]
+    let a2 =
+      match @otel.extractContext headers with
+        | None -> mixMod a1 0
+        | Some ext ->
+          let inj = @otel.injectContext ext (@map.empty ())
+          let itp = strHash (@map.getOr inj "traceparent" "")
+          let its = strHash (@map.getOr inj "tracestate" "")
+          mixMod (mixMod a1 itp) its
+    let r1 =
+      match @otel.parseTraceParent "ff-00000000000000000000000000000000-0000000000000000-01" with
+        | Err _ -> 1
+        | Ok _ -> 0
+    let r2 =
+      match @otel.parseTraceState "Bad=val" with
+        | Err _ -> 1
+        | Ok _ -> 0
+    otelCtxLoop (i + 1) n s2 a2 (rej + r1 + r2)
+
+fn runChildSpans : Int -> Int -> @otel.SpanContext -> Unit ! Never with { @otel.Tracer, Async, Mut }
+fn runChildSpans c n parentCtx =
+  if c >= n then ()
+  else
+    let _ = @otel.withSpanOptions ("child-" ++ @int.toString c) @otel.Client (Some parentCtx) (@map.empty ()) (\ch ->
+      let hid = @otel.spanHandleId ch
+      let _ =
+        (
+          let _ = @otel.Tracer.setAttribute hid "step" (@int.toString c)
+          let _ = @otel.Tracer.addEvent hid "done" (@map.empty ())
+          if c == 2 then @otel.Tracer.setStatus hid (@otel.statusError "timeout")
+          else @otel.Tracer.setStatus hid (@otel.statusOk ())
+        )
+          |> catch | @otel.OtelError { kind = _, message = _ } -> ()
+      ())
+    runChildSpans (c + 1) n parentCtx
+
+fn runSpanTrees : Int -> Int -> Array String -> Unit ! Never with { @otel.Tracer, Async, Mut }
+fn runSpanTrees i n routes =
+  if i >= n then ()
+  else
+    let route = @array.getOr routes (i % 3) "/health"
+    let _ = @otel.withSpanOptions ("req-" ++ @int.toString i) @otel.Server None (@map.empty ()) (\rh ->
+      let hid = @otel.spanHandleId rh
+      let _ =
+        (
+          let _ = @otel.Tracer.setAttribute hid "route" route
+          let _ = @otel.Tracer.addEvent hid "start" (@map.empty ())
+          ()
+        )
+          |> catch | @otel.OtelError { kind = _, message = _ } -> ()
+      let _ = runChildSpans 0 3 (@otel.spanHandleContext rh)
+      let _ =
+        (@otel.Tracer.setStatus hid (@otel.statusOk ()))
+          |> catch | @otel.OtelError { kind = _, message = _ } -> ()
+      ())
+    runSpanTrees (i + 1) n routes
+
+fn indexSpans : Array @otel.Span -> Int -> Int -> MutableMap String String -> Unit with { Mut }
+fn indexSpans spans i n spanToTrace =
+  if i < 0 || i >= n || i >= @array.len spans then ()
+  else
+    let sp = @array.at spans i
+    let _ = @mutableMap.set spanToTrace sp.context.spanId sp.context.traceId
+    indexSpans spans (i + 1) n spanToTrace
+
+fn summarizeSpans :
+  Array @otel.Span -> Int -> Int -> MutableMap String String ->
+  Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int -> Int with { Mut }
+fn summarizeSpans spans i n spanToTrace validTid validSid matchPar matchRoot attrs events oks errs durSum =
+  if i < 0 || i >= n || i >= @array.len spans then
+    let a0 = mixMod 0 n
+    let a1 = mixMod a0 validTid
+    let a2 = mixMod a1 validSid
+    let a3 = mixMod a2 matchPar
+    let a4 = mixMod a3 matchRoot
+    let a5 = mixMod a4 attrs
+    let a6 = mixMod a5 events
+    let a7 = mixMod a6 oks
+    let a8 = mixMod a7 errs
+    mixMod a8 durSum
+  else
+    let sp = @array.at spans i
+    let vt = if @otel.isValidTraceId sp.context.traceId then validTid + 1 else validTid
+    let vs = if @otel.isValidSpanId sp.context.spanId then validSid + 1 else validSid
+    let (mp, mr) =
+      match sp.parentSpanId with
+        | None -> (matchPar, matchRoot)
+        | Some pid ->
+          let pt = @mutableMap.getOr spanToTrace pid ""
+          if pt == sp.context.traceId then (matchPar + 1, matchRoot + 1)
+          else (matchPar, matchRoot)
+    let na = attrs + @map.len sp.attributes
+    let ne = events + @array.len sp.events
+    let (no, nerr) =
+      match sp.status.code with
+        | @otel.StatusOk -> (oks + 1, errs)
+        | @otel.StatusError -> (oks, errs + 1)
+        | @otel.Unset -> (oks, errs)
+    let d =
+      match @otel.spanDurationMs sp with
+        | Some ms -> ms
+        | None -> 0
+    summarizeSpans spans (i + 1) n spanToTrace vt vs mp mr na ne no nerr (durSum + d)
+
+fn benchOtel : Unit -> Int ! Never with { Async, Mut }
+fn benchOtel () =
+  let (ctxAcc, rej) = otelCtxLoop 0 500 8899001 0 0
+  let tracerLayer =
+    @otel.DeterministicTimeSourceLayer
+      |> Layer.provideMerge @random.SeededLayer
+      |> Layer.provideMerge @otel.MemoryTracerLayer
+  let spanAcc =
+    (
+      let _ = runSpanTrees 0 100 ["/api/items", "/api/search", "/health"]
+      let spans = @otel.Tracer.exportedSpans ()
+      @mut.withLocalMut (\() ->
+        let idx = @mutableMap.withCapacity (@array.len spans)
+        let _ = indexSpans spans 0 (@array.len spans) idx
+        summarizeSpans spans 0 (@array.len spans) idx 0 0 0 0 0 0 0 0 0)
+    )
+      |> Effect.provide tracerLayer
+  mixMod (mixMod ctxAcc rej) spanAcc
+
+pub fn main : Unit -> Unit ! Never with { Async, Io, Mut }
+pub fn main () =
+  let c1 = benchCred ()
+  let c2 = benchI18n ()
+  let c3 = benchMetrics ()
+  let c4 = benchOtel ()
+  let total = (c1 + c2 + c3 + c4) % 1000000000039
+  @io.println ("cred_i18n_obs=" ++ @int.toString total)

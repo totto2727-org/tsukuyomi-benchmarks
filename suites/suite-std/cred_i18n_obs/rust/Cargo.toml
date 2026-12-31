@@ -1,0 +1,23 @@
+[package]
+name = "suite-std-cred-i18n-obs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+base64 = "0.22"
+ed25519-dalek = "2.2"
+hex = "0.4"
+hmac = "0.12"
+icu_locale_core = { version = "2", features = ["alloc"] }
+icu_plurals = "2"
+pem = "3"
+serde_json = "1"
+sha2 = "0.10"
+x509-parser = "0.18"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

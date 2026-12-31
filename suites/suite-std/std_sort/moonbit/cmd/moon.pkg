@@ -1,0 +1,5 @@
+import {
+  "totto2727/suite_std_sort/lib",
+}
+
+pkgtype(kind: "executable")

@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/math",
+}
+
+options(
+  link: { "wasm-gc": { "exports": [ "run_math_stats_spatial" ] } },
+)

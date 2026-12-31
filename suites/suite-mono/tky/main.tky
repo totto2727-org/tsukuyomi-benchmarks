@@ -14,12 +14,6 @@ record Sample {
   weight : Int
 }
 
-record Item {
-  key : Int,
-  weight : F64,
-  tag : Int
-}
-
 -- 1. mono_aos_struct_scan (250,000 particles x 12 passes)
 
 fn aosInitSmall : MutableArray Particle -> Int -> Int -> Unit with { Mut }
@@ -346,138 +340,6 @@ pub fn monoGenericHofPipeline () =
   let c2 = @array.fold (\acc v -> (acc * 131 + v + 7) % 1000000000039) 0 a2
   (c1 * 1000003 + c2) % 1000000000039
 
--- 4. mono_generic_container_sort (100,000 items, explicit generic top-down merge sort + binary search)
-
-fn cmpItem : Item -> Item -> Int
-fn cmpItem a b =
-  if a.key < b.key then -1
-  else if a.key > b.key then 1
-  else if a.tag < b.tag then -1
-  else if a.tag > b.tag then 1
-  else 0
-
-fn mergeLoop : MutableArray a -> MutableArray a -> Int -> Int -> Int -> Int -> Int -> (a -> a -> Int) -> a -> Unit with { Mut }
-fn mergeLoop arr buf i j k mid hi cmp fallback =
-  if k >= hi then ()
-  else if i >= mid then
-    let _ = @mutableArray.set buf k (@mutableArray.getOr arr j fallback)
-    mergeLoop arr buf i (j + 1) (k + 1) mid hi cmp fallback
-  else if j >= hi then
-    let _ = @mutableArray.set buf k (@mutableArray.getOr arr i fallback)
-    mergeLoop arr buf (i + 1) j (k + 1) mid hi cmp fallback
-  else
-    let lv = @mutableArray.getOr arr i fallback
-    let rv = @mutableArray.getOr arr j fallback
-    if cmp lv rv <= 0 then
-      let _ = @mutableArray.set buf k lv
-      mergeLoop arr buf (i + 1) j (k + 1) mid hi cmp fallback
-    else
-      let _ = @mutableArray.set buf k rv
-      mergeLoop arr buf i (j + 1) (k + 1) mid hi cmp fallback
-
-fn copyBackSmall : MutableArray a -> MutableArray a -> Int -> Int -> a -> Unit with { Mut }
-fn copyBackSmall buf arr i hi fallback =
-  if i >= hi then ()
-  else
-    let _ = @mutableArray.set arr i (@mutableArray.getOr buf i fallback)
-    copyBackSmall buf arr (i + 1) hi fallback
-
-fn copyBackRange : MutableArray a -> MutableArray a -> Int -> Int -> a -> Unit with { Mut }
-fn copyBackRange buf arr lo hi fallback =
-  if hi - lo <= 32 then copyBackSmall buf arr lo hi fallback
-  else
-    let mid = lo + (hi - lo) / 2
-    let _ = copyBackRange buf arr lo mid fallback
-    copyBackRange buf arr mid hi fallback
-
-fn genericMergeSort : MutableArray a -> MutableArray a -> Int -> Int -> (a -> a -> Int) -> a -> Unit with { Mut }
-fn genericMergeSort arr buf lo hi cmp fallback =
-  if hi - lo <= 1 then ()
-  else
-    let mid = lo + (hi - lo) / 2
-    let _ = genericMergeSort arr buf lo mid cmp fallback
-    let _ = genericMergeSort arr buf mid hi cmp fallback
-    let _ = mergeLoop arr buf lo mid lo mid hi cmp fallback
-    copyBackRange buf arr lo hi fallback
-
-fn genericBSearchLoop : Array a -> a -> Int -> Int -> (a -> a -> Int) -> a -> Int
-fn genericBSearchLoop arr target lo hi cmp fallback =
-  if lo >= hi then -1
-  else
-    let mid = lo + (hi - lo) / 2
-    let c = cmp (@array.getOr arr mid fallback) target
-    if c == 0 then mid
-    else if c < 0 then genericBSearchLoop arr target (mid + 1) hi cmp fallback
-    else genericBSearchLoop arr target lo mid cmp fallback
-
-fn sortInitSmall : MutableArray Item -> MutableArray Item -> Int -> Int -> Item -> Unit with { Mut }
-fn sortInitSmall ma buf i hi fallback =
-  if i >= hi then ()
-  else
-    let s = (i * 2654435761 + 1013904223) % 1000000007
-    let k = s % 500000
-    let w = @float.fromInt ((s / 500000) % 1024) * 0.25
-    let _ = @mutableArray.push ma (Item { key = k, weight = w, tag = i })
-    let _ = @mutableArray.push buf fallback
-    sortInitSmall ma buf (i + 1) hi fallback
-
-fn sortInitRange : MutableArray Item -> MutableArray Item -> Int -> Int -> Item -> Unit with { Mut }
-fn sortInitRange ma buf lo hi fallback =
-  if hi - lo <= 32 then sortInitSmall ma buf lo hi fallback
-  else
-    let mid = lo + (hi - lo) / 2
-    let _ = sortInitRange ma buf lo mid fallback
-    sortInitRange ma buf mid hi fallback
-
-fn sortScanSmall : Array Item -> Int -> Int -> Int -> Item -> Int
-fn sortScanSmall arr i hi acc fallback =
-  if i >= hi then acc
-  else
-    let it = @array.getOr arr i fallback
-    let wi = @float.toInt (it.weight * 4.0)
-    sortScanSmall arr (i + 1) hi ((acc * 131 + it.key * 7 + wi * 13 + it.tag * 19 + 17) % 1000000000039) fallback
-
-fn sortScanRange : Array Item -> Int -> Int -> Int -> Item -> Int
-fn sortScanRange arr lo hi acc fallback =
-  if hi - lo <= 32 then sortScanSmall arr lo hi acc fallback
-  else
-    let mid = lo + (hi - lo) / 2
-    sortScanRange arr mid hi (sortScanRange arr lo mid acc fallback) fallback
-
-fn sortQuerySmall : Array Item -> Int -> Int -> Int -> Int -> Item -> Int
-fn sortQuerySmall arr q hi n acc fallback =
-  if q < 0 || q >= hi || n <= 0 then acc
-  else
-    let target =
-      if q % 2 == 0 then
-        let idx = (q * 7919) % n
-        let s = (idx * 2654435761 + 1013904223) % 1000000007
-        Item { key = s % 500000, weight = 0.0, tag = idx }
-      else
-        Item { key = (q * 104729) % 500000, weight = 0.0, tag = 999999 }
-    let pos = genericBSearchLoop arr target 0 n cmpItem fallback
-    sortQuerySmall arr (q + 1) hi n ((acc * 131 + (pos + 2) + 17) % 1000000000039) fallback
-
-fn sortQueryRange : Array Item -> Int -> Int -> Int -> Int -> Item -> Int
-fn sortQueryRange arr lo hi n acc fallback =
-  if hi - lo <= 32 then sortQuerySmall arr lo hi n acc fallback
-  else
-    let mid = lo + (hi - lo) / 2
-    sortQueryRange arr mid hi n (sortQueryRange arr lo mid n acc fallback) fallback
-
-pub fn monoGenericContainerSort : Unit -> Int ! Never with { Mut }
-pub fn monoGenericContainerSort () =
-  let n = 100000
-  let fallback = Item { key = 0, weight = 0.0, tag = 0 }
-  let ma = @mutableArray.withCapacity n
-  let buf = @mutableArray.withCapacity n
-  let _ = sortInitRange ma buf 0 n fallback
-  let _ = genericMergeSort ma buf 0 n cmpItem fallback
-  let sorted = @mutableArray.toArray ma
-  let sAcc = sortScanRange sorted 0 n 0 fallback
-  let qAcc = sortQueryRange sorted 0 n n 0 fallback
-  (sAcc * 1000003 + qAcc) % 1000000000039
-
 pub fn main : Unit -> Unit ! Never with { Io, Env, Mut }
 pub fn main () =
   let args = @env.args ()
@@ -485,9 +347,7 @@ pub fn main () =
   if mode == "aos" then @io.println ("mono_aos_struct_scan=" ++ @int.toString (monoAosStructScan ()))
   else if mode == "narrow" then @io.println ("mono_narrow_array_i8_f32=" ++ @int.toString (monoNarrowArrayI8F32 ()))
   else if mode == "hof" then @io.println ("mono_generic_hof_pipeline=" ++ @int.toString (monoGenericHofPipeline ()))
-  else if mode == "sort" then @io.println ("mono_generic_container_sort=" ++ @int.toString (monoGenericContainerSort ()))
   else
     let _ = @io.println ("mono_aos_struct_scan=" ++ @int.toString (monoAosStructScan ()))
     let _ = @io.println ("mono_narrow_array_i8_f32=" ++ @int.toString (monoNarrowArrayI8F32 ()))
-    let _ = @io.println ("mono_generic_hof_pipeline=" ++ @int.toString (monoGenericHofPipeline ()))
-    @io.println ("mono_generic_container_sort=" ++ @int.toString (monoGenericContainerSort ()))
+    @io.println ("mono_generic_hof_pipeline=" ++ @int.toString (monoGenericHofPipeline ()))

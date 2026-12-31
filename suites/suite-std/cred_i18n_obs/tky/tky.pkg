@@ -1,0 +1,11 @@
+is_main true
+import {
+  "std/binary"
+  "std/cred"
+  "std/crypto"
+  "std/encoding"
+  "std/i18n"
+  "std/metrics"
+  "std/otel"
+  "std/random"
+}

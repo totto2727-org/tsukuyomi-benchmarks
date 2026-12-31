@@ -1,74 +1,430 @@
--- Suite D: Collections (array, deque, heap, graph, MutableMap/MutableSet, random)
+-- Suite D: Comprehensive Collections (MOD = 1000000000039)
+-- Covers std/map, std/mutable_map, std/set, std/mutable_set, std/deque (persistent + mutable, push+pop),
+-- std/heap (persistent + mutable, push+pop/extractMin), std/slab, std/cache (WeightedCache strict LRU),
+-- and std/random (PRNG + shuffle).
+-- Hook: std/sorted_map is not present on tsukuyomi-lang origin/main (Workstream B Item #599).
+-- Note: std/set currently lacks intersect; computed as @set.diff a (@set.diff a b).
 
-fn buildMapLoop : MutableMap String Int -> Int -> Int -> Unit with { Mut }
-fn buildMapLoop m i n =
-  if i >= n then ()
+fn nextLcg : Int -> Int
+fn nextLcg s = (s * 48271) % 2147483647
+
+-- c1: Persistent std/map (N = 10,000)
+fn mapBuild : Map String Int -> Int -> Int -> Map String Int
+fn mapBuild m i n =
+  if i >= n then m
+  else mapBuild (@map.set m ("m" ++ @int.toString i) ((i * 37 + 13) % 1000003)) (i + 1) n
+
+fn mapUpdate : Map String Int -> Int -> Int -> Map String Int
+fn mapUpdate m i n =
+  if i >= n then m
   else
-    let _ = @mutableMap.set m ("k" ++ @int.toString i) ((i * 37 + 13) % 1000003)
-    buildMapLoop m (i + 1) n
+    let m1 = if i % 3 == 0 then @map.set m ("m" ++ @int.toString i) ((i * 73 + 29) % 1000003) else m
+    mapUpdate m1 (i + 1) n
 
-fn sumMapLoop : MutableMap String Int -> Int -> Int -> Int -> Int with { Mut }
-fn sumMapLoop m i n acc =
+fn mapRemove : Map String Int -> Int -> Int -> Map String Int
+fn mapRemove m i n =
+  if i >= n then m
+  else
+    let m1 = if i % 5 == 0 then @map.remove m ("m" ++ @int.toString i) else m
+    mapRemove m1 (i + 1) n
+
+fn mapProbe : Map String Int -> Int -> Int -> Int -> Int
+fn mapProbe m i n acc =
   if i >= n then acc
   else
-    let v = @mutableMap.getOr m ("k" ++ @int.toString i) 0
-    sumMapLoop m (i + 1) n ((acc * 131 + v + 17) % 1000000000039)
+    let v = @map.getOr m ("m" ++ @int.toString i) (-1)
+    mapProbe m (i + 1) n ((acc * 131 + (v + 2)) % 1000000000039)
 
-fn benchMaps : Int -> Int with { Mut }
-fn benchMaps n =
+fn benchPersistentMap : Int -> Int
+fn benchPersistentMap n =
+  let m0 = mapBuild (@map.empty ()) 0 n
+  let m1 = mapUpdate m0 0 n
+  let m2 = mapRemove m1 0 n
+  let acc = mapProbe m2 0 n 0
+  (acc * 131 + @map.len m2) % 1000000000039
+
+-- c2: Mutable std/mutable_map (N = 20,000)
+fn mutMapBuild : MutableMap String Int -> Int -> Int -> Unit with { Mut }
+fn mutMapBuild m i n =
+  if i >= n then ()
+  else
+    let _ = @mutableMap.set m ("m" ++ @int.toString i) ((i * 37 + 13) % 1000003)
+    mutMapBuild m (i + 1) n
+
+fn mutMapUpdate : MutableMap String Int -> Int -> Int -> Unit with { Mut }
+fn mutMapUpdate m i n =
+  if i >= n then ()
+  else
+    let _ = if i % 3 == 0 then @mutableMap.set m ("m" ++ @int.toString i) ((i * 73 + 29) % 1000003) else ()
+    mutMapUpdate m (i + 1) n
+
+fn mutMapRemove : MutableMap String Int -> Int -> Int -> Unit with { Mut }
+fn mutMapRemove m i n =
+  if i >= n then ()
+  else
+    let _ = if i % 5 == 0 then @mutableMap.remove m ("m" ++ @int.toString i) else ()
+    mutMapRemove m (i + 1) n
+
+fn mutMapProbe : MutableMap String Int -> Int -> Int -> Int -> Int with { Mut }
+fn mutMapProbe m i n acc =
+  if i >= n then acc
+  else
+    let v = @mutableMap.getOr m ("m" ++ @int.toString i) (-1)
+    mutMapProbe m (i + 1) n ((acc * 131 + (v + 2)) % 1000000000039)
+
+fn benchMutableMap : Int -> Int with { Mut }
+fn benchMutableMap n =
   let m = @mutableMap.withCapacity n
-  let _ = buildMapLoop m 0 n
-  sumMapLoop m 0 n 0
+  let _ = mutMapBuild m 0 n
+  let _ = mutMapUpdate m 0 n
+  let _ = mutMapRemove m 0 n
+  let acc = mutMapProbe m 0 n 0
+  (acc * 131 + @mutableMap.len m) % 1000000000039
 
-fn dequeLoop : @deque.Deque Int -> Int -> Int -> @deque.Deque Int
-fn dequeLoop d i n =
-  if i >= n then d
+-- c3: Persistent std/set (N = 8,000)
+fn setAddRange : Set Int -> Int -> Int -> Set Int
+fn setAddRange s i hi =
+  if i >= hi then s
+  else setAddRange (@set.add s i) (i + 1) hi
+
+fn setRemoveMod : Set Int -> Int -> Int -> Int -> Set Int
+  requires modk > 0
+fn setRemoveMod s i hi modk =
+  if i >= hi then s
+  else
+    let s1 = if i % modk == 0 then @set.remove s i else s
+    setRemoveMod s1 (i + 1) hi modk
+
+fn setProbeLoop : Set Int -> Set Int -> Set Int -> Int -> Int -> Int -> Int
+fn setProbeLoop u inter diff i hi acc =
+  if i >= hi then acc
+  else
+    let b1 = if @set.has u i then 1 else 0
+    let b2 = if @set.has inter i then 2 else 0
+    let b3 = if @set.has diff i then 4 else 0
+    setProbeLoop u inter diff (i + 1) hi ((acc * 131 + b1 + b2 + b3 + 1) % 1000000000039)
+
+fn benchPersistentSet : Int -> Int
+fn benchPersistentSet n =
+  let half = n / 2
+  let limit = n + half
+  let a0 = setAddRange (@set.empty ()) 0 n
+  let a = setRemoveMod a0 0 n 7
+  let b0 = setAddRange (@set.empty ()) half limit
+  let b = setRemoveMod b0 half limit 11
+  let u = @set.union a b
+  let d = @set.diff a b
+  let inter = @set.diff a d
+  let acc = setProbeLoop u inter d 0 limit 0
+  (acc * 131 + @set.len u * 7 + @set.len inter * 13 + @set.len d * 19) % 1000000000039
+
+-- c4: Mutable std/mutable_set (N = 15,000)
+fn mutSetAdd : MutableSet String -> Int -> Int -> Unit with { Mut }
+fn mutSetAdd s i n =
+  if i >= n then ()
+  else
+    let _ = @mutableSet.add s ("s" ++ @int.toString i)
+    mutSetAdd s (i + 1) n
+
+fn mutSetRemMod : MutableSet String -> Int -> Int -> Int -> Unit with { Mut }
+  requires modk > 0
+fn mutSetRemMod s i n modk =
+  if i >= n then ()
+  else
+    let _ = if i % modk == 0 then @mutableSet.remove s ("s" ++ @int.toString i) else ()
+    mutSetRemMod s (i + 1) n modk
+
+fn mutSetReaddMod : MutableSet String -> Int -> Int -> Int -> Unit with { Mut }
+  requires modk > 0
+fn mutSetReaddMod s i n modk =
+  if i >= n then ()
+  else
+    let _ = if i % modk == 0 then @mutableSet.add s ("s" ++ @int.toString i) else ()
+    mutSetReaddMod s (i + 1) n modk
+
+fn mutSetProbe : MutableSet String -> Int -> Int -> Int -> Int with { Mut }
+fn mutSetProbe s i n acc =
+  if i >= n then acc
+  else
+    let bit = if @mutableSet.has s ("s" ++ @int.toString i) then 3 else 1
+    mutSetProbe s (i + 1) n ((acc * 131 + bit) % 1000000000039)
+
+fn benchMutableSet : Int -> Int with { Mut }
+fn benchMutableSet n =
+  let s = @mutableSet.withCapacity n
+  let _ = mutSetAdd s 0 n
+  let _ = mutSetRemMod s 0 n 4
+  let _ = mutSetReaddMod s 0 n 12
+  let acc = mutSetProbe s 0 n 0
+  (acc * 131 + @mutableSet.len s) % 1000000000039
+
+-- c5: std/deque (persistent Deque N = 15,000 + mutable MutableDeque N = 20,000, push+pop both ends)
+fn dequeInterleave : @deque.Deque Int -> Int -> Int -> Int -> (@deque.Deque Int, Int)
+fn dequeInterleave d i n acc =
+  if i >= n then (d, acc)
   else
     let d1 = @deque.pushBack d ((i * 31 + 7) % 1000003)
     let d2 = if i % 3 == 0 then @deque.pushFront d1 i else d1
-    dequeLoop d2 (i + 1) n
+    let (d3, acc1) =
+      if i % 4 == 1 then
+        match @deque.popFront d2 with
+          | Some (v, rest) -> (rest, (acc * 131 + v + 1) % 1000000000039)
+          | None -> (d2, acc)
+      else (d2, acc)
+    let (d4, acc2) =
+      if i % 5 == 2 then
+        match @deque.popBack d3 with
+          | Some (v, rest) -> (rest, (acc1 * 131 + v + 3) % 1000000000039)
+          | None -> (d3, acc1)
+      else (d3, acc1)
+    dequeInterleave d4 (i + 1) n acc2
 
-fn benchDeque : Int -> Int
-fn benchDeque n =
-  let d = dequeLoop (@deque.empty ()) 0 n
-  let f = @option.getOrElse 0 (@deque.peekFront d)
-  let b = @option.getOrElse 0 (@deque.peekBack d)
-  ((@deque.len d) * 1000003 + f * 31 + b) % 1000000000039
+fn dequeDrain : @deque.Deque Int -> Int -> Int -> Int
+fn dequeDrain d step acc =
+  let popped = if step % 2 == 0 then @deque.popFront d else @deque.popBack d
+  match popped with
+    | None -> acc
+    | Some (v, rest) -> dequeDrain rest (step + 1) ((acc * 131 + v + 5) % 1000000000039)
 
-fn heapLoop : @heap.Heap Int -> Int -> Int -> @heap.Heap Int
-fn heapLoop h i n =
-  if i >= n then h
-  else heapLoop (@heap.push h ((i * 2654435761 + 17) % 1000003)) (i + 1) n
-
-fn benchHeap : Int -> Int
-fn benchHeap n =
-  let h = heapLoop (@heap.emptyMin @heap.compareInt) 0 n
-  let top = @option.getOrElse 0 (@heap.peek h)
-  ((@heap.len h) * 1000003 + top) % 1000000000039
-
-fn buildGraph : @graph.Graph -> Int -> Int -> @graph.Graph
-  requires n > 0
-fn buildGraph g i n =
-  if i >= n then g
+fn mutDequeInterleave : @deque.MutableDeque Int -> Int -> Int -> Int -> Int with { Mut }
+fn mutDequeInterleave d i n acc =
+  if i >= n then acc
   else
-    let u = "n" ++ @int.toString i
-    let v = "n" ++ @int.toString ((i + 1) % n)
-    let g1 = @graph.addEdge g u v ((i % 17) + 1)
-    let w = "n" ++ @int.toString ((i + 7) % n)
-    buildGraph (@graph.addEdge g1 u w ((i % 13) + 1)) (i + 1) n
+    let _ = @deque.mutablePushBack d ((i * 31 + 7) % 1000003)
+    let _ = if i % 3 == 0 then @deque.mutablePushFront d i else ()
+    let acc1 =
+      if i % 4 == 1 then
+        match @deque.mutablePopFront d with
+          | Some v -> (acc * 131 + v + 1) % 1000000000039
+          | None -> acc
+      else acc
+    let acc2 =
+      if i % 5 == 2 then
+        match @deque.mutablePopBack d with
+          | Some v -> (acc1 * 131 + v + 3) % 1000000000039
+          | None -> acc1
+      else acc1
+    mutDequeInterleave d (i + 1) n acc2
 
-fn benchGraph : Int -> Int
-fn benchGraph n =
-  if n <= 0 then 0
+fn mutDequeDrain : @deque.MutableDeque Int -> Int -> Int -> Int with { Mut }
+fn mutDequeDrain d step acc =
+  let popped = if step % 2 == 0 then @deque.mutablePopFront d else @deque.mutablePopBack d
+  match popped with
+    | None -> acc
+    | Some v -> mutDequeDrain d (step + 1) ((acc * 131 + v + 5) % 1000000000039)
+
+fn benchDeque : Unit -> Int with { Mut }
+fn benchDeque () =
+  let (d, a1) = dequeInterleave (@deque.empty ()) 0 15000 0
+  let pAcc = dequeDrain d 0 a1
+  let md = @deque.mutableWithCapacity 20000
+  let a2 = mutDequeInterleave md 0 20000 0
+  let mAcc = mutDequeDrain md 0 a2
+  (pAcc * 131 + mAcc) % 1000000000039
+
+-- c6: std/heap (persistent Heap N = 10,000 + mutable MutableHeap N = 20,000, push+pop/extractMin)
+fn heapInterleave : @heap.Heap Int -> Int -> Int -> Int -> (@heap.Heap Int, Int)
+fn heapInterleave h i n acc =
+  if i >= n then (h, acc)
   else
-    let g = buildGraph (@graph.directed ()) 0 n
-    ((@graph.nodeCount g) * 1000003 + (@graph.edgeCount g) * 131) % 1000000000039
+    let h1 = @heap.push h ((i * 2654435761 + 17) % 1000003)
+    let (h2, acc1) =
+      if i % 3 == 2 then
+        match @heap.pop h1 with
+          | Some (v, rest) -> (rest, (acc * 131 + v + 1) % 1000000000039)
+          | None -> (h1, acc)
+      else (h1, acc)
+    heapInterleave h2 (i + 1) n acc1
 
-pub fn main : Unit -> Unit ! Never with { Io, Mut }
+fn heapDrain : @heap.Heap Int -> Int -> Int
+fn heapDrain h acc =
+  match @heap.pop h with
+    | None -> acc
+    | Some (v, rest) -> heapDrain rest ((acc * 131 + v + 3) % 1000000000039)
+
+fn mutHeapInterleave : @heap.MutableHeap Int -> Int -> Int -> Int -> Int with { Mut }
+fn mutHeapInterleave h i n acc =
+  if i >= n then acc
+  else
+    let _ = @heap.mutablePush h ((i * 2654435761 + 17) % 1000003)
+    let acc1 =
+      if i % 3 == 2 then
+        match @heap.mutablePop h with
+          | Some v -> (acc * 131 + v + 1) % 1000000000039
+          | None -> acc
+      else acc
+    mutHeapInterleave h (i + 1) n acc1
+
+fn mutHeapDrain : @heap.MutableHeap Int -> Int -> Int with { Mut }
+fn mutHeapDrain h acc =
+  match @heap.mutablePop h with
+    | None -> acc
+    | Some v -> mutHeapDrain h ((acc * 131 + v + 3) % 1000000000039)
+
+fn benchHeap : Unit -> Int with { Mut }
+fn benchHeap () =
+  let (h, a1) = heapInterleave (@heap.emptyMinInt ()) 0 10000 0
+  let pAcc = heapDrain h a1
+  let mh = @heap.mutableWithCapacity @heap.compareInt 20000
+  let a2 = mutHeapInterleave mh 0 20000 0
+  let mAcc = mutHeapDrain mh a2
+  (pAcc * 131 + mAcc) % 1000000000039
+
+-- c7: std/slab (SlotSlab alloc/lookup/set/remove/reuse, N = 12,000)
+fn slabAllocLoop : @slotSlab.SlotSlab Int -> MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn slabAllocLoop s handles i n =
+  if i >= n then ()
+  else
+    let h = @slotSlab.insert s ((i * 41 + 19) % 1000003)
+    let _ = @mutableArray.push handles h
+    slabAllocLoop s handles (i + 1) n
+
+fn slabRemoveThird : @slotSlab.SlotSlab Int -> MutableArray Int -> Int -> Int -> Int -> Int with { Mut }
+fn slabRemoveThird s handles i n acc =
+  if i >= n then acc
+  else
+    let acc1 =
+      if i % 3 == 0 then
+        let h = @mutableArray.getOr handles i (-1)
+        let v = @option.getOrElse (-1) (@slotSlab.remove s h)
+        (acc * 131 + (v + 2)) % 1000000000039
+      else acc
+    slabRemoveThird s handles (i + 1) n acc1
+
+fn slabReallocThird : @slotSlab.SlotSlab Int -> MutableArray Int -> Int -> Int -> Int -> Int -> Int with { Mut }
+fn slabReallocThird s handles k count n reused =
+  if k >= count then reused
+  else
+    let h = @slotSlab.insert s ((k * 97 + 11) % 1000003)
+    let _ = @mutableArray.set handles (k * 3) h
+    let nextReused = if h >= 0 && h < n then reused + 1 else reused
+    slabReallocThird s handles (k + 1) count n nextReused
+
+fn slabUpdateEven : @slotSlab.SlotSlab Int -> MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn slabUpdateEven s handles i n =
+  if i >= n then ()
+  else
+    let _ =
+      if i % 2 == 0 then
+        let h = @mutableArray.getOr handles i (-1)
+        let _ = @slotSlab.set s h ((i * 53 + 7) % 1000003)
+        ()
+      else ()
+    slabUpdateEven s handles (i + 1) n
+
+fn slabRemoveFifth : @slotSlab.SlotSlab Int -> MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn slabRemoveFifth s handles i n =
+  if i >= n then ()
+  else
+    let _ =
+      if i % 5 == 0 then
+        let h = @mutableArray.getOr handles i (-1)
+        let _ = @slotSlab.remove s h
+        ()
+      else ()
+    slabRemoveFifth s handles (i + 1) n
+
+fn slabProbeAll : @slotSlab.SlotSlab Int -> MutableArray Int -> Int -> Int -> Int -> Int with { Mut }
+fn slabProbeAll s handles i n acc =
+  if i >= n then acc
+  else
+    let h = @mutableArray.getOr handles i (-1)
+    let v = if @slotSlab.contains s h then @slotSlab.getOr s h (-1) else -1
+    slabProbeAll s handles (i + 1) n ((acc * 131 + (v + 2)) % 1000000000039)
+
+fn benchSlab : Int -> Int with { Mut }
+fn benchSlab n =
+  let s = @slotSlab.withCapacity n
+  let handles = @mutableArray.withCapacity n
+  let _ = slabAllocLoop s handles 0 n
+  let remAcc = slabRemoveThird s handles 0 n 0
+  let reused = slabReallocThird s handles 0 (n / 3) n 0
+  let _ = slabUpdateEven s handles 0 n
+  let _ = slabRemoveFifth s handles 0 n
+  let probeAcc = slabProbeAll s handles 0 n 0
+  (remAcc * 131 + probeAcc + @slotSlab.len s * 7 + reused * 13) % 1000000000039
+
+-- c8: std/cache (WeightedCache strict LRU insert/hit/evict/invalidate, cap = 512, ops = 20,000)
+fn cacheLoop : @cache.WeightedCache Int Int -> Int -> Int -> Int -> Int -> Int with { Async, Mut }
+fn cacheLoop c t ops s acc =
+  if t >= ops then acc
+  else
+    let s1 = nextLcg s
+    let hot = (s1 % 10) < 7
+    let s2 = nextLcg s1
+    let key = if hot then s2 % 384 else 384 + (s2 % 1664)
+    let acc1 =
+      match @cache.weightedGetOptAt c key 0 with
+        | Some v -> (acc * 131 + v * 2 + 1) % 1000000000039
+        | None ->
+          let v = (key * 37 + t) % 1000003
+          let _ = @cache.weightedPutAt c key v 0
+          (acc * 131 + v * 3 + 2) % 1000000000039
+    let _ = if t % 500 == 250 then @cache.weightedInvalidateAt c ((t / 500) % 512) 0 else ()
+    cacheLoop c (t + 1) ops s2 acc1
+
+fn benchCache : Unit -> Int with { Async, Mut }
+fn benchCache () =
+  match @cache.makeWeighted 512 512 (@duration.seconds 3600) (\_ -> 1) with
+    | Err _ -> -1
+    | Ok c ->
+      let acc = cacheLoop c 0 20000 9876543 0
+      let st = @cache.weightedStats c
+      (acc * 131 + st.hits * 7 + st.misses * 13 + st.evictionsCapacity * 19 + st.currentCount * 29) % 1000000000039
+
+-- c9: std/random (PRNG draws + double Fisher-Yates shuffle)
+fn randomDrawLoop : Int -> Int -> Int -> Int -> Int -> (Int, Int, Int) ! Never with { @random.Random }
+fn randomDrawLoop i k valid minV maxV =
+  if i >= k then (valid, minV, maxV)
+  else
+    let r = @random.nextRange 0 1000000
+    let nv = if r >= 0 && r < 1000000 then valid + 1 else valid
+    let nmin = if r < minV then r else minV
+    let nmax = if r > maxV then r else maxV
+    randomDrawLoop (i + 1) k nv nmin nmax
+
+fn fillRange : MutableArray Int -> Int -> Int -> Unit with { Mut }
+fn fillRange out i n =
+  if i >= n then ()
+  else
+    let _ = @mutableArray.push out i
+    fillRange out (i + 1) n
+
+fn verifyPerm : Array Int -> Int -> Int -> Int -> Int -> Int -> Int -> (Int, Int, Int, Int)
+fn verifyPerm arr i n sumV xorV sqV moved =
+  if i >= n then (sumV, xorV, sqV, moved)
+  else
+    let v = @array.getOr arr i 0
+    let nSum = sumV + v
+    let nXor = @int.bitXor xorV v
+    let nSq = (sqV + ((v * v) % 1000000007)) % 1000000000039
+    let nMoved = if v != i then 1 else moved
+    verifyPerm arr (i + 1) n nSum nXor nSq nMoved
+
+fn benchRandom : Unit -> Int ! Never with { Async, Mut }
+fn benchRandom () =
+  let base = @mut.withLocalMut (\() ->
+    let ma = @mutableArray.withCapacity 20000
+    let _ = fillRange ma 0 20000
+    @mutableArray.toArray ma)
+  @random.withSeeded 42 (\_ ->
+    let (valid, minV, maxV) = randomDrawLoop 0 20000 0 1000000 (-1)
+    let sh1 = @random.shuffle base
+    let sh2 = @random.shuffle sh1
+    let (permSum, permXor, permSq, moved) = verifyPerm sh2 0 20000 0 0 0 0
+    let nonDeg = if minV < maxV then 1 else 0
+    (permSum % 1000000000039 + permXor * 131 + permSq * 17 + valid * 7 + nonDeg * 3 + moved) % 1000000000039)
+
+pub fn main : Unit -> Unit ! Never with { Async, Io, Mut }
 pub fn main () =
-  let c1 = benchMaps 20000
-  let c2 = benchDeque 20000
-  let c3 = benchHeap 20000
-  let c4 = benchGraph 1000
-  let total = (c1 + c2 + c3 + c4) % 1000000000039
+  let c1 = benchPersistentMap 10000
+  let c2 = benchMutableMap 20000
+  let c3 = benchPersistentSet 8000
+  let c4 = benchMutableSet 15000
+  let c5 = benchDeque ()
+  let c6 = benchHeap ()
+  let c7 = benchSlab 12000
+  let c8 = benchCache ()
+  let c9 = benchRandom ()
+  let total = (c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9) % 1000000000039
   @io.println ("collections_core=" ++ @int.toString total)

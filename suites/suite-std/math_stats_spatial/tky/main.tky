@@ -1,0 +1,317 @@
+-- Suite D: Math Spatial & Statistics (MOD = 1000000000039)
+-- Directly benchmarks:
+--   std/math/spatial: Vec2 (F64 & Int), Vec3 (F64), Vec4 (F64) ops
+--   std/math/stats/infer.tky: sortFinite, quantile, median, iqr, mad, pooledMad,
+--     hodgesLehmann (exact pairwise <= 400 and large-sample fallback), erfc, normalCdf,
+--     mannWhitneyU (exact DP), mannWhitneyUNormalApprox
+--   std/math/stats/stats.tky: legacy IEEE-754 bit-packed Array Int -> Int API
+--     (f64Sum, f64Mean, f64Variance, f64SampleVariance, f64StdDev, f64MinArray, f64MaxArray,
+--     sumInt, meanIntF64, varianceIntF64, sampleVarianceIntF64)
+
+fn nextLcg : Int -> Int
+fn nextLcg s = (s * 48271) % 2147483647
+
+fn mixMod : Int -> Int -> Int
+fn mixMod acc v =
+  let vm = v % 1000000000039
+  let vp = if vm < 0 then vm + 1000000000039 else vm
+  (acc * 131 + vp) % 1000000000039
+
+fn qScale : F64 -> F64 -> Int
+fn qScale x scale =
+  let scaled = x * scale
+  let adjusted = if scaled >= 0.0 then scaled + 0.5 else scaled - 0.5
+  (@numrt.cast adjusted : Int)
+
+fn spatialStep : Int -> Int -> Int -> Int -> Int
+fn spatialStep i n s acc =
+  if i >= n then acc
+  else
+    let s1 = nextLcg s
+    let maxMag = 1 + (s1 % 63)
+    let s2 = nextLcg s1
+    let mayMag = 1 + (s2 % 63)
+    let s3 = nextLcg s2
+    let mazMag = 1 + (s3 % 63)
+    let s4 = nextLcg s3
+    let mawMag = 1 + (s4 % 63)
+    let s5 = nextLcg s4
+    let mbxMag = 1 + (s5 % 63)
+    let s6 = nextLcg s5
+    let mbyMag = 1 + (s6 % 63)
+    let s7 = nextLcg s6
+    let mbzMag = 1 + (s7 % 63)
+    let s8 = nextLcg s7
+    let mbwMag = 1 + (s8 % 63)
+
+    let i2a = @spatial.vec2New maxMag mayMag
+    let i2b = @spatial.vec2New (0 - mbxMag) (0 - mbyMag)
+    let i2s = @spatial.vec2Add i2a i2b
+    let i2d = @spatial.vec2Sub i2a i2b
+    let i2m = @spatial.vec2Mul i2a i2b
+    let i2sc = @spatial.vec2Scale i2s 3
+    let i2n = @spatial.vec2Neg i2d
+    let i2Score = @spatial.vec2Dot i2m i2sc + @spatial.vec2LengthSq i2n + @spatial.vec2DistanceSq i2a i2b + @spatial.vec2Dot (@spatial.vec2Splat 2) i2s
+
+    let ax = (@numrt.cast maxMag : F64) * 0.25
+    let ay = (@numrt.cast mayMag : F64) * 0.25
+    let az = (@numrt.cast mazMag : F64) * 0.25
+    let aw = (@numrt.cast mawMag : F64) * 0.25
+    let bx = (@numrt.cast (0 - mbxMag) : F64) * 0.25
+    let by = (@numrt.cast (0 - mbyMag) : F64) * 0.25
+    let bz = (@numrt.cast (0 - mbzMag) : F64) * 0.25
+    let bw = (@numrt.cast (0 - mbwMag) : F64) * 0.25
+
+    let f2Score =
+      (
+        let u2 = @spatial.vec2New ax ay
+        let v2 = @spatial.vec2New bx by
+        let a2 = @spatial.vec2Add u2 v2
+        let d2 = @spatial.vec2Sub u2 v2
+        let m2 = @spatial.vec2Mul u2 v2
+        let sc2 = @spatial.vec2Scale a2 0.5
+        let n2 = @spatial.vec2Neg m2
+        let sp2 = @spatial.vec2Splat 1.25
+        let dot2 = @spatial.vec2Dot u2 v2
+        let lsq2 = @spatial.vec2LengthSq d2
+        let dsq2 = @spatial.vec2DistanceSq u2 v2
+        let len2 = @spatial.vec2Length d2
+        let norm2 = @spatial.vec2Normalize u2
+        let dist2 = @spatial.vec2Distance u2 v2
+        let lrp2 = @spatial.vec2Lerp u2 v2 0.25
+        qScale (dot2 + lsq2 + dsq2 + len2 + @spatial.vec2X norm2 + @spatial.vec2Y norm2 + dist2 + @spatial.vec2X lrp2 + @spatial.vec2Y lrp2 + @spatial.vec2Dot sc2 (@spatial.vec2Add n2 sp2)) 10000.0
+      )
+        |> catch | @math.MathError { kind = _, message = _ } -> -1
+
+    let f3Score =
+      (
+        let u3 = @spatial.vec3New ax ay az
+        let v3 = @spatial.vec3New bx by bz
+        let a3 = @spatial.vec3Add u3 v3
+        let d3 = @spatial.vec3Sub u3 v3
+        let m3 = @spatial.vec3Mul u3 v3
+        let sc3 = @spatial.vec3Scale a3 0.5
+        let n3 = @spatial.vec3Neg m3
+        let sp3 = @spatial.vec3Splat 1.25
+        let cr3 = @spatial.vec3Cross u3 v3
+        let dot3 = @spatial.vec3Dot u3 v3
+        let lsq3 = @spatial.vec3LengthSq d3
+        let dsq3 = @spatial.vec3DistanceSq u3 v3
+        let len3 = @spatial.vec3Length d3
+        let norm3 = @spatial.vec3Normalize v3
+        let dist3 = @spatial.vec3Distance u3 v3
+        let lrp3 = @spatial.vec3Lerp u3 v3 0.25
+        qScale (dot3 + @spatial.vec3X cr3 + @spatial.vec3Y cr3 + @spatial.vec3Z cr3 + lsq3 + dsq3 + len3 + @spatial.vec3X norm3 + @spatial.vec3Y norm3 + @spatial.vec3Z norm3 + dist3 + @spatial.vec3X lrp3 + @spatial.vec3Y lrp3 + @spatial.vec3Z lrp3 + @spatial.vec3Dot sc3 (@spatial.vec3Add n3 sp3)) 10000.0
+      )
+        |> catch | @math.MathError { kind = _, message = _ } -> -1
+
+    let f4Score =
+      (
+        let u4 = @spatial.vec4New ax ay az aw
+        let v4 = @spatial.vec4New bx by bz bw
+        let a4 = @spatial.vec4Add u4 v4
+        let d4 = @spatial.vec4Sub u4 v4
+        let m4 = @spatial.vec4Mul u4 v4
+        let sc4 = @spatial.vec4Scale a4 0.5
+        let n4 = @spatial.vec4Neg m4
+        let sp4 = @spatial.vec4Splat 1.25
+        let dot4 = @spatial.vec4Dot u4 v4
+        let lsq4 = @spatial.vec4LengthSq d4
+        let dsq4 = @spatial.vec4DistanceSq u4 v4
+        let len4 = @spatial.vec4Length d4
+        let norm4 = @spatial.vec4Normalize d4
+        let dist4 = @spatial.vec4Distance u4 v4
+        let lrp4 = @spatial.vec4Lerp u4 v4 0.25
+        qScale (dot4 + lsq4 + dsq4 + len4 + @spatial.vec4X norm4 + @spatial.vec4Y norm4 + @spatial.vec4Z norm4 + @spatial.vec4W norm4 + dist4 + @spatial.vec4X lrp4 + @spatial.vec4Y lrp4 + @spatial.vec4Z lrp4 + @spatial.vec4W lrp4 + @spatial.vec4Dot sc4 (@spatial.vec4Add n4 sp4)) 10000.0
+      )
+        |> catch | @math.MathError { kind = _, message = _ } -> -1
+
+    let acc1 = mixMod acc i2Score
+    let acc2 = mixMod acc1 f2Score
+    let acc3 = mixMod acc2 f3Score
+    let acc4 = mixMod acc3 f4Score
+    spatialStep (i + 1) n s8 acc4
+
+fn benchSpatial : Unit -> Int
+fn benchSpatial () = spatialStep 0 4000 1122334 0
+
+fn genF64SampleLoop : Int -> Int -> Int -> Int -> Int -> F64 -> MutableArray F64 -> Int with { Mut }
+  requires modBase > 0
+fn genF64SampleLoop i n s modBase offset scale out =
+  if i >= n then s
+  else
+    let s1 = nextLcg s
+    let raw = (s1 % modBase) + offset
+    let _ = @mutableArray.push out ((@numrt.cast raw : F64) * scale)
+    genF64SampleLoop (i + 1) n s1 modBase offset scale out
+
+fn genF64Sample : Int -> Int -> Int -> Int -> F64 -> (Array F64, Int)
+  requires modBase > 0
+fn genF64Sample n s modBase offset scale =
+  @mut.withLocalMut (\() ->
+    let out = @mutableArray.withCapacity n
+    let sOut = genF64SampleLoop 0 n s modBase offset scale out
+    (@mutableArray.toArray out, sOut))
+
+fn inferPartALoop : Int -> Int -> Int -> Int -> Int
+fn inferPartALoop r n s acc =
+  if r >= n then acc
+  else
+    let (xs, s1) = genF64Sample 128 s 200 (-50) 0.25
+    let (ys, s2) = genF64Sample 128 s1 200 (-30) 0.25
+    let nextAcc =
+      (
+        let sorted = @stats.sortFinite xs
+        let a0 = mixMod acc (qScale (@array.getOr sorted 0 0.0) 10000.0)
+        let a1 = mixMod a0 (qScale (@array.getOr sorted 64 0.0) 10000.0)
+        let a2 = mixMod a1 (qScale (@array.getOr sorted 127 0.0) 10000.0)
+        let a3 = mixMod a2 (qScale (@stats.quantile xs 0.1) 10000.0)
+        let a4 = mixMod a3 (qScale (@stats.quantile xs 0.25) 10000.0)
+        let a5 = mixMod a4 (qScale (@stats.quantile xs 0.5) 10000.0)
+        let a6 = mixMod a5 (qScale (@stats.quantile xs 0.75) 10000.0)
+        let a7 = mixMod a6 (qScale (@stats.quantile xs 0.9) 10000.0)
+        let a8 = mixMod a7 (qScale (@stats.quantile xs 0.95) 10000.0)
+        let a9 = mixMod a8 (qScale (@stats.median xs) 10000.0)
+        let a10 = mixMod a9 (qScale (@stats.iqr xs) 10000.0)
+        let a11 = mixMod a10 (qScale (@stats.mad xs) 10000.0)
+        mixMod a11 (qScale (@stats.pooledMad xs ys) 10000.0)
+      )
+        |> catch | @math.MathError { kind = _, message = _ } -> mixMod acc (-1)
+    inferPartALoop (r + 1) n s2 nextAcc
+
+fn inferHlExactLoop : Int -> Int -> Int -> Int -> Int
+fn inferHlExactLoop r n s acc =
+  if r >= n then acc
+  else
+    let (xs, s1) = genF64Sample 20 s 100 (-20) 0.25
+    let (ys, s2) = genF64Sample 20 s1 100 (-10) 0.25
+    let nextAcc =
+      (mixMod acc (qScale (@stats.hodgesLehmann xs ys) 10000.0))
+        |> catch | @math.MathError { kind = _, message = _ } -> mixMod acc (-1)
+    inferHlExactLoop (r + 1) n s2 nextAcc
+
+fn inferHlBigLoop : Int -> Int -> Int -> Int -> Int
+fn inferHlBigLoop r n s acc =
+  if r >= n then acc
+  else
+    let (xs, s1) = genF64Sample 256 s 200 (-40) 0.25
+    let (ys, s2) = genF64Sample 256 s1 200 (-25) 0.25
+    let nextAcc =
+      (mixMod acc (qScale (@stats.hodgesLehmann xs ys) 10000.0))
+        |> catch | @math.MathError { kind = _, message = _ } -> mixMod acc (-1)
+    inferHlBigLoop (r + 1) n s2 nextAcc
+
+fn inferErfcLoop : Int -> Int -> Int -> Int
+fn inferErfcLoop i n acc =
+  if i >= n then acc
+  else
+    let z = -3.0 + (@numrt.cast i : F64) * 0.031
+    let nextAcc =
+      (
+        let e = @stats.erfc z
+        let c = @stats.normalCdf z
+        mixMod (mixMod acc (qScale e 1000.0)) (qScale c 1000.0)
+      )
+        |> catch | @math.MathError { kind = _, message = _ } -> mixMod acc (-1)
+    inferErfcLoop (i + 1) n nextAcc
+
+fn mixMwu : Int -> @stats.MannWhitneyResult -> Int
+fn mixMwu acc r =
+  let a0 = mixMod acc (qScale r.u1 10000.0)
+  let a1 = mixMod a0 (qScale r.u2 10000.0)
+  let a2 = mixMod a1 (qScale r.uMin 10000.0)
+  let a3 = mixMod a2 (qScale r.zScore 10000.0)
+  let a4 = mixMod a3 (qScale r.pValue 1000.0)
+  let a5 = mixMod a4 (if r.usedExact then 1 else 0)
+  mixMod a5 (if r.hasTies then 1 else 0)
+
+fn inferMwuExactLoop : Int -> Int -> Int -> Int -> Int
+fn inferMwuExactLoop r n s acc =
+  if r >= n then acc
+  else
+    let (xs, s1) = genF64Sample 10 s 8 0 1.0
+    let (ys, s2) = genF64Sample 10 s1 8 (r % 4) 1.0
+    let nextAcc =
+      (mixMwu acc (@stats.mannWhitneyU xs ys))
+        |> catch | @math.MathError { kind = _, message = _ } -> mixMod acc (-1)
+    inferMwuExactLoop (r + 1) n s2 nextAcc
+
+fn inferMwuNormLoop : Int -> Int -> Int -> Int -> Int
+fn inferMwuNormLoop r n s acc =
+  if r >= n then acc
+  else
+    let (xs, s1) = genF64Sample 160 s 25 0 1.0
+    let (ys, s2) = genF64Sample 160 s1 25 ((r % 5) - 2) 1.0
+    let nextAcc =
+      (mixMwu acc (@stats.mannWhitneyUNormalApprox xs ys))
+        |> catch | @math.MathError { kind = _, message = _ } -> mixMod acc (-1)
+    inferMwuNormLoop (r + 1) n s2 nextAcc
+
+fn benchStatsInfer : Unit -> Int
+fn benchStatsInfer () =
+  let a = inferPartALoop 0 20 2233445 0
+  let b = inferHlExactLoop 0 20 3344556 a
+  let c = inferHlBigLoop 0 10 4455667 b
+  let d = inferErfcLoop 0 200 c
+  let e = inferMwuExactLoop 0 20 5566778 d
+  inferMwuNormLoop 0 20 6677889 e
+
+fn genDescWindowLoop : Int -> Int -> Int -> MutableArray Int -> MutableArray Int -> Int with { Mut }
+fn genDescWindowLoop k n s intsOut fBitsOut =
+  if k >= n then s
+  else
+    let s1 = nextLcg s
+    let iv = (s1 % 401) - 200
+    let fv = (@numrt.cast iv : F64) * 0.25
+    let _ = @mutableArray.push intsOut iv
+    let _ = @mutableArray.push fBitsOut (@f64.toBits fv)
+    genDescWindowLoop (k + 1) n s1 intsOut fBitsOut
+
+fn statsDescLoop : Int -> Int -> Int -> Int -> Int
+fn statsDescLoop w n s acc =
+  if w >= n then acc
+  else
+    let (ints, fBits, s1) =
+      @mut.withLocalMut (\() ->
+        let iArr = @mutableArray.withCapacity 256
+        let fArr = @mutableArray.withCapacity 256
+        let sOut = genDescWindowLoop 0 256 s iArr fArr
+        (@mutableArray.toArray iArr, @mutableArray.toArray fArr, sOut))
+    let nextAcc =
+      (
+        let fs = @f64.fromBits (@stats.f64Sum fBits)
+        let fm = @f64.fromBits (@stats.f64Mean fBits)
+        let fv = @f64.fromBits (@stats.f64Variance fBits)
+        let fsv = @f64.fromBits (@stats.f64SampleVariance fBits)
+        let fsd = @f64.fromBits (@stats.f64StdDev fBits)
+        let fmin = @f64.fromBits (@stats.f64MinArray fBits)
+        let fmax = @f64.fromBits (@stats.f64MaxArray fBits)
+        let isum = @stats.sumInt ints
+        let im = @f64.fromBits (@stats.meanIntF64 ints)
+        let ivar = @f64.fromBits (@stats.varianceIntF64 ints)
+        let isvar = @f64.fromBits (@stats.sampleVarianceIntF64 ints)
+        let a0 = mixMod acc (qScale fs 10000.0)
+        let a1 = mixMod a0 (qScale fm 10000.0)
+        let a2 = mixMod a1 (qScale fv 10000.0)
+        let a3 = mixMod a2 (qScale fsv 10000.0)
+        let a4 = mixMod a3 (qScale fsd 10000.0)
+        let a5 = mixMod a4 (qScale fmin 10000.0)
+        let a6 = mixMod a5 (qScale fmax 10000.0)
+        let a7 = mixMod a6 isum
+        let a8 = mixMod a7 (qScale im 10000.0)
+        let a9 = mixMod a8 (qScale ivar 10000.0)
+        mixMod a9 (qScale isvar 10000.0)
+      )
+        |> catch | @math.MathError { kind = _, message = _ } -> mixMod acc (-1)
+    statsDescLoop (w + 1) n s1 nextAcc
+
+fn benchStatsDesc : Unit -> Int
+fn benchStatsDesc () = statsDescLoop 0 64 7788990 0
+
+pub fn main : Unit -> Unit ! Never with { Io, Mut }
+pub fn main () =
+  let c1 = benchSpatial ()
+  let c2 = benchStatsInfer ()
+  let c3 = benchStatsDesc ()
+  let total = (c1 + c2 + c3) % 1000000000039
+  @io.println ("math_stats_spatial=" ++ @int.toString total)

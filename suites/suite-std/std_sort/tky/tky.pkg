@@ -1,0 +1,5 @@
+is_main true
+import {
+  "std/array" as @arrays
+  "std/float"
+}

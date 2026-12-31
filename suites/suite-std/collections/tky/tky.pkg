@@ -1,7 +1,10 @@
 is_main true
 import {
+  "std/cache"
   "std/deque"
+  "std/duration"
   "std/heap"
-  "std/graph"
   "std/option"
+  "std/random"
+  "std/slab" as @slotSlab
 }
