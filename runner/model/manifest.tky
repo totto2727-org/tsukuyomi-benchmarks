@@ -77,7 +77,7 @@ fn compileWorkloads () =
       tightCompute = false,
       targets = ["tky-native", "go-native", "moonbit-native", "rust-native"],
       na = [
-        mkNa "suite-compile" "cli_fmt" "blood-native" "Blood 0.0.22 has no formatter subcommand (prints \"formatting is not implemented yet\")",
+        mkNa "suite-compile" "cli_fmt" "blood-native" "Blood 0.0.28 has no formatter subcommand (prints \"formatting is not implemented yet\")",
         mkNa "suite-compile" "cli_fmt" "js-node" "Thin external wrapper excluded per owner policy (msg_c2c6d2d0ffb8)"
       ]
     },
@@ -202,7 +202,7 @@ fn parallelWorkloads () =
       na = [
         mkNa "suite-parallel" "fiber_spawn_join" "tky-wasm-jspi" (singleThreadWasmReason ()),
         mkNa "suite-parallel" "fiber_spawn_join" "tky-wasm-cm" (singleThreadWasmReason ()),
-        mkNa "suite-parallel" "fiber_spawn_join" "blood-wasm" "Blood 0.0.22 wasm32-wasip1 runs inline with width()==1",
+        mkNa "suite-parallel" "fiber_spawn_join" "blood-wasm" "Blood 0.0.28 wasm32-wasip1 runs inline with width()==1",
         mkNa "suite-parallel" "fiber_spawn_join" "moonbit-native" "No multi-threaded stdlib task/fiber scheduler in MoonBit",
         mkNa "suite-parallel" "fiber_spawn_join" "moonbit-wasm-gc" (singleThreadWasmReason ()),
         mkNa "suite-parallel" "fiber_spawn_join" "js-node" "Single-threaded JS event loop without equivalent lightweight goroutine/fiber runtime"

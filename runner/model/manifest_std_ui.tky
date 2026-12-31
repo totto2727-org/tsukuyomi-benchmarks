@@ -77,8 +77,8 @@ pub fn stdAndUiWorkloads () =
       na = [
         mkNa "suite-std" "text_unicode_glob_regex" "moonbit-native" (noStdlibRegexReason ()),
         mkNa "suite-std" "text_unicode_glob_regex" "moonbit-wasm-gc" (noStdlibRegexReason ()),
-        mkNa "suite-std" "text_unicode_glob_regex" "blood-native" "No built-in stdlib regex engine in Blood 0.0.22; regex CLI covered via bgrep",
-        mkNa "suite-std" "text_unicode_glob_regex" "blood-wasm" "No built-in stdlib regex engine in Blood 0.0.22"
+        mkNa "suite-std" "text_unicode_glob_regex" "blood-native" "No built-in stdlib regex engine in Blood 0.0.28; regex CLI covered via bgrep",
+        mkNa "suite-std" "text_unicode_glob_regex" "blood-wasm" "No built-in stdlib regex engine in Blood 0.0.28"
       ]
     },
     WorkloadCatalogEntry {
@@ -90,7 +90,7 @@ pub fn stdAndUiWorkloads () =
         mkNa "suite-std" "serde_schema_formats" "go-native" (noStdlibSerdeReason ()),
         mkNa "suite-std" "serde_schema_formats" "moonbit-native" (noStdlibSerdeReason ()),
         mkNa "suite-std" "serde_schema_formats" "moonbit-wasm-gc" (noStdlibSerdeReason ()),
-        mkNa "suite-std" "serde_schema_formats" "blood-native" "JSON CLI covered via bjq; no built-in XML/TOML parsers in Blood 0.0.22 std",
+        mkNa "suite-std" "serde_schema_formats" "blood-native" "JSON CLI covered via bjq; no built-in XML/TOML parsers in Blood 0.0.28 std",
         mkNa "suite-std" "serde_schema_formats" "js-node" (noStdlibSerdeReason ())
       ]
     },
@@ -110,8 +110,8 @@ pub fn stdAndUiWorkloads () =
         "js-node"
       ],
       na = [
-        mkNa "suite-std" "value_parsers" "blood-native" "No equivalent value parser suite in Blood 0.0.22 std",
-        mkNa "suite-std" "value_parsers" "blood-wasm" "No equivalent value parser suite in Blood 0.0.22 std"
+        mkNa "suite-std" "value_parsers" "blood-native" "No equivalent value parser suite in Blood 0.0.28 std",
+        mkNa "suite-std" "value_parsers" "blood-wasm" "No equivalent value parser suite in Blood 0.0.28 std"
       ]
     },
     WorkloadCatalogEntry {
@@ -188,7 +188,7 @@ pub fn stdAndUiWorkloads () =
       targets = ["tky-native", "nsh-native"],
       na = [
         mkNa "suite-ui" "pokedex_ui" "rust-native" "Rust reactive UI framework peer is nsh-native; pure filter is pokedex_filter",
-        mkNa "suite-ui" "pokedex_ui" "blood-native" "No equivalent 151-item reactive Pokédex app in Blood 0.0.22",
+        mkNa "suite-ui" "pokedex_ui" "blood-native" "No equivalent 151-item reactive Pokédex app in Blood 0.0.28",
         mkNa "suite-ui" "pokedex_ui" "go-native" (uiRestrictReason ()),
         mkNa "suite-ui" "pokedex_ui" "moonbit-native" (uiRestrictReason ()),
         mkNa "suite-ui" "pokedex_ui" "moonbit-wasm-gc" (uiRestrictReason ()),
@@ -202,7 +202,7 @@ pub fn stdAndUiWorkloads () =
       targets = ["tky-native", "rust-native"],
       na = [
         mkNa "suite-ui" "pokedex_filter" "nsh-native" "Pure filter peer; NSH covered by pokedex_ui",
-        mkNa "suite-ui" "pokedex_filter" "blood-native" "No equivalent JSON Pokédex filter benchmark in Blood 0.0.22",
+        mkNa "suite-ui" "pokedex_filter" "blood-native" "No equivalent JSON Pokédex filter benchmark in Blood 0.0.28",
         mkNa "suite-ui" "pokedex_filter" "go-native" (uiRestrictReason ()),
         mkNa "suite-ui" "pokedex_filter" "moonbit-native" (uiRestrictReason ()),
         mkNa "suite-ui" "pokedex_filter" "js-node" (uiRestrictReason ())
