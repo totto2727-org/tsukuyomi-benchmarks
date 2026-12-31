@@ -327,6 +327,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "mono_aos_struct_scan:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (250,000 Particle structs x 12 passes, checksum=290840730132)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal/short-workload pair: tky-native vs go-native in suites/suite-mono/go/main.go.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean ([]Particle direct indexed update with go:noinline bbInt in suites/suite-mono/go/main.go vs MutableArray Particle in suites/suite-mono/tky/main.tky)"
+  },
   "mono_aos_struct_scan:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
     "api_buffering": "verified_clean (single stdout checksum line)",
@@ -375,6 +383,14 @@
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "impl_alloc_copy": "Equivalent 250,000 Particle structs in standard MutableArray/Array (Tky) vs Vec (Rust) vs Vec (Blood); single binary contains all 4 suite-mono workloads."
   },
+  "mono_aos_struct_scan:tky-wasm-cm:blood-wasm:speed": {
+    "algorithm_equivalence": "verified_equal (250,000 Particle structs x 12 passes, identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps flat linear-memory AoS tky-wasm-cm (10.34 ms) beats Blood wasm32-wasip1 (13.35 ms, ratio=0.775x) on Wasmtime 50.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (Vec::with_capacity of Copy Particle structs with direct indexed updates in suites/suite-mono/blood/main.blood vs MutableArray Particle in suites/suite-mono/tky/main.tky)"
+  },
   "mono_aos_struct_scan:tky-wasm-cm:moonbit-wasm-gc:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum=290840730132)",
     "api_buffering": "verified_clean (single stdout/invoke checksum)",
@@ -382,6 +398,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1)",
     "impl_alloc_copy": "verified_clean (250,000 Particle structs x 12 passes; flat linear-memory AoS vs Wasm-GC FixedArray[Particle])"
+  },
+  "mono_aos_struct_scan:tky-wasm-jspi:moonbit-wasm-gc:speed": {
+    "algorithm_equivalence": "verified_equal (250,000 Particle structs x 12 passes, identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132)",
+    "api_buffering": "verified_clean (single stdout/invoke checksum line)",
+    "audit_note": "Effect-free JSPI direct-run linear-memory AoS (44.83 ms on Node v26.15.1) beats MoonBit Wasm-GC boxed struct indirection (110.60 ms on Wasmtime 50.0.1, ratio=0.405x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-jspi direct-run on Node v26.15.1 vs moon build --target wasm-gc --release on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (flat linear-memory AoS vs Wasm-GC FixedArray[Particle] in suites/suite-mono/moonbit/lib/mono.mbt; no extraneous copies)"
   },
   "mono_generic_container_sort:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=110107654299)",
@@ -399,6 +423,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: blood-native 245,032 B vs tky 83,504 B)",
     "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=110107654299)"
   },
+  "mono_generic_container_sort:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (100,000 Item structs, top-down generic merge sort + aux buffer + 100,000 binary search queries, checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps flat AoS merge sort + LLVM 23 ThinLTO (14.57 ms) beats Blood native release (16.50 ms, ratio=0.883x); Blood Item derives Copy so Clone compiles to trivial copy at --opt 3 --lto thin.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Vec::with_capacity of Copy Item structs in suites/suite-mono/blood/main.blood vs MutableArray Item in suites/suite-mono/tky/main.tky)"
+  },
   "mono_generic_container_sort:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -414,6 +446,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "mono_generic_container_sort:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (100,000 Item structs, top-down generic merge sort + aux buffer + 100,000 binary search queries, checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps flat AoS merge sort + LLVM 23 ThinLTO (14.57 ms) vs Go generic merge sort (15.63 ms, ratio=0.932x); pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (genericMergeSort/genericBSearch over []Item slices with copy builtin in suites/suite-mono/go/main.go vs MutableArray Item in suites/suite-mono/tky/main.tky)"
   },
   "mono_generic_container_sort:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299)",
@@ -463,6 +503,14 @@
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "impl_alloc_copy": "Equivalent single preallocated 100,000-element scratch buffer for explicit generic merge sort."
   },
+  "mono_generic_container_sort:tky-wasm-cm:blood-wasm:speed": {
+    "algorithm_equivalence": "verified_equal (100,000 Item structs, top-down generic merge sort + aux buffer + 100,000 binary search queries, checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps linear-memory AoS merge sort tky-wasm-cm (22.89 ms) vs Blood wasm32-wasip1 (24.29 ms, ratio=0.942x) on Wasmtime 50.0.1; Blood Item derives Copy.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (Vec::with_capacity of Copy Item structs in suites/suite-mono/blood/main.blood vs MutableArray Item in suites/suite-mono/tky/main.tky)"
+  },
   "mono_generic_container_sort:tky-wasm-cm:moonbit-wasm-gc:speed": {
     "algorithm_equivalence": "verified_equal (identical LCG items, comparator, merge sort, 100,000 queries, checksum=110107654299)",
     "api_buffering": "verified_clean (single stdout/invoke checksum)",
@@ -470,6 +518,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1)",
     "impl_alloc_copy": "verified_clean (100,000 Item structs; linear-memory AoS merge sort vs Wasm-GC FixedArray[Item] merge sort)"
+  },
+  "mono_generic_container_sort:tky-wasm-jspi:moonbit-wasm-gc:speed": {
+    "algorithm_equivalence": "verified_equal (100,000 Item structs, top-down generic merge sort + aux buffer + 100,000 binary search queries, checksum=110107654299)",
+    "api_buffering": "verified_clean (single stdout/invoke checksum line)",
+    "audit_note": "Effect-free JSPI direct-run linear-memory AoS merge sort beats MoonBit Wasm-GC FixedArray[Item] merge sort (ratio=0.726x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-jspi direct-run on Node v26.15.1 vs moon build --target wasm-gc --release on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (FixedArray[Item] merge sort + binary search in suites/suite-mono/moonbit/lib/mono.mbt vs flat linear-memory AoS in suites/suite-mono/tky/main.tky)"
   },
   "mono_generic_hof_pipeline:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=960118124459)",
@@ -487,6 +543,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: blood-native 245,032 B vs tky 83,504 B)",
     "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=960118124459)"
   },
+  "mono_generic_hof_pipeline:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 elements generic map/filter/fold pipeline, checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal/short-workload pair: tky-native vs blood-native in suites/suite-mono/blood/main.blood.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (my_map/my_filter/my_fold over Vec::with_capacity in suites/suite-mono/blood/main.blood vs suites/suite-mono/tky/main.tky)"
+  },
   "mono_generic_hof_pipeline:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -502,6 +566,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "mono_generic_hof_pipeline:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 elements, generic map/filter/fold pipeline over Int and Sample structs, checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps monomorphized HOF pipeline + LLVM 23 ThinLTO (4.97 ms) vs Go generic HOF pipeline (5.14 ms, ratio=0.967x); pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (generic myMap/myFilter/myFold over pre-sized slices in suites/suite-mono/go/main.go vs suites/suite-mono/tky/main.tky)"
   },
   "mono_generic_hof_pipeline:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -551,6 +623,22 @@
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "impl_alloc_copy": "Equivalent materialized intermediate arrays for all 5 pipeline stages (200,000 elements)."
   },
+  "mono_generic_hof_pipeline:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 elements, generic map/filter/fold pipeline over Int and Sample structs, checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps monomorphized HOF pipeline + LLVM 23 ThinLTO (4.97 ms) vs Rust release (5.16 ms, ratio=0.963x); pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (generic my_map/my_filter/my_fold with Vec::with_capacity and black_box in suites/suite-mono/rust/src/main.rs vs suites/suite-mono/tky/main.tky)"
+  },
+  "mono_generic_hof_pipeline:tky-wasm-cm:blood-wasm:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 elements, generic map/filter/fold pipeline over Int and Sample structs, checksum=960118124459)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps monomorphized HOF pipeline tky-wasm-cm (7.77 ms) vs Blood wasm32-wasip1 (8.55 ms, ratio=0.909x) on Wasmtime 50.0.1; pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (my_map/my_filter/my_fold over Vec::with_capacity in suites/suite-mono/blood/main.blood vs suites/suite-mono/tky/main.tky)"
+  },
   "mono_generic_hof_pipeline:tky-wasm-cm:moonbit-wasm-gc:speed": {
     "algorithm_equivalence": "verified_equal (identical myMap/myFilter/myFold pipeline and bit-exact checksum=960118124459)",
     "api_buffering": "verified_clean (single stdout/invoke checksum)",
@@ -591,6 +679,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "mono_narrow_array_i8_f32:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps narrow packed arrays + LLVM 23 ThinLTO (12.20 ms) beat Go native slices (14.94 ms, ratio=0.817x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release LLVM 23 ThinLTO vs go build -trimpath -ldflags=-s -w)",
+    "impl_alloc_copy": "verified_clean (direct []uint8/[]float32 stencil loops with go:noinline bbInt barrier in suites/suite-mono/go/main.go vs MutableArray U8/F32 in suites/suite-mono/tky/main.tky)"
+  },
   "mono_narrow_array_i8_f32:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical stencil math and bit-exact checksum=975099413608)",
     "api_buffering": "verified_clean (single stdout checksum line)",
@@ -615,6 +711,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (same GNU strip 2.46.1: moonbit-native 191,088 B vs tky 83,504 B)",
     "impl_alloc_copy": "verified_clean (single suite-mono binary containing all 4 workloads; identical algorithms & checksum=975099413608)"
   },
+  "mono_narrow_array_i8_f32:tky-native:moonbit-native:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps narrow packed arrays + LLVM 23 ThinLTO (12.28 ms) beat MoonBit native release (14.08 ms, ratio=0.872x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (FixedArray[Byte]/FixedArray[Float] stencil passes in suites/suite-mono/moonbit/lib/mono.mbt vs MutableArray U8/F32 in suites/suite-mono/tky/main.tky)"
+  },
   "mono_narrow_array_i8_f32:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "Exact same 4-pass 3-tap integer and dyadic f32 stencils, checksum=975099413608.",
     "api_buffering": "Direct array element reads/writes; single stdout checksum line.",
@@ -630,6 +734,30 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "Same GNU strip 2.46.1 applied to temp copy: Tky 170,360 B vs Rust 351,424 B vs Blood 245,032 B.",
     "impl_alloc_copy": "Equivalent 1,000,000 U8 and 1,000,000 F32 elements in standard generic arrays (no Bytes/MutableBuffer)."
+  },
+  "mono_narrow_array_i8_f32:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps narrow packed arrays + LLVM 23 ThinLTO (12.20 ms) vs Rust release (13.57 ms, ratio=0.899x); pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (direct Vec<u8>/Vec<f32> stencil passes with black_box in suites/suite-mono/rust/src/main.rs vs MutableArray U8/F32 in suites/suite-mono/tky/main.tky)"
+  },
+  "mono_narrow_array_i8_f32:tky-wasm-cm:blood-wasm:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 U8/F32 elements x 4 stencil passes, checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal/short-workload pair: tky-wasm-cm vs blood-wasm on Wasmtime 50.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (Vec<u8>/Vec<f32> stencil passes in suites/suite-mono/blood/{main,narrow}.blood vs MutableArray U8/F32 in suites/suite-mono/tky/main.tky)"
+  },
+  "mono_narrow_array_i8_f32:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 U8/F32 elements x 4 stencil passes each, checksum=975099413608)",
+    "api_buffering": "verified_clean (single stdout/invoke checksum line)",
+    "audit_note": "Post-6gaps linear-memory narrow packed arrays in tky-wasm-cm beat MoonBit Wasm-GC FixedArray[Byte]/FixedArray[Float] (ratio=0.653x) on Wasmtime 50.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs moon build --target wasm-gc --release, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (FixedArray[Byte]/FixedArray[Float] in suites/suite-mono/moonbit/lib/mono.mbt vs flat linear-memory MutableArray U8/F32 in suites/suite-mono/tky/main.tky)"
   },
   "parallel_map_chunked:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -1095,6 +1223,22 @@
     "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w1_pure_cpu:tky-wasm-jspi:blood-wasm:speed": {
+    "algorithm_equivalence": "verified_equal (fib 38, count_primes 500000, 1M modular loop, checksum=872746227152)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Effect-free JSPI direct-run (153.92 ms on Node v26.15.1) vs Blood wasm32-wasip1 (162.81 ms on Wasmtime 50.0.1, ratio=0.945x); pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-jspi direct-run on Node v26.15.1 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1 on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (scalar recursive fib, trial-division prime count, and modular loop in suites/suite-core/blood/main.blood vs suites/suite-core/tky/main.tky)"
+  },
+  "w1_pure_cpu:tky-wasm-jspi:moonbit-wasm-gc:speed": {
+    "algorithm_equivalence": "verified_equal (fib 38, count_primes 500000, 1M modular loop, checksum=872746227152)",
+    "api_buffering": "verified_clean (single stdout/invoke checksum line)",
+    "audit_note": "Pre-audited bimodal pair: effect-free JSPI direct-run on Node v26.15.1 vs MoonBit Wasm-GC on Wasmtime 50.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-jspi direct-run on Node v26.15.1 vs moon build --target wasm-gc --release on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (scalar recursive fib, prime count, and modular loop in suites/suite-core/moonbit/lib/core.mbt vs suites/suite-core/tky/main.tky)"
+  },
   "w1_pure_cpu:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
     "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1135,6 +1279,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w1_pure_cpu__dev:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (fib 38, count_primes 500000, 1M modular loop, checksum=872746227152)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps dev profile (132.74 ms) beats Blood --dev (154.77 ms, ratio=0.858x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --dev vs tky build --dev)",
+    "impl_alloc_copy": "verified_clean (scalar recursive fib, trial-division prime count, and modular loop in suites/suite-core/blood/main.blood vs suites/suite-core/tky/main.tky)"
+  },
   "w1_pure_cpu__dev:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1151,12 +1303,28 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w1_pure_cpu__dev:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (fib 38, count_primes 500000, 1M modular loop, checksum=872746227152)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps dev profile (132.72 ms) vs Go -gcflags=all=-N -l (152.15 ms, ratio=0.872x); pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -gcflags=all=-N -l vs tky build --dev)",
+    "impl_alloc_copy": "verified_clean (scalar recursive fib, trial-division prime count, and modular loop with go:noinline bbI64 in suites/suite-core/go/main.go vs suites/suite-core/tky/main.tky)"
+  },
   "w1_pure_cpu__dev:tky-native:moonbit-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
     "audit_note": "MoonBit native C runtime/GC floor (~179-187 KB stripped / 310-321 KB raw release; 807-866 KB raw debug) vs slim tky_rt (ratio=0.353x).",
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w1_pure_cpu__dev:tky-native:moonbit-native:size_stripped": {
+    "algorithm_equivalence": "verified_equal (same native --dev/--debug workload, checksum=872746227152)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "MoonBit native --debug C runtime/GC floor (163,568 B stripped) vs slim tky_rt --dev binary (88,424 B stripped, ratio=0.541x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --debug vs tky build --dev; GNU strip)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
   "w1_pure_cpu__dev:tky-native:rust-native:size_raw": {
@@ -1174,6 +1342,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (cargo build debug + GNU strip 2.46.1 vs tky build LLVM 23 dev + GNU strip 2.46.1)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksum=872746227152)"
+  },
+  "w1_pure_cpu__dev:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (fib 38, count_primes 500000, 1M modular loop, checksum=872746227152)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps dev profile (132.74 ms) beats Rust cargo build --dev (155.50 ms, ratio=0.854x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build dev profile vs tky build --dev)",
+    "impl_alloc_copy": "verified_clean (scalar recursive fib, trial-division prime count, and modular loop with black_box in suites/suite-core/rust/src/main.rs vs suites/suite-core/tky/main.tky)"
   },
   "w2_adt_memory:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -1214,6 +1390,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w2_adt_memory:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs go-native in suites/suite-core/go/main.go.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (pointer-linked *node tree with go:noinline bbI64 in suites/suite-core/go/main.go vs Perceus ADT Tree in suites/suite-core/tky/main.tky)"
   },
   "w2_adt_memory:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -1262,6 +1446,22 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w2_adt_memory:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs rust-native in suites/suite-core/rust/src/main.rs.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Option<Box<Node>> tree with black_box in suites/suite-core/rust/src/main.rs vs Perceus ADT Tree in suites/suite-core/tky/main.tky)"
+  },
+  "w2_adt_memory:tky-wasm-cm:blood-wasm:speed": {
+    "algorithm_equivalence": "verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-wasm-cm vs blood-wasm on Wasmtime 50.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (enum Tree with move in suites/suite-core/blood/{main,w2}.blood vs Perceus ADT Tree in suites/suite-core/tky/main.tky)"
   },
   "w2_adt_memory:tky-wasm-cm:moonbit-wasm-gc:speed": {
     "algorithm_equivalence": "verified_equal (identical recursive Tree build/transform/fold; bit-exact checksum=397279225400)",
@@ -1335,6 +1535,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w2_adt_memory__dev:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited dev pair: tky-native --dev vs blood-native --dev in suites/suite-core/blood/main.blood.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --dev vs tky build --dev)",
+    "impl_alloc_copy": "verified_clean (enum Tree with move in suites/suite-core/blood/main.blood vs Perceus ADT Tree in suites/suite-core/tky/main.tky)"
+  },
   "w2_adt_memory__dev:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1351,6 +1559,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w2_adt_memory__dev:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited dev pair: tky-native --dev vs go-native -gcflags=all=-N -l in suites/suite-core/go/main.go.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -gcflags=all=-N -l vs tky build --dev)",
+    "impl_alloc_copy": "verified_clean (pointer-linked *node tree with go:noinline bbI64 in suites/suite-core/go/main.go vs Perceus ADT Tree in suites/suite-core/tky/main.tky)"
+  },
   "w2_adt_memory__dev:tky-native:moonbit-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1358,6 +1574,22 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w2_adt_memory__dev:tky-native:moonbit-native:size_stripped": {
+    "algorithm_equivalence": "verified_equal (same native --dev/--debug workload, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "MoonBit native --debug C runtime/GC floor (163,568 B stripped) vs slim tky_rt --dev binary (88,424 B stripped, ratio=0.541x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --debug vs tky build --dev; GNU strip)",
+    "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w2_adt_memory__dev:tky-native:moonbit-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps dev profile (15.05 ms) vs MoonBit native --debug (16.76 ms, ratio=0.898x); pre-audited for borderline jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --debug vs tky build --dev)",
+    "impl_alloc_copy": "verified_clean (enum Tree build/transform/fold in suites/suite-core/moonbit/lib/core.mbt vs Perceus ADT Tree in suites/suite-core/tky/main.tky)"
   },
   "w2_adt_memory__dev:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (dev/debug build profile comparison)",
@@ -1375,6 +1607,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (cargo build debug + GNU strip 2.46.1 vs tky build LLVM 23 dev + GNU strip 2.46.1)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksum=397279225400)"
   },
+  "w2_adt_memory__dev:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000-node binary tree build/transform/fold, checksum=397279225400)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps dev profile (16.11 ms) beats Rust cargo build --dev (18.18 ms, ratio=0.886x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build dev profile vs tky build --dev)",
+    "impl_alloc_copy": "verified_clean (Option<Box<Node>> binary tree build/transform/fold in suites/suite-core/rust/src/main.rs vs Perceus ADT Tree in suites/suite-core/tky/main.tky)"
+  },
   "w3_buffer_scan:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1391,6 +1631,14 @@
     "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w3_buffer_scan:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 i64 fill/transform/scan, checksum=808221520636)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs blood-native in suites/suite-core/blood/main.blood.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Vec<i64>::with_capacity in suites/suite-core/blood/main.blood vs MutableArray Int in suites/suite-core/tky/main.tky)"
+  },
   "w3_buffer_scan:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1406,6 +1654,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w3_buffer_scan:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 i64 fill/transform/scan, checksum=808221520636)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs go-native in suites/suite-core/go/main.go.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean ([]int64 slice loops with go:noinline bbI64 in suites/suite-core/go/main.go vs MutableArray Int in suites/suite-core/tky/main.tky)"
   },
   "w3_buffer_scan:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -1431,6 +1687,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w3_buffer_scan:tky-native:moonbit-native:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 i64 fill/transform/scan, checksum=808221520636)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs moonbit-native in suites/suite-core/moonbit/lib/core.mbt.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (FixedArray[Int64] loops in suites/suite-core/moonbit/lib/core.mbt vs MutableArray Int in suites/suite-core/tky/main.tky)"
+  },
   "w3_buffer_scan:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1446,6 +1710,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w3_buffer_scan:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (1,000,000 i64 fill/transform/scan, checksum=808221520636)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs rust-native in suites/suite-core/rust/src/main.rs.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Vec<i64>::with_capacity with black_box in suites/suite-core/rust/src/main.rs vs MutableArray Int in suites/suite-core/tky/main.tky)"
   },
   "w3_buffer_scan:tky-wasm-cm:blood-wasm:speed": {
     "algorithm_equivalence": "verified_equal (identical 3-pass 1M-element buffer scan; bit-exact checksum=808221520636)",
@@ -1527,6 +1799,14 @@
     "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w4_effect_handlers:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (64 effectful tasks x 500 modular steps with acquire/release and error catch, checksum=331736786331)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited short-workload pair: tky-native vs blood-native in suites/suite-core/blood/main.blood.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Blood service/layer + defer + Atomic tracker in suites/suite-core/blood/main.blood vs Tsukuyomi capability/scoped layer/acquireRelease in suites/suite-core/tky/main.tky)"
+  },
   "w4_effect_handlers:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1542,6 +1822,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w4_effect_handlers:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (64 effectful tasks x 500 modular steps with acquire/release and error catch, checksum=331736786331)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited short-workload pair: tky-native vs go-native in suites/suite-core/go/main.go.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Go interface + defer + atomic.Int64 tracker in suites/suite-core/go/main.go vs Tsukuyomi capability/scoped layer/acquireRelease in suites/suite-core/tky/main.tky)"
   },
   "w4_effect_handlers:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -1583,6 +1871,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w4_effect_handlers:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (64 effectful tasks x 500 modular steps with acquire/release and error catch, checksum=331736786331)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited short-workload pair: tky-native vs rust-native in suites/suite-core/rust/src/main.rs.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Rust dyn trait + Drop guard + AtomicI64 tracker in suites/suite-core/rust/src/main.rs vs Tsukuyomi capability/scoped layer/acquireRelease in suites/suite-core/tky/main.tky)"
+  },
   "w4_effect_handlers:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
     "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1623,6 +1919,14 @@
     "build_opt_strip_flags": "verified_max (Blood --release --opt 3 --lto thin, already stripped at 232,744 B vs tky 77,624 B)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w5_simd_math:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 f32x4 FMA+dot steps, checksum=670937163787)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs blood-native in suites/suite-core/blood/main.blood.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (std.simd.f32x4 fma/mul/reduce_add in suites/suite-core/blood/main.blood vs @simd.axpyF32/@simd.dotF32 in suites/suite-core/tky/main.tky)"
+  },
   "w5_simd_math:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1638,6 +1942,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w5_simd_math:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 f32x4 FMA+dot steps, checksum=670937163787)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs go-native in suites/suite-core/go/main.go.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean ([4]float32 math.FMA loop with go:noinline bbF32x4/bbF32 in suites/suite-core/go/main.go vs @simd.axpyF32/@simd.dotF32 in suites/suite-core/tky/main.tky)"
   },
   "w5_simd_math:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -1663,6 +1975,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w5_simd_math:tky-native:moonbit-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 f32x4 FMA+dot steps, checksum=670937163787)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs moonbit-native in suites/suite-core/moonbit/lib/core.mbt.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (4-lane Float scalar fma_f32 loop in suites/suite-core/moonbit/lib/core.mbt vs @simd.axpyF32/@simd.dotF32 in suites/suite-core/tky/main.tky)"
+  },
   "w5_simd_math:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1678,6 +1998,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "w5_simd_math:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (200,000 f32x4 FMA+dot steps, checksum=670937163787)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-native vs rust-native in suites/suite-core/rust/src/main.rs.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean ([f32; 4] mul_add loop with black_box in suites/suite-core/rust/src/main.rs vs @simd.axpyF32/@simd.dotF32 in suites/suite-core/tky/main.tky)"
   },
   "w5_simd_math:tky-wasm-cm:blood-wasm:speed": {
     "algorithm_equivalence": "verified_equal (identical workload & checksum)",
@@ -1759,6 +2087,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "wasm_boundary_arena:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "verified_equal (96-byte TKAR arena header validated 200,000 times, checksum=663326417485)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps tky-native (2.16 ms) vs Blood native release (2.23 ms, ratio=0.969x); pre-audited for short-workload jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (blood build --release --opt 3 --lto thin vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (Vec<u8> direct LE shifts in suites/suite-std/wasm_boundary/blood/main.blood vs @bytes.Bytes + @check_plugin in suites/suite-std/wasm_boundary/tky/main.tky)"
+  },
   "wasm_boundary_arena:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1774,6 +2110,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "wasm_boundary_arena:tky-native:go-native:speed": {
+    "algorithm_equivalence": "verified_equal (96-byte TKAR arena header validated 200,000 times, checksum=663326417485)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps tky-native (2.16 ms) vs Go native release (2.40 ms, ratio=0.900x); pre-audited for short-workload jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build -trimpath -ldflags=-s -w vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (encoding/binary.LittleEndian over []byte in suites/suite-std/wasm_boundary/go/main.go vs @bytes.Bytes + @check_plugin in suites/suite-std/wasm_boundary/tky/main.tky)"
   },
   "wasm_boundary_arena:tky-native:js-node:speed": {
     "algorithm_equivalence": "verified_equal (identical algorithm and bit-exact checksum)",
@@ -1799,6 +2143,14 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release / --debug vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "wasm_boundary_arena:tky-native:moonbit-native:speed": {
+    "algorithm_equivalence": "verified_equal (96-byte TKAR arena header validated 200,000 times, checksum=663326417485)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps tky-native (2.16 ms) vs MoonBit native release (2.17 ms, ratio=0.995x); pre-audited for short-workload jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (moon build --target native --release vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (FixedArray[Byte] direct LE shifts in suites/suite-std/wasm_boundary/moonbit/lib/arena.mbt vs @bytes.Bytes + @check_plugin in suites/suite-std/wasm_boundary/tky/main.tky)"
+  },
   "wasm_boundary_arena:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1814,6 +2166,30 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "wasm_boundary_arena:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "verified_equal (96-byte TKAR arena header validated 200,000 times, checksum=663326417485)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Post-6gaps tky-native (2.16 ms) vs Rust release (2.15 ms, ratio=1.005x); pre-audited for short-workload jitter.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
+    "impl_alloc_copy": "verified_clean (u32::from_le_bytes over Vec<u8> with black_box in suites/suite-std/wasm_boundary/rust/src/main.rs vs @bytes.Bytes + @check_plugin in suites/suite-std/wasm_boundary/tky/main.tky)"
+  },
+  "wasm_boundary_arena:tky-wasm-cm:blood-wasm:speed": {
+    "algorithm_equivalence": "verified_equal (96-byte TKAR arena header validated 200,000 times, checksum=663326417485)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Pre-audited bimodal pair: tky-wasm-cm vs blood-wasm on Wasmtime 50.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs blood build --release --opt 3 --lto thin --target wasm32-wasip1, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (Vec<u8> direct LE shifts in suites/suite-std/wasm_boundary/blood/{main,wasm}.blood vs @bytes.Bytes + @check_plugin in suites/suite-std/wasm_boundary/tky/main.tky)"
+  },
+  "wasm_boundary_arena:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "algorithm_equivalence": "verified_equal (96-byte TKAR arena header validated 200,000 times with identical version/offset checks and decl count accumulation, checksum=663326417485)",
+    "api_buffering": "verified_clean (single stdout/invoke checksum line)",
+    "audit_note": "Post-6gaps tky-wasm-cm (4.27 ms) beats MoonBit Wasm-GC (5.25 ms, ratio=0.813x) on Wasmtime 50.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs moon build --target wasm-gc --release, both on Wasmtime 50.0.1)",
+    "impl_alloc_copy": "verified_clean (FixedArray[Byte] direct LE shifts in suites/suite-std/wasm_boundary/moonbit/lib/arena.mbt vs @bytes.Bytes + @check_plugin.arenaValidBytes/arenaDeclCount in suites/suite-std/wasm_boundary/tky/main.tky)"
   },
   "wasm_boundary_arena:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
     "algorithm_equivalence": "verified_equal (Wasm Component Model vs Wasm Component Model)",

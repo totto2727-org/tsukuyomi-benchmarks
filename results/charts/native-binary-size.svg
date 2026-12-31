@@ -19,7 +19,7 @@
 <rect x="1" y="1" width="918" height="842" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
 <text x="28" y="34" class="title">Native Binary Sizes: Raw &amp; Stripped</text>
 <text x="28" y="54" class="subtitle">Release executable sizes (KiB / MiB) · Stripped vs unstripped binary footprint</text>
-<text x="28" y="72" class="meta">Run 20261230T083006Z-7cd1ecc8 · tky 0.3.0 (7cd1ecc8) · 2026-12-30 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
+<text x="28" y="72" class="meta">Run 20261231T002934Z-85d8d339 · tky 0.3.0 (85d8d339) · 2026-12-31 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
 <line x1="28" y1="82" x2="892" y2="82" stroke="#e2e8f0" stroke-width="1"/>
 <rect x="28" y="92" width="12" height="12" rx="3" fill="#4f46e5"/>
 <text x="45" y="102" class="legend">Tsukuyomi</text>
@@ -69,9 +69,9 @@
 <text x="700" y="153" text-anchor="end" class="meta">size (log10 scale, lower is smaller)</text>
 <text x="28" y="195" class="group">suite-compile · minimal_hello</text>
 <text x="182" y="217" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="206" width="68.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
-<rect x="192" y="206" width="68.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
-<text x="268.2" y="217" class="val-hi num">31.5 KiB</text>
+<rect x="192" y="206" width="70.9" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="206" width="70.9" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="270.9" y="217" class="val-hi num">32.9 KiB</text>
 <text x="182" y="237" text-anchor="end" class="label">Rust</text>
 <rect x="192" y="226" width="222.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="226" width="207.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
@@ -81,9 +81,9 @@
 <rect x="192" y="246" width="296.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.96"/>
 <text x="523.0" y="257" class="val num">1.44M strip · 2.23M raw</text>
 <text x="182" y="277" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="266" width="201.8" height="15" rx="3" fill="#c026d3" fill-opacity="0.24" stroke="#c026d3" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="266" width="201.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.24" stroke="#c026d3" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="266" width="168.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.96"/>
-<text x="401.8" y="277" class="val num">170.5K strip · 297.3K raw</text>
+<text x="401.7" y="277" class="val num">170.5K strip · 297.2K raw</text>
 <text x="182" y="297" text-anchor="end" class="label">Blood</text>
 <rect x="192" y="286" width="122.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.24" stroke="#dc2626" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="286" width="122.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.96"/>
@@ -91,9 +91,9 @@
 <line x1="28" y1="309" x2="892" y2="309" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="329" class="group">suite-compile · dag_12pkg</text>
 <text x="182" y="351" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="340" width="120.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
-<rect x="192" y="340" width="120.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
-<text x="320.4" y="351" class="val-hi num">75.7 KiB</text>
+<rect x="192" y="340" width="117.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="340" width="117.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="317.2" y="351" class="val-hi num">71.8 KiB</text>
 <text x="182" y="371" text-anchor="end" class="label">Rust</text>
 <rect x="192" y="360" width="227.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="360" width="213.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
@@ -113,9 +113,9 @@
 <line x1="28" y1="443" x2="892" y2="443" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="463" class="group">suite-compile · dag_65pkg</text>
 <text x="182" y="485" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="474" width="285.8" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
-<rect x="192" y="474" width="285.8" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
-<text x="485.8" y="485" class="val-hi num">1.19 MiB</text>
+<rect x="192" y="474" width="269.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="474" width="269.2" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="469.2" y="485" class="val-hi num">923.9 KiB</text>
 <text x="182" y="505" text-anchor="end" class="label">Rust</text>
 <rect x="192" y="494" width="291.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="494" width="286.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
@@ -135,9 +135,9 @@
 <line x1="28" y1="577" x2="892" y2="577" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="597" class="group">suite-core (w1–w5 shared binary)</text>
 <text x="182" y="619" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="608" width="125.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
-<rect x="192" y="608" width="125.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
-<text x="325.4" y="619" class="val-hi num">82.4 KiB</text>
+<rect x="192" y="608" width="126.9" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="608" width="126.9" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="326.9" y="619" class="val-hi num">84.4 KiB</text>
 <text x="182" y="639" text-anchor="end" class="label">Rust</text>
 <rect x="192" y="628" width="224.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.24" stroke="#ea580c" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="628" width="209.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.96"/>
@@ -149,7 +149,7 @@
 <text x="182" y="679" text-anchor="end" class="label">MoonBit</text>
 <rect x="192" y="668" width="204.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.24" stroke="#c026d3" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="668" width="172.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.96"/>
-<text x="404.9" y="679" class="val num">182.5K strip · 313.4K raw</text>
+<text x="404.9" y="679" class="val num">182.5K strip · 313.3K raw</text>
 <text x="182" y="699" text-anchor="end" class="label">Blood</text>
 <rect x="192" y="688" width="150.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.24" stroke="#dc2626" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="688" width="150.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.96"/>
@@ -157,9 +157,9 @@
 <line x1="28" y1="711" x2="892" y2="711" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="731" class="group">suite-ui · pokedex_ui (vs NSH Rust UI)</text>
 <text x="182" y="753" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="742" width="313.0" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
-<rect x="192" y="742" width="313.0" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
-<text x="513.0" y="753" class="val-hi num">1.88 MiB</text>
+<rect x="192" y="742" width="312.6" height="15" rx="3" fill="#4f46e5" fill-opacity="0.24" stroke="#4f46e5" stroke-opacity="0.72" stroke-width="1"/>
+<rect x="192" y="742" width="312.6" height="15" rx="3" fill="#4f46e5" fill-opacity="0.96"/>
+<text x="512.6" y="753" class="val-hi num">1.87 MiB</text>
 <text x="182" y="773" text-anchor="end" class="label">NSH (Rust UI)</text>
 <rect x="192" y="762" width="459.8" height="15" rx="3" fill="#d97706" fill-opacity="0.24" stroke="#d97706" stroke-opacity="0.72" stroke-width="1"/>
 <rect x="192" y="762" width="445.1" height="15" rx="3" fill="#d97706" fill-opacity="0.96"/>
