@@ -206,40 +206,17 @@ pub fn buildTkyTarget opts projectDir targetKind outputPath noCache isDev =
 
 pub fn optimizeWasm : SuiteExecOptions -> String -> String -> Result String String with { Async, Clock, Fs, Mut, Proc }
 pub fn optimizeWasm opts inputPath outputPath =
-  let optOk =
-    match opts.tools.wasmOpt with
-      | None -> false
-      | Some wasmOptBin ->
-        let args = [
-          "-O3",
-          "--enable-simd",
-          "--enable-multivalue",
-          "--enable-tail-call",
-          "--enable-nontrapping-float-to-int",
-          "--enable-bulk-memory",
-          "--enable-sign-ext",
-          "--enable-mutable-globals",
-          inputPath,
-          "-o",
-          outputPath
-        ]
-        match @exec.runCmdWithTimeout wasmOptBin args None (@array.empty ()) None false opts.timeoutMs with
-          | Ok r -> r.exitCode == 0
-          | Err _ -> false
-  if optOk then
-    Ok outputPath
-  else
-    let copyRes =
-      (Ok (@fs.readBytes inputPath))
-        |> catch | IoError { message } -> Err ("readBytes failed for " ++ inputPath ++ ": " ++ message)
-    match copyRes with
-      | Err e -> Err e
-      | Ok buf ->
-        let wrote = @fs.writeBytes outputPath buf
-        let _ = @mutableBuffer.clear buf
-        if wrote then Ok outputPath else Err ("writeBytes failed for " ++ outputPath)
+  match opts.tools.wasmTools with
+    | None -> Err "wasm-tools binary not found"
+    | Some wasmToolsBin ->
+      let args = ["strip", "--all", inputPath, "-o", outputPath]
+      match @exec.runCmdWithTimeout wasmToolsBin args None (@array.empty ()) None false opts.timeoutMs with
+        | Err e -> Err e
+        | Ok r ->
+          if r.exitCode == 0 then Ok outputPath
+          else Err ("wasm-tools strip --all failed (" ++ @int.toString r.exitCode ++ "): " ++ @str.trim r.stderr)
 
-pub fn buildOptionalTkyWasmModes : SuiteExecOptions -> String -> String -> String -> Bool -> Bool -> TkyWasmPair with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalTkyWasmModes : SuiteExecOptions -> String -> String -> String -> Bool -> Bool -> TkyWasmPair with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn buildOptionalTkyWasmModes opts projectDir stem outDir withJspi withCm =
   let jspiOut = @platform.pathJoin outDir (stem ++ "_jspi.wasm")
   let cmRawOut = @platform.pathJoin outDir (stem ++ "_cm_raw.wasm")
@@ -267,7 +244,9 @@ pub fn buildOptionalTkyWasmModes opts projectDir stem outDir withJspi withCm =
                   | Ok sz -> Some sz
                   | Err _ -> None
               (Some finalWasm, szOpt, Some ms)
-            | Err _ -> (None, None, None)
+            | Err e ->
+              let _ = @io.eprintln ("[wasm strip] " ++ e)
+              (None, None, None)
         | Err _ -> (None, None, None)
     else
       (None, None, None)
@@ -280,7 +259,7 @@ pub fn buildOptionalTkyWasmModes opts projectDir stem outDir withJspi withCm =
     cmCompileMs = cmMs
   }
 
-pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> TkyWasmPair with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalTkyWasm : SuiteExecOptions -> String -> String -> String -> TkyWasmPair with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn buildOptionalTkyWasm opts projectDir stem outDir =
   buildOptionalTkyWasmModes opts projectDir stem outDir true true
 
@@ -373,7 +352,7 @@ pub fn measureGoSize opts projectDir strippedPath pkgPath gocacheOpt =
             sectionBreakdown = None
           })
 
-pub fn buildOptionalRustWasiWithOpts : SuiteExecOptions -> String -> String -> String -> Array String -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalRustWasiWithOpts : SuiteExecOptions -> String -> String -> String -> Array String -> Option String -> Option BuiltArtifact with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn buildOptionalRustWasiWithOpts opts crateDir binName outDir features targetDirOpt =
   if opts.tsukuyomiOnly then None
   else
@@ -387,7 +366,9 @@ pub fn buildOptionalRustWasiWithOpts opts crateDir binName outDir features targe
         let rawWasm = joinPaths [targetRoot, "wasm32-wasip2", "release", binName ++ ".wasm"]
         let optWasm = @platform.pathJoin outDir (binName ++ "_wasi_opt.wasm")
         match optimizeWasm opts rawWasm optWasm with
-          | Err _ -> None
+          | Err e ->
+            let _ = @io.eprintln ("[wasm strip] " ++ e)
+            None
           | Ok finalWasm ->
             let szOpt =
               match measureArtifact opts finalWasm true with
@@ -395,7 +376,7 @@ pub fn buildOptionalRustWasiWithOpts opts crateDir binName outDir features targe
                 | Err _ -> None
             Some (BuiltArtifact { path = finalWasm, size = szOpt, compileMs = ms })
 
-pub fn buildOptionalRustWasi : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Mut, Proc }
+pub fn buildOptionalRustWasi : SuiteExecOptions -> String -> String -> String -> Option BuiltArtifact with { Async, Clock, Fs, Io, Mut, Proc }
 pub fn buildOptionalRustWasi opts crateDir binName outDir =
   buildOptionalRustWasiWithOpts opts crateDir binName outDir (@array.empty ()) None
 

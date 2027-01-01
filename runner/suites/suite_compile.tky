@@ -64,7 +64,7 @@ fn measureTkyMinHello opts minRoot outRoot =
         [mkMinMetric "tky-wasm-cm" ms None szOpt]
   @array.concat natRow (@array.concat jspiRow cmRow)
 
-fn measureExtraMinHello : SuiteExecOptions -> String -> String -> Array @model.CompileMetric with { Async, Clock, Fs, Mut, Proc }
+fn measureExtraMinHello : SuiteExecOptions -> String -> String -> Array @model.CompileMetric with { Async, Clock, Fs, Io, Mut, Proc }
 fn measureExtraMinHello opts minRoot outRoot =
   if opts.tsukuyomiOnly then @array.empty ()
   else
@@ -595,7 +595,7 @@ fn measureSelfhost opts =
         else @array.empty ()
       @array.concat natRow wasmRow
 
-pub fn runSuiteCompile : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Env, Fs, Mut, Proc }
+pub fn runSuiteCompile : SuiteExecOptions -> Result SuiteBatch String with { Async, Clock, Env, Fs, Io, Mut, Proc }
 pub fn runSuiteCompile opts =
   let minRoot = joinPaths [opts.tools.repoRoot, "suites", "suite-compile", "minimal"]
   let minOut = joinPaths [opts.workDir, "compile", "minimal"]
