@@ -478,7 +478,7 @@ fn runCliComparisons opts =
           let specs = [
             ("cli_tgrep", "tgrep", "bgrep", ["status=ready", textDir], ["status=ready", textDir], @int.toString grepCnt),
             ("cli_tfd", "tfd", "bfd", ["-e", "tky", ".", textDir], ["-e", "tky", ".", textDir], @int.toString fdCnt),
-            ("cli_tdu", "tdu", "bdu", ["-s", textDir], ["-d", "0", textDir], ""),
+            ("cli_tdu", "tdu", "bdu", ["-s", "-k", textDir], ["-s", "-k", textDir], ""),
             ("cli_tjq", "tjq", "bjq", [".items[] | select(.status == \"ok\") | .id", jsonFile], [".items[] | select(.status == \"ok\") | .id", jsonFile], @int.toString jqCnt),
             ("cli_tawk", "tawk", "bawk", ["{ s += $2 } END { print s }", tsvFile], ["{ s += $2 } END { print s }", tsvFile], @int.toString awkSum)
           ]

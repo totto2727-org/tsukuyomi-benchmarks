@@ -10,6 +10,7 @@ test "computeCliFallbackChecksum and computeScalingSpeedup match legacy semantic
   @test.assertEq (@suites.computeCliFallbackChecksum "cli_tawk" " 12345 \n") "12345"
   @test.assertEq (@suites.computeCliFallbackChecksum "cli_tgrep" "a\n\nb\nc\n") "3"
   @test.assertEq (@suites.computeCliFallbackChecksum "cli_tdu" "42KiB  /tmp/dir\n") "42KiB"
+  @test.assertEq (@suites.computeCliFallbackChecksum "cli_tdu" "1912\t/tmp/dir\n") "1912"
   @test.assertTrue (@float.isApproxEq (@suites.computeScalingSpeedup 400.0 100.0) 4.0 0.01)
   @test.assertTrue (@float.isApproxEq (@suites.computeScalingSpeedup 400.0 0.0) 0.0 0.01)
 

@@ -595,8 +595,11 @@ pub fn computeCliFallbackChecksum workload stdout =
   if workload == "cli_tawk" then
     @str.trim stdout
   else if workload == "cli_tdu" then
-    let tokens = @str.split (@str.trim stdout) " "
-    if @array.len tokens > 0 then @str.trim (@array.at tokens 0) else @str.trim stdout
+    let trimmed = @str.trim stdout
+    let tabParts = @str.split trimmed "\t"
+    let firstTab = if @array.len tabParts > 0 then @str.trim (@array.at tabParts 0) else trimmed
+    let tokens = @str.split firstTab " "
+    if @array.len tokens > 0 then @str.trim (@array.at tokens 0) else firstTab
   else
     @int.toString (countNonEmptyLines stdout)
 
