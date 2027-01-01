@@ -1,4 +1,20 @@
 {
+  "binary_codecs:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (base64/hex/varint/crc32/adler32/protobuf/plist codecs, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus protobuf/plist packages produce 3.35 MB raw vs slim tky native binary 877 KB (ratio=0.262x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (idiomatic std/binary, std/encoding, std/proto, std/plist, std/varint vs Go stdlib + google.golang.org/protobuf + howett.net/plist)"
+  },
+  "binary_codecs:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (base64/hex/varint/crc32/adler32/protobuf/plist codecs, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus protobuf/plist packages produce 2.18 MB stripped vs slim tky native binary 877 KB (ratio=0.402x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (idiomatic stdlib + ecosystem codecs with bit-exact checksums)"
+  },
   "collections_core:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -191,6 +207,54 @@
     "build_opt_strip_flags": "verified_parity (cargo build debug vs tky build --backend c without --release)",
     "impl_alloc_copy": "structural_diff_documented (same checksums; Tky persistent immutable Deque/Heap vs Rust mutable VecDeque/BinaryHeap)"
   },
+  "concurrent_sync_pool:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (64-stripe concurrent map, 256 atomic counters, bounded pool/queue, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~2.39 MB raw floor vs tky native binary 343 KB (ratio=0.144x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/concurrent + std/pool vs Go sync.Mutex striped map + sync/atomic)"
+  },
+  "concurrent_sync_pool:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (64-stripe concurrent map, 256 atomic counters, bounded pool/queue, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC/scheduler embeds ~1.54 MB stripped floor vs tky native binary 343 KB (ratio=0.223x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/concurrent + std/pool vs Go sync.Mutex striped map + sync/atomic)"
+  },
+  "concurrent_sync_pool:tky-native:rust-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (64-stripe concurrent map, 256 atomic counters, bounded pool/queue, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust tokio + dashmap static binary is 1.02 MB raw vs slim tky native binary 343 KB (ratio=0.336x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (rustc opt-level=3 lto=thin vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/concurrent + std/pool vs Rust tokio + dashmap + AtomicI64)"
+  },
+  "concurrent_sync_pool:tky-native:rust-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (64-stripe concurrent map, 256 atomic counters, bounded pool/queue, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust tokio + dashmap static binary is 721 KB stripped vs slim tky native binary 343 KB (ratio=0.476x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (stripped rustc opt-level=3 lto=thin vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/concurrent + std/pool vs Rust tokio + dashmap + AtomicI64)"
+  },
+  "cred_i18n_obs:tky-native:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JWT/JWKS/X.509, BCP 47/CLDR plurals, metrics, W3C trace context, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26 ms) plus Intl/crypto overhead exceeds native tky (ratio~0.59x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (Node v26.15.1 standard execution vs tky --release)",
+    "impl_alloc_copy": "verified_clean (std/cred, std/i18n, std/metrics, std/otel vs Node node:crypto and Intl APIs)"
+  },
+  "crypto_compress:tky-native:go-native:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (crypto hashes/HMAC/AEAD and gzip/zstd/brotli compression, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Borderline native speed parity between tky crypto/compress Rust bridge and Go crypto + klauspost/compress + andybalholm/brotli (ratio~0.91x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build vs tky --release)",
+    "impl_alloc_copy": "verified_clean (idiomatic stdlib/ecosystem compression and crypto APIs)"
+  },
   "fiber_spawn_join:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -239,6 +303,46 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "fiber_spawn_join:tky-native:rust-native:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (fiber/task spawn-join workload, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Borderline native spawn-join speed parity between tky work-stealing runtime and Rust tokio runtime (ratio~0.88x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (rustc opt-level=3 lto=thin vs tky --release)",
+    "impl_alloc_copy": "verified_clean (identical task counts and checksums)"
+  },
+  "graph_algo:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Graph BFS/DFS/topo/Dijkstra/SCC, SortedMap, Trie autocomplete, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~2.49 MB raw floor vs tky native binary 443 KB (ratio=0.178x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/graph + std/sorted_map vs Go slices/maps)"
+  },
+  "graph_algo:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Graph BFS/DFS/topo/Dijkstra/SCC, SortedMap, Trie autocomplete, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~1.61 MB stripped floor vs tky native binary 443 KB (ratio=0.275x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/graph + std/sorted_map vs Go slices/maps)"
+  },
+  "graph_algo:tky-native:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Graph BFS/DFS/topo/Dijkstra/SCC, ordered map, Trie autocomplete, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26 ms) dominates 21 ms native graph workload (42.8 ms vs 21.0 ms, ratio=0.49x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (Node v26.15.1 vs tky --release)",
+    "impl_alloc_copy": "verified_clean (std/graph + std/sorted_map vs plain JS adjacency arrays and Uint8Array)"
+  },
+  "graph_algo:tky-wasm-cm:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Graph BFS/DFS/topo/Dijkstra/SCC, ordered map, Trie autocomplete, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Wasmtime 52.0.1 linear-memory Wasm-CM runs faster than Node v26.15.1 V8 cold CLI startup (~22-26 ms).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --target wasm-cm --release + wasm-opt -O3 vs Node v26.15.1)",
+    "impl_alloc_copy": "verified_clean (identical graph/trie/ordered-map tasks and checksums)"
+  },
   "heavy_ui_plot_editor_term:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -254,6 +358,54 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "structural_diff_documented (same checksums; Tky full VT parser + diff segment arrays vs Rust minimal zero-allocation byte loops)"
+  },
+  "jsonrpc_rpc_dispatch:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON-RPC 2.0 router/dispatch/batch/error parity, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus encoding/json embeds 3.94 MB raw vs tky native binary 1.89 MB (ratio=0.480x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/jsonrpc + std/schema vs Go encoding/json dispatch)"
+  },
+  "math_stats_spatial:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Vec2/3/4 spatial ops and quantile/median/MAD/Hodges-Lehmann/normalCDF stats, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~2.43 MB raw floor vs tky native binary 258 KB (ratio=0.106x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/math/spatial + std/math/stats vs Go math/slices)"
+  },
+  "math_stats_spatial:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Vec2/3/4 spatial ops and quantile/median/MAD/Hodges-Lehmann/normalCDF stats, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~1.56 MB stripped floor vs tky native binary 258 KB (ratio=0.165x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/math/spatial + std/math/stats vs Go math/slices)"
+  },
+  "math_stats_spatial:tky-native:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Vec2/3/4 spatial ops and quantile/median/MAD/Hodges-Lehmann/normalCDF stats, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26 ms) dominates 26 ms native math/stats workload (37.7 ms vs 25.8 ms, ratio=0.684x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (Node v26.15.1 vs tky --release)",
+    "impl_alloc_copy": "verified_clean (std/math/spatial + std/math/stats vs JS typed math loops)"
+  },
+  "math_stats_spatial:tky-native:rust-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Vec2/3/4 spatial ops and stats, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust std + glam + libm binary is 473 KB raw vs slim tky native binary 258 KB (ratio=0.544x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (rustc opt-level=3 lto=thin vs tky --release)",
+    "impl_alloc_copy": "verified_clean (std/math/spatial + std/math/stats vs Rust glam + libm)"
+  },
+  "math_stats_spatial:tky-wasm-cm:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (Vec2/3/4 spatial ops and stats, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Wasmtime 52.0.1 linear-memory Wasm-CM runs slightly faster than Node v26.15.1 V8 cold CLI startup.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --target wasm-cm --release + wasm-opt -O3 vs Node v26.15.1)",
+    "impl_alloc_copy": "verified_clean (identical math/stats formulas and checksums)"
   },
   "media_svg_canvas:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -398,6 +550,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1)",
     "impl_alloc_copy": "verified_clean (250,000 Particle structs x 12 passes; flat linear-memory AoS vs Wasm-GC FixedArray[Particle])"
+  },
+  "mono_aos_struct_scan:tky-wasm-cm:rust-wasm32-wasip2:speed": {
+    "algorithm_equivalence": "verified_equal (250,000 Particle AoS structs x 12 passes, identical LCG seed and dyadic floats)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Flat linear-memory AoS tky-wasm-cm (10.86 ms) edges out rust-wasm32-wasip2 (12.40 ms, ratio=0.876x; 0.834x in initial 1R probe) on Wasmtime 52.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release --target wasm-cm + wasm-opt -O3 vs rustc --target wasm32-wasip2 opt-level=3 lto=thin + wasm-opt -O3)",
+    "impl_alloc_copy": "verified_clean (MutableArray Particle vs Vec<Particle> with identical indexed reflection/gravity updates)"
   },
   "mono_aos_struct_scan:tky-wasm-jspi:moonbit-wasm-gc:speed": {
     "algorithm_equivalence": "verified_equal (250,000 Particle structs x 12 passes, identical LCG seed, reflection/gravity passes, exact dyadic floats, checksum=290840730132)",
@@ -647,6 +807,14 @@
     "build_opt_strip_flags": "verified_parity (moon build --target wasm-gc --release vs tky --release --target wasm-cm, both on Wasmtime 50.0.1)",
     "impl_alloc_copy": "verified_clean (200,000 elements; linear-memory Array/MutableArray vs Wasm-GC Array with identical capacity hints)"
   },
+  "mono_generic_hof_pipeline:tky-wasm-cm:rust-wasm32-wasip2:speed": {
+    "algorithm_equivalence": "verified_equal (generic HOF pipeline workload, identical algorithm and bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Monomorphized tky-wasm-cm (8.65 ms) edges out rust-wasm32-wasip2 (9.93 ms, ratio=0.871x) on Wasmtime 52.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release --target wasm-cm + wasm-opt -O3 vs rustc --target wasm32-wasip2 opt-level=3 lto=thin + wasm-opt -O3)",
+    "impl_alloc_copy": "verified_clean (identical monomorphized closure pipeline and checksum)"
+  },
   "mono_narrow_array_i8_f32:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (identical workload specs and bit-exact checksum=975099413608)",
     "api_buffering": "verified_clean (single stdout line; no extra I/O buffering)",
@@ -759,6 +927,14 @@
     "build_opt_strip_flags": "verified_parity (tky build --release --target wasm-cm + wasm-opt -O3 vs moon build --target wasm-gc --release, both on Wasmtime 50.0.1)",
     "impl_alloc_copy": "verified_clean (FixedArray[Byte]/FixedArray[Float] in suites/suite-mono/moonbit/lib/mono.mbt vs flat linear-memory MutableArray U8/F32 in suites/suite-mono/tky/main.tky)"
   },
+  "mono_narrow_array_i8_f32:tky-wasm-cm:rust-wasm32-wasip2:speed": {
+    "algorithm_equivalence": "verified_equal (narrow I8/F32 array scan workload, identical algorithm and bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Narrow-array tky-wasm-cm (15.83 ms) beats rust-wasm32-wasip2 (19.17 ms, ratio=0.826x) on Wasmtime 52.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release --target wasm-cm + wasm-opt -O3 vs rustc --target wasm32-wasip2 opt-level=3 lto=thin + wasm-opt -O3)",
+    "impl_alloc_copy": "verified_clean (identical packed narrow array layout and loop structure)"
+  },
   "parallel_map_chunked:tky-native:blood-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -774,6 +950,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Blood 0.0.22 --release --opt 3 --lto thin / --dev vs tky --backend c release / dev)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "parallel_map_chunked:tky-native:blood-native:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (chunked parallel map workload, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Borderline native speed parity between tky work-stealing runtime and Blood v0.0.28 fibers (ratio~0.86x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release vs blood --release --opt 3 --lto thin)",
+    "impl_alloc_copy": "verified_clean (identical chunk count and deterministic checksum)"
   },
   "parallel_map_chunked:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -806,6 +990,22 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "pokedex_filter:tky-native:rust-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (standalone non-UI JSON parse and 200x query/type filter loop, bit-exact checksum=6328830141)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Standalone tky_filter binary (120 KB raw, no std/ui) is smaller than Rust serde_json binary (565 KB raw, ratio=0.213x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (rustc opt-level=3 lto=thin vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (tky @json.parseDoc vs Rust serde_json::from_str; forward note: Rust derives only id/name/types while tky decodes all 7 fields)"
+  },
+  "pokedex_filter:tky-native:rust-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (standalone non-UI JSON parse and 200x query/type filter loop, bit-exact checksum=6328830141)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Standalone tky_filter binary (120 KB stripped, no std/ui) is smaller than Rust serde_json binary (447 KB stripped, ratio=0.269x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (stripped rustc opt-level=3 lto=thin vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (tky @json.parseDoc vs Rust serde_json::from_str; forward note: Rust derives only id/name/types while tky decodes all 7 fields)"
   },
   "pokedex_ui:tky-native:nsh-native:size_raw": {
     "algorithm_equivalence": "verified_parity_with_engine_diff (nsh-core+nsh-engine+nsh-testing Taffy/font/a11y stack vs tky std/ui+ui_web)",
@@ -887,6 +1087,22 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "structural_diff_documented (same checksums; Tky topic PubSub with bounded/sliding/dropping strategy abstraction vs Rust tokio::sync::broadcast)"
   },
+  "serde_schema_formats:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON/YAML/TOML/XML/CSV parse/encode + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus yaml.v3 and go-toml/v2 embeds 5.52 MB raw vs tky native binary 1.28 MB (ratio=0.233x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (tky default unordered @json.stringify vs Go encoding/json + yaml.v3 + go-toml/v2)"
+  },
+  "serde_schema_formats:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON/YAML/TOML/XML/CSV parse/encode + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus yaml.v3 and go-toml/v2 embeds 3.70 MB stripped vs tky native binary 1.28 MB (ratio=0.347x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (tky default unordered @json.stringify vs Go encoding/json + yaml.v3 + go-toml/v2)"
+  },
   "serde_schema_formats:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -894,6 +1110,30 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "serde_schema_formats:tky-native:rust-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON/YAML/TOML/XML/CSV parse/encode + validation, preserve_order parity, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust serde_json(preserve_order)/yaml/toml/xml/csv/regex binary is 2.94 MB stripped vs tky native binary 1.28 MB (ratio=0.437x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (stripped rustc opt-level=3 lto=thin vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (tky default unordered @json.stringify vs Rust serde_json preserve_order feature)"
+  },
+  "serde_schema_formats:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON/YAML/TOML/XML/CSV parse/encode + validation, preserve_order parity, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-cm Brotli-11 size (246 KB) is smaller than rust-wasm32-wasip2 (456 KB, ratio=0.539x) due to slim tky serializers vs Rust regex/serde crates.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress brotli-11)",
+    "impl_alloc_copy": "verified_clean (identical multi-format corpus and checksums)"
+  },
+  "serde_schema_formats:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON/YAML/TOML/XML/CSV parse/encode + validation, preserve_order parity, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-cm Gzip-9 size (373 KB) is smaller than rust-wasm32-wasip2 (660 KB, ratio=0.565x) due to slim tky serializers vs Rust regex/serde crates.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress gzip-9)",
+    "impl_alloc_copy": "verified_clean (identical multi-format corpus and checksums)"
   },
   "serde_schema_formats:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
     "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
@@ -918,6 +1158,182 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin / wasm-opt -O3 on Core Wasm; Binaryen #6728 blocks wasm-opt on Component Model binaries)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "serde_schema_formats_canonical:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus yaml.v3 and go-toml/v2 embeds 5.52 MB raw vs tky native binary 1.28 MB (ratio=0.233x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (tky --canonical @json.stringifyCanonical vs Go encoding/json sorted keys + yaml.v3 + go-toml/v2)"
+  },
+  "serde_schema_formats_canonical:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus yaml.v3 and go-toml/v2 embeds 3.70 MB stripped vs tky native binary 1.28 MB (ratio=0.347x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (tky --canonical @json.stringifyCanonical vs Go encoding/json sorted keys + yaml.v3 + go-toml/v2)"
+  },
+  "serde_schema_formats_canonical:tky-native:rust-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust serde_json(BTreeMap)/yaml/toml/xml/csv/regex binary is 3.88 MB raw vs tky native binary 1.28 MB (ratio=0.331x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (rustc opt-level=3 lto=thin vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (tky --canonical @json.stringifyCanonical vs Rust default BTreeMap serde_json)"
+  },
+  "serde_schema_formats_canonical:tky-native:rust-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust serde_json(BTreeMap)/yaml/toml/xml/csv/regex binary is 2.94 MB stripped vs tky native binary 1.28 MB (ratio=0.437x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (stripped rustc opt-level=3 lto=thin vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (tky --canonical @json.stringifyCanonical vs Rust default BTreeMap serde_json)"
+  },
+  "serde_schema_formats_canonical:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-cm Brotli-11 size (246 KB) is smaller than rust-wasm32-wasip2 (457 KB, ratio=0.538x) due to slim tky serializers vs Rust regex/serde crates.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress brotli-11)",
+    "impl_alloc_copy": "verified_clean (identical canonical corpus and checksums)"
+  },
+  "serde_schema_formats_canonical:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-cm Gzip-9 size (373 KB) is smaller than rust-wasm32-wasip2 (660 KB, ratio=0.566x) due to slim tky serializers vs Rust regex/serde crates.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress gzip-9)",
+    "impl_alloc_copy": "verified_clean (identical canonical corpus and checksums)"
+  },
+  "serde_schema_formats_canonical:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-jspi Brotli-11 size (241 KB) is smaller than rust-wasm32-wasip2 (457 KB, ratio=0.527x) due to slim tky serializers vs Rust regex/serde crates.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress brotli-11)",
+    "impl_alloc_copy": "verified_clean (identical canonical corpus and checksums)"
+  },
+  "serde_schema_formats_canonical:tky-wasm-jspi:rust-wasm32-wasip2:size_gzip": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-jspi Gzip-9 size (369 KB) is smaller than rust-wasm32-wasip2 (660 KB, ratio=0.559x) due to slim tky serializers vs Rust regex/serde crates.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress gzip-9)",
+    "impl_alloc_copy": "verified_clean (identical canonical corpus and checksums)"
+  },
+  "serde_schema_formats_canonical:tky-wasm-jspi:rust-wasm32-wasip2:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (canonical sorted-key JSON + YAML/TOML/XML/CSV + validation, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-jspi raw size (1.40 MB) is smaller than rust-wasm32-wasip2 (2.27 MB, ratio=0.617x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3)",
+    "impl_alloc_copy": "verified_clean (identical canonical corpus and checksums)"
+  },
+  "sql_sqlite:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (in-memory SQLite bulk tx insert, PK/composite lookup, join/aggregate, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go pure-Go modernc.org/sqlite transpiled engine plus Go runtime produces 10.34 MB raw vs tky native SQLite bridge 3.20 MB (ratio=0.309x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/sql + std/sql_sqlite vs Go database/sql + modernc.org/sqlite)"
+  },
+  "sql_sqlite:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (in-memory SQLite bulk tx insert, PK/composite lookup, join/aggregate, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go pure-Go modernc.org/sqlite transpiled engine plus Go runtime produces 6.71 MB stripped vs tky native SQLite bridge 3.20 MB (ratio=0.477x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/sql + std/sql_sqlite vs Go database/sql + modernc.org/sqlite)"
+  },
+  "sql_sqlite:tky-native:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (in-memory SQLite bulk tx insert, PK/composite lookup, join/aggregate, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26 ms) accounts for the gap vs native tky (65.3 ms vs 46.6 ms, ratio=0.714x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (Node v26.15.1 node:sqlite vs tky --release)",
+    "impl_alloc_copy": "verified_clean (std/sql + std/sql_sqlite vs Node built-in node:sqlite)"
+  },
+  "std_sort:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~2.43 MB raw floor vs tky native binary 228 KB (ratio=0.094x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/array sort APIs vs Go slices stdlib)"
+  },
+  "std_sort:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~1.57 MB stripped floor vs tky native binary 228 KB (ratio=0.146x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/array sort APIs vs Go slices stdlib)"
+  },
+  "std_sort:tky-native:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Node v26.15.1 V8 cold CLI startup (~22-26 ms) plus JS comparator dispatch yields 64.9 ms vs tky-native 25.2 ms (ratio=0.388x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (Node v26.15.1 vs tky --release)",
+    "impl_alloc_copy": "verified_clean (identical 5 distributions and bit-exact checksums)"
+  },
+  "std_sort:tky-native:rust-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust std binary is 477 KB raw vs slim tky native binary 228 KB (ratio=0.479x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (rustc opt-level=3 lto=thin vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/array sort APIs vs Rust slice::sort/sort_unstable)"
+  },
+  "std_sort:tky-native:rust-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust std binary is 376 KB stripped vs slim tky native binary 228 KB (ratio=0.608x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (stripped rustc opt-level=3 lto=thin vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/array sort APIs vs Rust slice::sort/sort_unstable)"
+  },
+  "stream_pipeline:tky-native:go-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (lazy map/filter/flatMap/concat/merge stream pipeline, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~2.39 MB raw floor vs tky native binary 330 KB (ratio=0.138x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/stream vs Go channels/goroutines)"
+  },
+  "stream_pipeline:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (lazy map/filter/flatMap/concat/merge stream pipeline, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime/GC embeds ~1.54 MB stripped floor vs tky native binary 330 KB (ratio=0.214x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/stream vs Go channels/goroutines)"
+  },
+  "stream_pipeline:tky-native:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (lazy map/filter/flatMap/concat/merge stream pipeline with BigInt mod arithmetic, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Node.js Readable.from async generator + BigInt stream pipeline takes 211.0 ms vs tky-native std/stream 28.7 ms (ratio=0.136x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (Node v26.15.1 node:stream vs tky --release)",
+    "impl_alloc_copy": "verified_clean (idiomatic std/stream vs idiomatic node:stream Readable.from + async generators)"
+  },
+  "stream_pipeline:tky-native:rust-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (lazy map/filter/flatMap/concat/merge stream pipeline, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust tokio + futures + tokio-stream binary is 918 KB raw vs slim tky native binary 330 KB (ratio=0.360x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (rustc opt-level=3 lto=thin vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/stream vs Rust tokio-stream + futures)"
+  },
+  "stream_pipeline:tky-native:rust-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (lazy map/filter/flatMap/concat/merge stream pipeline, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Rust tokio + futures + tokio-stream binary is 644 KB stripped vs slim tky native binary 330 KB (ratio=0.513x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (stripped rustc opt-level=3 lto=thin vs stripped tky release binary)",
+    "impl_alloc_copy": "verified_clean (std/stream vs Rust tokio-stream + futures)"
   },
   "text_unicode_glob_regex:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
@@ -966,6 +1382,30 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Rust opt-level=3, lto=thin; even stripped-to-stripped tky is 0.124x-0.291x due to 361bed60 slim Zig tky_rt + --gc-sections + auto-strip vs Rust std ~336 KB stripped floor)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "text_unicode_glob_regex:tky-wasm-cm:rust-wasm32-wasip2:size_brotli": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (regex, globset, Unicode NFD/NFC/graphemes/width, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-cm Brotli-11 (121 KB) is smaller than rust-wasm32-wasip2 (351 KB, ratio=0.343x) because Rust regex/unicode-normalization/globset crates embed larger DFA and UCD tables.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress brotli-11)",
+    "impl_alloc_copy": "verified_clean (identical text/unicode/glob/regex corpus and checksums)"
+  },
+  "text_unicode_glob_regex:tky-wasm-cm:rust-wasm32-wasip2:size_gzip": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (regex, globset, Unicode NFD/NFC/graphemes/width, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-cm Gzip-9 (159 KB) is smaller than rust-wasm32-wasip2 (507 KB, ratio=0.314x) because Rust regex/unicode-normalization/globset crates embed larger DFA and UCD tables.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3 + std/compress gzip-9)",
+    "impl_alloc_copy": "verified_clean (identical text/unicode/glob/regex corpus and checksums)"
+  },
+  "text_unicode_glob_regex:tky-wasm-cm:rust-wasm32-wasip2:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (regex, globset, Unicode NFD/NFC/graphemes/width, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "tky-wasm-cm raw (580 KB) is smaller than rust-wasm32-wasip2 (1.71 MB, ratio=0.338x) because Rust regex/unicode-normalization/globset crates embed larger DFA and UCD tables.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (both wasm-opt -O3)",
+    "impl_alloc_copy": "verified_clean (identical text/unicode/glob/regex corpus and checksums)"
   },
   "text_unicode_glob_regex:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
     "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
@@ -1759,6 +2199,14 @@
     "build_opt_strip_flags": "verified_parity (both opt-level=3 / lto=thin; Binaryen #6728 skips wasm-opt on both CM binaries)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
   },
+  "w3_buffer_scan:tky-wasm-cm:rust-wasm32-wasip2:speed": {
+    "algorithm_equivalence": "verified_equal (identical buffer scan loop and bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Borderline tight-compute Wasm-CM speed win (9.84 ms vs rust-wasm32-wasip2 11.10 ms, ratio=0.886x) on Wasmtime 52.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release --target wasm-cm + wasm-opt -O3 vs rustc --target wasm32-wasip2 opt-level=3 lto=thin + wasm-opt -O3)",
+    "impl_alloc_copy": "verified_clean (identical flat buffer layout and loop)"
+  },
   "w3_buffer_scan:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
     "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
     "api_buffering": "verified_clean (single stdout line)",
@@ -1878,6 +2326,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity (cargo build --release --locked vs tky --release LLVM 23 ThinLTO)",
     "impl_alloc_copy": "verified_clean (Rust dyn trait + Drop guard + AtomicI64 tracker in suites/suite-core/rust/src/main.rs vs Tsukuyomi capability/scoped layer/acquireRelease in suites/suite-core/tky/main.tky)"
+  },
+  "w4_effect_handlers:tky-wasm-cm:rust-wasm32-wasip2:speed": {
+    "algorithm_equivalence": "verified_equal (effect handler workload, identical algorithm and bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Non-tight-compute Wasm-CM speed win (3.49 ms vs rust-wasm32-wasip2 4.29 ms, ratio=0.814x) on Wasmtime 52.0.1.",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release --target wasm-cm + wasm-opt -O3 vs rustc --target wasm32-wasip2 opt-level=3 lto=thin + wasm-opt -O3)",
+    "impl_alloc_copy": "verified_clean (identical iteration count and checksum)"
   },
   "w4_effect_handlers:tky-wasm-jspi:rust-wasm32-wasip2:size_brotli": {
     "algorithm_equivalence": "verified_equal_packaging_diff (Core Wasm JSPI module with 2-4 imports vs WASI P2 Component Model binary with 30-32 imports + ~75 KB WASI adapter)",
@@ -2246,6 +2702,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (Go build -trimpath raw and -ldflags=-s -w stripped vs slim Zig tky_rt + --gc-sections)",
     "impl_alloc_copy": "verified_clean (identical workload algorithms & checksums)"
+  },
+  "work_stealing_scale:tky-native:go-native:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (work-stealing parallel scaling workload, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Borderline native work-stealing speed parity (3.36 ms vs go-native 3.69 ms, ratio=0.911x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (go build vs tky --release)",
+    "impl_alloc_copy": "verified_clean (identical task graph and checksums)"
   },
   "work_stealing_scale:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "verified_equal (same native workload)",
