@@ -153,6 +153,17 @@ fn genF64Sample n s modBase offset scale =
     let sOut = genF64SampleLoop 0 n s modBase offset scale out
     (@mutableArray.toArray out, sOut))
 
+-- The inference workload samples 128 finite values and queries interior quantiles.
+fn sampleQuantile : Array F64 -> F64 -> F64
+fn sampleQuantile sorted q =
+  let last = @array.len sorted - 1
+  let pos = q * (@numrt.cast last : F64)
+  let lower = @f64.floor pos
+  let lo : Int = @numrt.cast lower
+  let a = @array.getOr sorted lo 0.0
+  let b = @array.getOr sorted (lo + 1) 0.0
+  a + (pos - lower) * (b - a)
+
 fn inferPartALoop : Int -> Int -> Int -> Int -> Int
 fn inferPartALoop r n s acc =
   if r >= n then acc
@@ -165,14 +176,17 @@ fn inferPartALoop r n s acc =
         let a0 = mixMod acc (qScale (@array.getOr sorted 0 0.0) 10000.0)
         let a1 = mixMod a0 (qScale (@array.getOr sorted 64 0.0) 10000.0)
         let a2 = mixMod a1 (qScale (@array.getOr sorted 127 0.0) 10000.0)
-        let a3 = mixMod a2 (qScale (@stats.quantile xs 0.1) 10000.0)
-        let a4 = mixMod a3 (qScale (@stats.quantile xs 0.25) 10000.0)
-        let a5 = mixMod a4 (qScale (@stats.quantile xs 0.5) 10000.0)
-        let a6 = mixMod a5 (qScale (@stats.quantile xs 0.75) 10000.0)
-        let a7 = mixMod a6 (qScale (@stats.quantile xs 0.9) 10000.0)
-        let a8 = mixMod a7 (qScale (@stats.quantile xs 0.95) 10000.0)
-        let a9 = mixMod a8 (qScale (@stats.median xs) 10000.0)
-        let a10 = mixMod a9 (qScale (@stats.iqr xs) 10000.0)
+        let q25 = sampleQuantile sorted 0.25
+        let q50 = sampleQuantile sorted 0.5
+        let q75 = sampleQuantile sorted 0.75
+        let a3 = mixMod a2 (qScale (sampleQuantile sorted 0.1) 10000.0)
+        let a4 = mixMod a3 (qScale q25 10000.0)
+        let a5 = mixMod a4 (qScale q50 10000.0)
+        let a6 = mixMod a5 (qScale q75 10000.0)
+        let a7 = mixMod a6 (qScale (sampleQuantile sorted 0.9) 10000.0)
+        let a8 = mixMod a7 (qScale (sampleQuantile sorted 0.95) 10000.0)
+        let a9 = mixMod a8 (qScale q50 10000.0)
+        let a10 = mixMod a9 (qScale (q75 - q25) 10000.0)
         let a11 = mixMod a10 (qScale (@stats.mad xs) 10000.0)
         mixMod a11 (qScale (@stats.pooledMad xs ys) 10000.0)
       )

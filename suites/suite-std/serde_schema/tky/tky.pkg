@@ -7,4 +7,5 @@ import {
   "std/csv"
   "std/schema"
   "std/validation"
+  "std/regex"
 }

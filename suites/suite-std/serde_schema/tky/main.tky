@@ -188,34 +188,37 @@ fn csvLoop raw n acc =
             | Err _ -> 0
     csvLoop raw (n - 1) (modNorm (acc * 131 + delta))
 
-fn schemaLoop : String -> String -> String -> Int -> Int -> Int
-fn schemaLoop goodJson badPortJson badEmailJson n acc =
+fn schemaLoop : @schema.Schema ServiceConfig -> Result @regex.Regex @regex.RegexError -> String -> String -> String -> Int -> Int -> Int
+fn schemaLoop configSchema pattern goodJson badPortJson badEmailJson n acc =
   if n <= 0 then acc
   else
     let okScore =
-      match @schema.decodeStringAll ServiceConfig.schema goodJson 8 with
+      match @schema.decodeStringAll configSchema goodJson 8 with
         | Ok cfg ->
-          let enc = @schema.encodeString ServiceConfig.schema cfg
-          match @schema.decodeStringAll ServiceConfig.schema enc 8 with
+          let enc = @schema.encodeString configSchema cfg
+          match @schema.decodeStringAll configSchema enc 8 with
             | Ok cfg2 ->
               modNorm (hashStr cfg2.name 0 0 + cfg2.port * 13 + cfg2.replicas * 7)
             | Err _ -> 0
         | Err _ -> 0
     let rej1 =
-      match @schema.decodeStringAll ServiceConfig.schema badPortJson 8 with
+      match @schema.decodeStringAll configSchema badPortJson 8 with
         | Err _ -> 1
         | Ok _ -> 0
     let rej2 =
-      match @schema.decodeStringAll ServiceConfig.schema badEmailJson 8 with
+      match @schema.decodeStringAll configSchema badEmailJson 8 with
         | Err _ -> 1
         | Ok _ -> 0
     let v1 = if @validation.isEmail "ops+team@example.org" then 1 else 0
     let v2 = if @validation.isEmail "bad..user@example.org" then 1 else 0
     let v3 = if @validation.isAsciiAlnum "tky2026" then 1 else 0
     let v4 = if @validation.isTrimmed "clean text" then 1 else 0
-    let v5 = if @validation.matchesPattern "^[A-Z]+[0-9]+$" "SRV42" then 1 else 0
+    let v5 =
+      match pattern with
+        | Ok re -> if @regex.isMatch re "SRV42" then 1 else 0
+        | Err _ -> 0
     let checks = rej1 + rej2 * 2 + v1 * 4 + v2 * 8 + v3 * 16 + v4 * 32 + v5 * 64
-    schemaLoop goodJson badPortJson badEmailJson (n - 1) (modNorm (acc * 131 + okScore + checks))
+    schemaLoop configSchema pattern goodJson badPortJson badEmailJson (n - 1) (modNorm (acc * 131 + okScore + checks))
 
 pub fn main : Unit -> Unit ! Never with { Env, Io }
 pub fn main () =
@@ -236,7 +239,7 @@ pub fn main () =
     let s3 = tomlLoop t 2000 0
     let s4 = xmlLoop x 2000 0
     let s5 = csvLoop c 2000 0
-    let s6 = schemaLoop goodCfg badPort badEmail 1500 0
+    let s6 = schemaLoop ServiceConfig.schema (@regex.compile "^[A-Z]+[0-9]+$") goodCfg badPort badEmail 1500 0
     let total = modNorm (s1 + s2 + s3 + s4 + s5 + s6)
     @io.println ("serde_schema_formats=" ++ @int.toString total)
   )
