@@ -19,7 +19,7 @@
 <rect x="1" y="1" width="918" height="1440" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
 <text x="28" y="34" class="title">Native Runtime: Core &amp; Monomorphization</text>
 <text x="28" y="54" class="subtitle">Release median wall time (ms) across suite-core and suite-mono · Ratio shown on Tsukuyomi vs Rust</text>
-<text x="28" y="72" class="meta">Run 20270101T012509Z-56d107e1 · tky 0.3.0 (56d107e1) · 2027-01-01 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
+<text x="28" y="72" class="meta">Run 20270102T112037Z-eba487fc · tky 0.3.0 (eba487fc) · 2027-01-02 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
 <line x1="28" y1="82" x2="892" y2="82" stroke="#e2e8f0" stroke-width="1"/>
 <rect x="28" y="92" width="12" height="12" rx="3" fill="#4f46e5"/>
 <text x="45" y="102" class="legend">Tsukuyomi</text>
@@ -67,163 +67,163 @@
 <text x="720" y="129" text-anchor="end" class="meta">ms (log10 scale, lower is faster)</text>
 <text x="28" y="171" class="group">suite-core · w1_pure_cpu</text>
 <text x="182" y="193" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="182" width="401.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="601.3" y="193" class="val-hi num">95.27 ms (1.16x Rust)</text>
+<rect x="192" y="182" width="402.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="602.2" y="193" class="val-hi num">96.38 ms (1.17x Rust)</text>
 <text x="182" y="213" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="202" width="389.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="589.7" y="213" class="val num">81.93 ms</text>
+<rect x="192" y="202" width="390.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="590.2" y="213" class="val num">82.39 ms</text>
 <text x="182" y="233" text-anchor="end" class="label">Go</text>
-<rect x="192" y="222" width="427.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="627.3" y="233" class="val num">133.85 ms</text>
+<rect x="192" y="222" width="427.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="627.9" y="233" class="val num">134.93 ms</text>
 <text x="182" y="253" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="242" width="389.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="589.7" y="253" class="val num">81.89 ms</text>
+<rect x="192" y="242" width="390.8" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="590.8" y="253" class="val num">83.10 ms</text>
 <text x="182" y="273" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="262" width="422.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="622.4" y="273" class="val num">125.54 ms</text>
+<rect x="192" y="262" width="421.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="621.8" y="273" class="val num">124.59 ms</text>
 <text x="182" y="293" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="282" width="479.5" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="679.5" y="293" class="val num">265.26 ms</text>
+<rect x="192" y="282" width="480.0" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="680.0" y="293" class="val num">266.93 ms</text>
 <line x1="28" y1="305" x2="892" y2="305" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="325" class="group">suite-core · w2_adt_memory</text>
 <text x="182" y="347" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="336" width="243.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="443.0" y="347" class="val-hi num">12.02 ms (1.04x Rust)</text>
+<rect x="192" y="336" width="244.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="444.7" y="347" class="val-hi num">12.29 ms (1.03x Rust)</text>
 <text x="182" y="367" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="356" width="240.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="440.2" y="367" class="val num">11.58 ms</text>
+<rect x="192" y="356" width="242.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="442.4" y="367" class="val num">11.92 ms</text>
 <text x="182" y="387" text-anchor="end" class="label">Go</text>
-<rect x="192" y="376" width="224.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="424.3" y="387" class="val num">9.41 ms</text>
+<rect x="192" y="376" width="222.8" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="422.8" y="387" class="val num">9.22 ms</text>
 <text x="182" y="407" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="396" width="263.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="463.7" y="407" class="val num">15.74 ms</text>
+<rect x="192" y="396" width="260.1" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="460.1" y="407" class="val num">15.03 ms</text>
 <text x="182" y="427" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="416" width="238.9" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="438.9" y="427" class="val num">11.39 ms</text>
+<rect x="192" y="416" width="243.2" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="443.2" y="427" class="val num">12.04 ms</text>
 <text x="182" y="447" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="436" width="368.4" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="568.4" y="447" class="val num">61.98 ms</text>
+<rect x="192" y="436" width="368.9" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="568.9" y="447" class="val num">62.35 ms</text>
 <line x1="28" y1="459" x2="892" y2="459" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="479" class="group">suite-core · w3_buffer_scan</text>
 <text x="182" y="501" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="490" width="208.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="408.6" y="501" class="val-hi num">7.66 ms (0.98x Rust)</text>
+<rect x="192" y="490" width="211.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="411.5" y="501" class="val-hi num">7.96 ms (1.05x Rust)</text>
 <text x="182" y="521" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="510" width="209.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="409.8" y="521" class="val num">7.78 ms</text>
+<rect x="192" y="510" width="207.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="407.5" y="521" class="val num">7.55 ms</text>
 <text x="182" y="541" text-anchor="end" class="label">Go</text>
-<rect x="192" y="530" width="214.2" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="414.2" y="541" class="val num">8.24 ms</text>
+<rect x="192" y="530" width="214.1" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="414.1" y="541" class="val num">8.23 ms</text>
 <text x="182" y="561" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="550" width="206.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="406.3" y="561" class="val num">7.43 ms</text>
+<rect x="192" y="550" width="205.0" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="405.0" y="561" class="val num">7.31 ms</text>
 <text x="182" y="581" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="570" width="204.3" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="404.3" y="581" class="val num">7.24 ms</text>
+<rect x="192" y="570" width="202.6" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="402.6" y="581" class="val num">7.08 ms</text>
 <text x="182" y="601" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="590" width="359.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="559.1" y="601" class="val num">54.88 ms</text>
+<rect x="192" y="590" width="360.3" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="560.3" y="601" class="val num">55.77 ms</text>
 <line x1="28" y1="613" x2="892" y2="613" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="633" class="group">suite-core · w4_effect_handlers</text>
 <text x="182" y="655" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="644" width="72.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="272.4" y="655" class="val-hi num">1.29 ms (0.93x Rust)</text>
+<rect x="192" y="644" width="78.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="278.7" y="655" class="val-hi num">1.40 ms (1.02x Rust)</text>
 <text x="182" y="675" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="664" width="77.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="277.6" y="675" class="val num">1.38 ms</text>
+<rect x="192" y="664" width="77.0" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="277.0" y="675" class="val num">1.37 ms</text>
 <text x="182" y="695" text-anchor="end" class="label">Go</text>
-<rect x="192" y="684" width="86.0" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="286.0" y="695" class="val num">1.54 ms</text>
+<rect x="192" y="684" width="90.8" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="290.8" y="695" class="val num">1.64 ms</text>
 <text x="182" y="715" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="704" width="71.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="271.3" y="715" class="val num">1.27 ms</text>
+<rect x="192" y="704" width="75.4" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="275.4" y="715" class="val num">1.34 ms</text>
 <text x="182" y="735" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="724" width="73.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="273.0" y="735" class="val num">1.30 ms</text>
+<rect x="192" y="724" width="77.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="277.0" y="735" class="val num">1.37 ms</text>
 <text x="182" y="755" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="744" width="309.0" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="509.0" y="755" class="val num">28.47 ms</text>
+<rect x="192" y="744" width="310.0" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="510.0" y="755" class="val num">28.87 ms</text>
 <line x1="28" y1="767" x2="892" y2="767" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="787" class="group">suite-core · w5_simd_math</text>
 <text x="182" y="809" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="798" width="155.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="355.6" y="809" class="val-hi num">3.83 ms (0.96x Rust)</text>
+<rect x="192" y="798" width="161.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="361.8" y="809" class="val-hi num">4.15 ms (1.01x Rust)</text>
 <text x="182" y="829" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="818" width="158.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="358.9" y="829" class="val num">4.00 ms</text>
+<rect x="192" y="818" width="160.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="360.6" y="829" class="val num">4.09 ms</text>
 <text x="182" y="849" text-anchor="end" class="label">Go</text>
-<rect x="192" y="838" width="160.1" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="360.1" y="849" class="val num">4.06 ms</text>
+<rect x="192" y="838" width="161.4" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="361.4" y="849" class="val num">4.13 ms</text>
 <text x="182" y="869" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="858" width="152.6" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="352.6" y="869" class="val num">3.68 ms</text>
+<rect x="192" y="858" width="154.6" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="354.6" y="869" class="val num">3.78 ms</text>
 <text x="182" y="889" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="878" width="137.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="337.7" y="889" class="val num">3.03 ms</text>
+<rect x="192" y="878" width="143.1" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="343.1" y="889" class="val num">3.25 ms</text>
 <text x="182" y="909" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="898" width="334.8" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="534.8" y="909" class="val num">39.91 ms</text>
+<rect x="192" y="898" width="334.0" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="534.0" y="909" class="val num">39.49 ms</text>
 <line x1="28" y1="921" x2="892" y2="921" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="941" class="group">suite-mono · mono_aos_struct_scan</text>
 <text x="182" y="963" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="952" width="227.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="427.6" y="963" class="val-hi num">9.82 ms (1.18x Rust)</text>
+<rect x="192" y="952" width="225.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="425.0" y="963" class="val-hi num">9.49 ms (1.11x Rust)</text>
 <text x="182" y="983" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="972" width="215.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="415.2" y="983" class="val num">8.35 ms</text>
+<rect x="192" y="972" width="217.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="417.1" y="983" class="val num">8.56 ms</text>
 <text x="182" y="1003" text-anchor="end" class="label">Go</text>
-<rect x="192" y="992" width="223.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="423.3" y="1003" class="val num">9.28 ms</text>
+<rect x="192" y="992" width="222.2" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="422.2" y="1003" class="val num">9.15 ms</text>
 <text x="182" y="1023" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="1012" width="294.0" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="494.0" y="1023" class="val num">23.42 ms</text>
+<rect x="192" y="1012" width="293.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="493.3" y="1023" class="val num">23.19 ms</text>
 <text x="182" y="1043" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="1032" width="202.2" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="402.2" y="1043" class="val num">7.04 ms</text>
+<rect x="192" y="1032" width="201.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="401.0" y="1043" class="val num">6.93 ms</text>
 <text x="182" y="1063" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1052" width="432.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="632.1" y="1063" class="val num">142.65 ms</text>
+<rect x="192" y="1052" width="433.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="633.1" y="1063" class="val num">144.51 ms</text>
 <line x1="28" y1="1075" x2="892" y2="1075" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1095" class="group">suite-mono · mono_narrow_array_i8_f32</text>
 <text x="182" y="1117" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="1106" width="247.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="447.9" y="1117" class="val-hi num">12.81 ms (0.91x Rust)</text>
+<rect x="192" y="1106" width="247.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="447.4" y="1117" class="val-hi num">12.72 ms (0.90x Rust)</text>
 <text x="182" y="1137" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="1126" width="255.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="455.4" y="1137" class="val num">14.12 ms</text>
+<rect x="192" y="1126" width="255.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="455.2" y="1137" class="val num">14.10 ms</text>
 <text x="182" y="1157" text-anchor="end" class="label">Go</text>
-<rect x="192" y="1146" width="259.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="459.3" y="1157" class="val num">14.86 ms</text>
+<rect x="192" y="1146" width="260.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="460.3" y="1157" class="val num">15.06 ms</text>
 <text x="182" y="1177" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="1166" width="253.1" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="453.1" y="1177" class="val num">13.71 ms</text>
+<rect x="192" y="1166" width="253.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="453.7" y="1177" class="val num">13.81 ms</text>
 <text x="182" y="1197" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="1186" width="231.3" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="431.3" y="1197" class="val num">10.31 ms</text>
+<rect x="192" y="1186" width="232.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="432.0" y="1197" class="val num">10.40 ms</text>
 <text x="182" y="1217" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1206" width="386.2" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="586.2" y="1217" class="val num">78.21 ms</text>
+<rect x="192" y="1206" width="387.0" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="587.0" y="1217" class="val num">79.05 ms</text>
 <line x1="28" y1="1229" x2="892" y2="1229" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1249" class="group">suite-mono · mono_generic_hof_pipeline</text>
 <text x="182" y="1271" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="1260" width="178.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="378.0" y="1271" class="val-hi num">5.13 ms (0.94x Rust)</text>
+<rect x="192" y="1260" width="181.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="381.9" y="1271" class="val-hi num">5.40 ms (1.03x Rust)</text>
 <text x="182" y="1291" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="1280" width="182.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="382.3" y="1291" class="val num">5.43 ms</text>
+<rect x="192" y="1280" width="179.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="379.7" y="1291" class="val num">5.25 ms</text>
 <text x="182" y="1311" text-anchor="end" class="label">Go</text>
-<rect x="192" y="1300" width="184.9" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="384.9" y="1311" class="val num">5.62 ms</text>
+<rect x="192" y="1300" width="186.4" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="386.4" y="1311" class="val num">5.73 ms</text>
 <text x="182" y="1331" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="1320" width="223.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="423.9" y="1331" class="val num">9.36 ms</text>
+<rect x="192" y="1320" width="223.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="423.7" y="1331" class="val num">9.33 ms</text>
 <text x="182" y="1351" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="1340" width="169.1" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="369.1" y="1351" class="val num">4.57 ms</text>
+<rect x="192" y="1340" width="172.6" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="372.6" y="1351" class="val num">4.78 ms</text>
 <text x="182" y="1371" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1360" width="376.2" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="576.2" y="1371" class="val num">68.66 ms</text>
+<rect x="192" y="1360" width="377.4" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="577.4" y="1371" class="val num">69.74 ms</text>
 <line x1="28" y1="1412" x2="892" y2="1412" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1429" class="footer">Source: results/latest.json · Lower is faster · __dev baselines omitted · Checksums: verified · Tsukuyomi Perceus RC leaks: 0</text>
 </svg>

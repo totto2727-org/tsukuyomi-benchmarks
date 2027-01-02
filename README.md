@@ -4,7 +4,7 @@ Pure-Tsukuyomi (`.tky`) Native and Wasm benchmark harness comparing **Tsukuyomi*
 
 ## Latest Benchmark Results
 
-Start here to browse the latest official measurements (`20270101T012509Z-56d107e1`, 2027-01-01).
+Start here to browse the latest official measurements (`20270102T112037Z-eba487fc`, 2027-01-02).
 
 ### Quick Navigation
 
@@ -12,7 +12,7 @@ Start here to browse the latest official measurements (`20270101T012509Z-56d107e
 | --- | --- | --- |
 | **Latest full report** | [results/reports/latest.md](results/reports/latest.md) | All 6 suites, embedded charts, full tables, checksums, Perceus RC leak proof, and triage |
 | **Competitor speed gaps** | [results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers](results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers) | All non-JSPI items `>= 1.50x` slower than fastest peer; self-trends in [LATEST_COMPARISON.md](results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers) |
-| **Latest run-to-run diff** | [results/LATEST_COMPARISON.md](results/LATEST_COMPARISON.md) | `f438fb49` -> `56d107e1`: 51-workload Wave 2 expansion (`0.45x` geomean / `0.93x` median due to 18 scaled/upgraded workload checksums); CLI cold `-30.97%`, warm `-92.72%`; `pokedex_ui` **1.61x** faster |
+| **Latest run-to-run diff** | [results/LATEST_COMPARISON.md](results/LATEST_COMPARISON.md) | `56d107e1` -> `eba487fc` (L2 RC owned-arg0, MCatch fast, OrdHeap, UTF-8 & stdlib fast paths): **`1.33x`** geomean / **`1.06x`** median runtime speedup (109 improvements); native binary size **-29.76%**, Wasm **-14.20%**; P0 `122 -> 92 (-30)`; `heavy_ui_plot_editor_term` **9.06x**, `jsonrpc_rpc_dispatch` **4.96x**, `text_unicode_glob_regex` **4.46x**, `math_stats_spatial` **3.66x**, `collections_core` **2.48x** |
 | **Latest SVG charts** | [results/charts/](results/charts/) | All 7 auto-generated SVG charts (GitHub light/dark safe) |
 | **Latest raw JSON data** | [results/latest.json](results/latest.json) | Canonical v2 schema JSON with per-round samples and metadata |
 | **Fairness & N/A policy** | [COMPARISONS.md](COMPARISONS.md) | Peer selection and justified N/A matrix |
@@ -20,26 +20,26 @@ Start here to browse the latest official measurements (`20270101T012509Z-56d107e
 
 ### Run Metadata & Verification Gates
 
-- **Run ID**: `20270101T012509Z-56d107e1` (`2027-01-01T01:33:21Z`)
-- **Host**: `nixos` — **AMD Ryzen 5 9600X 6-Core Processor** (12 logical CPUs, linux/x86_64, kernel `6.18.71`, load `0.10, 1.15, 3.57`)
+- **Run ID**: `20270102T112037Z-eba487fc` (`2027-01-02T11:28:06Z`)
+- **Host**: `nixos` — **AMD Ryzen 5 9600X 6-Core Processor** (12 logical CPUs, linux/x86_64, kernel `6.18.71`, load `0.59, 2.33, 3.11`)
 - **Protocol**: 5 ABBA rounds (warmup 1), `cpuPin: off`, single-host integrity verified
-- **Tsukuyomi**: `tky 0.3.0` (`56d107e1bb923b51e04d855863ebb6b0f4620f3a`)
+- **Tsukuyomi**: `tky 0.3.0` (`eba487fc75def84a4e5f0ce8cedfaec66a4ab0f7`)
 - **Competitors**: `rustc 1.98.0` / `cargo 1.98.0` (incl. `wasm32-wasip2`) · `go1.27.5` · `moon 0.1.20261218` · `blood 0.0.28` · `Node v26.15.1` · `NSH 0.6.0`
 - **Wasm & Compression**: `wasm-opt 133` · `wasm-tools 1.264.0` · `LLD 23.1.8` · `wasmtime 52.0.1` · `std/compress` (`gzip-9`, `brotli-11`, `zstd`)
-- **Quality Gates**: Bit-exact checksums **PASS** (0 failures across 51 workloads) · Perceus RC leaks (`TKY_RT_STATS=1`) **PASS** (0 leaks) · Cleanup **PASS** (`cleanupVerified=true`) · 4-axis fairness audit **PASS** (157 verified / 0 pending)
+- **Quality Gates**: Bit-exact checksums **PASS** (0 failures across 51 workloads) · Perceus RC leaks (`TKY_RT_STATS=1`) **PASS** (0 leaks) · Cleanup **PASS** (`cleanupVerified=true`) · 4-axis fairness audit **PASS** (171 verified / 0 pending)
 
 ### Competitor Speed Gaps (Tsukuyomi Slower Than Peers)
 
-Summary of non-JSPI items in `20270101T012509Z-56d107e1` that are **>= 1.50x slower** than the fastest comparable peer (**P0** `>= 5.00x`, **P1** `>= 2.00x`, **Watch** `1.50x–1.99x`). Full tables live in [results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers](results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers) and run-to-run self-trends (`prev -> curr`) in [results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers](results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers).
+Summary of non-JSPI items in `20270102T112037Z-eba487fc` that are **>= 1.50x slower** than the fastest comparable peer (**P0** `>= 5.00x`, **P1** `>= 2.00x`, **Watch** `1.50x–1.99x`). Full tables live in [results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers](results/reports/latest.md#competitor-speed-gaps-tsukuyomi-slower-than-peers) and run-to-run self-trends (`prev -> curr`) in [results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers](results/LATEST_COMPARISON.md#competitor-speed-gaps-current-run-vs-faster-peers).
 
 | Category | Count | Headline Gaps (vs fastest comparable peer) |
 | --- | ---: | --- |
-| **Native release (`tky-native`)** | 20 | `heavy_ui_plot_editor_term` **18.87x** (P0, `rust-native`) · `jsonrpc_rpc_dispatch` **15.56x** (P0, `rust-native`) · `rpc_pubsub` **13.85x** (P0, `go-native`) · `collections_core` **10.74x** (P0, `blood-native`) · `text_unicode_glob_regex` **7.57x** (P0, `rust-native`) · `media_svg_canvas` **6.52x** (P0, `rust-native`) · `concurrent_sync_pool` **5.75x** (P0, `go-native`) · `math_stats_spatial` **5.62x** (P0, `moonbit-native`) · `http_router_event_loop` **5.23x** (P0, `go-native`) · `ui_markup_base_core` **5.09x** (P0, `rust-native`) |
-| **Wasm-CM (`tky-wasm-cm`)** | 9 | `collections_core` **9.38x** (P0, `blood-wasm`) · `math_stats_spatial` **5.11x** (P0, `rust-wasm32-wasip2`) · `graph_algo` **4.89x** (P1, `rust-wasm32-wasip2`) · `binary_codecs` **4.87x** (P1, `rust-wasm32-wasip2`) · `text_unicode_glob_regex` **3.69x** (P1, `rust-wasm32-wasip2`) · `std_sort` **2.59x** (P1, `rust-wasm32-wasip2`) · `value_parsers` **2.24x** (P1, `rust-wasm32-wasip2`) · `serde_schema_formats{,_canonical}` **2.14x–2.15x** (P1, `rust-wasm32-wasip2`) |
-| **`--dev` runtime (`tky-native`)** | 1 | `collections_core__dev` **7.09x** (P0, `go-native`) |
-| **Compile, CLI & 8T scaling** | 8 + 0 | `dag_65pkg` `test (cold)` **12.24x** vs `js-node` (faster than `rust`/`moonbit`; **1.09x** vs `blood-native`), `check (cold)` **2.67x** vs `rust-native` · `dag_12pkg` `test (cold)` **3.46x** vs `js-node`, `fmt (cold)` **2.81x**, `fmt (warm)` **2.52x**, `check (cold)` **1.66x**, `check (warm)` **1.56x** · `minimal_hello` `cold_dev_ms` **1.90x** · `work_stealing_scale` 8T **4.53x** (0 scaling gaps; `rust-native` **4.51x**, `blood-native` **4.53x**, `go-native` **4.60x**) |
+| **Native release (`tky-native`)** | 16 | `rpc_pubsub` **13.70x** (P0, `go-native`) · `media_svg_canvas` **6.40x** (P0, `rust-native`) · `concurrent_sync_pool` **5.57x** (P0, `go-native`) · `stream_pipeline` **4.86x** (P1, `rust-native`) · `collections_core` **4.64x** (P1, `blood-native`) · `ui_markup_base_core` **4.02x** (P1, `rust-native`) · `jsonrpc_rpc_dispatch` **3.76x** (P1, `rust-native`) · `binary_codecs` **3.48x** (P1, `rust-native`) · `graph_algo` **3.26x** (P1, `go-native`) · `cred_i18n_obs` **2.58x** (P1, `rust-native`) |
+| **Wasm-CM (`tky-wasm-cm`)** | 7 | `graph_algo` **4.36x** (P1, `rust-wasm32-wasip2`) · `binary_codecs` **4.24x** (P1, `rust-wasm32-wasip2`) · `collections_core` **3.99x** (P1, `blood-wasm`) · `std_sort` **2.13x** (P1, `rust-wasm32-wasip2`) · `math_stats_spatial` **1.82x** (Watch, `rust-wasm32-wasip2`) · `text_unicode_glob_regex` **1.81x** (Watch, `rust-wasm32-wasip2`) · `value_parsers` **1.78x** (Watch, `rust-wasm32-wasip2`) |
+| **`--dev` runtime (`tky-native`)** | 1 | `collections_core__dev` **5.29x** (P0, `go-native`) |
+| **Compile, CLI & 8T scaling** | 9 + 0 | `dag_65pkg` `test (cold)` **12.45x** vs `js-node` (faster than `rust`/`moonbit`; **1.02x** vs `blood-native`), `check (cold)` **2.58x** vs `rust-native`, `check (warm)` **1.50x** vs `blood-native` · `dag_12pkg` `test (cold)` **3.47x** vs `js-node`, `fmt (cold)` **2.96x**, `fmt (warm)` **2.85x**, `check (cold)` **1.64x**, `check (warm)` **1.59x** · `minimal_hello` `cold_dev_ms` **1.86x** · `work_stealing_scale` 8T **4.52x** (0 scaling gaps; `rust-native` **4.47x**, `blood-native` **4.47x**, `go-native` **4.57x**) |
 
-_Structural noise separated: 18 `tky-wasm-jspi` rows (`28.29–373.32 ms`, `1.66x–19.12x`; Node.js `26.09–46.76 ms` startup floor) and 150 Wasm `size_*` findings (P0=77, P1=66; host-GC Wasm-GC vs linear memory)._
+_Structural noise separated: 18 `tky-wasm-jspi` rows (`27.10–221.31 ms`, `1.63x–9.81x`; Node.js `26.09–46.76 ms` startup floor) and 148 Wasm `size_*` findings (P0=71, P1=71; host-GC Wasm-GC vs linear memory)._
 
 ---
 
@@ -49,14 +49,14 @@ _Structural noise separated: 18 `tky-wasm-jspi` rows (`28.29–373.32 ms`, `1.66
 
 | Suite | Workload | `tky-native` | `rust-native` | `go-native` | `moonbit-native` | `blood-native` | `js-node` | `tky / rust` |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `suite-core` | `w1_pure_cpu` | 95.27 ms | 81.93 ms | 133.85 ms | 81.89 ms | 125.54 ms | 265.26 ms | **1.16x** |
-| `suite-core` | `w2_adt_memory` | 12.02 ms | 11.58 ms | 9.41 ms | 15.74 ms | 11.39 ms | 61.98 ms | **1.04x** |
-| `suite-core` | `w3_buffer_scan` | 7.66 ms | 7.78 ms | 8.24 ms | 7.43 ms | 7.24 ms | 54.88 ms | **0.98x** |
-| `suite-core` | `w4_effect_handlers` | 1.29 ms | 1.38 ms | 1.54 ms | 1.27 ms | 1.30 ms | 28.47 ms | **0.93x** |
-| `suite-core` | `w5_simd_math` | 3.83 ms | 4.00 ms | 4.06 ms | 3.68 ms | 3.03 ms | 39.91 ms | **0.96x** |
-| `suite-mono` | `mono_aos_struct_scan` | 9.82 ms | 8.35 ms | 9.28 ms | 23.42 ms | 7.04 ms | 142.65 ms | **1.18x** |
-| `suite-mono` | `mono_narrow_array_i8_f32` | 12.81 ms | 14.12 ms | 14.86 ms | 13.71 ms | 10.31 ms | 78.21 ms | **0.91x** |
-| `suite-mono` | `mono_generic_hof_pipeline` | 5.13 ms | 5.43 ms | 5.62 ms | 9.36 ms | 4.57 ms | 68.66 ms | **0.94x** |
+| `suite-core` | `w1_pure_cpu` | 96.38 ms | 82.39 ms | 134.93 ms | 83.10 ms | 124.59 ms | 266.93 ms | **1.17x** |
+| `suite-core` | `w2_adt_memory` | 12.29 ms | 11.92 ms | 9.22 ms | 15.03 ms | 12.04 ms | 62.35 ms | **1.03x** |
+| `suite-core` | `w3_buffer_scan` | 7.96 ms | 7.55 ms | 8.23 ms | 7.31 ms | 7.08 ms | 55.77 ms | **1.05x** |
+| `suite-core` | `w4_effect_handlers` | 1.40 ms | 1.37 ms | 1.64 ms | 1.34 ms | 1.37 ms | 28.87 ms | **1.02x** |
+| `suite-core` | `w5_simd_math` | 4.15 ms | 4.09 ms | 4.13 ms | 3.78 ms | 3.25 ms | 39.49 ms | **1.01x** |
+| `suite-mono` | `mono_aos_struct_scan` | 9.49 ms | 8.56 ms | 9.15 ms | 23.19 ms | 6.93 ms | 144.51 ms | **1.11x** |
+| `suite-mono` | `mono_narrow_array_i8_f32` | 12.72 ms | 14.10 ms | 15.06 ms | 13.81 ms | 10.40 ms | 79.05 ms | **0.90x** |
+| `suite-mono` | `mono_generic_hof_pipeline` | 5.40 ms | 5.25 ms | 5.73 ms | 9.33 ms | 4.78 ms | 69.74 ms | **1.03x** |
 
 ### 2. Native Runtime: Standard Library
 
@@ -64,20 +64,20 @@ _Structural noise separated: 18 `tky-wasm-jspi` rows (`28.29–373.32 ms`, `1.66
 
 | Workload | `tky-native` | `rust-native` | `go-native` | `moonbit-native` | `blood-native` | `js-node` | `tky / rust` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `std_sort` | 23.69 ms | 9.86 ms | 15.80 ms | 16.49 ms | 11.60 ms | 62.80 ms | **2.40x** |
-| `collections_core` | 84.96 ms | 11.94 ms | 12.05 ms | 20.45 ms | 7.91 ms | 54.38 ms | **7.12x** |
-| `graph_algo` | 18.69 ms | 6.33 ms | 5.37 ms | 5.81 ms | - | 43.30 ms | **2.95x** |
-| `math_stats_spatial` | 23.54 ms | 6.26 ms | 4.70 ms | 4.19 ms | - | 37.75 ms | **3.76x** |
-| `cred_i18n_obs` | 45.75 ms | 13.15 ms | 14.06 ms | - | - | 77.63 ms | **3.48x** |
-| `text_unicode_glob_regex` | 122.10 ms | 16.13 ms | 35.06 ms | - | - | 93.98 ms | **7.57x** |
-| `parser_highlight` | 112.06 ms | 30.88 ms | - | - | - | - | **3.63x** |
-| `serde_schema_formats` | 184.81 ms | 88.60 ms | 83.29 ms | - | - | - | **2.09x** |
-| `serde_schema_formats_canonical` | 186.35 ms | 88.54 ms | 85.76 ms | - | - | - | **2.10x** |
-| `binary_codecs` | 64.87 ms | 15.61 ms | 23.53 ms | - | - | - | **4.16x** |
-| `value_parsers` | 27.59 ms | 15.55 ms | 15.36 ms | - | - | - | **1.77x** |
-| `crypto_compress` | 27.16 ms | 19.19 ms | 34.29 ms | - | - | - | **1.42x** |
-| `sql_sqlite` | 42.42 ms | 23.46 ms | 38.83 ms | - | - | 68.54 ms | **1.81x** |
-| `wasm_boundary_arena` | 4.05 ms | 4.38 ms | 4.48 ms | 4.06 ms | 4.24 ms | 30.69 ms | **0.92x** |
+| `std_sort` | 17.03 ms | 9.87 ms | 15.85 ms | 16.39 ms | 11.50 ms | 63.45 ms | **1.73x** |
+| `collections_core` | 34.29 ms | 11.81 ms | 12.04 ms | 20.26 ms | 7.39 ms | 55.28 ms | **2.90x** |
+| `graph_algo` | 17.05 ms | 5.97 ms | 5.23 ms | 5.70 ms | - | 41.60 ms | **2.86x** |
+| `math_stats_spatial` | 6.43 ms | 5.90 ms | 4.56 ms | 3.75 ms | - | 37.14 ms | **1.09x** |
+| `cred_i18n_obs` | 31.10 ms | 12.04 ms | 12.94 ms | - | - | 76.67 ms | **2.58x** |
+| `text_unicode_glob_regex` | 27.39 ms | 15.79 ms | 34.38 ms | - | - | 94.43 ms | **1.73x** |
+| `parser_highlight` | 67.17 ms | 30.64 ms | - | - | - | - | **2.19x** |
+| `serde_schema_formats` | 96.30 ms | 89.56 ms | 84.22 ms | - | - | - | **1.08x** |
+| `serde_schema_formats_canonical` | 96.12 ms | 90.04 ms | 85.57 ms | - | - | - | **1.07x** |
+| `binary_codecs` | 52.44 ms | 15.06 ms | 22.89 ms | - | - | - | **3.48x** |
+| `value_parsers` | 21.78 ms | 15.78 ms | 15.31 ms | - | - | - | **1.38x** |
+| `crypto_compress` | 27.46 ms | 19.79 ms | 35.77 ms | - | - | - | **1.39x** |
+| `sql_sqlite` | 28.51 ms | 22.85 ms | 39.02 ms | - | - | 68.95 ms | **1.25x** |
+| `wasm_boundary_arena` | 4.15 ms | 4.23 ms | 4.47 ms | 4.07 ms | 4.66 ms | 31.28 ms | **0.98x** |
 
 ### 3. WebAssembly Runtime & Binary Size
 
@@ -89,22 +89,22 @@ Key WebAssembly highlights (`tky-wasm-cm` vs peers; full breakdown in [results/r
 
 | Workload | `tky-wasm-cm` | `tky-wasm-jspi` | `rust-wasm32-wasip2` | `moonbit-wasm-gc` | `blood-wasm` | `js-node` | `cm / Node` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `w1_pure_cpu` | 126.26 ms | 154.40 ms | 92.84 ms | 132.18 ms | 148.28 ms | 265.26 ms | **0.48x** |
-| `w2_adt_memory` | 16.98 ms | 42.68 ms | 14.31 ms | 14.71 ms | 15.61 ms | 61.98 ms | **0.27x** |
-| `w3_buffer_scan` | 10.29 ms | 35.94 ms | 10.88 ms | 10.92 ms | 13.75 ms | 54.88 ms | **0.19x** |
-| `w4_effect_handlers` | 3.42 ms | 28.29 ms | 3.82 ms | 2.78 ms | 2.68 ms | 28.47 ms | **0.12x** |
-| `mono_aos_struct_scan` | 10.95 ms | 44.82 ms | 12.42 ms | 43.87 ms | 13.20 ms | 142.65 ms | **0.08x** |
-| `std_sort` | 31.42 ms | 87.96 ms | 12.11 ms | 32.88 ms | 16.62 ms | 62.80 ms | **0.50x** |
-| `collections_core` | 109.41 ms | 223.15 ms | 13.86 ms | 26.09 ms | 11.67 ms | 54.38 ms | **2.01x** |
-| `graph_algo` | 33.62 ms | 73.53 ms | 6.88 ms | 9.84 ms | - | 43.30 ms | **0.78x** |
-| `math_stats_spatial` | 34.59 ms | 70.98 ms | 6.77 ms | 8.08 ms | - | 37.75 ms | **0.92x** |
-| `text_unicode_glob_regex` | 100.46 ms | 257.88 ms | 27.26 ms | - | - | 93.98 ms | **1.07x** |
-| `serde_schema_formats` | 284.58 ms | 370.09 ms | 133.29 ms | - | - | - | - |
-| `serde_schema_formats_canonical` | 285.15 ms | 373.32 ms | 132.82 ms | - | - | - | - |
-| `binary_codecs` | 77.25 ms | 179.04 ms | 15.87 ms | - | - | - | - |
-| `value_parsers` | 43.69 ms | 105.32 ms | 19.53 ms | - | - | - | - |
+| `w1_pure_cpu` | 126.27 ms | 158.56 ms | 93.35 ms | 132.65 ms | 149.00 ms | 266.93 ms | **0.47x** |
+| `w2_adt_memory` | 16.93 ms | 41.71 ms | 14.28 ms | 13.70 ms | 14.24 ms | 62.35 ms | **0.27x** |
+| `w3_buffer_scan` | 10.55 ms | 37.88 ms | 11.23 ms | 10.95 ms | 13.93 ms | 55.77 ms | **0.19x** |
+| `w4_effect_handlers` | 3.60 ms | 27.10 ms | 3.96 ms | 2.88 ms | 2.97 ms | 28.87 ms | **0.12x** |
+| `mono_aos_struct_scan` | 10.61 ms | 44.66 ms | 12.33 ms | 44.15 ms | 13.02 ms | 144.51 ms | **0.07x** |
+| `std_sort` | 26.46 ms | 56.51 ms | 12.41 ms | 32.91 ms | 17.88 ms | 63.45 ms | **0.42x** |
+| `collections_core` | 47.10 ms | 96.80 ms | 13.94 ms | 25.99 ms | 11.80 ms | 55.28 ms | **0.85x** |
+| `graph_algo` | 29.23 ms | 65.19 ms | 6.71 ms | 9.54 ms | - | 41.60 ms | **0.70x** |
+| `math_stats_spatial` | 11.98 ms | 41.54 ms | 6.58 ms | 7.88 ms | - | 37.14 ms | **0.32x** |
+| `text_unicode_glob_regex` | 49.40 ms | 92.78 ms | 27.25 ms | - | - | 94.43 ms | **0.52x** |
+| `serde_schema_formats` | 149.11 ms | 218.48 ms | 134.29 ms | - | - | - | - |
+| `serde_schema_formats_canonical` | 147.40 ms | 221.31 ms | 131.95 ms | - | - | - | - |
+| `binary_codecs` | 66.27 ms | 153.31 ms | 15.62 ms | - | - | - | - |
+| `value_parsers` | 34.35 ms | 98.33 ms | 19.35 ms | - | - | - | - |
 
-Notable Wasm binary sizes (raw / Brotli-11): `minimal_hello` `tky-wasm-jspi` **15.6 KiB / 6.2 KiB**, `tky-wasm-cm` **28.5 KiB / 9.7 KiB**, `rust-wasm32-wasip2` **75.4 KiB / 22.6 KiB**, `moonbit-wasm-gc` **369 B / 292 B**, `blood-wasm` **2.9 KiB / 1.4 KiB**; `suite-core` shared binary `tky-wasm-cm` **86.4 KiB / 25.1 KiB**, `tky-wasm-jspi` **60.0 KiB / 19.4 KiB**.
+Notable Wasm binary sizes (raw / Brotli-11): `minimal_hello` `tky-wasm-jspi` **17.7 KiB / 6.1 KiB**, `tky-wasm-cm` **21.6 KiB / 8.2 KiB**, `rust-wasm32-wasip2` **56.7 KiB / 18.4 KiB**, `moonbit-wasm-gc` **369 B / 292 B**, `blood-wasm` **2.9 KiB / 1.4 KiB**; `suite-core` shared binary `tky-wasm-cm` **79.7 KiB / 23.5 KiB**, `tky-wasm-jspi` **63.5 KiB / 19.5 KiB**.
 
 ### 4. Compile Times & Native Binary Size
 
@@ -114,21 +114,21 @@ Notable Wasm binary sizes (raw / Brotli-11): `minimal_hello` `tky-wasm-jspi` **1
 
 | Workload | Target | Cold Release | Warm Leaf | Warm Root | Check | Stripped Size |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `minimal_hello` | `tky-native` | 257.28 ms | - | - | - | **34.0 KiB** |
-| `minimal_hello` | `rust-native` | 1,359.03 ms | - | - | - | 328.5 KiB |
-| `minimal_hello` | `go-native` | 1,393.63 ms | - | - | - | 1.44 MiB |
-| `minimal_hello` | `moonbit-native` | 986.27 ms | - | - | - | 170.5 KiB |
-| `minimal_hello` | `blood-native` | 609.66 ms | - | - | - | 97.3 KiB |
-| `dag_12pkg` | `tky-native` | 312.00 ms | 116.47 ms | 49.79 ms | 66.18 ms | **73.5 KiB** |
-| `dag_12pkg` | `rust-native` | 1,460.68 ms | 1,372.84 ms | - | - | 364.3 KiB |
-| `dag_12pkg` | `go-native` | 1,400.58 ms | - | - | - | 1.50 MiB |
-| `dag_12pkg` | `moonbit-native` | 1,391.51 ms | - | - | - | 206.6 KiB |
-| `dag_12pkg` | `blood-native` | 722.67 ms | - | - | - | 159.3 KiB |
-| `dag_65pkg` | `tky-native` | 1,145.05 ms | 274.01 ms | 240.15 ms | 461.02 ms | **925.7 KiB** |
-| `dag_65pkg` | `rust-native` | 1,750.70 ms | 1,496.83 ms | - | - | 1.21 MiB |
-| `dag_65pkg` | `go-native` | 1,502.21 ms | - | - | - | 1.79 MiB |
-| `dag_65pkg` | `moonbit-native` | 7,112.68 ms | - | - | - | 1.52 MiB |
-| `dag_65pkg` | `blood-native` | 1,291.71 ms | - | - | - | 311.4 KiB |
+| `minimal_hello` | `tky-native` | 253.77 ms | - | - | - | **34.0 KiB** |
+| `minimal_hello` | `rust-native` | 1,375.30 ms | - | - | - | 328.5 KiB |
+| `minimal_hello` | `go-native` | 1,389.14 ms | - | - | - | 1.44 MiB |
+| `minimal_hello` | `moonbit-native` | 959.50 ms | - | - | - | 170.5 KiB |
+| `minimal_hello` | `blood-native` | 595.19 ms | - | - | - | 96.0 KiB |
+| `dag_12pkg` | `tky-native` | 314.62 ms | 119.12 ms | 50.87 ms | 65.64 ms | **73.5 KiB** |
+| `dag_12pkg` | `rust-native` | 1,472.63 ms | 1,382.76 ms | - | - | 364.3 KiB |
+| `dag_12pkg` | `go-native` | 1,413.49 ms | - | - | - | 1.50 MiB |
+| `dag_12pkg` | `moonbit-native` | 1,378.89 ms | - | - | - | 206.6 KiB |
+| `dag_12pkg` | `blood-native` | 730.95 ms | - | - | - | 157.7 KiB |
+| `dag_65pkg` | `tky-native` | 1,184.66 ms | 274.54 ms | 249.50 ms | 461.40 ms | **925.7 KiB** |
+| `dag_65pkg` | `rust-native` | 1,789.62 ms | 1,510.93 ms | - | - | 1.21 MiB |
+| `dag_65pkg` | `go-native` | 1,558.88 ms | - | - | - | 1.79 MiB |
+| `dag_65pkg` | `moonbit-native` | 7,112.00 ms | - | - | - | 1.52 MiB |
+| `dag_65pkg` | `blood-native` | 1,331.54 ms | - | - | - | 310.1 KiB |
 
 ### 5. Parallel Scaling & UI
 
@@ -136,16 +136,16 @@ Notable Wasm binary sizes (raw / Brotli-11): `minimal_hello` `tky-wasm-jspi` **1
 
 | Category | Workload | `tky-native` | Peer Comparison |
 | --- | --- | ---: | --- |
-| Scaling (`1T -> 8T`) | `work_stealing_scale` | 15.28 -> 3.37 ms (**4.53x**) | Rust **4.51x** (14.96 -> 3.32 ms) · Go **4.60x** (16.98 -> 3.69 ms) · Blood **4.53x** (14.89 -> 3.29 ms) |
-| Parallel runtime | `fiber_spawn_join` | **3.35 ms** | Rust 3.84 ms (**0.87x**) · Go 3.10 ms · Blood 3.14 ms |
-| Parallel runtime | `rpc_pubsub` | 28.66 ms | Rust 3.02 ms · Go 2.07 ms · Node.js 42.25 ms |
-| Parallel runtime | `concurrent_sync_pool` | 22.21 ms | Rust 4.18 ms · Go 3.86 ms |
-| Parallel runtime | `stream_pipeline` | 26.97 ms | Rust 5.71 ms · Go 8.36 ms · Node.js 211.86 ms |
-| Parallel runtime | `jsonrpc_rpc_dispatch` | 62.54 ms | Rust 4.02 ms · Go 7.33 ms · Node.js 33.39 ms |
-| Parallel runtime | `http_router_event_loop` | 96.33 ms | Rust 18.81 ms · Go 18.42 ms |
-| UI (runtime / size) | `pokedex_ui` | **33.79 ms / 1.56 MiB** | NSH (Rust UI) 172.48 ms / 17.37 MiB stripped (**0.20x runtime, 11.2x smaller**) |
-| UI filter (non-UI) | `pokedex_filter` | 4.84 ms / 117.4 KiB | Rust 3.90 ms / 436.5 KiB stripped (**1.24x runtime, 3.7x smaller**) |
-| UI heavy / media / markup | `heavy_ui_plot_editor_term` / `media_svg_canvas` / `ui_markup_base_core` | 352.90 / 145.43 / 138.72 ms | Rust 18.70 / 22.29 / 27.28 ms |
+| Scaling (`1T -> 8T`) | `work_stealing_scale` | 15.52 -> 3.43 ms (**4.52x**) | Rust **4.47x** (15.03 -> 3.36 ms) · Go **4.57x** (17.10 -> 3.74 ms) · Blood **4.47x** (14.93 -> 3.34 ms) |
+| Parallel runtime | `fiber_spawn_join` | **3.37 ms** | Rust 3.93 ms (**0.86x**) · Go 3.22 ms · Blood 3.11 ms |
+| Parallel runtime | `rpc_pubsub` | 29.31 ms | Rust 3.07 ms · Go 2.14 ms · Node.js 43.08 ms |
+| Parallel runtime | `concurrent_sync_pool` | 22.24 ms | Rust 4.17 ms · Go 3.99 ms |
+| Parallel runtime | `stream_pipeline` | 27.25 ms | Rust 5.61 ms · Go 8.16 ms · Node.js 212.26 ms |
+| Parallel runtime | `jsonrpc_rpc_dispatch` | 12.62 ms | Rust 3.36 ms · Go 7.49 ms · Node.js 33.29 ms |
+| Parallel runtime | `http_router_event_loop` | 40.33 ms | Rust 18.72 ms · Go 18.31 ms |
+| UI (runtime / size) | `pokedex_ui` | **36.27 ms / 1.56 MiB** | NSH (Rust UI) 175.74 ms / 17.38 MiB stripped (**0.21x runtime, 11.2x smaller**) |
+| UI filter (non-UI) | `pokedex_filter` | 4.85 ms / 117.4 KiB | Rust 3.96 ms / 436.5 KiB stripped (**1.22x runtime, 3.7x smaller**) |
+| UI heavy / media / markup | `heavy_ui_plot_editor_term` / `media_svg_canvas` / `ui_markup_base_core` | 38.97 / 141.68 / 112.15 ms | Rust 18.00 / 22.13 / 27.88 ms |
 
 ---
 

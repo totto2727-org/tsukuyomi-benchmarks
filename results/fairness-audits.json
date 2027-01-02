@@ -367,6 +367,22 @@
     "build_opt_strip_flags": "verified_parity_strip_checked (go build -trimpath vs tky --release --backend llvm + thinlto)",
     "impl_alloc_copy": "verified_clean (std/jsonrpc + std/schema vs Go encoding/json dispatch)"
   },
+  "jsonrpc_rpc_dispatch:tky-native:go-native:size_stripped": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON-RPC 2.0 router/dispatch/batch/error parity, bit-exact checksum)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "Go static runtime plus encoding/json embeds 2.59 MB stripped vs L2 tky native binary 1.20 MB stripped (ratio=0.463x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (go build -ldflags=-s -w vs stripped tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/jsonrpc + std/schema vs Go encoding/json dispatch)"
+  },
+  "jsonrpc_rpc_dispatch:tky-native:js-node:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (JSON-RPC 2.0 framing, router/dispatch, batch/error parity, bit-exact checksum 883983772366)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "L2 RC/MCatch/JSON fast paths reduce tky-native to ~11.7 ms vs Node v26.15.1 V8 cold CLI startup (~22-26 ms) plus JS JSON-RPC framing/dispatch at 33.4 ms (ratio=0.350x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (Node v26.15.1 vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/jsonrpc + std/schema vs Node Buffer framing + JSON.parse/stringify dispatch)"
+  },
   "math_stats_spatial:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "idiomatic_stdlib_parity (Vec2/3/4 spatial ops and quantile/median/MAD/Hodges-Lehmann/normalCDF stats, bit-exact checksum)",
     "api_buffering": "verified_clean (single stdout checksum line)",
@@ -1279,6 +1295,14 @@
     "build_opt_strip_flags": "verified_parity (Node v26.15.1 vs tky --release)",
     "impl_alloc_copy": "verified_clean (identical 5 distributions and bit-exact checksums)"
   },
+  "std_sort:tky-native:moonbit-native:size_raw": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum 261672473511)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "MoonBit native C runtime/GC embeds 341 KB raw vs L2 slim tky native binary 141 KB raw (ratio=0.414x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity_strip_checked (moon build --target native --release vs tky --release --backend llvm + thinlto)",
+    "impl_alloc_copy": "verified_clean (std/array sort APIs vs MoonBit Array::sort/sort_by)"
+  },
   "std_sort:tky-native:rust-native:size_raw": {
     "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum)",
     "api_buffering": "verified_clean (single stdout checksum line)",
@@ -1294,6 +1318,14 @@
     "audit_status": "verified_fair",
     "build_opt_strip_flags": "verified_parity_strip_checked (stripped rustc opt-level=3 lto=thin vs stripped tky release binary)",
     "impl_alloc_copy": "verified_clean (std/array sort APIs vs Rust slice::sort/sort_unstable)"
+  },
+  "std_sort:tky-wasm-cm:moonbit-wasm-gc:speed": {
+    "algorithm_equivalence": "idiomatic_stdlib_parity (sort/sortBy/stableSortBy across 5 distributions plus binary search, bit-exact checksum 261672473511)",
+    "api_buffering": "verified_clean (single stdout checksum line)",
+    "audit_note": "L2 RC/array specialization speeds up tky-wasm-cm linear-memory sort on Wasmtime 52.0.1 to ~24.6 ms vs moonbit-wasm-gc at 32.9 ms (ratio=0.749x).",
+    "audit_status": "verified_fair",
+    "build_opt_strip_flags": "verified_parity (tky --release --target wasm-cm + LLVM opt vs moon build --target wasm-gc --release, both executed on Wasmtime 52.0.1)",
+    "impl_alloc_copy": "verified_clean (std/array sort APIs vs MoonBit Array::sort/sort_by)"
   },
   "stream_pipeline:tky-native:go-native:size_raw": {
     "algorithm_equivalence": "idiomatic_stdlib_parity (lazy map/filter/flatMap/concat/merge stream pipeline, bit-exact checksum)",

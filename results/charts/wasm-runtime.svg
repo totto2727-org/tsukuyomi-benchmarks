@@ -19,7 +19,7 @@
 <rect x="1" y="1" width="918" height="2970" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
 <text x="28" y="34" class="title">WebAssembly &amp; Node.js Runtime Comparison</text>
 <text x="28" y="54" class="subtitle">Release median wall time (ms) · Ratio shown on Tsukuyomi Wasm (CM) vs Node.js when measured</text>
-<text x="28" y="72" class="meta">Run 20270101T012509Z-56d107e1 · tky 0.3.0 (56d107e1) · 2027-01-01 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
+<text x="28" y="72" class="meta">Run 20270102T112037Z-eba487fc · tky 0.3.0 (eba487fc) · 2027-01-02 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
 <line x1="28" y1="82" x2="892" y2="82" stroke="#e2e8f0" stroke-width="1"/>
 <rect x="28" y="92" width="12" height="12" rx="3" fill="#4f46e5"/>
 <text x="45" y="102" class="legend">Tsukuyomi Wasm (CM)</text>
@@ -65,345 +65,345 @@
 <text x="28" y="171" class="group">suite-core · w1_pure_cpu</text>
 <text x="182" y="193" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
 <rect x="192" y="182" width="411.1" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="611.1" y="193" class="val-hi num">126.26 ms (0.48x Node)</text>
+<text x="611.1" y="193" class="val-hi num">126.27 ms (0.47x Node)</text>
 <text x="182" y="213" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="202" width="428.2" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="628.2" y="213" class="val num">154.40 ms</text>
+<rect x="192" y="202" width="430.4" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="630.4" y="213" class="val num">158.56 ms</text>
 <text x="182" y="233" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="222" width="415.0" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="615.0" y="233" class="val num">132.18 ms</text>
+<rect x="192" y="222" width="415.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="615.3" y="233" class="val num">132.65 ms</text>
 <text x="182" y="253" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="242" width="424.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="624.7" y="253" class="val num">148.28 ms</text>
+<rect x="192" y="242" width="425.1" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="625.1" y="253" class="val num">149.00 ms</text>
 <text x="182" y="273" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="262" width="384.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="584.9" y="273" class="val num">92.84 ms</text>
+<rect x="192" y="262" width="385.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="585.4" y="273" class="val num">93.35 ms</text>
 <text x="182" y="293" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="282" width="474.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="674.1" y="293" class="val num">265.26 ms</text>
+<rect x="192" y="282" width="474.7" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="674.7" y="293" class="val num">266.93 ms</text>
 <line x1="28" y1="305" x2="892" y2="305" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="325" class="group">suite-core · w2_adt_memory</text>
 <text x="182" y="347" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="336" width="240.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="440.6" y="347" class="val-hi num">16.98 ms (0.27x Node)</text>
+<rect x="192" y="336" width="240.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="440.4" y="347" class="val-hi num">16.93 ms (0.27x Node)</text>
 <text x="182" y="367" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="356" width="318.9" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="518.9" y="367" class="val num">42.68 ms</text>
+<rect x="192" y="356" width="317.0" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="517.0" y="367" class="val num">41.71 ms</text>
 <text x="182" y="387" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="376" width="228.4" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="428.4" y="387" class="val num">14.71 ms</text>
+<rect x="192" y="376" width="222.4" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="422.4" y="387" class="val num">13.70 ms</text>
 <text x="182" y="407" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="396" width="233.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="433.5" y="407" class="val num">15.61 ms</text>
+<rect x="192" y="396" width="225.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="425.7" y="407" class="val num">14.24 ms</text>
 <text x="182" y="427" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="416" width="226.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="426.1" y="427" class="val num">14.31 ms</text>
+<rect x="192" y="416" width="225.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="425.9" y="427" class="val num">14.28 ms</text>
 <text x="182" y="447" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="436" width="350.6" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="550.6" y="447" class="val num">61.98 ms</text>
+<rect x="192" y="436" width="351.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="551.1" y="447" class="val num">62.35 ms</text>
 <line x1="28" y1="459" x2="892" y2="459" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="479" class="group">suite-core · w3_buffer_scan</text>
 <text x="182" y="501" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="490" width="198.1" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="398.1" y="501" class="val-hi num">10.29 ms (0.19x Node)</text>
+<rect x="192" y="490" width="200.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="400.2" y="501" class="val-hi num">10.55 ms (0.19x Node)</text>
 <text x="182" y="521" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="510" width="304.3" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="504.3" y="521" class="val num">35.94 ms</text>
+<rect x="192" y="510" width="308.8" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="508.8" y="521" class="val num">37.88 ms</text>
 <text x="182" y="541" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="530" width="203.1" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="403.1" y="541" class="val num">10.92 ms</text>
+<rect x="192" y="530" width="203.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="403.3" y="541" class="val num">10.95 ms</text>
 <text x="182" y="561" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="550" width="222.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="422.7" y="561" class="val num">13.75 ms</text>
+<rect x="192" y="550" width="223.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="423.8" y="561" class="val num">13.93 ms</text>
 <text x="182" y="581" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="570" width="202.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="402.8" y="581" class="val num">10.88 ms</text>
+<rect x="192" y="570" width="205.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="405.5" y="581" class="val num">11.23 ms</text>
 <text x="182" y="601" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="590" width="340.3" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="540.3" y="601" class="val num">54.88 ms</text>
+<rect x="192" y="590" width="341.6" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="541.6" y="601" class="val num">55.77 ms</text>
 <line x1="28" y1="613" x2="892" y2="613" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="633" class="group">suite-core · w4_effect_handlers</text>
 <text x="182" y="655" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="644" width="104.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="304.5" y="655" class="val-hi num">3.42 ms (0.12x Node)</text>
+<rect x="192" y="644" width="108.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="308.8" y="655" class="val-hi num">3.60 ms (0.12x Node)</text>
 <text x="182" y="675" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="664" width="284.0" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="484.0" y="675" class="val num">28.29 ms</text>
+<rect x="192" y="664" width="280.3" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="480.3" y="675" class="val num">27.10 ms</text>
 <text x="182" y="695" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="684" width="86.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="286.9" y="695" class="val num">2.78 ms</text>
+<rect x="192" y="684" width="89.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="289.9" y="695" class="val num">2.88 ms</text>
 <text x="182" y="715" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="704" width="83.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="283.8" y="715" class="val num">2.68 ms</text>
+<rect x="192" y="704" width="92.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="292.5" y="715" class="val num">2.97 ms</text>
 <text x="182" y="735" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="724" width="113.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="313.9" y="735" class="val num">3.82 ms</text>
+<rect x="192" y="724" width="116.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="316.9" y="735" class="val num">3.96 ms</text>
 <text x="182" y="755" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="744" width="284.5" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="484.5" y="755" class="val num">28.47 ms</text>
+<rect x="192" y="744" width="285.7" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="485.7" y="755" class="val num">28.87 ms</text>
 <line x1="28" y1="767" x2="892" y2="767" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="787" class="group">suite-core · w5_simd_math</text>
 <text x="182" y="809" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="798" width="162.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="362.5" y="809" class="val-hi num">6.77 ms (0.17x Node)</text>
+<rect x="192" y="798" width="161.1" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="361.1" y="809" class="val-hi num">6.66 ms (0.17x Node)</text>
 <text x="182" y="829" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="818" width="297.6" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="497.6" y="829" class="val num">33.21 ms</text>
+<rect x="192" y="818" width="292.6" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="492.6" y="829" class="val num">31.31 ms</text>
 <text x="182" y="849" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="838" width="147.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="347.9" y="849" class="val num">5.70 ms</text>
+<rect x="192" y="838" width="148.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="348.9" y="849" class="val num">5.77 ms</text>
 <text x="182" y="869" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="858" width="145.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="345.5" y="869" class="val num">5.54 ms</text>
+<rect x="192" y="858" width="153.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="353.8" y="869" class="val num">6.11 ms</text>
 <text x="182" y="889" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="878" width="160.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="360.8" y="889" class="val num">6.64 ms</text>
+<rect x="192" y="878" width="162.0" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="362.0" y="889" class="val num">6.73 ms</text>
 <text x="182" y="909" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="898" width="313.2" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="513.2" y="909" class="val num">39.91 ms</text>
+<rect x="192" y="898" width="312.3" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="512.3" y="909" class="val num">39.49 ms</text>
 <line x1="28" y1="921" x2="892" y2="921" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="941" class="group">suite-mono · mono_aos_struct_scan</text>
 <text x="182" y="963" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="952" width="203.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="403.3" y="963" class="val-hi num">10.95 ms (0.08x Node)</text>
+<rect x="192" y="952" width="200.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="400.7" y="963" class="val-hi num">10.61 ms (0.07x Node)</text>
 <text x="182" y="983" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="972" width="323.1" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="523.1" y="983" class="val num">44.82 ms</text>
+<rect x="192" y="972" width="322.8" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="522.8" y="983" class="val num">44.66 ms</text>
 <text x="182" y="1003" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="992" width="321.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="521.3" y="1003" class="val num">43.87 ms</text>
+<rect x="192" y="992" width="321.8" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="521.8" y="1003" class="val num">44.15 ms</text>
 <text x="182" y="1023" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="1012" width="219.2" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="419.2" y="1023" class="val num">13.20 ms</text>
+<rect x="192" y="1012" width="218.1" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="418.1" y="1023" class="val num">13.02 ms</text>
 <text x="182" y="1043" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="1032" width="214.0" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="414.0" y="1043" class="val num">12.42 ms</text>
+<rect x="192" y="1032" width="213.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="413.4" y="1043" class="val num">12.33 ms</text>
 <text x="182" y="1063" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1052" width="421.4" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="621.4" y="1063" class="val num">142.65 ms</text>
+<rect x="192" y="1052" width="422.5" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="622.5" y="1063" class="val num">144.51 ms</text>
 <line x1="28" y1="1075" x2="892" y2="1075" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1095" class="group">suite-mono · mono_narrow_array_i8_f32</text>
 <text x="182" y="1117" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="1106" width="233.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="433.5" y="1117" class="val-hi num">15.62 ms (0.20x Node)</text>
+<rect x="192" y="1106" width="234.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="434.3" y="1117" class="val-hi num">15.77 ms (0.20x Node)</text>
 <text x="182" y="1137" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="1126" width="321.3" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="521.3" y="1137" class="val num">43.90 ms</text>
+<rect x="192" y="1126" width="319.7" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="519.7" y="1137" class="val num">43.08 ms</text>
 <text x="182" y="1157" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="1146" width="266.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="466.7" y="1157" class="val num">23.08 ms</text>
+<rect x="192" y="1146" width="267.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="467.9" y="1157" class="val num">23.40 ms</text>
 <text x="182" y="1177" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="1166" width="229.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="429.5" y="1177" class="val num">14.89 ms</text>
+<rect x="192" y="1166" width="230.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="430.4" y="1177" class="val num">15.06 ms</text>
 <text x="182" y="1197" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="1186" width="250.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="450.3" y="1197" class="val num">19.03 ms</text>
+<rect x="192" y="1186" width="248.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="448.5" y="1197" class="val num">18.64 ms</text>
 <text x="182" y="1217" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1206" width="370.4" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="570.4" y="1217" class="val num">78.21 ms</text>
+<rect x="192" y="1206" width="371.3" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="571.3" y="1217" class="val num">79.05 ms</text>
 <line x1="28" y1="1229" x2="892" y2="1229" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1249" class="group">suite-mono · mono_generic_hof_pipeline</text>
 <text x="182" y="1271" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="1260" width="178.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="378.6" y="1271" class="val-hi num">8.18 ms (0.12x Node)</text>
+<rect x="192" y="1260" width="176.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="376.9" y="1271" class="val-hi num">8.02 ms (0.11x Node)</text>
 <text x="182" y="1291" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="1280" width="298.0" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="498.0" y="1291" class="val num">33.38 ms</text>
+<rect x="192" y="1280" width="297.9" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="497.9" y="1291" class="val num">33.34 ms</text>
 <text x="182" y="1311" text-anchor="end" class="label">MoonBit Wasm-GC</text>
 <rect x="192" y="1300" width="246.5" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
 <text x="446.5" y="1311" class="val num">18.20 ms</text>
 <text x="182" y="1331" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="1320" width="177.1" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="377.1" y="1331" class="val num">8.04 ms</text>
+<rect x="192" y="1320" width="179.1" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="379.1" y="1331" class="val num">8.23 ms</text>
 <text x="182" y="1351" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="1340" width="173.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="373.3" y="1351" class="val num">7.69 ms</text>
+<rect x="192" y="1340" width="182.0" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="382.0" y="1351" class="val num">8.52 ms</text>
 <text x="182" y="1371" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1360" width="359.3" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="559.3" y="1371" class="val num">68.66 ms</text>
+<rect x="192" y="1360" width="360.6" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="560.6" y="1371" class="val num">69.74 ms</text>
 <line x1="28" y1="1383" x2="892" y2="1383" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1403" class="group">suite-parallel · jsonrpc_rpc_dispatch</text>
 <text x="182" y="1425" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="1414" width="376.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="576.9" y="1425" class="val-hi num">84.45 ms (2.53x Node)</text>
+<rect x="192" y="1414" width="266.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="466.4" y="1425" class="val-hi num">23.01 ms (0.69x Node)</text>
 <text x="182" y="1445" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1434" width="298.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="498.1" y="1445" class="val num">33.39 ms</text>
+<rect x="192" y="1434" width="297.8" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="497.8" y="1445" class="val num">33.29 ms</text>
 <line x1="28" y1="1457" x2="892" y2="1457" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1477" class="group">suite-std · std_sort</text>
 <text x="182" y="1499" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="1488" width="292.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="492.9" y="1499" class="val-hi num">31.42 ms (0.50x Node)</text>
+<rect x="192" y="1488" width="278.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="478.3" y="1499" class="val-hi num">26.46 ms (0.42x Node)</text>
 <text x="182" y="1519" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="1508" width="380.4" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="580.4" y="1519" class="val num">87.96 ms</text>
+<rect x="192" y="1508" width="342.8" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="542.8" y="1519" class="val num">56.51 ms</text>
 <text x="182" y="1539" text-anchor="end" class="label">MoonBit Wasm-GC</text>
 <rect x="192" y="1528" width="296.8" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="496.8" y="1539" class="val num">32.88 ms</text>
+<text x="496.8" y="1539" class="val num">32.91 ms</text>
 <text x="182" y="1559" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="1548" width="238.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="438.8" y="1559" class="val num">16.62 ms</text>
+<rect x="192" y="1548" width="245.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="445.0" y="1559" class="val num">17.88 ms</text>
 <text x="182" y="1579" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="1568" width="211.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="411.9" y="1579" class="val num">12.11 ms</text>
+<rect x="192" y="1568" width="214.0" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="414.0" y="1579" class="val num">12.41 ms</text>
 <text x="182" y="1599" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1588" width="351.7" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="551.7" y="1599" class="val num">62.80 ms</text>
+<rect x="192" y="1588" width="352.6" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="552.6" y="1599" class="val num">63.45 ms</text>
 <line x1="28" y1="1611" x2="892" y2="1611" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1631" class="group">suite-std · collections_core</text>
 <text x="182" y="1653" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="1642" width="398.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="598.9" y="1653" class="val-hi num">109.41 ms (2.01x Node)</text>
+<rect x="192" y="1642" width="327.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="527.3" y="1653" class="val-hi num">47.10 ms (0.85x Node)</text>
 <text x="182" y="1673" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="1662" width="459.5" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="659.5" y="1673" class="val num">223.15 ms</text>
+<rect x="192" y="1662" width="388.5" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="588.5" y="1673" class="val num">96.80 ms</text>
 <text x="182" y="1693" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="1682" width="277.1" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="477.1" y="1693" class="val num">26.09 ms</text>
+<rect x="192" y="1682" width="276.8" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="476.8" y="1693" class="val num">25.99 ms</text>
 <text x="182" y="1713" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="1702" width="208.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="408.8" y="1713" class="val num">11.67 ms</text>
+<rect x="192" y="1702" width="209.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="409.7" y="1713" class="val num">11.80 ms</text>
 <text x="182" y="1733" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="1722" width="223.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="423.4" y="1733" class="val num">13.86 ms</text>
+<rect x="192" y="1722" width="223.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="423.9" y="1733" class="val num">13.94 ms</text>
 <text x="182" y="1753" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1742" width="339.5" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="539.5" y="1753" class="val num">54.38 ms</text>
+<rect x="192" y="1742" width="340.9" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="540.9" y="1753" class="val num">55.28 ms</text>
 <line x1="28" y1="1765" x2="892" y2="1765" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1785" class="group">suite-std · graph_algo</text>
 <text x="182" y="1807" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="1796" width="298.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="498.6" y="1807" class="val-hi num">33.62 ms (0.78x Node)</text>
+<rect x="192" y="1796" width="286.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="486.8" y="1807" class="val-hi num">29.23 ms (0.70x Node)</text>
 <text x="182" y="1827" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="1816" width="365.1" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="565.1" y="1827" class="val num">73.53 ms</text>
+<rect x="192" y="1816" width="354.9" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="554.9" y="1827" class="val num">65.19 ms</text>
 <text x="182" y="1847" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="1836" width="194.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="394.3" y="1847" class="val num">9.84 ms</text>
+<rect x="192" y="1836" width="191.6" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="391.6" y="1847" class="val num">9.54 ms</text>
 <text x="182" y="1867" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="1856" width="163.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="363.9" y="1867" class="val num">6.88 ms</text>
+<rect x="192" y="1856" width="161.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="361.7" y="1867" class="val num">6.71 ms</text>
 <text x="182" y="1887" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1876" width="320.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="520.1" y="1887" class="val num">43.30 ms</text>
+<rect x="192" y="1876" width="316.7" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="516.7" y="1887" class="val num">41.60 ms</text>
 <line x1="28" y1="1899" x2="892" y2="1899" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1919" class="group">suite-std · math_stats_spatial</text>
 <text x="182" y="1941" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="1930" width="301.1" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="501.1" y="1941" class="val-hi num">34.59 ms (0.92x Node)</text>
+<rect x="192" y="1930" width="211.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="411.0" y="1941" class="val-hi num">11.98 ms (0.32x Node)</text>
 <text x="182" y="1961" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="1950" width="362.1" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="562.1" y="1961" class="val num">70.98 ms</text>
+<rect x="192" y="1950" width="316.6" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="516.6" y="1961" class="val num">41.54 ms</text>
 <text x="182" y="1981" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="1970" width="177.5" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="377.5" y="1981" class="val num">8.08 ms</text>
+<rect x="192" y="1970" width="175.4" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="375.4" y="1981" class="val num">7.88 ms</text>
 <text x="182" y="2001" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="1990" width="162.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="362.5" y="2001" class="val num">6.77 ms</text>
+<rect x="192" y="1990" width="160.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="360.1" y="2001" class="val num">6.58 ms</text>
 <text x="182" y="2021" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="2010" width="308.5" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="508.5" y="2021" class="val num">37.75 ms</text>
+<rect x="192" y="2010" width="307.1" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="507.1" y="2021" class="val num">37.14 ms</text>
 <line x1="28" y1="2033" x2="892" y2="2033" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2053" class="group">suite-std · cred_i18n_obs</text>
 <text x="182" y="2075" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="2064" width="441.2" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="641.2" y="2075" class="val num">180.02 ms</text>
+<rect x="192" y="2064" width="425.6" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="625.6" y="2075" class="val num">149.88 ms</text>
 <text x="182" y="2095" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="2084" width="253.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="453.1" y="2095" class="val num">19.66 ms</text>
+<rect x="192" y="2084" width="250.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="450.5" y="2095" class="val num">19.08 ms</text>
 <text x="182" y="2115" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="2104" width="369.7" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="569.7" y="2115" class="val num">77.63 ms</text>
+<rect x="192" y="2104" width="368.7" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="568.7" y="2115" class="val num">76.67 ms</text>
 <line x1="28" y1="2127" x2="892" y2="2127" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2147" class="group">suite-std · text_unicode_glob_regex</text>
 <text x="182" y="2169" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2158" width="391.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="591.7" y="2169" class="val-hi num">100.46 ms (1.07x Node)</text>
+<rect x="192" y="2158" width="331.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="531.3" y="2169" class="val-hi num">49.40 ms (0.52x Node)</text>
 <text x="182" y="2189" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="2178" width="471.7" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="671.7" y="2189" class="val num">257.88 ms</text>
+<rect x="192" y="2178" width="384.9" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="584.9" y="2189" class="val num">92.78 ms</text>
 <text x="182" y="2209" text-anchor="end" class="label">Rust Wasm</text>
 <rect x="192" y="2198" width="280.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="480.8" y="2209" class="val num">27.26 ms</text>
+<text x="480.8" y="2209" class="val num">27.25 ms</text>
 <text x="182" y="2229" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="2218" width="386.0" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="586.0" y="2229" class="val num">93.98 ms</text>
+<rect x="192" y="2218" width="386.4" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="586.4" y="2229" class="val num">94.43 ms</text>
 <line x1="28" y1="2241" x2="892" y2="2241" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2261" class="group">suite-std · serde_schema_formats</text>
 <text x="182" y="2283" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2272" width="480.1" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="680.1" y="2283" class="val-hi num">284.58 ms</text>
+<rect x="192" y="2272" width="425.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="625.2" y="2283" class="val-hi num">149.11 ms</text>
 <text x="182" y="2303" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="2292" width="502.4" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="702.4" y="2303" class="val num">370.09 ms</text>
+<rect x="192" y="2292" width="457.7" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="657.7" y="2303" class="val num">218.48 ms</text>
 <text x="182" y="2323" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="2312" width="415.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="615.7" y="2323" class="val num">133.29 ms</text>
+<rect x="192" y="2312" width="416.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="616.3" y="2323" class="val num">134.29 ms</text>
 <line x1="28" y1="2335" x2="892" y2="2335" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2355" class="group">suite-std · serde_schema_formats_canonical</text>
 <text x="182" y="2377" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2366" width="480.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="680.3" y="2377" class="val-hi num">285.15 ms</text>
+<rect x="192" y="2366" width="424.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="624.2" y="2377" class="val-hi num">147.40 ms</text>
 <text x="182" y="2397" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="2386" width="503.2" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="703.2" y="2397" class="val num">373.32 ms</text>
+<rect x="192" y="2386" width="458.8" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="658.8" y="2397" class="val num">221.31 ms</text>
 <text x="182" y="2417" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="2406" width="415.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="615.4" y="2417" class="val num">132.82 ms</text>
+<rect x="192" y="2406" width="414.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="614.8" y="2417" class="val num">131.95 ms</text>
 <line x1="28" y1="2429" x2="892" y2="2429" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2449" class="group">suite-std · binary_codecs</text>
 <text x="182" y="2471" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2460" width="369.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="569.3" y="2471" class="val-hi num">77.25 ms</text>
+<rect x="192" y="2460" width="356.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="556.3" y="2471" class="val-hi num">66.27 ms</text>
 <text x="182" y="2491" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="2480" width="440.7" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="640.7" y="2491" class="val num">179.04 ms</text>
+<rect x="192" y="2480" width="427.6" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="627.6" y="2491" class="val num">153.31 ms</text>
 <text x="182" y="2511" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="2500" width="234.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="434.9" y="2511" class="val num">15.87 ms</text>
+<rect x="192" y="2500" width="233.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="433.5" y="2511" class="val num">15.62 ms</text>
 <line x1="28" y1="2523" x2="892" y2="2523" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2543" class="group">suite-std · value_parsers</text>
 <text x="182" y="2565" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2554" width="320.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="520.9" y="2565" class="val-hi num">43.69 ms</text>
+<rect x="192" y="2554" width="300.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="500.5" y="2565" class="val-hi num">34.35 ms</text>
 <text x="182" y="2585" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="2574" width="395.7" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="595.7" y="2585" class="val num">105.32 ms</text>
+<rect x="192" y="2574" width="389.8" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="589.8" y="2585" class="val num">98.33 ms</text>
 <text x="182" y="2605" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="2594" width="252.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="452.5" y="2605" class="val num">19.53 ms</text>
+<rect x="192" y="2594" width="251.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="451.7" y="2605" class="val num">19.35 ms</text>
 <line x1="28" y1="2617" x2="892" y2="2617" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2637" class="group">suite-std · wasm_boundary_arena</text>
 <text x="182" y="2659" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2648" width="155.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="355.4" y="2659" class="val-hi num">6.23 ms (0.20x Node)</text>
+<rect x="192" y="2648" width="154.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="354.6" y="2659" class="val-hi num">6.17 ms (0.20x Node)</text>
 <text x="182" y="2679" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="2668" width="167.5" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="367.5" y="2679" class="val num">7.18 ms</text>
+<rect x="192" y="2668" width="167.6" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="367.6" y="2679" class="val num">7.19 ms</text>
 <text x="182" y="2699" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="2688" width="146.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="346.8" y="2699" class="val num">5.63 ms</text>
+<rect x="192" y="2688" width="148.3" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="348.3" y="2699" class="val num">5.73 ms</text>
 <text x="182" y="2719" text-anchor="end" class="label">Rust Wasm</text>
-<rect x="192" y="2708" width="151.8" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="351.8" y="2719" class="val num">5.97 ms</text>
+<rect x="192" y="2708" width="152.9" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="352.9" y="2719" class="val num">6.05 ms</text>
 <text x="182" y="2739" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="2728" width="290.9" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="490.9" y="2739" class="val num">30.69 ms</text>
+<rect x="192" y="2728" width="292.5" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="492.5" y="2739" class="val num">31.28 ms</text>
 <line x1="28" y1="2751" x2="892" y2="2751" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2771" class="group">suite-ui · heavy_ui_plot_editor_term</text>
 <text x="182" y="2793" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2782" width="457.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="657.4" y="2793" class="val-hi num">217.82 ms</text>
+<rect x="192" y="2782" width="385.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="585.0" y="2793" class="val-hi num">92.89 ms</text>
 <line x1="28" y1="2805" x2="892" y2="2805" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2825" class="group">suite-ui · media_svg_canvas</text>
 <text x="182" y="2847" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2836" width="465.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="665.3" y="2847" class="val-hi num">238.90 ms</text>
+<rect x="192" y="2836" width="448.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="648.8" y="2847" class="val-hi num">196.95 ms</text>
 <line x1="28" y1="2859" x2="892" y2="2859" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2879" class="group">suite-ui · ui_markup_base_core</text>
 <text x="182" y="2901" text-anchor="end" class="label-hi">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="2890" width="449.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="649.9" y="2901" class="val-hi num">199.46 ms</text>
+<rect x="192" y="2890" width="427.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="627.4" y="2901" class="val-hi num">152.96 ms</text>
 <line x1="28" y1="2942" x2="892" y2="2942" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="2959" class="footer">Source: results/latest.json · Lower is faster · Only workloads with Wasm targets shown · Checksums: verified · Tsukuyomi Perceus RC leaks: 0</text>
 </svg>

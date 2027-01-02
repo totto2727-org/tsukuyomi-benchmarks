@@ -19,7 +19,7 @@
 <rect x="1" y="1" width="918" height="1306" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
 <text x="28" y="34" class="title">Compile &amp; Developer-Loop Timings (suite-compile)</text>
 <text x="28" y="54" class="subtitle">Cold release builds, incremental leaf/root rebuilds, and warm 65-package CLI commands (ms)</text>
-<text x="28" y="72" class="meta">Run 20270101T012509Z-56d107e1 · tky 0.3.0 (56d107e1) · 2027-01-01 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
+<text x="28" y="72" class="meta">Run 20270102T112037Z-eba487fc · tky 0.3.0 (eba487fc) · 2027-01-02 · AMD Ryzen 5 9600X 6-Core Processor (12T) · 5 ABBA rounds</text>
 <line x1="28" y1="82" x2="892" y2="82" stroke="#e2e8f0" stroke-width="1"/>
 <rect x="28" y="92" width="12" height="12" rx="3" fill="#4f46e5"/>
 <text x="45" y="102" class="legend">Tsukuyomi</text>
@@ -74,143 +74,143 @@
 <text x="720" y="149" text-anchor="end" class="meta">ms (log10 scale, lower is faster)</text>
 <text x="28" y="191" class="group">minimal_hello — Cold Release Build</text>
 <text x="182" y="213" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="202" width="318.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="518.2" y="213" class="val-hi num">257.28 ms</text>
+<rect x="192" y="202" width="317.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="517.4" y="213" class="val-hi num">253.77 ms</text>
 <text x="182" y="233" text-anchor="end" class="label">Tsukuyomi Wasm (CM)</text>
-<rect x="192" y="222" width="282.9" height="15" rx="3" fill="#4f46e5" fill-opacity="0.90"/>
-<text x="482.9" y="233" class="val num">139.15 ms</text>
+<rect x="192" y="222" width="298.4" height="15" rx="3" fill="#4f46e5" fill-opacity="0.90"/>
+<text x="498.4" y="233" class="val num">182.32 ms</text>
 <text x="182" y="253" text-anchor="end" class="label">Tsukuyomi Wasm (JSPI)</text>
-<rect x="192" y="242" width="286.6" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
-<text x="486.6" y="253" class="val num">148.28 ms</text>
+<rect x="192" y="242" width="303.7" height="15" rx="3" fill="#0284c7" fill-opacity="0.90"/>
+<text x="503.7" y="253" class="val num">200.00 ms</text>
 <text x="182" y="273" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="262" width="413.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="613.6" y="273" class="val num">1,359 ms</text>
+<rect x="192" y="262" width="414.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="614.3" y="273" class="val num">1,375 ms</text>
 <text x="182" y="293" text-anchor="end" class="label">Go</text>
-<rect x="192" y="282" width="415.0" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="615.0" y="293" class="val num">1,394 ms</text>
+<rect x="192" y="282" width="414.8" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="614.8" y="293" class="val num">1,389 ms</text>
 <text x="182" y="313" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="302" width="395.2" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="595.2" y="313" class="val num">986.27 ms</text>
+<rect x="192" y="302" width="393.6" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="593.6" y="313" class="val num">959.50 ms</text>
 <text x="182" y="333" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="322" width="371.2" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="571.2" y="333" class="val num">648.43 ms</text>
+<rect x="192" y="322" width="371.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="571.9" y="333" class="val num">657.13 ms</text>
 <text x="182" y="353" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="342" width="367.6" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="567.6" y="353" class="val num">609.66 ms</text>
+<rect x="192" y="342" width="366.3" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="566.3" y="353" class="val num">595.19 ms</text>
 <text x="182" y="373" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="362" width="465.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="665.7" y="373" class="val num">3,374 ms</text>
+<rect x="192" y="362" width="465.2" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="665.2" y="373" class="val num">3,342 ms</text>
 <line x1="28" y1="385" x2="892" y2="385" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="405" class="group">dag_12pkg — Cold Release Build</text>
 <text x="182" y="427" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="416" width="329.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="529.2" y="427" class="val-hi num">312.00 ms</text>
+<rect x="192" y="416" width="329.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="529.7" y="427" class="val-hi num">314.62 ms</text>
 <text x="182" y="447" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="436" width="417.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="617.7" y="447" class="val num">1,461 ms</text>
+<rect x="192" y="436" width="418.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="618.2" y="447" class="val num">1,473 ms</text>
 <text x="182" y="467" text-anchor="end" class="label">Go</text>
-<rect x="192" y="456" width="415.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="615.3" y="467" class="val num">1,401 ms</text>
+<rect x="192" y="456" width="415.8" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="615.8" y="467" class="val num">1,413 ms</text>
 <text x="182" y="487" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="476" width="414.9" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="614.9" y="487" class="val num">1,392 ms</text>
+<rect x="192" y="476" width="414.4" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="614.4" y="487" class="val num">1,379 ms</text>
 <text x="182" y="507" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="496" width="377.0" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="577.0" y="507" class="val num">717.43 ms</text>
+<rect x="192" y="496" width="377.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="577.3" y="507" class="val num">721.40 ms</text>
 <text x="182" y="527" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="516" width="377.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="577.4" y="527" class="val num">722.67 ms</text>
+<rect x="192" y="516" width="378.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="578.0" y="527" class="val num">730.95 ms</text>
 <text x="182" y="547" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="536" width="466.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="666.7" y="547" class="val num">3,433 ms</text>
+<rect x="192" y="536" width="467.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="667.5" y="547" class="val num">3,479 ms</text>
 <line x1="28" y1="559" x2="892" y2="559" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="579" class="group">dag_65pkg — Cold Release Build</text>
 <text x="182" y="601" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="590" width="403.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="603.8" y="601" class="val-hi num">1,145 ms</text>
+<rect x="192" y="590" width="405.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="605.7" y="601" class="val-hi num">1,185 ms</text>
 <text x="182" y="621" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="610" width="428.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="628.1" y="621" class="val num">1,751 ms</text>
+<rect x="192" y="610" width="429.4" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="629.4" y="621" class="val num">1,790 ms</text>
 <text x="182" y="641" text-anchor="end" class="label">Go</text>
-<rect x="192" y="630" width="419.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="619.3" y="641" class="val num">1,502 ms</text>
+<rect x="192" y="630" width="421.5" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="621.5" y="641" class="val num">1,559 ms</text>
 <text x="182" y="661" text-anchor="end" class="label">MoonBit</text>
 <rect x="192" y="650" width="508.5" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="708.5" y="661" class="val num">7,113 ms</text>
+<text x="708.5" y="661" class="val num">7,112 ms</text>
 <text x="182" y="681" text-anchor="end" class="label">MoonBit Wasm-GC</text>
-<rect x="192" y="670" width="386.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="586.3" y="681" class="val num">844.34 ms</text>
+<rect x="192" y="670" width="386.8" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="586.8" y="681" class="val num">851.68 ms</text>
 <text x="182" y="701" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="690" width="410.7" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="610.7" y="701" class="val num">1,292 ms</text>
+<rect x="192" y="690" width="412.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="612.4" y="701" class="val num">1,332 ms</text>
 <text x="182" y="721" text-anchor="end" class="label">Blood Wasm</text>
-<rect x="192" y="710" width="475.5" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="675.5" y="721" class="val num">4,004 ms</text>
+<rect x="192" y="710" width="475.4" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="675.4" y="721" class="val num">3,993 ms</text>
 <line x1="28" y1="733" x2="892" y2="733" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="753" class="group">dag_12pkg — Incremental &amp; Check</text>
 <text x="182" y="775" text-anchor="end" class="label-hi">Tsukuyomi (Warm Leaf)</text>
-<rect x="192" y="764" width="272.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="472.7" y="775" class="val-hi num">116.47 ms</text>
+<rect x="192" y="764" width="274.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="474.0" y="775" class="val-hi num">119.12 ms</text>
 <text x="182" y="795" text-anchor="end" class="label-hi">Tsukuyomi (Warm Root)</text>
-<rect x="192" y="784" width="224.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="424.0" y="795" class="val-hi num">49.79 ms</text>
+<rect x="192" y="784" width="225.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="425.3" y="795" class="val-hi num">50.87 ms</text>
 <text x="182" y="815" text-anchor="end" class="label-hi">Tsukuyomi (Check)</text>
-<rect x="192" y="804" width="240.3" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="440.3" y="815" class="val-hi num">66.18 ms</text>
+<rect x="192" y="804" width="239.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="439.9" y="815" class="val-hi num">65.64 ms</text>
 <text x="182" y="835" text-anchor="end" class="label">Rust (Warm Leaf)</text>
-<rect x="192" y="824" width="414.2" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="614.2" y="835" class="val num">1,373 ms</text>
+<rect x="192" y="824" width="414.6" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="614.6" y="835" class="val num">1,383 ms</text>
 <line x1="28" y1="847" x2="892" y2="847" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="867" class="group">dag_65pkg — Incremental &amp; Check</text>
 <text x="182" y="889" text-anchor="end" class="label-hi">Tsukuyomi (Warm Leaf)</text>
-<rect x="192" y="878" width="321.8" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="521.8" y="889" class="val-hi num">274.01 ms</text>
+<rect x="192" y="878" width="321.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="521.9" y="889" class="val-hi num">274.54 ms</text>
 <text x="182" y="909" text-anchor="end" class="label-hi">Tsukuyomi (Warm Root)</text>
-<rect x="192" y="898" width="314.2" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="514.2" y="909" class="val-hi num">240.15 ms</text>
+<rect x="192" y="898" width="316.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="516.4" y="909" class="val-hi num">249.50 ms</text>
 <text x="182" y="929" text-anchor="end" class="label-hi">Tsukuyomi (Check)</text>
-<rect x="192" y="918" width="351.6" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="551.6" y="929" class="val-hi num">461.02 ms</text>
+<rect x="192" y="918" width="351.7" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="551.7" y="929" class="val-hi num">461.40 ms</text>
 <text x="182" y="949" text-anchor="end" class="label">Rust (Warm Leaf)</text>
-<rect x="192" y="938" width="419.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="619.1" y="949" class="val num">1,497 ms</text>
+<rect x="192" y="938" width="419.7" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="619.7" y="949" class="val num">1,511 ms</text>
 <line x1="28" y1="961" x2="892" y2="961" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="981" class="group">dag_65pkg — Warm CLI: check</text>
 <text x="182" y="1003" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="992" width="100.0" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="300.0" y="1003" class="val-hi num">5.72 ms</text>
+<rect x="192" y="992" width="100.4" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="300.4" y="1003" class="val-hi num">5.76 ms</text>
 <text x="182" y="1023" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="1012" width="163.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="363.1" y="1023" class="val num">17.20 ms</text>
+<rect x="192" y="1012" width="162.3" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="362.3" y="1023" class="val num">16.96 ms</text>
 <text x="182" y="1043" text-anchor="end" class="label">Go</text>
-<rect x="192" y="1032" width="198.0" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="398.0" y="1043" class="val num">31.63 ms</text>
+<rect x="192" y="1032" width="198.7" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="398.7" y="1043" class="val num">32.02 ms</text>
 <text x="182" y="1063" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="1052" width="227.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="427.3" y="1063" class="val num">52.74 ms</text>
+<rect x="192" y="1052" width="225.5" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="425.5" y="1063" class="val num">51.08 ms</text>
 <text x="182" y="1083" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="1072" width="77.3" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="277.3" y="1083" class="val num">3.85 ms</text>
+<rect x="192" y="1072" width="77.0" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="277.0" y="1083" class="val num">3.83 ms</text>
 <line x1="28" y1="1095" x2="892" y2="1095" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1115" class="group">dag_65pkg — Warm CLI: test</text>
 <text x="182" y="1137" text-anchor="end" class="label-hi">Tsukuyomi</text>
-<rect x="192" y="1126" width="125.9" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
-<text x="325.9" y="1137" class="val-hi num">8.99 ms</text>
+<rect x="192" y="1126" width="124.5" height="15" rx="3" fill="#4f46e5" fill-opacity="1.0"/>
+<text x="324.5" y="1137" class="val-hi num">8.78 ms</text>
 <text x="182" y="1157" text-anchor="end" class="label">Rust</text>
-<rect x="192" y="1146" width="353.1" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
-<text x="553.1" y="1157" class="val num">473.36 ms</text>
+<rect x="192" y="1146" width="354.5" height="15" rx="3" fill="#ea580c" fill-opacity="0.90"/>
+<text x="554.5" y="1157" class="val num">484.88 ms</text>
 <text x="182" y="1177" text-anchor="end" class="label">Go</text>
-<rect x="192" y="1166" width="252.5" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
-<text x="452.5" y="1177" class="val num">81.84 ms</text>
+<rect x="192" y="1166" width="251.3" height="15" rx="3" fill="#0891b2" fill-opacity="0.90"/>
+<text x="451.3" y="1177" class="val num">80.14 ms</text>
 <text x="182" y="1197" text-anchor="end" class="label">MoonBit</text>
-<rect x="192" y="1186" width="284.7" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
-<text x="484.7" y="1197" class="val num">143.47 ms</text>
+<rect x="192" y="1186" width="284.3" height="15" rx="3" fill="#c026d3" fill-opacity="0.90"/>
+<text x="484.3" y="1197" class="val num">142.59 ms</text>
 <text x="182" y="1217" text-anchor="end" class="label">Blood</text>
-<rect x="192" y="1206" width="269.6" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
-<text x="469.6" y="1217" class="val num">110.17 ms</text>
+<rect x="192" y="1206" width="270.8" height="15" rx="3" fill="#dc2626" fill-opacity="0.90"/>
+<text x="470.8" y="1217" class="val num">112.63 ms</text>
 <text x="182" y="1237" text-anchor="end" class="label">Node.js</text>
-<rect x="192" y="1226" width="239.3" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
-<text x="439.3" y="1237" class="val num">65.03 ms</text>
+<rect x="192" y="1226" width="243.7" height="15" rx="3" fill="#65a30d" fill-opacity="0.90"/>
+<text x="443.7" y="1237" class="val num">70.16 ms</text>
 <line x1="28" y1="1278" x2="892" y2="1278" stroke="#e2e8f0" stroke-width="1"/>
 <text x="28" y="1295" class="footer">Source: results/latest.json · Lower is faster · Measured unpinned across all available CPU cores · Checksums: verified · Tsukuyomi Perceus RC leaks: 0</text>
 </svg>
